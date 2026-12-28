@@ -739,7 +739,7 @@ export class AttendanceModule {
                           <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px;">
                             <i data-lucide="plane-takeoff" style="width:11px; height:11px;"></i> ON LEAVE
                           </span>
-                          <span style="font-size:0.68rem; color:#B45309; font-family:monospace; font-weight:600;">${esc(activeLeave.gatePassNo || 'Gate Pass Active')}</span>
+                          <span style="font-size:0.68rem; color:#B45309; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-weight:600;">${esc(activeLeave.gatePassNo || 'Gate Pass Active')}</span>
                         </div>
                       ` : `
                         <div style="display:inline-flex; gap:6px;">

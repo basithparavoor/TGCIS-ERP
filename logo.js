@@ -46,7 +46,7 @@ export const TMS_LOGO = {
         <div class="tms-loader-aura"></div>
         <img src="${attrEsc(customLogoUrl || './tps-logo.png')}" alt="Thaiba College of Integrated Studies" class="tms-loader-img" style="width: ${size * 0.82}px; height: ${size * 0.82}px; object-fit: contain; position: relative; z-index: 2;">
       </div>
-      ${text ? `<div class="tms-loader-text" style="font-family: 'Outfit', sans-serif; font-weight: 700; color: #1A659F; font-size: 0.92rem;">${text}</div>` : ''}
+      ${text ? `<div class="tms-loader-text" style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-weight: 700; color: #1A659F; font-size: 0.92rem;">${text}</div>` : ''}
     </div>
   `,
 
@@ -72,13 +72,13 @@ export const TMS_LOGO = {
     <div style="display: flex; align-items: center; gap: 14px; text-align: left;">
       ${TMS_LOGO.emblemSvg(height)}
       <div>
-        <div style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: ${height * 0.34}px; line-height: 1.1; letter-spacing: 0.03em; color: #0f172a;" class="brand-text-dark">
+        <div style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-weight: 800; font-size: ${height * 0.34}px; line-height: 1.1; letter-spacing: 0.03em; color: #0f172a;" class="brand-text-dark">
           THAIBA COLLEGE OF INTEGRATED STUDIES
         </div>
-        <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: ${height * 0.19}px; font-weight: 600; color: #1A659F; letter-spacing: 0.05em; text-transform: uppercase;">
+        <div style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-size: ${height * 0.19}px; font-weight: 600; color: #1A659F; letter-spacing: 0.05em; text-transform: uppercase;">
           Run by : Thaiba Heritage, Kolkata
         </div>
-        <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: ${height * 0.17}px; color: #64748b;">
+        <div style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-size: ${height * 0.17}px; color: #64748b;">
           Baghait, Tapan, Dakshin Dinajpur • Regd. No. : IV 01894/2011
         </div>
       </div>
@@ -98,14 +98,14 @@ export const TMS_LOGO = {
     <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px;">
       <div style="display: flex; gap: 14px; align-items: center;">
         ${TMS_LOGO.emblemSvg(70)}
-        <div style="font-family: 'Outfit', sans-serif;">
+        <div style="font-family: 'Anek Malayalam', system-ui, sans-serif;">
           <div style="font-size: 10px; font-weight: 700; color: #1A659F; letter-spacing: 0.05em;">${attrEsc(instName)}</div>
           <div style="font-size: 8px; color: #64748b;">Thaiba Garden, Tapan</div>
         </div>
       </div>
 
       <div style="text-align: center; flex: 1; padding: 0 10px;">
-        <h1 style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; letter-spacing: 0.02em; color: #000; margin: 0; text-transform: uppercase;">
+        <h1 style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-size: 20px; font-weight: 800; letter-spacing: 0.02em; color: #000; margin: 0; text-transform: uppercase;">
           ${attrEsc(instName)}
         </h1>
         <div style="font-size: 11px; font-weight: 700; color: #111; margin-top: 2px;">

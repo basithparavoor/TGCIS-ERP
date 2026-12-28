@@ -827,7 +827,7 @@ export class TimetableModule {
         }
       </style>
 
-      <div id="substitution-slips-print" style="background:#fff; color:#0f172a; padding:16px; font-family:'Plus Jakarta Sans', sans-serif;">
+      <div id="substitution-slips-print" style="background:#fff; color:#0f172a; padding:16px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <div style="text-align:center; border-bottom:2px solid #6366f1; padding-bottom:10px; margin-bottom:16px;">
           <h2 style="font-size:1.25rem; font-weight:800; color:#3730a3; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG.institution.name)}</h2>
           <div style="font-size:0.75rem; color:#475569; font-weight:600;">DAILY FACULTY PROXY &amp; CLASSROOM SUBSTITUTION NOTICE</div>

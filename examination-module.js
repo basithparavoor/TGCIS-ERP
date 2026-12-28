@@ -509,7 +509,7 @@ export class ExaminationModule {
                         ${STANDARD_SUBJECTS.map(subj => `
                           <tr style="border-bottom: 1px solid #e2e8f0;">
                             <td style="padding: 3px 6px; border: 1px solid #cbd5e1; font-weight: 600;">${esc(subj.name)}</td>
-                            <td style="padding: 3px 6px; text-align: center; border: 1px solid #cbd5e1; font-family: monospace;">${esc(subj.code)}</td>
+                            <td style="padding: 3px 6px; text-align: center; border: 1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">${esc(subj.code)}</td>
                             <td style="padding: 3px 6px; text-align: center; border: 1px solid #cbd5e1; color: #475569;">09:30 - 12:30</td>
                             <td style="padding: 3px 6px; text-align: center; border: 1px solid #cbd5e1; font-weight: 600;">Hall 01</td>
                             <td style="padding: 3px 6px; text-align: center; border: 1px solid #cbd5e1; color: #cbd5e1;">___________</td>
@@ -1473,7 +1473,7 @@ export class ExaminationModule {
               <tr style="border-bottom: 1px solid #e2e8f0; background: ${idx % 2 === 0 ? '#ffffff' : '#fafafa'};">
                 <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-weight: 800; color: #134e7a;">${String(idx + 1).padStart(2, '0')}</td>
                 <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-weight: 700;">${esc(s.rollNo || (idx + 1))}</td>
-                <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-family: monospace;">${esc(s.admissionNo)}</td>
+                <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">${esc(s.admissionNo)}</td>
                 <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-weight: 600;">${esc(s.fullName)}</td>
                 <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1;">${esc(s.grade)} ${esc(s.section || 'A')}</td>
                 <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; color: #cbd5e1;">________</td>
@@ -1530,7 +1530,7 @@ export class ExaminationModule {
     `;
 
     const planHtml = `
-      <div id="remedial-plan-print" style="background: #ffffff; color: #0f172a; padding: 24px; border: 2px solid #064e3b; border-radius: 8px; font-family: 'Plus Jakarta Sans', sans-serif;">
+      <div id="remedial-plan-print" style="background: #ffffff; color: #0f172a; padding: 24px; border: 2px solid #064e3b; border-radius: 8px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <!-- Header -->
         <div style="text-align: center; border-bottom: 2px solid #1A659F; padding-bottom: 12px; margin-bottom: 16px;">
           <div style="display: flex; justify-content: center; margin-bottom: 6px;">${emblem}</div>

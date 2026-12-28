@@ -601,11 +601,11 @@ export class StaffModule {
               </tr>
               <tr>
                 <th style="padding: 6px 10px; text-align: left; background: #f8fafc; border: 1px solid #cbd5e1;">Sign-in Email</th>
-                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; font-family: monospace;">${esc(email)}</td>
+                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">${esc(email)}</td>
               </tr>
               <tr>
                 <th style="padding: 6px 10px; text-align: left; background: #f8fafc; border: 1px solid #cbd5e1;">Portal Access URL</th>
-                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; font-family: monospace; color: #15803d;"><strong>${esc(portalUrl)}</strong></td>
+                <td style="padding: 6px 10px; border: 1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; color: #15803d;"><strong>${esc(portalUrl)}</strong></td>
               </tr>
             </tbody>
           </table>

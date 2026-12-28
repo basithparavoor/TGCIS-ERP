@@ -1191,7 +1191,7 @@ export class StudentModule {
     const qrContainerId = `${cardPrefix}-${String(s.id || s.admissionNo).replace(/[^a-zA-Z0-9]/g, '-')}`;
 
     return `
-      <div class="pvc-id-card-pair" style="display:inline-flex; gap:16px; margin:10px; font-family:'Plus Jakarta Sans', sans-serif; text-align:left;">
+      <div class="pvc-id-card-pair" style="display:inline-flex; gap:16px; margin:10px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; text-align:left;">
         <!-- FRONT SIDE -->
         <div class="pvc-card-side" style="width:336px; height:212px; border-radius:12px; background:linear-gradient(135deg, #0d324d 0%, #1A659F 100%); color:#fff; position:relative; overflow:hidden; border:2px solid #1A659F; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; box-sizing:border-box;">
           <div style="position:absolute; top:-35px; right:-35px; width:110px; height:110px; border-radius:50%; background:radial-gradient(circle, rgba(34,197,94,0.22) 0%, transparent 70%); pointer-events:none;"></div>
@@ -1200,7 +1200,7 @@ export class StudentModule {
           <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:6px;">
             <div style="flex-shrink:0;">${TMS_LOGO.emblemSvg(32)}</div>
             <div style="flex:1; line-height:1.15;">
-              <div style="font-family:'Outfit', sans-serif; font-size:11.5px; font-weight:800; letter-spacing:0.04em; color:#E5C158; text-transform:uppercase;">
+              <div style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:11.5px; font-weight:800; letter-spacing:0.04em; color:#E5C158; text-transform:uppercase;">
                 ${esc(TMS_CONFIG.institution.name)}
               </div>
               <div style="font-size:7px; color:#cbd5e1; letter-spacing:0.02em;">
@@ -1323,9 +1323,9 @@ export class StudentModule {
           <html>
           <head>
             <title>${formatPdfFilename("Student_ID_Card", `${s.admissionNo || ""}_${s.fullName}`.replace(/\s+/g, "_"))}</title>
-            <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Anek+Malayalam:wght@400;500;600;700;800&display=swap" rel="stylesheet">
             <style>
-              body { margin: 20px; background: #fff; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              body { margin: 20px; background: #fff; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
               @media print { body { margin: 0; } }
             </style>
           </head>
@@ -1428,9 +1428,9 @@ export class StudentModule {
           <html>
           <head>
             <title>${formatPdfFilename("Student_ID_Cards_Batch", (select ? select.value : "All"))}</title>
-            <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Anek+Malayalam:wght@400;500;600;700;800&display=swap" rel="stylesheet">
             <style>
-              body { margin: 10px; background: #fff; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              body { margin: 10px; background: #fff; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
               .pvc-id-card-pair { page-break-inside: avoid; margin-bottom: 20px; }
               @media print { body { margin: 0; } }
             </style>
@@ -1459,7 +1459,7 @@ export class StudentModule {
     const emblem = TMS_LOGO.emblemSvg(50);
 
     const bodyHtml = `
-      <div id="infirmary-roster-print" style="background:#fff; color:#0f172a; padding:20px; font-family:'Plus Jakarta Sans', sans-serif;">
+      <div id="infirmary-roster-print" style="background:#fff; color:#0f172a; padding:20px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <!-- Header -->
         <div style="text-align:center; border-bottom:2px solid #dc2626; padding-bottom:12px; margin-bottom:16px;">
           <div style="display:flex; justify-content:center; margin-bottom:4px;">${emblem}</div>

@@ -320,7 +320,7 @@ export class HomeworkModule {
         }
       </style>
 
-      <div id="hw-sheet-print" style="background:#fff; color:#0f172a; padding:20px; font-family:'Plus Jakarta Sans', sans-serif;">
+      <div id="hw-sheet-print" style="background:#fff; color:#0f172a; padding:20px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <div style="text-align:center; border-bottom:2px solid #16a34a; padding-bottom:12px; margin-bottom:16px;">
           <div style="display:flex; justify-content:center; margin-bottom:4px;">${emblem}</div>
           <h2 style="font-size:1.35rem; font-weight:800; color:#166534; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG.institution.name)}</h2>

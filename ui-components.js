@@ -390,7 +390,7 @@ export class UIComponents {
           <div class="tms-loader-aura"></div>
           <img src="./tps-logo.png" alt="Thaiba College of Integrated Studies" class="tms-loader-img" style="width: 58px; height: 58px; object-fit: contain; position: relative; z-index: 2;">
         </div>
-        <div class="tms-loader-text" style="font-family: var(--font-display, 'Outfit', sans-serif); font-weight: 700; color: #1A659F; font-size: 0.92rem; letter-spacing: 0.02em;">
+        <div class="tms-loader-text" style="font-family: var(--font-display, 'Anek Malayalam', sans-serif); font-weight: 700; color: #1A659F; font-size: 0.92rem; letter-spacing: 0.02em;">
           ${this.escapeHtml(message)}
         </div>
       </div>

@@ -436,7 +436,7 @@ export class IdCardsModule {
           <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px;">
             <div style="flex-shrink:0;">${TMS_LOGO.emblemSvg(isPortrait ? 26 : 30)}</div>
             <div style="flex:1; line-height:1.15; min-width:0;">
-              <div style="font-family:'Outfit', sans-serif; font-size:${isPortrait ? '9px' : '11px'}; font-weight:800; letter-spacing:0.04em; color:${tmpl.accent}; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              <div style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:${isPortrait ? '9px' : '11px'}; font-weight:800; letter-spacing:0.04em; color:${tmpl.accent}; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${esc(TMS_CONFIG.institution.name)}
               </div>
               <div style="font-size:7px; color:#CBD5E1;">

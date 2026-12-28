@@ -643,7 +643,7 @@ export class AdminWebsiteCms {
                     </div>
                     <div>
                       <h4 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">${esc(sch.name)}</h4>
-                      <span style="font-size:0.75rem; color:#64748b; font-family:monospace;">ID: ${esc(sch.id)} &bull; Code: ${esc(sch.code)}</span>
+                      <span style="font-size:0.75rem; color:#64748b; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">ID: ${esc(sch.id)} &bull; Code: ${esc(sch.code)}</span>
                     </div>
                   </div>
                   <div style="display:flex; gap:8px;">
@@ -917,7 +917,7 @@ export class AdminWebsiteCms {
                             </div>
                             <div>
                               <div style="font-weight: 800; font-size: 0.90rem; color: #0f172a; line-height: 1.25;">${esc(item.label)}</div>
-                              <span class="badge" style="font-size: 0.68rem; font-family: monospace; background: ${isChecked ? '#ddebf5' : '#e2e8f0'}; color: ${isChecked ? '#134e7a' : '#64748b'}; padding: 1px 6px; border-radius: 6px; margin-top: 3px; display: inline-block;">${esc(item.target)}</span>
+                              <span class="badge" style="font-size: 0.68rem; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; background: ${isChecked ? '#ddebf5' : '#e2e8f0'}; color: ${isChecked ? '#134e7a' : '#64748b'}; padding: 1px 6px; border-radius: 6px; margin-top: 3px; display: inline-block;">${esc(item.target)}</span>
                             </div>
                           </div>
 

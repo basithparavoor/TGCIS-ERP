@@ -312,7 +312,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
       padding: 0;
       background: #f1f5f9;
       color: #0f172a;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-size: 11px;
       line-height: 1.45;
       -webkit-print-color-adjust: exact !important;
@@ -351,7 +351,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-toolbar-title {
-      font-family: 'Outfit', sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-weight: 700;
       font-size: 13.5px;
       color: #ffffff;
@@ -482,7 +482,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-inst-name {
-      font-family: 'Outfit', sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-size: 21px;
       font-weight: 900;
       color: #0f172a;
@@ -565,7 +565,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-doc-heading {
-      font-family: 'Outfit', sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-size: 13.5px;
       font-weight: 800;
       color: #0f172a;
@@ -620,7 +620,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .font-mono {
-      font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace !important;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
     }
 
     .badge {
@@ -694,7 +694,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
       left: 50%;
       transform: translate(-50%, -50%) rotate(-35deg);
       font-size: 64px;
-      font-family: 'Outfit', sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-weight: 900;
       color: rgba(15, 23, 42, 0.04);
       pointer-events: none;

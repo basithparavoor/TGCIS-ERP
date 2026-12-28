@@ -1859,7 +1859,7 @@ export class AdminModule {
           <tbody>
             <tr style="border:none;">
               <td style="width:18%; padding:3px 0; color:#374151; border:none;"><strong>Tracking Portal:</strong></td>
-              <td style="padding:3px 0; color:#134e7a; font-family:monospace; border:none;"><strong>${esc(portalUrl)}</strong></td>
+              <td style="padding:3px 0; color:#134e7a; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; border:none;"><strong>${esc(portalUrl)}</strong></td>
               <td style="width:18%; padding:3px 0; color:#374151; border:none;"><strong>Authorized Role:</strong></td>
               <td style="padding:3px 0; border:none;">Parent / Student Tracking</td>
             </tr>
@@ -1892,7 +1892,7 @@ export class AdminModule {
         </div>
         <div style="text-align: center; flex: 1;">
           <div style="font-size: 10px; font-weight: 700; color: #1A659F; text-transform: uppercase; letter-spacing: 0.8px;">${esc(TMS_CONFIG.institution.tagline || 'Run by : Thaiba Heritage, Kolkata')}</div>
-          <h1 style="font-family: 'Outfit', sans-serif; font-size: 21px; font-weight: 900; color: #0f172a; margin: 1px 0 2px 0; text-transform: uppercase; letter-spacing: 0.5px;">${esc(TMS_CONFIG.institution.name)}</h1>
+          <h1 style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size: 21px; font-weight: 900; color: #0f172a; margin: 1px 0 2px 0; text-transform: uppercase; letter-spacing: 0.5px;">${esc(TMS_CONFIG.institution.name)}</h1>
           <div style="font-size: 9px; color: #334155;">${esc(TMS_CONFIG.institution.address.campus)}, ${esc(TMS_CONFIG.institution.address.district)} - ${esc(TMS_CONFIG.institution.address.pin)} • Regd. No. : ${esc(TMS_CONFIG.institution.regNo)}</div>
           <div style="font-size: 8.5px; color: #64748b; margin-top: 1px;">Helpline: ${esc(TMS_CONFIG.institution.contact.phone1)}, ${esc(TMS_CONFIG.institution.contact.phone2)} • Web: tgcis.clubad.space</div>
         </div>
@@ -1984,7 +1984,7 @@ export class AdminModule {
             <div style="display:flex; align-items:center; gap:8px;">
               ${TMS_LOGO.emblemSvg(36)}
               <div>
-                <h3 style="font-family:'Outfit', sans-serif; font-size:13px; font-weight:800; margin:0; text-transform:uppercase;">${esc(TMS_CONFIG.institution.name)}</h3>
+                <h3 style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:13px; font-weight:800; margin:0; text-transform:uppercase;">${esc(TMS_CONFIG.institution.name)}</h3>
                 <div style="font-size:8.5px; color:#64748b;">OFFICE OF ADMISSIONS • ENTRANCE ADMIT CARD</div>
               </div>
             </div>
@@ -5812,7 +5812,7 @@ export class AdminModule {
         <div class="form-group"><label class="form-label">Title / Designation</label><input class="form-input" id="ue-title" value="${esc(p.title || '')}"></div>
         <div class="form-group"><label class="form-label">Department</label><input class="form-input" id="ue-department" value="${esc(p.department || '')}"></div>
         <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="ue-phone" value="${esc(p.phone || '')}"></div>
-        <div class="form-group"><label class="form-label">TGI ID (Staff ID)</label><div style="display:flex; align-items:stretch; border:1px solid var(--border-color); border-radius:6px; overflow:hidden;"><div style="background:#f1f5f9; padding:8px 12px; font-weight:700; font-family:monospace; border-right:1px solid var(--border-color); color:#475569;">TGI</div><input class="form-input font-mono" id="ue-tgi-id" value="${esc(staffMeta.tgiId || '')}" placeholder="001" style="border:none; border-radius:0;"></div><span style="font-size:0.7rem; color:var(--text-subtle);">Displays read-only in the staff member's profile</span></div>
+        <div class="form-group"><label class="form-label">TGI ID (Staff ID)</label><div style="display:flex; align-items:stretch; border:1px solid var(--border-color); border-radius:6px; overflow:hidden;"><div style="background:#f1f5f9; padding:8px 12px; font-weight:700; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; border-right:1px solid var(--border-color); color:#475569;">TGI</div><input class="form-input font-mono" id="ue-tgi-id" value="${esc(staffMeta.tgiId || '')}" placeholder="001" style="border:none; border-radius:0;"></div><span style="font-size:0.7rem; color:var(--text-subtle);">Displays read-only in the staff member's profile</span></div>
         <div class="form-group"><label class="form-label">Blood Group</label><select class="form-select" id="ue-blood-group"><option value="">Select Blood Group</option>${['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(b => `<option value="${b}" ${staffMeta.bloodGroup === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
         <div class="form-group"><label class="form-label">Assigned Class</label>
           <select class="form-select" id="ue-class">${classList.map((c) => `<option value="${esc(c)}" ${p.assignedClass === c ? 'selected' : ''}>${c ? esc(c) : '—'}</option>`).join('')}</select></div>
@@ -8393,7 +8393,7 @@ export class AdminModule {
         <div style="font-weight:700; font-size:0.85rem; margin:14px 0 8px; color:var(--text-muted); display:flex; align-items:center; gap:6px;">
           <i data-lucide="terminal" style="width:14px;height:14px;"></i> Live Diagnostic Engine Console:
         </div>
-        <div id="doctor-console-log" style="background:#090d16; color:#10b981; font-family:monospace; font-size:0.76rem; padding:14px; border-radius:8px; max-height:220px; overflow-y:auto; line-height:1.6; border:1px solid #1e293b;">
+        <div id="doctor-console-log" style="background:#090d16; color:#10b981; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:0.76rem; padding:14px; border-radius:8px; max-height:220px; overflow-y:auto; line-height:1.6; border:1px solid #1e293b;">
           [TMS SYSTEM DOCTOR] Engine Initialized. Ready for diagnostics.
         </div>
       </div>
@@ -8899,7 +8899,7 @@ export class AdminModule {
 
       if (isRawJson) {
         container.innerHTML = `
-          <pre style="background:#090d16; color:#38bdf8; font-family:monospace; font-size:0.75rem; padding:16px; margin:0; line-height:1.5;">${esc(JSON.stringify(displayData, null, 2))}</pre>
+          <pre style="background:#090d16; color:#38bdf8; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:0.75rem; padding:16px; margin:0; line-height:1.5;">${esc(JSON.stringify(displayData, null, 2))}</pre>
         `;
         return;
       }

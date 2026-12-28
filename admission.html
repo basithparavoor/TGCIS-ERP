@@ -207,7 +207,7 @@
           <p style="font-size: 0.8rem; color: #78350F; margin-bottom: 10px;">
             Use these credentials to log in to the student portal to track admission status and download the Admit Card anytime.
           </p>
-          <div style="background: #ffffff; padding: 10px 14px; border-radius: 8px; font-family: monospace; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 16px; border: 1px solid #FDE68A;">
+          <div style="background: #ffffff; padding: 10px 14px; border-radius: 8px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 16px; border: 1px solid #FDE68A;">
             <div>User: <strong id="succ-cred-user" style="color: #0f172a;">—</strong></div>
             <div>Password: <strong id="succ-cred-pass" style="color: #0f172a;">—</strong></div>
             <div>Portal: <a id="succ-cred-url" href="/login" target="_blank" style="color: #1A659F; text-decoration: underline;">Portal Login</a></div>
@@ -605,7 +605,7 @@
                           </span>
                         </td>
                         <td style="color:#64748B; font-size:0.85rem;">${esc(f.description || '—')}</td>
-                        <td style="text-align:right; font-weight:800; font-family:monospace; font-size:0.95rem; color:#134e7a;">
+                        <td style="text-align:right; font-weight:800; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:0.95rem; color:#134e7a;">
                           ₹${Number(f.amount || 0).toLocaleString('en-IN')}
                         </td>
                       </tr>
@@ -614,7 +614,7 @@
                   <tfoot>
                     <tr style="background:#F8FAFC; font-weight:800;">
                       <td colspan="3" style="text-align:right; padding:12px 14px;">Estimated Total (Mandatory Components):</td>
-                      <td style="text-align:right; padding:12px 14px; color:#1A659F; font-size:1.1rem; font-family:monospace;">
+                      <td style="text-align:right; padding:12px 14px; color:#1A659F; font-size:1.1rem; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
                         ₹${totalMandatory.toLocaleString('en-IN')}
                       </td>
                     </tr>
@@ -1182,7 +1182,7 @@
               </button>
             </div>
             <div style="font-size:0.86rem; color:#475569;">
-              Session <strong>${esc(settings.session || '2027 - 2028')}</strong> • Estimated Total Mandatory Fee: <strong style="color:#134e7a; font-family:monospace; font-size:0.98rem;">₹${totalMandatory.toLocaleString('en-IN')}</strong>
+              Session <strong>${esc(settings.session || '2027 - 2028')}</strong> • Estimated Total Mandatory Fee: <strong style="color:#134e7a; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:0.98rem;">₹${totalMandatory.toLocaleString('en-IN')}</strong>
             </div>
           </div>
         `;
@@ -1302,7 +1302,7 @@
       return `
         <div style="border:1.5px solid #000; border-radius:4px; padding:6px 10px; margin:8px 0; font-size:10.5px; background:#fafafa;">
           <strong>Student / Parent Portal Login Credentials:</strong><br>
-          <span style="font-family:monospace;">User: ${esc(creds.username)} &nbsp;|&nbsp; Password: ${esc(creds.password)}</span> &nbsp;|&nbsp;
+          <span style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">User: ${esc(creds.username)} &nbsp;|&nbsp; Password: ${esc(creds.password)}</span> &nbsp;|&nbsp;
           <span>Portal: ${esc(creds.portalUrl || window.location.origin + '/login')}</span>
         </div>`;
     }

@@ -1232,7 +1232,37 @@ body.induccion-ui .tps-calendar-popup {
 }
 
 /* ==========================================================================
-   INDUCCION DARK HALL MODE (OLED Dark Slate-Blue Palette)
+   UNIVERSAL ANEK MALAYALAM FONT ENFORCEMENT (Matching INDUCCION)
+   ========================================================================== */
+html,
+body.induccion-ui,
+body.induccion-ui button,
+body.induccion-ui input,
+body.induccion-ui select,
+body.induccion-ui textarea,
+body.induccion-ui code,
+body.induccion-ui pre,
+body.induccion-ui .font-mono,
+body.induccion-ui table,
+body.induccion-ui th,
+body.induccion-ui td,
+body.induccion-ui .tms-custom-select-trigger,
+body.induccion-ui .tms-custom-select-menu,
+body.induccion-ui .tms-custom-select-option,
+body.induccion-ui .tps-calendar-popup,
+body.induccion-ui .tps-date-input-field,
+body.induccion-ui .modal-window,
+body.induccion-ui .toast {
+  font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
+}
+
+/* Keep brand emblem wrapper crisp white in both themes */
+body.induccion-ui .sidebar-brand-logo-wrap {
+  background: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   INDUCCION DARK HALL MODE (OLED Dark Slate-Blue Palette — Full Coverage)
    ========================================================================== */
 html.dark-hall-mode,
 body.dark-hall-mode {
@@ -1242,6 +1272,8 @@ body.dark-hall-mode {
   --surface: #111822;
   --bg-card: #111822;
   --bg-card-hover: #161F2D;
+  --bg-sidebar: #0B2138;
+  --bg-topbar: rgba(15, 23, 34, 0.92);
   --bg-subtle: #141C27;
   --text-primary: #F8FAFC;
   --text-main: #F8FAFC;
@@ -1251,16 +1283,32 @@ body.dark-hall-mode {
   --border: #222F3F;
   --border-color: #222F3F;
   --border-subtle: #1B2635;
+  --border-focus: #38BDF8;
 }
 
+html.dark-hall-mode,
 html.dark-hall-mode body.induccion-ui,
 body.induccion-ui.dark-hall-mode,
 body.induccion-ui.dark-hall-mode .app-container,
+body.induccion-ui.dark-hall-mode .app-main,
 body.induccion-ui.dark-hall-mode .app-viewport {
   background: #080C12 !important;
-  color: #F8FAFC !important;
+  color: #E2E8F0 !important;
 }
 
+/* Scrollbars */
+body.induccion-ui.dark-hall-mode ::-webkit-scrollbar-track {
+  background: #0B111A;
+}
+body.induccion-ui.dark-hall-mode ::-webkit-scrollbar-thumb {
+  background: #27364A;
+  border-radius: 9999px;
+}
+body.induccion-ui.dark-hall-mode ::-webkit-scrollbar-thumb:hover {
+  background: #364B66;
+}
+
+/* Sidebar */
 body.induccion-ui.dark-hall-mode .app-sidebar,
 body.induccion-ui.dark-hall-mode .festos-sidebar {
   background: linear-gradient(180deg, #06111E 0%, #0B2138 60%, #071525 100%) !important;
@@ -1271,7 +1319,7 @@ body.induccion-ui.dark-hall-mode .nav-item.active,
 body.induccion-ui.dark-hall-mode .festos-nav-active {
   background: rgba(56, 189, 248, 0.16) !important;
   color: #7DD3FC !important;
-  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border: 1px solid rgba(56, 189, 248, 0.32) !important;
   box-shadow: none !important;
 }
 
@@ -1280,43 +1328,10 @@ body.induccion-ui.dark-hall-mode .nav-item.active svg {
   color: #38BDF8 !important;
 }
 
+/* Topbar */
 body.induccion-ui.dark-hall-mode .app-topbar {
-  background: rgba(15, 23, 34, 0.92) !important;
+  background: rgba(12, 18, 28, 0.92) !important;
   border-bottom-color: #222F3F !important;
-}
-
-body.induccion-ui.dark-hall-mode .topbar-meta-title,
-body.induccion-ui.dark-hall-mode h1,
-body.induccion-ui.dark-hall-mode h2,
-body.induccion-ui.dark-hall-mode h3,
-body.induccion-ui.dark-hall-mode h4,
-body.induccion-ui.dark-hall-mode .card-title,
-body.induccion-ui.dark-hall-mode .kpi-value,
-body.induccion-ui.dark-hall-mode .kpi-meta h3 {
-  color: #F8FAFC !important;
-}
-
-body.induccion-ui.dark-hall-mode .topbar-meta-subtitle,
-body.induccion-ui.dark-hall-mode .card-desc,
-body.induccion-ui.dark-hall-mode .kpi-title,
-body.induccion-ui.dark-hall-mode .kpi-meta p {
-  color: #94A3B8 !important;
-}
-
-body.induccion-ui.dark-hall-mode .card,
-body.induccion-ui.dark-hall-mode .kpi-card,
-body.induccion-ui.dark-hall-mode .tms-page-header,
-body.induccion-ui.dark-hall-mode .modal-content,
-body.induccion-ui.dark-hall-mode .tms-modal-card,
-body.induccion-ui.dark-hall-mode .ind-login-box {
-  background: #111822 !important;
-  border-color: #222F3F !important;
-  color: #F8FAFC !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
-}
-
-body.induccion-ui.dark-hall-mode .card-header {
-  border-bottom-color: #1E2A3A !important;
 }
 
 body.induccion-ui.dark-hall-mode .search-bar-trigger,
@@ -1330,10 +1345,15 @@ body.induccion-ui.dark-hall-mode .icon-btn {
 
 body.induccion-ui.dark-hall-mode .search-bar-trigger:hover,
 body.induccion-ui.dark-hall-mode .topbar-pill-btn:hover,
-body.induccion-ui.dark-hall-mode .branch-switcher-btn:hover {
+body.induccion-ui.dark-hall-mode .branch-switcher-btn:hover,
+body.induccion-ui.dark-hall-mode .icon-btn:hover {
   border-color: #38BDF8 !important;
   background: #1C293B !important;
   color: #7DD3FC !important;
+}
+
+body.induccion-ui.dark-hall-mode .branch-switcher-btn span {
+  color: #E2E8F0 !important;
 }
 
 body.induccion-ui.dark-hall-mode .kbd-shortcut {
@@ -1348,6 +1368,228 @@ body.induccion-ui.dark-hall-mode .ticker-badge {
   color: #7DD3FC !important;
 }
 
+/* Headings & Base Text */
+body.induccion-ui.dark-hall-mode .topbar-meta-title,
+body.induccion-ui.dark-hall-mode h1,
+body.induccion-ui.dark-hall-mode h2,
+body.induccion-ui.dark-hall-mode h3,
+body.induccion-ui.dark-hall-mode h4,
+body.induccion-ui.dark-hall-mode h5,
+body.induccion-ui.dark-hall-mode h6,
+body.induccion-ui.dark-hall-mode .card-title,
+body.induccion-ui.dark-hall-mode .kpi-value,
+body.induccion-ui.dark-hall-mode .kpi-meta h3,
+body.induccion-ui.dark-hall-mode .tms-page-header-title,
+body.induccion-ui.dark-hall-mode .tms-data-card-title,
+body.induccion-ui.dark-hall-mode .tms-data-card-value,
+body.induccion-ui.dark-hall-mode .perm-category-title,
+body.induccion-ui.dark-hall-mode .perm-item-name {
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .topbar-meta-subtitle,
+body.induccion-ui.dark-hall-mode .card-desc,
+body.induccion-ui.dark-hall-mode .kpi-title,
+body.induccion-ui.dark-hall-mode .kpi-meta p,
+body.induccion-ui.dark-hall-mode .kpi-subtitle,
+body.induccion-ui.dark-hall-mode .tms-page-header-subtitle,
+body.induccion-ui.dark-hall-mode .tms-data-card-subtitle,
+body.induccion-ui.dark-hall-mode .tms-data-card-label,
+body.induccion-ui.dark-hall-mode .perm-item-desc,
+body.induccion-ui.dark-hall-mode .form-label {
+  color: #94A3B8 !important;
+}
+
+/* Primary Cards, Modals & Containers */
+body.induccion-ui.dark-hall-mode .card,
+body.induccion-ui.dark-hall-mode .kpi-card,
+body.induccion-ui.dark-hall-mode .tms-page-header,
+body.induccion-ui.dark-hall-mode .tms-data-card,
+body.induccion-ui.dark-hall-mode .modal-window,
+body.induccion-ui.dark-hall-mode .modal-content,
+body.induccion-ui.dark-hall-mode .tms-modal-card,
+body.induccion-ui.dark-hall-mode .perm-category-card,
+body.induccion-ui.dark-hall-mode .ind-login-box {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.induccion-ui.dark-hall-mode .modal-overlay,
+body.induccion-ui.dark-hall-mode #global-modal-overlay {
+  background: rgba(2, 6, 14, 0.72) !important;
+}
+
+body.induccion-ui.dark-hall-mode .card-header,
+body.induccion-ui.dark-hall-mode .perm-category-header,
+body.induccion-ui.dark-hall-mode .tms-data-card-header,
+body.induccion-ui.dark-hall-mode .tms-data-card-actions {
+  border-color: #1E2A3A !important;
+}
+
+/* RBAC Permissions Cards & Switches */
+body.induccion-ui.dark-hall-mode .perm-item {
+  background: #151E2B !important;
+  border-color: #243244 !important;
+}
+body.induccion-ui.dark-hall-mode .perm-item:hover {
+  background: #1A2636 !important;
+  border-color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .perm-item-icon {
+  background: #0D141F !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .perm-switch,
+body.induccion-ui.dark-hall-mode .perm-item.state-off .perm-switch {
+  background: #2C3D54 !important;
+}
+
+/* Toasts */
+body.induccion-ui.dark-hall-mode .toast {
+  background: #161F2D !important;
+  border: 1px solid #2A3A4F !important;
+  color: #F1F5F9 !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5) !important;
+}
+body.induccion-ui.dark-hall-mode .toast-success { border-left: 4px solid #38BDF8 !important; color: #BAE6FD !important; }
+body.induccion-ui.dark-hall-mode .toast-danger,
+body.induccion-ui.dark-hall-mode .toast-error { border-left: 4px solid #F87171 !important; color: #FECACA !important; }
+body.induccion-ui.dark-hall-mode .toast-warning { border-left: 4px solid #FBBF24 !important; color: #FDE68A !important; }
+body.induccion-ui.dark-hall-mode .toast-info { border-left: 4px solid #60A5FA !important; color: #BFDBFE !important; }
+
+/* Breadcrumbs, Subtabs, Segmented Tabs & Nav Buttons */
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-link {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-link:hover,
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-current {
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-sep {
+  color: #475569 !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-segmented-tabs,
+body.induccion-ui.dark-hall-mode .tms-subtab-rail {
+  background: #0D131C !important;
+  border-color: #222F3F !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-pill,
+body.induccion-ui.dark-hall-mode .tms-subtab-pill {
+  color: #94A3B8 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-pill:hover,
+body.induccion-ui.dark-hall-mode .tms-subtab-pill:hover {
+  color: #E2E8F0 !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-pill.active,
+body.induccion-ui.dark-hall-mode .tms-subtab-pill.active {
+  background: #1C293B !important;
+  color: #7DD3FC !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-nav-btn {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #CBD5E1 !important;
+}
+
+/* Badges & KPI Icon Accents */
+body.induccion-ui.dark-hall-mode .kpi-Gold,
+body.induccion-ui.dark-hall-mode .kpi-blue {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .kpi-amber {
+  background: rgba(245, 158, 11, 0.15) !important;
+  border-color: rgba(245, 158, 11, 0.32) !important;
+  color: #FBBF24 !important;
+}
+body.induccion-ui.dark-hall-mode .kpi-rose {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(239, 68, 68, 0.32) !important;
+  color: #F87171 !important;
+}
+body.induccion-ui.dark-hall-mode .kpi-purple {
+  background: rgba(168, 85, 247, 0.15) !important;
+  border-color: rgba(168, 85, 247, 0.32) !important;
+  color: #C084FC !important;
+}
+
+body.induccion-ui.dark-hall-mode .badge-success {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: #6EE7B7 !important;
+}
+body.induccion-ui.dark-hall-mode .badge-info {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .badge-warning {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  color: #FCD34D !important;
+}
+body.induccion-ui.dark-hall-mode .badge-danger {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+  color: #FCA5A5 !important;
+}
+body.induccion-ui.dark-hall-mode .badge-secondary {
+  background: #1C2635 !important;
+  border-color: #2B3B50 !important;
+  color: #CBD5E1 !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-id-badge {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tms-category-badge {
+  background: #1C2635 !important;
+  border-color: #2B3B50 !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-status-pill {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.32) !important;
+  color: #6EE7B7 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-table-action-btn {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-table-action-btn:hover {
+  background: #1F2D42 !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+}
+body.induccion-ui.dark-hall-mode .tms-student-avatar {
+  background: #1C293B !important;
+  border-color: #2D4059 !important;
+}
+
+/* Tables */
+body.induccion-ui.dark-hall-mode table.tms-table,
+body.induccion-ui.dark-hall-mode table.tms-table thead tr,
+body.induccion-ui.dark-hall-mode table.tms-table tbody tr {
+  background: transparent !important;
+  border-color: #1B2635 !important;
+}
 body.induccion-ui.dark-hall-mode table.tms-table th,
 body.induccion-ui.dark-hall-mode .tms-table thead th,
 body.induccion-ui.dark-hall-mode .table th {
@@ -1355,19 +1597,18 @@ body.induccion-ui.dark-hall-mode .table th {
   color: #94A3B8 !important;
   border-color: #222F3F !important;
 }
-
 body.induccion-ui.dark-hall-mode table.tms-table td,
 body.induccion-ui.dark-hall-mode .tms-table tbody td,
 body.induccion-ui.dark-hall-mode .table td {
   color: #E2E8F0 !important;
   border-color: #1B2635 !important;
 }
-
 body.induccion-ui.dark-hall-mode table.tms-table tbody tr:hover td,
 body.induccion-ui.dark-hall-mode .table tbody tr:hover td {
   background: #172130 !important;
 }
 
+/* Inputs, Selects, Textareas & Placeholders */
 body.induccion-ui.dark-hall-mode .form-input,
 body.induccion-ui.dark-hall-mode .form-select,
 body.induccion-ui.dark-hall-mode .form-textarea,
@@ -1379,19 +1620,45 @@ body.induccion-ui.dark-hall-mode input[type="text"],
 body.induccion-ui.dark-hall-mode input[type="email"],
 body.induccion-ui.dark-hall-mode input[type="password"],
 body.induccion-ui.dark-hall-mode input[type="number"],
+body.induccion-ui.dark-hall-mode input[type="search"],
+body.induccion-ui.dark-hall-mode input[type="tel"],
+body.induccion-ui.dark-hall-mode input[type="url"],
+body.induccion-ui.dark-hall-mode input[type="date"],
+body.induccion-ui.dark-hall-mode input[type="time"],
+body.induccion-ui.dark-hall-mode select,
 body.induccion-ui.dark-hall-mode textarea {
   background: #0D131C !important;
   border-color: #263548 !important;
   color: #F8FAFC !important;
 }
 
+body.induccion-ui.dark-hall-mode select option {
+  background: #111822;
+  color: #F8FAFC;
+}
+
+body.induccion-ui.dark-hall-mode ::placeholder {
+  color: #64748B !important;
+}
+
 body.induccion-ui.dark-hall-mode .form-input:focus,
+body.induccion-ui.dark-hall-mode .form-select:focus,
+body.induccion-ui.dark-hall-mode .form-textarea:focus,
 body.induccion-ui.dark-hall-mode .input:focus,
-body.induccion-ui.dark-hall-mode .tps-form-input:focus {
+body.induccion-ui.dark-hall-mode .tps-form-input:focus,
+body.induccion-ui.dark-hall-mode .tms-custom-select-wrapper.is-open .tms-custom-select-trigger,
+body.induccion-ui.dark-hall-mode .tps-date-input-field:focus {
   border-color: #38BDF8 !important;
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16) !important;
 }
 
+body.induccion-ui.dark-hall-mode input[type="checkbox"],
+body.induccion-ui.dark-hall-mode input[type="radio"] {
+  accent-color: #38BDF8;
+  color-scheme: dark;
+}
+
+/* Buttons */
 body.induccion-ui.dark-hall-mode .btn-primary,
 body.induccion-ui.dark-hall-mode .tms-page-actions .btn-primary,
 body.induccion-ui.dark-hall-mode .tps-btn-login {
@@ -1414,58 +1681,295 @@ body.induccion-ui.dark-hall-mode .btn-outline:hover:not(:disabled) {
   color: #FFFFFF !important;
 }
 
-body.induccion-ui.dark-hall-mode .tms-segmented-tabs {
-  background: #0D131C !important;
-  border-color: #222F3F !important;
+/* Keep white hero button crisp inside dark Central Management banner */
+body.induccion-ui.dark-hall-mode #btn-central-add-school {
+  background: #FFFFFF !important;
+  color: #0F3D61 !important;
 }
 
-body.induccion-ui.dark-hall-mode .tms-tab-pill {
-  color: #94A3B8 !important;
-}
-
-body.induccion-ui.dark-hall-mode .tms-tab-pill.active {
-  background: #1C293B !important;
-  color: #7DD3FC !important;
-}
-
-body.induccion-ui.dark-hall-mode .kpi-Gold,
-body.induccion-ui.dark-hall-mode .kpi-blue {
-  background: rgba(56, 189, 248, 0.15) !important;
-  border-color: rgba(56, 189, 248, 0.3) !important;
-  color: #38BDF8 !important;
-}
-
-body.induccion-ui.dark-hall-mode .tps-calendar-popup,
+/* Floating Custom Dropdown Portal */
 body.induccion-ui.dark-hall-mode .tms-custom-select-menu {
   background: #111822 !important;
   border-color: #263548 !important;
-  color: #F8FAFC !important;
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.65) !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-option {
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-option:hover,
+body.induccion-ui.dark-hall-mode .tms-custom-select-option.is-highlighted {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-option.is-selected {
+  background: rgba(56, 189, 248, 0.2) !important;
+  color: #BAE6FD !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-arrow {
+  color: #7DD3FC !important;
 }
 
+/* 3D Date Picker Popup */
+body.induccion-ui.dark-hall-mode .tps-calendar-popup {
+  background: #111822 !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.7) !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-main-title,
+body.induccion-ui.dark-hall-mode .tps-cal-title {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-pill-btn,
+body.induccion-ui.dark-hall-mode .tps-cal-nav-btn {
+  background: #182230 !important;
+  border-color: #2B3B50 !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-pill-btn:hover,
+body.induccion-ui.dark-hall-mode .tps-cal-nav-btn:hover {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: #38BDF8 !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-weekdays span {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-weekdays span.weekday-sun {
+  color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-day,
+body.induccion-ui.dark-hall-mode .tps-cal-day.current-month,
+body.induccion-ui.dark-hall-mode .tps-cal-grid-item {
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-day.other-month {
+  color: #475569 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-day:hover:not(.selected),
+body.induccion-ui.dark-hall-mode .tps-cal-grid-item:hover {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-day.selected,
+body.induccion-ui.dark-hall-mode .tps-cal-grid-item.selected {
+  background: #1A659F !important;
+  color: #FFFFFF !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-divider {
+  background: #222F3F !important;
+}
+body.induccion-ui.dark-hall-mode .tps-cal-today-action {
+  color: #7DD3FC !important;
+}
+
+/* Mobile Bottom Nav & Login Page */
 body.induccion-ui.dark-hall-mode .mobile-bottom-nav {
-  background: rgba(15, 23, 34, 0.95) !important;
+  background: rgba(12, 18, 28, 0.96) !important;
   border-top-color: #222F3F !important;
+}
+body.induccion-ui.dark-hall-mode .mobile-nav-item {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .mobile-nav-item.active {
+  color: #38BDF8 !important;
 }
 
 body.induccion-ui.dark-hall-mode .tps-login-form-panel {
   background: #080C12 !important;
 }
-
-body.induccion-ui.dark-hall-mode .tps-form-title {
+body.induccion-ui.dark-hall-mode .tps-form-title,
+body.induccion-ui.dark-hall-mode .tps-mobile-brand-center h1 {
   color: #F8FAFC !important;
 }
-
 body.induccion-ui.dark-hall-mode .tps-form-label {
   color: #94A3B8 !important;
 }
-
+body.induccion-ui.dark-hall-mode .tps-pw-toggle {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-btn-google-oauth {
+  background: #161F2D !important;
+  border-color: #2A3A4F !important;
+  color: #F1F5F9 !important;
+}
+body.induccion-ui.dark-hall-mode .tps-login-sep,
+body.induccion-ui.dark-hall-mode #login-email-hint,
+body.induccion-ui.dark-hall-mode .tps-login-footer-auth {
+  color: #94A3B8 !important;
+}
 body.induccion-ui.dark-hall-mode .ind-login-mode-tabs {
   background: #0D131C !important;
 }
-
+body.induccion-ui.dark-hall-mode .ind-login-mode-tab {
+  color: #94A3B8 !important;
+}
 body.induccion-ui.dark-hall-mode .ind-login-mode-tab.active {
   background: #1C293B !important;
   color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .ind-login-kicker {
+  color: #38BDF8 !important;
+}
+
+/* ==========================================================================
+   INLINE-STYLE DARK MODE SAFETY NET (400+ Legacy Module Inline Styles)
+   Excludes printable A4 previews, brand logo wrap, and hero/primary buttons.
+   ========================================================================== */
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(.sidebar-brand-logo-wrap):not(#btn-central-add-school)[style*="background:#fff" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(.sidebar-brand-logo-wrap):not(#btn-central-add-school)[style*="background: #fff" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(.sidebar-brand-logo-wrap):not(#btn-central-add-school)[style*="background-color:#fff" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(.sidebar-brand-logo-wrap):not(#btn-central-add-school)[style*="background-color: #fff" i] {
+  background-color: #111822 !important;
+  background: #111822 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#f8fafc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #f8fafc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#f9fafb" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #f9fafb" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fafbfc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #fafbfc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#f7f9fc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #f7f9fc" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fcfdfd" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #fcfdfd" i] {
+  background: #151E2B !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#f1f5f9" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #f1f5f9" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#e2e8f0" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #e2e8f0" i] {
+  background: #1B2635 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#eef5fa" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #eef5fa" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#eff6ff" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #eff6ff" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#ddebf5" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #ddebf5" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#dbeafe" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #dbeafe" i] {
+  background: rgba(56, 189, 248, 0.14) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#ecfdf5" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #ecfdf5" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#d1fae5" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #d1fae5" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#f0fdf4" i] {
+  background: rgba(16, 185, 129, 0.15) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fef3c7" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #fef3c7" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fffbeb" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #fffbeb" i] {
+  background: rgba(245, 158, 11, 0.15) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fef2f2" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background: #fef2f2" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fee2e2" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="background:#fff5f5" i] {
+  background: rgba(239, 68, 68, 0.15) !important;
+}
+
+/* Inline dark text -> crisp light text */
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#0f172a" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color: #0f172a" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#111827" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color: #111827" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#1e293b" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color: #1e293b" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#1f2937" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#0f1f2e" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color:#000" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *):not(#btn-central-add-school)[style*="color: #000" i] {
+  color: #F1F5F9 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#334155" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color: #334155" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#475569" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color: #475569" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#374151" i] {
+  color: #CBD5E1 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#64748b" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color: #64748b" i] {
+  color: #94A3B8 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color:#134e7a" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color: #134e7a" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color:#0f3d61" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color:#1e40af" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color: #1e40af" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color:#1d4ed8" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary)[style*="color: #1d4ed8" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary):not(#btn-central-add-school)[style*="color:#1a659f" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(.group-central-banner *):not(#apt-printable-document):not(#apt-printable-document *):not(.btn-primary):not(#btn-central-add-school)[style*="color: #1a659f" i] {
+  color: #7DD3FC !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#059669" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color: #059669" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#047857" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#065f46" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#0e623b" i] {
+  color: #34D399 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#92400e" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#b45309" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#78350f" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#d97706" i] {
+  color: #FBBF24 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#991b1b" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#b91c1c" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="color:#dc2626" i] {
+  color: #F87171 !important;
+}
+
+/* Inline light borders -> subtle dark borders */
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#e2e8f0" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#cbd5e1" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#f1f5f9" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#e8edf3" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#e5e7eb" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#d3dfe9" i] {
+  border-color: #243244 !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#bfdbfe" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#dbeafe" i],
+body.induccion-ui.dark-hall-mode :not(.group-central-banner):not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#93c5fd" i] {
+  border-color: rgba(56, 189, 248, 0.32) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#a7f3d0" i],
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#d1fae5" i] {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#fde68a" i] {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+body.induccion-ui.dark-hall-mode :not(#apt-printable-document):not(#apt-printable-document *)[style*="border"][style*="#fecaca" i] {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+/* Preserve white printable A4 paper inside modals */
+body.induccion-ui.dark-hall-mode #apt-printable-document {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
 }
 
 @media print {
