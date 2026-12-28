@@ -142,14 +142,14 @@ export class AppController {
         <aside class="app-sidebar" id="app-sidebar">
           <div class="sidebar-header">
             <div class="sidebar-brand-box" id="sidebar-brand-box">
-              <span id="shell-logo" style="display:inline-flex; flex-shrink:0;">${TMS_LOGO.emblemSvg(36)}</span>
+              <span id="shell-logo" class="sidebar-brand-logo-wrap">${TMS_LOGO.emblemSvg(30)}</span>
               <div class="brand-info">
                 <h2 title="${esc(brandTitle)}">${esc(brandTitle)}</h2>
                 <p title="${esc(brandSub)}">${esc(brandSub)}</p>
               </div>
             </div>
-            <button class="sidebar-collapse-btn desktop-only" id="sidebar-collapse-btn" title="Toggle Sidebar (Ctrl+B)">
-              <i data-lucide="chevron-left"></i>
+            <button class="sidebar-collapse-btn desktop-only" id="sidebar-collapse-btn" title="Collapse Sidebar (Ctrl+B)">
+              <i data-lucide="panel-left-close"></i>
             </button>
           </div>
 
@@ -158,16 +158,24 @@ export class AppController {
           </nav>
 
           <div class="sidebar-footer">
+            <button type="button" class="sidebar-shortcuts-btn" id="sidebar-shortcuts-btn" title="Quick Command Palette (Ctrl+K)">
+              <span style="display:inline-flex; align-items:center; gap:8px;">
+                <i data-lucide="keyboard" style="width:14px; height:14px; color:#bae6fd;"></i>
+                <span class="sidebar-shortcuts-label">Quick Command</span>
+              </span>
+              <kbd>Ctrl+K</kbd>
+            </button>
             <div class="user-footer-wrap">
-              <div class="user-mini-card" id="user-mini-card" role="button" tabindex="0" title="Edit my profile" style="cursor:pointer; flex: 1; min-width: 0;">
+              <div class="user-mini-card" id="user-mini-card" role="button" tabindex="0" title="Edit my profile" style="cursor:pointer;">
                 <img id="user-mini-avatar" src="${esc(user.avatar || DEFAULT_AVATAR)}" alt="Avatar">
-                <div class="user-details-mini" style="min-width: 0;">
-                  <div class="name" id="user-mini-name" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(user.name || 'TMS Authorized')}</div>
+                <div class="user-details-mini" style="min-width: 0; flex: 1;">
+                  <div class="name" id="user-mini-name" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(user.name || 'TGCIS Authorized')}</div>
                   <div class="role" id="user-mini-role" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(user.isSuperAdmin ? 'Super Admin' : (user.title || user.role))}</div>
                 </div>
               </div>
-              <button class="icon-btn" id="btn-logout" title="Sign Out" style="flex-shrink: 0; color: #ef4444; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
-                <i data-lucide="log-out" style="width: 18px; height: 18px;"></i>
+              <button class="sidebar-signout-btn" id="btn-logout" title="Sign Out">
+                <i data-lucide="log-out" style="width: 14px; height: 14px;"></i>
+                <span>Sign out</span>
               </button>
             </div>
           </div>
@@ -181,29 +189,37 @@ export class AppController {
               <button class="mobile-header-menu-btn" id="mobile-header-menu-btn" title="Navigation Menu" aria-label="Open Navigation Menu">
                 <i data-lucide="menu"></i>
               </button>
-              <!-- Central Management & Active School Context Switcher -->
-              <div class="topbar-branch-switcher-wrap" id="topbar-branch-switcher-wrap" style="display: flex; align-items: center;"></div>
-
-              <div class="search-bar-trigger" id="global-search-trigger">
-                <i data-lucide="search" style="width: 16px; height: 16px;"></i>
-                <span>Search students, staff, records...</span>
-                <span class="kbd-shortcut">Ctrl K</span>
+              <div class="topbar-meta">
+                <div class="topbar-meta-title" id="topbar-page-title">Executive Dashboard</div>
+                <div class="topbar-meta-subtitle" id="topbar-page-subtitle">Live campus operational overview</div>
               </div>
             </div>
 
             <div class="topbar-right">
-              <div class="ticker-badge" title="Campus Active">
-                <span style="width: 7px; height: 7px; border-radius: 50%; background: #1A659F; display: inline-block; animation: badgePulse 2s infinite;"></span>
-                <span id="topbar-active-session-text">Session ${TMS_CONFIG.academic.currentYear} Active</span>
+              <div class="topbar-branch-switcher-wrap topbar-hide-mobile" id="topbar-branch-switcher-wrap" style="display: flex; align-items: center;"></div>
+
+              <div class="search-bar-trigger" id="global-search-trigger" title="Search / Jump (Ctrl+K)">
+                <i data-lucide="command" style="width: 13px; height: 13px;"></i>
+                <span>Search / Jump</span>
+                <span class="kbd-shortcut">Ctrl+K</span>
               </div>
 
-              <button class="icon-btn notification-bell-btn" id="notification-bell" title="Notifications & Announcements" style="position: relative;">
+              <button type="button" class="topbar-pill-btn" id="btn-dark-mode-toggle" title="Switch to Dark Hall Mode" aria-label="Toggle Dark Hall Mode">
+                <i data-lucide="moon"></i>
+              </button>
+
+              <button type="button" class="topbar-pill-btn notification-bell-btn" id="notification-bell" title="Notifications & Announcements" style="position: relative;">
                 <i data-lucide="bell"></i>
                 <span id="notification-badge" class="tms-notif-badge" style="display: none;">0</span>
               </button>
 
-              <div class="topbar-user-avatar" id="topbar-user-avatar" role="button" tabindex="0" title="My Profile" style="cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 8px;">
-                <img src="${esc(user.avatar || DEFAULT_AVATAR)}" alt="Avatar" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-color);">
+              <div class="ticker-badge topbar-hide-mobile" title="Session Active & Secure">
+                <span style="width: 7px; height: 7px; border-radius: 50%; background: #1A659F; display: inline-block; animation: badgePulse 2s infinite;"></span>
+                <span id="topbar-active-session-text">Session ${TMS_CONFIG.academic.currentYear}</span>
+              </div>
+
+              <div class="topbar-user-avatar" id="topbar-user-avatar" role="button" tabindex="0" title="My Profile" style="cursor: pointer; display: flex; align-items: center; padding: 2px; border-radius: 9999px;">
+                <img src="${esc(user.avatar || DEFAULT_AVATAR)}" alt="Avatar" style="width: 34px; height: 34px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border-color);">
               </div>
             </div>
           </header>
@@ -247,7 +263,18 @@ export class AppController {
       this.populateSidebarNav();
     });
 
-    // Bind avatar click in topbar to profile
+    // Wire INDUCCION Dark Hall Mode toggle button
+    document.getElementById('btn-dark-mode-toggle')?.addEventListener('click', () => {
+      UIComponents.toggleTheme();
+    });
+    UIComponents.updateThemeButton();
+
+    // Wire sidebar Quick Command button to Ctrl+K palette
+    document.getElementById('sidebar-shortcuts-btn')?.addEventListener('click', () => {
+      document.getElementById('global-search-trigger')?.click();
+    });
+
+        // Bind avatar click in topbar to profile
     document.getElementById('topbar-user-avatar')?.addEventListener('click', () => this.openMyProfile());
 
     // Restore collapsed sidebar state on desktop
@@ -257,7 +284,7 @@ export class AppController {
       if (sb) sb.classList.add('collapsed');
       const collapseBtn = document.getElementById('sidebar-collapse-btn');
       if (collapseBtn) {
-        collapseBtn.innerHTML = '<i data-lucide="chevron-right"></i>';
+        collapseBtn.innerHTML = '<i data-lucide="panel-left-open"></i>';
         collapseBtn.title = 'Expand Sidebar (Ctrl+B)';
       }
     }
@@ -279,7 +306,7 @@ export class AppController {
 
     const collapseBtn = document.getElementById('sidebar-collapse-btn');
     if (collapseBtn) {
-      collapseBtn.innerHTML = isCollapsed ? '<i data-lucide="chevron-right"></i>' : '<i data-lucide="chevron-left"></i>';
+      collapseBtn.innerHTML = isCollapsed ? '<i data-lucide="panel-left-open"></i>' : '<i data-lucide="panel-left-close"></i>';
       collapseBtn.title = isCollapsed ? 'Expand Sidebar (Ctrl+B)' : 'Collapse Sidebar (Ctrl+B)';
     }
     UIComponents.refreshIcons();
@@ -345,6 +372,7 @@ export class AppController {
             <a class="nav-item" href="#/${item.module}" data-module="${item.module}" data-tooltip="${esc(item.label)}">
               <i data-lucide="${item.icon}"></i>
               <span>${item.label}</span>
+              <i data-lucide="chevron-right" class="nav-active-chevron"></i>
             </a>
           `;
         });
@@ -354,7 +382,7 @@ export class AppController {
     html += `
       <div class="sidebar-group-title" style="margin-top: 14px;">Dedicated Portals</div>
       <a class="nav-item" href="/admission" target="_blank" data-tooltip="Admission Form (A4)">
-        <i data-lucide="file-text" style="color: #1A659F;"></i>
+        <i data-lucide="file-text"></i>
         <span>Admission Form (A4)</span>
       </a>
     `;
@@ -1351,7 +1379,33 @@ export class AppController {
       'administration': 'School Administration'
     };
 
+    const moduleSubtitles = {
+      'dashboard': 'Live institutional operational overview',
+      'my-work': 'Assigned periods, duties, attendance & tasks',
+      'admissions-entry': 'Applications, entrance scoring & intake desk',
+      'students': 'Registrations, profiles, edits & exports',
+      'id-cards': 'Smart PVC badges, QR & NFC credentials',
+      'attendance': 'QR kiosk, NFC tap, Face Vision & register',
+      'academics': 'Classes, subjects, syllabus & sessions',
+      'timetable': 'Weekly period matrix & room schedules',
+      'homework': 'Daily assignments & student follow-ups',
+      'calendar': 'Terms, holidays & institutional events',
+      'examinations': 'Exam schedules, hall tickets & mark sheets',
+      'certificates': 'Transfer certificates & merit awards',
+      'finance': 'Fee invoices, collections & ledger',
+      'staff': 'Faculty directory, payroll & appointment letters',
+      'operations': 'Hostel wings, transport & campus logistics',
+      'communication': 'Notices, bulletins & parent broadcasts',
+      'reports': 'Analytics, insights & data exports',
+      'institution': 'Campuses, facilities & trust governance',
+      'users': 'Access governance, roles & permissions',
+      'administration': 'Global configuration & central controls'
+    };
     const currentLabel = moduleLabels[moduleName] || 'Overview Dashboard';
+    const topbarTitleEl = document.getElementById('topbar-page-title');
+    const topbarSubEl = document.getElementById('topbar-page-subtitle');
+    if (topbarTitleEl) topbarTitleEl.textContent = currentLabel;
+    if (topbarSubEl) topbarSubEl.textContent = moduleSubtitles[moduleName] || 'Thaiba College of Integrated Studies';
 
 
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -1587,65 +1641,64 @@ export class AppController {
         </div>
 
         ${isCentral ? `
-        <!-- Central Management Directorate Header (Light Theme) -->
-        <div class="group-central-banner" style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 60%, #eef5fa 100%); border-radius: 18px; padding: 24px 28px; color: #0f172a; margin-bottom: 22px; box-shadow: 0 4px 20px rgba(15,23,42,0.04); position: relative; overflow: hidden; border: 1.5px solid #dbeafe;">
-          <!-- Ambient decorative backdrop circle -->
-          <div style="position: absolute; right: -30px; top: -30px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(26,101,159,0.06) 0%, rgba(26,101,159,0) 70%); pointer-events: none;"></div>
+        <!-- Central Management Directorate Hero Banner (INDUCCION Style, TGCIS Royal Blue) -->
+        <div class="group-central-banner" style="background: linear-gradient(110deg, #0D2847 0%, #1A659F 55%, #134E7A 100%); border-radius: 16px; padding: 26px 28px; color: #ffffff; margin-bottom: 22px; box-shadow: 0 20px 45px -12px rgba(26,101,159,0.22); position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);">
+          <div style="position: absolute; right: -48px; top: -48px; width: 224px; height: 224px; border-radius: 50%; background: rgba(56,189,248,0.22); filter: blur(48px); pointer-events: none;"></div>
 
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; position:relative; z-index:2; margin-bottom: 20px;">
             <div>
-              <div style="display:inline-flex; align-items:center; gap:8px; background:#eff6ff; border:1px solid #bfdbfe; padding:5px 14px; border-radius:999px; font-size:0.72rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px;">
-                <i data-lucide="shield-check" style="width:14px;height:14px;color:#1A659F;"></i> Central Management Directorate &bull; Controlling Authority
+              <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.1); border:1px solid rgba(186,230,253,0.35); padding:5px 14px; border-radius:999px; font-size:0.7rem; font-weight:700; color:#bae6fd; text-transform:uppercase; letter-spacing:0.14em; margin-bottom:12px;">
+                <i data-lucide="shield-check" style="width:13px;height:13px;color:#bae6fd;"></i> Central Management Directorate &bull; Controlling Authority
               </div>
-              <h2 style="font-size:1.65rem; font-weight:900; margin:0 0 6px 0; color:#0f172a; letter-spacing:-0.01em;">
+              <h2 style="font-size:1.75rem; font-weight:800; margin:0 0 6px 0; color:#ffffff; letter-spacing:-0.02em;">
                 ${esc(groupProfile.name)}
               </h2>
-              <p style="font-size:0.88rem; color:#475569; margin:0 0 14px 0; max-width:700px; line-height:1.55;">
+              <p style="font-size:0.88rem; color:rgba(255,255,255,0.78); margin:0 0 14px 0; max-width:680px; line-height:1.55;">
                 Controlling, directing and governing all affiliated campuses and academic units under central trust administration.
               </p>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:0.76rem; color:#64748b;">
-                <span style="background:#ffffff; padding:5px 12px; border-radius:8px; border:1px solid #e2e8f0; color:#475569; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-                  <i data-lucide="building-2" style="width:13px;height:13px;color:#1A659F;"></i> Central Trust: <strong style="color:#0f172a;">${esc(groupProfile.trust || 'Thaiba Heritage, Kolkata')}</strong> (${esc(groupProfile.regNo || 'IV 01894/2011')})
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:0.75rem;">
+                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
+                  <i data-lucide="building-2" style="width:13px;height:13px;color:#bae6fd;"></i> Trust: <strong style="color:#ffffff;">${esc(groupProfile.trust || 'Thaiba Heritage, Kolkata')}</strong> (${esc(groupProfile.regNo || 'IV 01894/2011')})
                 </span>
-                <span style="background:#ffffff; padding:5px 12px; border-radius:8px; border:1px solid #e2e8f0; color:#475569; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-                  <i data-lucide="user-check" style="width:13px;height:13px;color:#1A659F;"></i> Director: <strong style="color:#0f172a;">${esc(groupProfile.executiveDirector || 'C. M. Basith')}</strong>
+                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
+                  <i data-lucide="user-check" style="width:13px;height:13px;color:#bae6fd;"></i> Director: <strong style="color:#ffffff;">${esc(groupProfile.executiveDirector || 'C. M. Basith')}</strong>
                 </span>
-                <span style="background:#ffffff; padding:5px 12px; border-radius:8px; border:1px solid #e2e8f0; color:#475569; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-                  <i data-lucide="map-pin" style="width:13px;height:13px;color:#1A659F;"></i> HQ: <strong style="color:#0f172a;">${esc(groupProfile.headquarters || 'Kolkata, West Bengal')}</strong>
+                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
+                  <i data-lucide="map-pin" style="width:13px;height:13px;color:#bae6fd;"></i> HQ: <strong style="color:#ffffff;">${esc(groupProfile.headquarters || 'Kolkata, West Bengal')}</strong>
                 </span>
               </div>
             </div>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <button class="btn btn-secondary btn-sm" id="btn-central-add-school" style="font-weight:700; padding:8px 16px; border:1.5px solid #cbd5e1; background:#ffffff; color:#0f172a; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                <i data-lucide="plus-circle" style="width:15px;height:15px;color:#1A659F;"></i> Register New Campus
+              <button class="btn btn-sm" id="btn-central-add-school" style="font-weight:700; padding:9px 16px; border-radius:12px; border:0; background:#ffffff; color:#1A659F; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.12);">
+                <i data-lucide="plus-circle" style="width:15px;height:15px;"></i> Register New Campus
               </button>
-              <button class="btn btn-outline btn-sm" id="btn-central-issue-apt" style="font-weight:700; padding:8px 16px; border:1.5px solid #bfdbfe; background:#ffffff; color:#1A659F; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                <i data-lucide="file-badge" style="width:15px;height:15px;color:#1A659F;"></i> Issue Appointment Letter
+              <button class="btn btn-sm" id="btn-central-issue-apt" style="font-weight:600; padding:9px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.28); background:rgba(255,255,255,0.1); color:#ffffff; display:inline-flex; align-items:center; gap:6px; cursor:pointer; backdrop-filter:blur(6px);">
+                <i data-lucide="file-badge" style="width:15px;height:15px;"></i> Appointment Letter
               </button>
-              <a href="#/institution" class="btn btn-primary btn-sm" style="background:#1A659F; border-color:#1A659F; color:#ffffff; font-weight:700; padding:8px 16px; border-radius:8px; box-shadow:0 2px 8px rgba(26,101,159,0.25); display:inline-flex; align-items:center; gap:6px;">
-                <i data-lucide="building" style="width:15px;height:15px;"></i> Campuses &amp; Units (${schools.length})
+              <a href="#/institution" class="btn btn-sm" style="font-weight:600; padding:9px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.28); background:rgba(255,255,255,0.1); color:#ffffff; display:inline-flex; align-items:center; gap:6px; backdrop-filter:blur(6px);">
+                <i data-lucide="building" style="width:15px;height:15px;"></i> Campuses (${schools.length})
               </a>
             </div>
           </div>
 
-          <!-- Light Theme Quick KPI Bar -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; position:relative; z-index:2; border-top:1px solid #e2e8f0; padding-top:18px;">
-            <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:12px 16px; box-shadow:0 2px 6px rgba(15,23,42,0.02);">
-              <div style="font-size:0.72rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Operating Campuses</div>
-              <div style="font-size:1.45rem; font-weight:900; color:#0f172a; margin-top:2px;">${schools.length} <span style="font-size:0.78rem; font-weight:600; color:#1A659F;">Institutions</span></div>
+          <!-- Frosted Quick KPI Bar -->
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; position:relative; z-index:2; border-top:1px solid rgba(255,255,255,0.14); padding-top:18px;">
+            <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px);">
+              <div style="font-size:0.7rem; color:rgba(255,255,255,0.68); font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Operating Campuses</div>
+              <div style="font-size:1.5rem; font-weight:800; color:#ffffff; margin-top:2px;">${schools.length} <span style="font-size:0.76rem; font-weight:600; color:#bae6fd;">Institutions</span></div>
             </div>
-            <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:12px 16px; box-shadow:0 2px 6px rgba(15,23,42,0.02);">
-              <div style="font-size:0.72rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Group Enrollment</div>
-              <div style="font-size:1.45rem; font-weight:900; color:#0f172a; margin-top:2px;">${totalGroupStudents} <span style="font-size:0.78rem; font-weight:600; color:#1A659F;">Scholars</span></div>
+            <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px);">
+              <div style="font-size:0.7rem; color:rgba(255,255,255,0.68); font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Group Enrollment</div>
+              <div style="font-size:1.5rem; font-weight:800; color:#ffffff; margin-top:2px;">${totalGroupStudents} <span style="font-size:0.76rem; font-weight:600; color:#bae6fd;">Scholars</span></div>
             </div>
-            <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:12px 16px; box-shadow:0 2px 6px rgba(15,23,42,0.02);">
-              <div style="font-size:0.72rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Faculty &amp; Staff</div>
-              <div style="font-size:1.45rem; font-weight:900; color:#0f172a; margin-top:2px;">${totalGroupStaff} <span style="font-size:0.78rem; font-weight:600; color:#1A659F;">Members</span></div>
+            <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px);">
+              <div style="font-size:0.7rem; color:rgba(255,255,255,0.68); font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Faculty &amp; Staff</div>
+              <div style="font-size:1.5rem; font-weight:800; color:#ffffff; margin-top:2px;">${totalGroupStaff} <span style="font-size:0.76rem; font-weight:600; color:#bae6fd;">Members</span></div>
             </div>
-            <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:12px 16px; box-shadow:0 2px 6px rgba(15,23,42,0.02);">
-              <div style="font-size:0.72rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Fee Collections</div>
-              <div style="font-size:1.45rem; font-weight:900; color:#059669; margin-top:2px;">₹${totalGroupCollections.toLocaleString()}</div>
+            <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px);">
+              <div style="font-size:0.7rem; color:rgba(255,255,255,0.68); font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Fee Collections</div>
+              <div style="font-size:1.5rem; font-weight:800; color:#bae6fd; margin-top:2px;">₹${totalGroupCollections.toLocaleString()}</div>
             </div>
           </div>
         </div>

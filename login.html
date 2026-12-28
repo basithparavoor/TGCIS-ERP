@@ -12,188 +12,129 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TGCIS ERP">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="induccion-theme.css">
+  <script>if(localStorage.getItem('tgcis_dark_mode')==='true'){document.documentElement.classList.add('dark-hall-mode');}</script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="tps-login-viewport">
+<body class="tps-login-viewport induccion-ui">
   <div class="ambient-mesh">
     <div class="mesh-glow-1"></div>
     <div class="mesh-glow-2"></div>
   </div>
 
   <div class="tps-login-card">
-    <!-- Left Hero Showcase Panel (TPSH Layout Adaptation) -->
+    <!-- Left Institutional Brand Showcase (INDUCCION Split Layout, TGCIS Royal Blue) -->
     <aside class="tps-login-hero">
-      <!-- Background Hexagon Honeycomb Shapes -->
-      <div class="tps-hero-bg-shapes">
-        <div class="tps-hex-shape tps-hex-1"></div>
-        <div class="tps-hex-shape tps-hex-2"></div>
-        <div class="tps-hex-shape tps-hex-3"></div>
-        <div class="tps-hex-shape tps-hex-4"></div>
+      <div style="position: relative; z-index: 2;">
+        <div id="login-brand-desktop"></div>
       </div>
 
-      <!-- Top Header & Brand -->
-      <div class="tps-login-hero-header">
-        <div id="login-brand-desktop">
-          <!-- Populated by script -->
+      <div style="position: relative; z-index: 2; max-width: 580px;">
+        <div class="ind-login-eyebrow" id="login-hero-eyebrow">
+          <i data-lucide="calendar-days" style="width:13px;height:13px;"></i>
+          <span>Academic Session 2026–2027 · Official Campus Portal</span>
         </div>
-        <h1 class="tps-login-headline">One click to manage all campus operations.</h1>
-        <p class="tps-login-subtext">Thaiba College of Integrated Studies • Modern Education with Morality</p>
-      </div>
+        <h1 class="tps-login-headline" id="login-hero-headline">
+          Precision campus operations, built for every team.
+        </h1>
+        <p class="tps-login-subtext" id="login-hero-subtext">
+          Coordinate student registries, QR &amp; NFC attendance, timetables,
+          examinations, staff duties, hostels, and accounts from one unified command centre.
+        </p>
 
-      <!-- 3D Showcase Scene -->
-      <div class="tps-login-scene">
-        <div class="tps-scene-shadow"></div>
-        <div class="tps-scene-stage">
-          <!-- Floating 3D Tablet Display Mockup -->
-          <div class="tps-tablet-wrap">
-            <div class="tps-tablet-frame">
-              <div class="tps-tablet-header">
-                <div class="tps-tablet-pill"></div>
-                <div class="tps-tablet-dots">
-                  <span class="tps-t-dot green"></span>
-                  <span class="tps-t-dot amber"></span>
-                  <span class="tps-t-dot red"></span>
-                </div>
-              </div>
-
-              <div class="tps-tablet-grid">
-                <!-- Turnout Bar Chart Card -->
-                <div class="tps-t-card">
-                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                    <span style="font-size: 0.65rem; font-weight: 700; color: #1A659F; text-transform: uppercase;">Campus Radar</span>
-                    <span style="font-size: 0.72rem; font-weight: 800; color: #1A659F;">● Active</span>
-                  </div>
-                  <svg width="100%" height="40" viewBox="0 0 100 40" fill="none">
-                    <rect x="6" y="24" width="10" height="16" rx="2" fill="#E2E8F0"/>
-                    <rect x="22" y="18" width="10" height="22" rx="2" fill="#CBD5E1"/>
-                    <rect x="38" y="14" width="10" height="26" rx="2" fill="#94A3B8"/>
-                    <rect x="54" y="8" width="10" height="32" rx="2" fill="#64748B"/>
-                    <rect x="70" y="4" width="10" height="36" rx="2" fill="#1A659F"/>
-                    <path d="M10 26L30 20L50 16L78 6" stroke="#1A659F" stroke-width="2.5" stroke-linecap="round"/>
-                    <polygon points="84,4 74,3 79,11" fill="#1A659F"/>
-                  </svg>
-                </div>
-
-                <!-- Active Learners Metric Card -->
-                <div class="tps-t-card" style="display: flex; flex-direction: column; justify-content: space-between;">
-                  <div>
-                    <div style="font-size: 0.65rem; color: #64748B; font-weight: 600; text-transform: uppercase;">Academic Term</div>
-                    <div style="font-size: 0.95rem; font-weight: 800; color: #0F172A; margin: 1px 0;">2026-2027</div>
-                  </div>
-                  <div>
-                    <div style="height: 5px; width: 100%; background: #E2E8F0; border-radius: 9999px; overflow: hidden; margin-bottom: 4px;">
-                      <div style="height: 100%; width: 100%; background: #1A659F; border-radius: 9999px;"></div>
-                    </div>
-                    <div style="height: 4px; width: 75%; background: #38BDF8; border-radius: 9999px;"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tps-tablet-grid" style="margin-top: 10px;">
-                <!-- Verified Administrator Card -->
-                <div class="tps-t-card" style="display: flex; flex-direction: column; justify-content: center;">
-                  <div class="tps-t-avatar-card">
-                    <div class="tps-t-avatar">
-                      <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
-                    </div>
-                    <div>
-                      <div style="font-size: 0.72rem; font-weight: 700; color: #0F172A;">TGCIS Campus</div>
-                      <div style="font-size: 0.6rem; color: #1A659F; font-weight: 600;">Verified Active</div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Dark Wave Analytics Card -->
-                <div class="tps-t-card-dark">
-                  <div style="font-size: 0.65rem; font-weight: 700; color: #94A3B8; display: flex; justify-content: space-between;">
-                    <span>CAMPUS RADAR</span>
-                    <span style="color: #38BDF8;">● LIVE</span>
-                  </div>
-                  <svg width="100%" height="32" viewBox="0 0 120 32" fill="none">
-                    <path d="M2 24C20 12 35 28 55 18C75 8 90 22 118 10" stroke="#06B6D4" stroke-width="2" stroke-linecap="round"/>
-                    <path d="M2 18C18 28 38 10 60 22C82 32 98 12 118 18" stroke="#38BDF8" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>
-                  </svg>
-                </div>
-              </div>
-
-              <!-- 3D Protruding Knob Widget -->
-              <div class="tps-floating-knob">
-                <i data-lucide="check" style="width: 20px; height: 20px; stroke-width: 2.5;"></i>
-              </div>
-            </div>
+        <div class="ind-login-feature-grid" id="login-hero-features">
+          <div class="ind-login-feature-card">
+            <i data-lucide="users"></i>
+            <div class="ind-login-feature-title">Student Registry</div>
+            <div class="ind-login-feature-desc">TGCIS IDs &amp; guardian logs</div>
+          </div>
+          <div class="ind-login-feature-card">
+            <i data-lucide="qr-code"></i>
+            <div class="ind-login-feature-title">Smart Attendance</div>
+            <div class="ind-login-feature-desc">QR, NFC &amp; Face Vision</div>
+          </div>
+          <div class="ind-login-feature-card">
+            <i data-lucide="lock"></i>
+            <div class="ind-login-feature-title">Role Security</div>
+            <div class="ind-login-feature-desc">RBAC-protected access</div>
           </div>
         </div>
       </div>
 
-      <!-- Institutional Trust Footer -->
-      <div style="font-size: 0.76rem; color: rgba(255, 255, 255, 0.75); display: flex; align-items: center; gap: 8px; position: relative; z-index: 2;">
-        <i data-lucide="shield" style="width: 14px; height: 14px; color: #38BDF8;"></i>
-        <span>Run by : Thaiba Heritage, Kolkata • Affiliated Institutional Campus</span>
+      <div style="position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 20px; font-size: 12px; color: rgba(255,255,255,0.6);">
+        <span>TGCIS ERP Portal · Thaiba Heritage, Kolkata</span>
+        <span id="login-hero-footer-tag">Authorised Staff Access Only</span>
       </div>
     </aside>
 
-    <!-- Right Sign In Panel (TPSH Layout Adaptation) -->
+    <!-- Right Sign-In Panel (INDUCCION Elevated Card) -->
     <main class="tps-login-form-panel">
-      <!-- Centered Mobile Brand Logo (Visible only on mobile/tablet view) -->
-      <div class="tps-mobile-brand-center" id="login-brand-container"></div>
+      <div class="tps-mobile-brand-center" id="login-brand-container" style="margin-bottom: 20px;"></div>
 
-      <h2 class="tps-form-title">Login to your Account</h2>
-      <p class="tps-form-desc">Welcome to TGCIS ERP. Please enter your credentials to access your portal.</p>
+      <div class="ind-login-box">
+        <!-- INDUCCION Portal Mode Switcher -->
+        <div class="ind-login-mode-tabs" role="tablist">
+          <button type="button" class="ind-login-mode-tab active" data-mode="staff">Staff &amp; Admin</button>
+          <button type="button" class="ind-login-mode-tab" data-mode="parent">Parent &amp; Student</button>
+        </div>
 
-      <!-- Login Form Area (Swapped dynamically if account is pending approval) -->
-      <div id="login-form-area">
-        <form id="tms-login-form">
-          <div class="tps-form-group">
-            <label class="tps-form-label" for="login-email">Email or Username</label>
-            <input type="text" class="tps-form-input" id="login-email" required placeholder="Enter username or email" autofocus autocomplete="username">
-            <div style="font-size: 0.74rem; color: #64748B; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
-              <i data-lucide="info" style="width: 13px; height: 13px; color: #1A659F; flex-shrink: 0;"></i>
-              <span>Parents: sign in using the username printed on your admission form.</span>
+        <div class="ind-login-kicker" id="login-form-kicker">Staff Sign In</div>
+        <h2 class="tps-form-title" id="login-form-heading">Welcome back</h2>
+        <p class="tps-form-desc" id="login-form-subtitle">Sign in with your authorised TGCIS credentials to continue.</p>
+
+        <!-- Login Form Area (Swapped dynamically if account is pending approval) -->
+        <div id="login-form-area">
+          <form id="tms-login-form">
+            <div class="tps-form-group">
+              <label class="tps-form-label" for="login-email" id="login-email-label">Email or Username</label>
+              <input type="text" class="tps-form-input" id="login-email" required placeholder="name@institution.org" autofocus autocomplete="username">
+              <div id="login-email-hint" style="font-size: 0.74rem; color: #64748B; margin-top: 6px; display: flex; align-items: center; gap: 5px;">
+                <i data-lucide="info" style="width: 13px; height: 13px; color: #1A659F; flex-shrink: 0;"></i>
+                <span>Parents: switch to <strong>Parent &amp; Student</strong> or enter your admission username.</span>
+              </div>
             </div>
-          </div>
 
-          <div class="tps-form-group">
-            <div class="tps-form-label">
-              <span>Password</span>
-              <a href="javascript:void(0)" id="btn-forgot-password" style="font-size: 0.78rem; color: #1A659F; text-decoration: none; font-weight: 600;">Forgot Password?</a>
+            <div class="tps-form-group">
+              <div class="tps-form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>Password</span>
+                <a href="javascript:void(0)" id="btn-forgot-password" style="font-size: 0.74rem; color: #1A659F; text-decoration: none; font-weight: 700; text-transform:none; letter-spacing:0;">Forgot Password?</a>
+              </div>
+              <div class="tps-pw-wrap">
+                <input type="password" class="tps-form-input" id="login-password" required placeholder="Enter your password" autocomplete="current-password">
+                <button type="button" class="tps-pw-toggle" id="btn-toggle-login-pass" title="Toggle password visibility" aria-label="Toggle password visibility">
+                  <i data-lucide="eye" id="login-pass-toggle-icon" style="width: 18px; height: 18px;"></i>
+                </button>
+              </div>
             </div>
-            <div class="tps-pw-wrap">
-              <input type="password" class="tps-form-input" id="login-password" required placeholder="••••••••••••" autocomplete="current-password">
-              <button type="button" class="tps-pw-toggle" id="btn-toggle-login-pass" title="Toggle password visibility" aria-label="Toggle password visibility">
-                <i data-lucide="eye" id="login-pass-toggle-icon" style="width: 18px; height: 18px;"></i>
-              </button>
+
+            <div id="login-error-msg" style="display: none; margin-bottom: 1rem;"></div>
+
+            <button type="submit" class="tps-btn-login" id="btn-login-submit">
+              <span>Sign in to workspace</span>
+              <i data-lucide="arrow-right" style="width: 17px; height: 17px;"></i>
+            </button>
+
+            <div class="tps-login-sep">
+              <span>- Or sign in with -</span>
             </div>
-          </div>
 
-          <div id="login-error-msg" style="display: none; margin-bottom: 1rem;"></div>
+            <button type="button" class="tps-btn-google-oauth" id="btn-google-login">
+              <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+              </svg>
+              <span>Sign In with Google</span>
+            </button>
+          </form>
+        </div>
 
-          <button type="submit" class="tps-btn-login" id="btn-login-submit">
-            <span>Sign In</span>
-            <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
-          </button>
-
-          <!-- Divider -->
-          <div class="tps-login-sep">
-            <span>- Or sign in with -</span>
-          </div>
-
-          <!-- Google Authentication Button -->
-          <button type="button" class="tps-btn-google-oauth" id="btn-google-login">
-            <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-            </svg>
-            <span>Sign In with Google</span>
-          </button>
-        </form>
-      </div>
-
-      <div class="tps-login-footer-auth">
-        <div><strong>THAIBA COLLEGE OF INTEGRATED STUDIES</strong> • Run by Thaiba Heritage, Kolkata</div>
-        <div style="font-size: 0.72rem; color: #94A3B8; margin-top: 2px;">Baghait, Tapan, Dakshin Dinajpur • Regd. No. : IV 01894/2011</div>
+        <div style="margin-top: 22px; border-top: 1px solid #ECF2F7; padding-top: 14px; font-size: 0.74rem; line-height: 1.5; color: #64748B;">
+          <strong>THAIBA COLLEGE OF INTEGRATED STUDIES</strong> · Run by Thaiba Heritage, Kolkata<br>
+          Baghait, Tapan, Dakshin Dinajpur · Regd. No. : IV 01894/2011
+        </div>
       </div>
     </main>
   </div>
@@ -453,11 +394,11 @@
     if (desktopBrand) {
       desktopBrand.innerHTML = `
         <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
-          <div style="width: 48px; height: 48px; border-radius: 50%; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.15); flex-shrink: 0; padding: 4px; box-sizing: border-box;">
+          <div style="width: 48px; height: 48px; border-radius: 14px; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.18); border: 1px solid rgba(186,230,253,0.45); flex-shrink: 0; padding: 5px; box-sizing: border-box;">
             ${TMS_LOGO.emblemSvg(38)}
           </div>
           <div>
-            <div style="font-size: 0.72rem; font-weight: 700; color: #A7F3D0; text-transform: uppercase; letter-spacing: 0.06em;">Official Campus Gateway</div>
+            <div style="font-size: 0.72rem; font-weight: 700; color: #BAE6FD; text-transform: uppercase; letter-spacing: 0.06em;">Official Campus Gateway</div>
             <div style="font-size: 1.15rem; font-weight: 800; color: #FFFFFF; letter-spacing: 0.02em;">THAIBA COLLEGE OF INTEGRATED STUDIES</div>
           </div>
         </div>
@@ -1078,6 +1019,55 @@
     if (window.location.hash.includes('type=recovery')) {
       setTimeout(promptNewPasswordModal, 400);
     }
+  </script>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.ind-login-mode-tab');
+      if (!tabs.length) return;
+      const eyebrow = document.getElementById('login-hero-eyebrow');
+      const headline = document.getElementById('login-hero-headline');
+      const subtext = document.getElementById('login-hero-subtext');
+      const features = document.getElementById('login-hero-features');
+      const footerTag = document.getElementById('login-hero-footer-tag');
+      const kicker = document.getElementById('login-form-kicker');
+      const heading = document.getElementById('login-form-heading');
+      const subtitle = document.getElementById('login-form-subtitle');
+      const emailLabel = document.getElementById('login-email-label');
+      const emailInput = document.getElementById('login-email');
+      const submitSpan = document.querySelector('#btn-login-submit span');
+
+      const applyMode = (mode) => {
+        tabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+        const isParent = mode === 'parent';
+        if (kicker) kicker.textContent = isParent ? 'Parent & Student Access' : 'Staff Sign In';
+        if (heading) heading.textContent = isParent ? 'Student & Parent Portal' : 'Welcome back';
+        if (subtitle) subtitle.textContent = isParent
+          ? 'Sign in with the username and password printed on your admission form.'
+          : 'Sign in with your authorised TGCIS credentials to continue.';
+        if (emailLabel) emailLabel.textContent = isParent ? 'Student Username' : 'Email or Username';
+        if (emailInput) emailInput.placeholder = isParent ? 'Enter admission username' : 'name@institution.org';
+        if (submitSpan) submitSpan.textContent = isParent ? 'Open Student Portal' : 'Sign in to workspace';
+        if (footerTag) footerTag.textContent = isParent ? 'Student & Parent Access Portal' : 'Authorised Staff Access Only';
+        if (headline) headline.textContent = isParent
+          ? 'Track attendance, notices, fees, and academic progress.'
+          : 'Precision campus operations, built for every team.';
+        if (subtext) subtext.textContent = isParent
+          ? 'Welcome parents and students! View live arrival status, class timetable, hostel allocation, fee receipts, and published exam results.'
+          : 'Coordinate student registries, QR & NFC attendance, timetables, examinations, staff duties, hostels, and accounts from one unified command centre.';
+        if (eyebrow) eyebrow.innerHTML = isParent
+          ? '<i data-lucide="graduation-cap" style="width:13px;height:13px;"></i><span>Official Student &amp; Parent Portal · 2026–2027</span>'
+          : '<i data-lucide="calendar-days" style="width:13px;height:13px;"></i><span>Academic Session 2026–2027 · Official Campus Portal</span>';
+        if (features) features.innerHTML = isParent
+          ? '<div class="ind-login-feature-card"><i data-lucide="award"></i><div class="ind-login-feature-title">Results &amp; Grades</div><div class="ind-login-feature-desc">Published term reports</div></div><div class="ind-login-feature-card"><i data-lucide="bell"></i><div class="ind-login-feature-title">Campus Notices</div><div class="ind-login-feature-desc">Live alerts &amp; circulars</div></div><div class="ind-login-feature-card"><i data-lucide="bed-double"></i><div class="ind-login-feature-title">Hostel &amp; Attendance</div><div class="ind-login-feature-desc">Daily roll &amp; gate pass</div></div>'
+          : '<div class="ind-login-feature-card"><i data-lucide="users"></i><div class="ind-login-feature-title">Student Registry</div><div class="ind-login-feature-desc">TGCIS IDs &amp; guardian logs</div></div><div class="ind-login-feature-card"><i data-lucide="qr-code"></i><div class="ind-login-feature-title">Smart Attendance</div><div class="ind-login-feature-desc">QR, NFC &amp; Face Vision</div></div><div class="ind-login-feature-card"><i data-lucide="lock"></i><div class="ind-login-feature-title">Role Security</div><div class="ind-login-feature-desc">RBAC-protected access</div></div>';
+        if (window.lucide) window.lucide.createIcons();
+      };
+
+      tabs.forEach(t => t.addEventListener('click', () => applyMode(t.dataset.mode)));
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('tab') === 'parent') applyMode('parent');
+    })();
   </script>
 </body>
 </html>

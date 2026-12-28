@@ -21,9 +21,12 @@ export class UIComponents {
   }
 
   static initTheme() {
-    // Enforce Pro-Max Luxury Light Theme (Dark mode completely removed as requested)
+    // Restore INDUCCION Dark Hall Mode preference (TGCIS Royal Blue OLED dark palette)
     document.body.classList.remove('dark');
-    localStorage.setItem('tms_theme', 'light');
+    const isDark = localStorage.getItem('tgcis_dark_mode') === 'true';
+    document.documentElement.classList.toggle('dark-hall-mode', isDark);
+    document.body.classList.toggle('dark-hall-mode', isDark);
+    localStorage.setItem('tms_theme', isDark ? 'dark' : 'light');
 
     const savedColor = localStorage.getItem('tms_color_theme') || 'Gold';
     const activeColor = (savedColor === 'oled') ? 'Gold' : savedColor;
@@ -96,14 +99,26 @@ export class UIComponents {
   }
 
   static toggleTheme() {
-    // Cycle between luxury light palettes
-    const current = localStorage.getItem('tms_color_theme') || 'Gold';
-    const next = current === 'Gold' ? 'sapphire' : (current === 'sapphire' ? 'burgundy' : 'Gold');
-    this.setColorTheme(next);
+    const isDark = !document.documentElement.classList.contains('dark-hall-mode');
+    document.documentElement.classList.toggle('dark-hall-mode', isDark);
+    document.body.classList.toggle('dark-hall-mode', isDark);
+    localStorage.setItem('tgcis_dark_mode', isDark ? 'true' : 'false');
+    localStorage.setItem('tms_theme', isDark ? 'dark' : 'light');
+    this.updateThemeButton();
+    this.showToast(isDark ? 'Dark Hall Mode enabled' : 'Light Mode enabled', 'info');
+    return isDark;
   }
 
   static updateThemeButton() {
-    // No-op for dark mode button
+    const btn = document.getElementById('btn-dark-mode-toggle');
+    if (!btn) return;
+    const isDark = document.documentElement.classList.contains('dark-hall-mode');
+    btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Hall Mode';
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = isDark
+      ? '<i data-lucide="sun" style="color:#38bdf8;"></i>'
+      : '<i data-lucide="moon"></i>';
+    this.refreshIcons();
   }
 
   /**

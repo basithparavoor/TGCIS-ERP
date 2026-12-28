@@ -64,7 +64,7 @@ function ensureStyles() {
 
 .tps-date-input-field:focus {
   border-color: #1A659F !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+  box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.14) !important;
 }
 
 .tps-date-icon {
@@ -260,7 +260,7 @@ function ensureStyles() {
 }
 
 .tps-cal-day:hover:not(.selected) {
-  background: #ECFDF5 !important;
+  background: #EEF5FA !important;
   color: #134e7a !important;
   transform: scale(1.06) !important;
 }
@@ -388,7 +388,7 @@ function ensureStyles() {
 }
 
 .tps-cal-grid-item:hover {
-  background: #ECFDF5 !important;
+  background: #EEF5FA !important;
   border-color: #A7F3D0 !important;
   color: #134e7a !important;
   transform: translateY(-1px) !important;

@@ -1,0 +1,1480 @@
+/* ==========================================================================
+   TGCIS ERP — INDUCCION Design System (Recolored to TGCIS Royal Blue)
+   Faithful adaptation of INDUCCION's typography, sidebar, frosted header,
+   soft-shadow cards, tables, pills, modals, pickers, login & Dark Hall Mode
+   using the official TGCIS Royal Blue (#1A659F) palette.
+   Loaded exclusively on ERP pages so index.html remains untouched.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Anek Malayalam';
+  src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* INDUCCION-derived tokens recolored to TGCIS Royal Blue */
+  --ind-brand: #1A659F;
+  --ind-brand-dark: #0D2847;
+  --ind-brand-deep: #0F3D61;
+  --ind-brand-mid: #134E7A;
+  --ind-brand-light: #2476B8;
+  --ind-tint: #DDEBF5;
+  --ind-tint-soft: #EEF5FA;
+  --ind-accent: #38BDF8;
+  --ind-accent-light: #BAE6FD;
+
+  /* Surfaces & Borders */
+  --ind-canvas: #F5F8FB;
+  --ind-surface: #FFFFFF;
+  --ind-surface-muted: #F4F8FB;
+  --ind-surface-hover: #F7FAFD;
+  --ind-border: #E1E9F0;
+  --ind-border-header: #E2EAF2;
+  --ind-border-input: #D3DFE9;
+  --ind-border-hover: #C2D4E4;
+  --ind-divider: #ECF2F7;
+
+  /* Text */
+  --ind-text: #0F1F2E;
+  --ind-text-secondary: #475569;
+  --ind-text-muted: #64748B;
+  --ind-text-subtle: #94A3B8;
+
+  /* Shadows matching INDUCCION */
+  --ind-shadow-soft: 0 10px 30px -5px rgba(26, 101, 159, 0.06), 0 4px 10px -4px rgba(26, 101, 159, 0.03);
+  --ind-shadow-elevated: 0 20px 45px -12px rgba(26, 101, 159, 0.13), 0 6px 18px -6px rgba(26, 101, 159, 0.05);
+
+  /* Override app.css root variables for all ERP modules */
+  --bg-canvas: #F5F8FB;
+  --bg-canvas-subtle: #EAF0F6;
+  --surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FFFFFF;
+  --bg-sidebar: #134E7A;
+  --bg-topbar: rgba(255, 255, 255, 0.88);
+  --bg-subtle: #F4F8FB;
+
+  --primary: #1A659F;
+  --primary-hover: #2476B8;
+  --primary-light: #EEF5FA;
+  --primary-subtle: #DDEBF5;
+  --primary-dark: #0F3D61;
+  --primary-glow: rgba(26, 101, 159, 0.16);
+
+  --text-primary: #0F1F2E;
+  --text-main: #0F1F2E;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --text-subtle: #94A3B8;
+
+  --border: #E1E9F0;
+  --border-color: #E1E9F0;
+  --border-subtle: #ECF2F7;
+  --border-focus: #1A659F;
+
+  --shadow-xs: 0 1px 2px rgba(15, 31, 46, 0.04);
+  --shadow-sm: var(--ind-shadow-soft);
+  --shadow-md: var(--ind-shadow-soft);
+  --shadow-lg: var(--ind-shadow-elevated);
+  --shadow-xl: var(--ind-shadow-elevated);
+  --shadow-glow: 0 0 0 4px rgba(26, 101, 159, 0.12);
+
+  /* INDUCCION Typography: Anek Malayalam everywhere */
+  --font-sans: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+  --font-display: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Anek Malayalam', ui-monospace, monospace;
+
+  /* INDUCCION Shell Dimensions */
+  --sidebar-width: 288px;
+  --sidebar-collapsed-width: 78px;
+  --topbar-height: 64px;
+  --content-max-width: 1440px;
+
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+}
+
+/* ==========================================================================
+   BASE & TYPOGRAPHY
+   ========================================================================== */
+html,
+body.induccion-ui {
+  font-family: var(--font-sans);
+  background: var(--ind-canvas) !important;
+  color: var(--ind-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+body.induccion-ui::before,
+body.induccion-ui .ambient-mesh {
+  display: none !important;
+}
+
+body.induccion-ui h1,
+body.induccion-ui h2,
+body.induccion-ui h3,
+body.induccion-ui h4,
+body.induccion-ui h5,
+body.induccion-ui h6 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+  color: var(--ind-text);
+}
+
+/* Hide scrollbars cleanly like INDUCCION .no-scrollbar */
+.no-scrollbar,
+body.induccion-ui .sidebar-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar,
+body.induccion-ui .sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* ==========================================================================
+   APP SHELL LAYOUT (Exact INDUCCION Shell, TGCIS Royal Blue)
+   ========================================================================== */
+body.induccion-ui .app-container {
+  display: flex;
+  min-height: 100vh;
+  height: 100dvh;
+  background: var(--ind-canvas);
+  overflow: hidden;
+}
+
+/* Deep Royal Blue Gradient Sidebar (matching INDUCCION's festos-sidebar) */
+body.induccion-ui .app-sidebar,
+body.induccion-ui .festos-sidebar {
+  width: var(--sidebar-width);
+  background: linear-gradient(180deg, #0D2847 0%, #1A659F 55%, #0F3D61 100%) !important;
+  color: #FFFFFF;
+  border-right: 0 !important;
+  box-shadow: 0 25px 50px -12px rgba(13, 40, 71, 0.35);
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+body.induccion-ui .app-sidebar.collapsed {
+  width: var(--sidebar-collapsed-width) !important;
+}
+
+/* Brand Header */
+body.induccion-ui .sidebar-header {
+  position: relative;
+  height: auto !important;
+  min-height: 76px;
+  padding: 18px 20px !important;
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+body.induccion-ui .sidebar-header::before {
+  content: '';
+  position: absolute;
+  right: -32px;
+  top: -32px;
+  width: 112px;
+  height: 112px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.2);
+  filter: blur(32px);
+  pointer-events: none;
+}
+
+body.induccion-ui .app-sidebar.collapsed .sidebar-header {
+  flex-direction: column;
+  padding: 18px 12px !important;
+  gap: 12px;
+}
+
+body.induccion-ui .sidebar-brand-logo-wrap {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #FFFFFF;
+  padding: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(186, 230, 253, 0.45);
+  overflow: hidden;
+}
+
+body.induccion-ui .sidebar-brand-logo-wrap img,
+body.induccion-ui .sidebar-brand-logo-wrap svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+body.induccion-ui .brand-info h2 {
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+  color: #FFFFFF !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.2 !important;
+  text-transform: none !important;
+}
+
+body.induccion-ui .brand-info h2 .brand-accent {
+  color: var(--ind-accent-light);
+}
+
+body.induccion-ui .brand-info p {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.58) !important;
+  margin-top: 2px !important;
+}
+
+body.induccion-ui .sidebar-collapse-btn {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+  box-shadow: none !important;
+  position: relative;
+  z-index: 2;
+}
+
+body.induccion-ui .sidebar-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #FFFFFF !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Sidebar Navigation */
+body.induccion-ui .sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px !important;
+}
+
+body.induccion-ui .sidebar-group-title {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.18em !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+  padding: 12px 14px 6px !important;
+}
+
+body.induccion-ui .app-sidebar.collapsed .sidebar-group-title {
+  font-size: 0 !important;
+  height: 1px;
+  padding: 0 !important;
+  margin: 12px 12px 8px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+body.induccion-ui .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px !important;
+  border-radius: 12px !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  border: 0 !important;
+  margin-bottom: 4px !important;
+  transition: all 0.15s ease !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  position: relative;
+}
+
+body.induccion-ui .nav-item i,
+body.induccion-ui .nav-item svg {
+  width: 18px !important;
+  height: 18px !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  transition: color 0.15s ease, transform 0.15s ease !important;
+}
+
+body.induccion-ui .nav-item:hover {
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #FFFFFF !important;
+  transform: none !important;
+  border-color: transparent !important;
+}
+
+body.induccion-ui .nav-item:hover i,
+body.induccion-ui .nav-item:hover svg {
+  color: var(--ind-accent-light) !important;
+  transform: none !important;
+}
+
+/* Active white pill matching INDUCCION festos-nav-active */
+body.induccion-ui .nav-item.active,
+body.induccion-ui .festos-nav-active {
+  background: #FFFFFF !important;
+  color: var(--ind-brand) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16) !important;
+}
+
+body.induccion-ui .nav-item.active::before {
+  display: none !important;
+}
+
+body.induccion-ui .nav-item.active i,
+body.induccion-ui .nav-item.active svg {
+  color: var(--ind-brand) !important;
+}
+
+body.induccion-ui .nav-item .nav-active-chevron {
+  margin-left: auto;
+  width: 14px !important;
+  height: 14px !important;
+  color: var(--ind-accent) !important;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+body.induccion-ui .nav-item.active .nav-active-chevron {
+  opacity: 1;
+}
+
+body.induccion-ui .app-sidebar.collapsed .nav-item {
+  justify-content: center;
+  padding: 10px 8px !important;
+}
+
+body.induccion-ui .app-sidebar.collapsed .nav-item span,
+body.induccion-ui .app-sidebar.collapsed .nav-active-chevron {
+  display: none !important;
+}
+
+/* Sidebar Footer */
+body.induccion-ui .sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(0, 0, 0, 0.18) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.induccion-ui .sidebar-shortcuts-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  font-family: var(--font-sans);
+}
+
+body.induccion-ui .sidebar-shortcuts-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+body.induccion-ui .sidebar-shortcuts-btn kbd {
+  background: rgba(255, 255, 255, 0.12);
+  border: 0;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+body.induccion-ui .user-footer-wrap {
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.induccion-ui .user-mini-card {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background 0.15s ease;
+}
+
+body.induccion-ui .user-mini-card:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body.induccion-ui .user-mini-card img {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(186, 230, 253, 0.4) !important;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+body.induccion-ui .user-details-mini .name {
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  color: #FFFFFF !important;
+}
+
+body.induccion-ui .user-details-mini .role {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: rgba(186, 230, 253, 0.82) !important;
+  text-transform: capitalize;
+}
+
+body.induccion-ui #btn-logout.sidebar-signout-btn {
+  display: flex;
+  width: 100% !important;
+  height: auto !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: transparent !important;
+  padding: 8px 12px !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: rgba(255, 255, 255, 0.8) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+body.induccion-ui #btn-logout.sidebar-signout-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #FFFFFF !important;
+}
+
+body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-label,
+body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-btn kbd,
+body.induccion-ui .app-sidebar.collapsed .user-details-mini,
+body.induccion-ui .app-sidebar.collapsed #btn-logout.sidebar-signout-btn span {
+  display: none !important;
+}
+
+body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-btn,
+body.induccion-ui .app-sidebar.collapsed .user-mini-card,
+body.induccion-ui .app-sidebar.collapsed #btn-logout.sidebar-signout-btn {
+  justify-content: center !important;
+  padding: 8px !important;
+}
+
+/* ==========================================================================
+   TOP FROSTED HEADER (Exact INDUCCION Header)
+   ========================================================================== */
+body.induccion-ui .app-topbar {
+  height: 64px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid var(--ind-border-header) !important;
+  box-shadow: none !important;
+  padding: 0 24px !important;
+  gap: 12px;
+}
+
+body.induccion-ui .topbar-left {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+
+body.induccion-ui .topbar-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+body.induccion-ui .topbar-meta-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.induccion-ui .topbar-meta-subtitle {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.induccion-ui .topbar-right {
+  gap: 8px !important;
+  flex-shrink: 0;
+}
+
+body.induccion-ui .search-bar-trigger {
+  width: auto !important;
+  padding: 6px 12px !important;
+  border-radius: 9999px !important;
+  border: 1px solid #D3DFE9 !important;
+  background: var(--ind-surface-muted) !important;
+  color: #334155 !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  gap: 8px !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui .search-bar-trigger:hover {
+  border-color: var(--ind-brand) !important;
+  background: var(--ind-tint-soft) !important;
+  color: var(--ind-brand) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.induccion-ui .search-bar-trigger i,
+body.induccion-ui .search-bar-trigger svg {
+  color: var(--ind-brand);
+}
+
+body.induccion-ui .kbd-shortcut {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #64748B !important;
+  font-family: var(--font-sans) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  border-radius: 5px !important;
+  padding: 1px 6px !important;
+}
+
+body.induccion-ui .topbar-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid #D3DFE9;
+  background: var(--ind-surface-muted);
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+body.induccion-ui .topbar-pill-btn:hover {
+  border-color: var(--ind-brand);
+  background: var(--ind-tint-soft);
+  color: var(--ind-brand);
+}
+
+body.induccion-ui .topbar-pill-btn i,
+body.induccion-ui .topbar-pill-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+body.induccion-ui .ticker-badge {
+  height: 34px;
+  padding: 0 12px !important;
+  border-radius: 9999px !important;
+  border: 1px solid #BFDBFE !important;
+  background: var(--ind-tint-soft) !important;
+  color: var(--ind-brand-deep) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui .branch-switcher-btn {
+  border-radius: 9999px !important;
+  border: 1px solid #D3DFE9 !important;
+  background: var(--ind-surface-muted) !important;
+  padding: 4px 12px 4px 6px !important;
+  height: 34px !important;
+  box-shadow: none !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+}
+
+body.induccion-ui .branch-switcher-btn:hover {
+  border-color: var(--ind-brand) !important;
+  background: var(--ind-tint-soft) !important;
+}
+
+/* Main Viewport Content Container */
+body.induccion-ui .app-viewport {
+  padding: 24px 32px !important;
+  background: var(--ind-canvas);
+}
+
+body.induccion-ui .app-viewport > * {
+  max-width: var(--content-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 768px) {
+  body.induccion-ui .app-topbar {
+    padding: 0 14px !important;
+  }
+  body.induccion-ui .app-viewport {
+    padding: 16px 14px 86px !important;
+  }
+  body.induccion-ui .search-bar-trigger span:not(.kbd-shortcut),
+  body.induccion-ui .search-bar-trigger .kbd-shortcut,
+  body.induccion-ui .topbar-hide-mobile {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   CARDS, KPI CARDS, HEADERS, TABLES (Exact INDUCCION Primitives)
+   ========================================================================== */
+body.induccion-ui .card {
+  border-radius: 16px !important;
+  border: 1px solid var(--ind-border) !important;
+  background: #FFFFFF;
+  box-shadow: var(--ind-shadow-soft) !important;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.induccion-ui .card:hover {
+  transform: none;
+  border-color: var(--ind-border-hover);
+}
+
+body.induccion-ui .card-hover:hover,
+body.induccion-ui .kpi-card:hover {
+  transform: translateY(-2px) !important;
+  border-color: var(--ind-border-hover) !important;
+  box-shadow: var(--ind-shadow-elevated) !important;
+}
+
+body.induccion-ui .kpi-card {
+  border-radius: 16px !important;
+  border: 1px solid var(--ind-border) !important;
+  background: #FFFFFF !important;
+  box-shadow: var(--ind-shadow-soft) !important;
+  padding: 20px !important;
+}
+
+body.induccion-ui .kpi-card::after {
+  display: none !important;
+}
+
+body.induccion-ui .kpi-icon {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui .kpi-Gold,
+body.induccion-ui .kpi-blue {
+  background: var(--ind-tint-soft) !important;
+  color: var(--ind-brand) !important;
+  border: 1px solid #BFDBFE !important;
+}
+
+body.induccion-ui .kpi-value,
+body.induccion-ui .kpi-meta h3 {
+  font-size: 1.85rem !important;
+  font-weight: 800 !important;
+  color: #0F172A;
+  letter-spacing: -0.025em;
+}
+
+body.induccion-ui .kpi-title,
+body.induccion-ui .kpi-meta p {
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+}
+
+body.induccion-ui .card-header {
+  border-bottom: 1px solid var(--ind-divider) !important;
+}
+
+body.induccion-ui .card-title {
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: #0F172A;
+}
+
+body.induccion-ui .card-desc {
+  font-size: 0.8rem !important;
+  color: #64748B;
+}
+
+/* Page Header matching INDUCCION gradient hero aesthetic */
+body.induccion-ui .tms-page-header {
+  border-radius: 16px !important;
+  border: 1px solid var(--ind-border) !important;
+  background: #FFFFFF !important;
+  box-shadow: var(--ind-shadow-soft) !important;
+}
+
+body.induccion-ui .tms-page-header-icon {
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #1A659F 0%, #0F3D61 100%) !important;
+  box-shadow: 0 8px 20px -6px rgba(26, 101, 159, 0.45) !important;
+}
+
+/* Tables matching INDUCCION .table */
+body.induccion-ui table.tms-table th,
+body.induccion-ui .tms-table thead th,
+body.induccion-ui .table th {
+  background: var(--ind-surface-muted) !important;
+  color: #64748B !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  border-bottom: 1px solid #E2EAF2 !important;
+  padding: 12px 14px !important;
+}
+
+body.induccion-ui table.tms-table td,
+body.induccion-ui .tms-table tbody td,
+body.induccion-ui .table td {
+  color: #334155;
+  font-size: 0.875rem;
+  border-top: 1px solid var(--ind-divider) !important;
+  padding: 12px 14px !important;
+}
+
+body.induccion-ui table.tms-table tbody tr:hover td,
+body.induccion-ui .table tbody tr:hover td {
+  background: var(--ind-surface-hover) !important;
+}
+
+/* Buttons matching INDUCCION .btn & .btn-secondary */
+body.induccion-ui .btn {
+  border-radius: 12px !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+  font-size: 0.875rem;
+  transition: all 0.15s ease !important;
+}
+
+body.induccion-ui .btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+body.induccion-ui .btn-primary,
+body.induccion-ui .tms-page-actions .btn-primary {
+  background: var(--ind-brand) !important;
+  border: 1px solid var(--ind-brand) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(26, 101, 159, 0.24) !important;
+}
+
+body.induccion-ui .btn-primary:hover:not(:disabled),
+body.induccion-ui .tms-page-actions .btn-primary:hover:not(:disabled) {
+  background: var(--ind-brand-light) !important;
+  border-color: var(--ind-brand-light) !important;
+  box-shadow: 0 6px 16px rgba(26, 101, 159, 0.3) !important;
+}
+
+body.induccion-ui .btn-secondary {
+  background: #FFFFFF !important;
+  border: 1px solid #CFDDE8 !important;
+  color: var(--ind-brand) !important;
+  box-shadow: 0 1px 2px rgba(15, 31, 46, 0.04) !important;
+}
+
+body.induccion-ui .btn-secondary:hover:not(:disabled) {
+  background: var(--ind-tint-soft) !important;
+  border-color: #B4CBE0 !important;
+  color: var(--ind-brand-deep) !important;
+}
+
+body.induccion-ui .btn-outline {
+  border-radius: 12px !important;
+  border: 1px solid #CFDDE8 !important;
+  background: #FFFFFF;
+  color: var(--ind-brand);
+}
+
+body.induccion-ui .btn-outline:hover:not(:disabled) {
+  background: var(--ind-tint-soft);
+  border-color: var(--ind-brand);
+}
+
+/* Inputs matching INDUCCION .input */
+body.induccion-ui .form-input,
+body.induccion-ui .form-select,
+body.induccion-ui .form-textarea,
+body.induccion-ui .input,
+body.induccion-ui input[type="text"]:not(.tps-login-form-panel input):not(.tps-date-input-field),
+body.induccion-ui input[type="email"]:not(.tps-login-form-panel input),
+body.induccion-ui input[type="password"]:not(.tps-login-form-panel input),
+body.induccion-ui input[type="number"],
+body.induccion-ui textarea {
+  font-family: var(--font-sans);
+  border-radius: 12px;
+  border: 1px solid var(--ind-border-input);
+  background: #FFFFFF;
+  color: #0F172A;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.induccion-ui .form-input:focus,
+body.induccion-ui .form-select:focus,
+body.induccion-ui .form-textarea:focus,
+body.induccion-ui .input:focus,
+body.induccion-ui input[type="text"]:focus,
+body.induccion-ui input[type="email"]:focus,
+body.induccion-ui input[type="password"]:focus,
+body.induccion-ui input[type="number"]:focus,
+body.induccion-ui textarea:focus {
+  border-color: var(--ind-brand) !important;
+  box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.12) !important;
+  outline: none;
+}
+
+/* Modals matching INDUCCION backdrop-blur-sm + rounded-2xl card */
+body.induccion-ui .modal-overlay,
+body.induccion-ui #global-modal-overlay {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.induccion-ui .modal-content,
+body.induccion-ui .tms-modal-card {
+  border-radius: 20px !important;
+  border: 1px solid var(--ind-border) !important;
+  box-shadow: var(--ind-shadow-elevated) !important;
+}
+
+/* Segmented Tabs matching INDUCCION pills */
+body.induccion-ui .tms-segmented-tabs {
+  background: #EAF0F6 !important;
+  border: 1px solid var(--ind-border) !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+}
+
+body.induccion-ui .tms-tab-pill {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  font-family: var(--font-sans) !important;
+}
+
+body.induccion-ui .tms-tab-pill.active {
+  background: #FFFFFF !important;
+  color: var(--ind-brand) !important;
+  box-shadow: 0 2px 6px rgba(26, 101, 159, 0.12) !important;
+}
+
+/* ==========================================================================
+   INDUCCION HERO BANNER (For Central Directorate & Module Spotlights)
+   ========================================================================== */
+body.induccion-ui .group-central-banner {
+  border-radius: 16px !important;
+  border: 1px solid rgba(26, 101, 159, 0.2) !important;
+  background: linear-gradient(110deg, #0D2847 0%, #1A659F 55%, #134E7A 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--ind-shadow-elevated) !important;
+}
+
+body.induccion-ui .group-central-banner h2,
+body.induccion-ui .group-central-banner strong {
+  color: #FFFFFF !important;
+}
+
+body.induccion-ui .group-central-banner p {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+
+body.induccion-ui .group-central-banner .ind-hero-meta-chip {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+/* ==========================================================================
+   INDUCCION SPLIT LOGIN PAGE (Recolored to TGCIS Royal Blue)
+   ========================================================================== */
+body.induccion-ui.tps-login-viewport {
+  background: #F4F7FA !important;
+  padding: 0 !important;
+  min-height: 100vh !important;
+  display: block !important;
+}
+
+body.induccion-ui .tps-login-card {
+  max-width: none !important;
+  width: 100% !important;
+  min-height: 100vh !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border: 0 !important;
+}
+
+body.induccion-ui .tps-login-hero {
+  border-radius: 0 !important;
+  background: linear-gradient(135deg, #0D2847 0%, #1A659F 55%, #134E7A 100%) !important;
+  padding: 48px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+body.induccion-ui .tps-login-hero::before {
+  content: '';
+  position: absolute;
+  left: -96px;
+  top: -96px;
+  width: 384px;
+  height: 384px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.18);
+  filter: blur(72px);
+  pointer-events: none;
+}
+
+body.induccion-ui .tps-login-hero::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -128px;
+  width: 420px;
+  height: 420px;
+  border-radius: 9999px;
+  background: rgba(14, 165, 233, 0.14);
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+body.induccion-ui .ind-login-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(186, 230, 253, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ind-accent-light);
+  backdrop-filter: blur(8px);
+}
+
+body.induccion-ui .tps-login-headline {
+  font-size: clamp(2.1rem, 3.6vw, 3.15rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.02em !important;
+  color: #FFFFFF !important;
+  margin-top: 24px !important;
+  max-width: 560px;
+}
+
+body.induccion-ui .tps-login-subtext {
+  font-size: 1rem !important;
+  line-height: 1.65 !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  margin-top: 18px !important;
+  max-width: 540px;
+}
+
+body.induccion-ui .ind-login-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 38px;
+  max-width: 600px;
+  position: relative;
+  z-index: 2;
+}
+
+body.induccion-ui .ind-login-feature-card {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 16px;
+  backdrop-filter: blur(8px);
+}
+
+body.induccion-ui .ind-login-feature-card i,
+body.induccion-ui .ind-login-feature-card svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ind-accent-light);
+}
+
+body.induccion-ui .ind-login-feature-title {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+body.induccion-ui .ind-login-feature-desc {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+body.induccion-ui .tps-login-form-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 36px 28px !important;
+  background: #F4F7FA !important;
+}
+
+body.induccion-ui .ind-login-box {
+  width: 100%;
+  max-width: 440px;
+  background: #FFFFFF;
+  border: 1px solid var(--ind-border);
+  border-radius: 20px;
+  padding: 34px;
+  box-shadow: var(--ind-shadow-elevated);
+}
+
+body.induccion-ui .ind-login-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: #EEF3F8;
+  border-radius: 14px;
+  padding: 5px;
+  margin-bottom: 22px;
+}
+
+body.induccion-ui .ind-login-mode-tab {
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: #64748B;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+}
+
+body.induccion-ui .ind-login-mode-tab.active {
+  background: #FFFFFF;
+  color: var(--ind-brand);
+  box-shadow: 0 2px 6px rgba(26, 101, 159, 0.12);
+}
+
+body.induccion-ui .ind-login-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--ind-brand);
+}
+
+body.induccion-ui .tps-form-title {
+  font-size: 1.55rem !important;
+  font-weight: 800 !important;
+  color: #0F172A !important;
+  margin-top: 6px !important;
+}
+
+body.induccion-ui .tps-form-desc {
+  font-size: 0.875rem !important;
+  color: #64748B !important;
+  margin-top: 4px !important;
+  margin-bottom: 22px !important;
+}
+
+body.induccion-ui .tps-form-label {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  color: #475569 !important;
+}
+
+body.induccion-ui .tps-form-input {
+  border-radius: 12px !important;
+  border: 1px solid var(--ind-border-input) !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  padding: 11px 14px !important;
+  font-size: 0.9rem !important;
+  font-family: var(--font-sans) !important;
+  transition: all 0.15s ease !important;
+}
+
+body.induccion-ui .tps-form-input:focus {
+  border-color: var(--ind-brand) !important;
+  box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.12) !important;
+}
+
+body.induccion-ui .tps-btn-login {
+  height: 46px !important;
+  border-radius: 12px !important;
+  background: var(--ind-brand) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  font-family: var(--font-sans) !important;
+  box-shadow: 0 6px 18px -4px rgba(26, 101, 159, 0.4) !important;
+}
+
+body.induccion-ui .tps-btn-login:hover {
+  background: var(--ind-brand-light) !important;
+}
+
+body.induccion-ui .tps-btn-google-oauth {
+  border-radius: 12px !important;
+  border: 1px solid #CFDDE8 !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+}
+
+@media (max-width: 960px) {
+  body.induccion-ui .tps-login-card {
+    grid-template-columns: 1fr !important;
+  }
+  body.induccion-ui .tps-login-hero {
+    display: none !important;
+  }
+  body.induccion-ui .tps-login-form-panel {
+    min-height: 100vh;
+    padding: 24px 16px !important;
+  }
+  body.induccion-ui .ind-login-box {
+    padding: 24px 20px;
+  }
+}
+
+/* ==========================================================================
+   CUSTOM PICKERS ALIGNMENT (INDUCCION custom-pickers.css, Royal Blue)
+   ========================================================================== */
+body.induccion-ui .tms-custom-select-trigger,
+body.induccion-ui .tps-date-input-field {
+  border-radius: 9999px !important;
+  border: 1px solid var(--ind-border-input) !important;
+  background: #FFFFFF !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui .tms-custom-select-trigger:hover,
+body.induccion-ui .tps-date-input-field:hover {
+  border-color: var(--ind-brand) !important;
+  background: var(--ind-tint-soft) !important;
+}
+
+body.induccion-ui .tms-custom-select-wrapper.is-open .tms-custom-select-trigger,
+body.induccion-ui .tps-date-input-field:focus {
+  border-color: var(--ind-brand) !important;
+  box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.14) !important;
+}
+
+body.induccion-ui .tps-calendar-popup {
+  border-radius: 28px !important;
+  border: 1px solid rgba(26, 101, 159, 0.18) !important;
+  box-shadow: 0 28px 60px -15px rgba(13, 40, 71, 0.32) !important;
+}
+
+/* ==========================================================================
+   INDUCCION DARK HALL MODE (OLED Dark Slate-Blue Palette)
+   ========================================================================== */
+html.dark-hall-mode,
+body.dark-hall-mode {
+  color-scheme: dark;
+  --bg-canvas: #080C12;
+  --bg-canvas-subtle: #0F1722;
+  --surface: #111822;
+  --bg-card: #111822;
+  --bg-card-hover: #161F2D;
+  --bg-subtle: #141C27;
+  --text-primary: #F8FAFC;
+  --text-main: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-subtle: #64748B;
+  --border: #222F3F;
+  --border-color: #222F3F;
+  --border-subtle: #1B2635;
+}
+
+html.dark-hall-mode body.induccion-ui,
+body.induccion-ui.dark-hall-mode,
+body.induccion-ui.dark-hall-mode .app-container,
+body.induccion-ui.dark-hall-mode .app-viewport {
+  background: #080C12 !important;
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .app-sidebar,
+body.induccion-ui.dark-hall-mode .festos-sidebar {
+  background: linear-gradient(180deg, #06111E 0%, #0B2138 60%, #071525 100%) !important;
+  border-right: 1px solid #1C2D42 !important;
+}
+
+body.induccion-ui.dark-hall-mode .nav-item.active,
+body.induccion-ui.dark-hall-mode .festos-nav-active {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #7DD3FC !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  box-shadow: none !important;
+}
+
+body.induccion-ui.dark-hall-mode .nav-item.active i,
+body.induccion-ui.dark-hall-mode .nav-item.active svg {
+  color: #38BDF8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .app-topbar {
+  background: rgba(15, 23, 34, 0.92) !important;
+  border-bottom-color: #222F3F !important;
+}
+
+body.induccion-ui.dark-hall-mode .topbar-meta-title,
+body.induccion-ui.dark-hall-mode h1,
+body.induccion-ui.dark-hall-mode h2,
+body.induccion-ui.dark-hall-mode h3,
+body.induccion-ui.dark-hall-mode h4,
+body.induccion-ui.dark-hall-mode .card-title,
+body.induccion-ui.dark-hall-mode .kpi-value,
+body.induccion-ui.dark-hall-mode .kpi-meta h3 {
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .topbar-meta-subtitle,
+body.induccion-ui.dark-hall-mode .card-desc,
+body.induccion-ui.dark-hall-mode .kpi-title,
+body.induccion-ui.dark-hall-mode .kpi-meta p {
+  color: #94A3B8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .card,
+body.induccion-ui.dark-hall-mode .kpi-card,
+body.induccion-ui.dark-hall-mode .tms-page-header,
+body.induccion-ui.dark-hall-mode .modal-content,
+body.induccion-ui.dark-hall-mode .tms-modal-card,
+body.induccion-ui.dark-hall-mode .ind-login-box {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.induccion-ui.dark-hall-mode .card-header {
+  border-bottom-color: #1E2A3A !important;
+}
+
+body.induccion-ui.dark-hall-mode .search-bar-trigger,
+body.induccion-ui.dark-hall-mode .topbar-pill-btn,
+body.induccion-ui.dark-hall-mode .branch-switcher-btn,
+body.induccion-ui.dark-hall-mode .icon-btn {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #E2E8F0 !important;
+}
+
+body.induccion-ui.dark-hall-mode .search-bar-trigger:hover,
+body.induccion-ui.dark-hall-mode .topbar-pill-btn:hover,
+body.induccion-ui.dark-hall-mode .branch-switcher-btn:hover {
+  border-color: #38BDF8 !important;
+  background: #1C293B !important;
+  color: #7DD3FC !important;
+}
+
+body.induccion-ui.dark-hall-mode .kbd-shortcut {
+  background: #0F1722 !important;
+  border-color: #263548 !important;
+  color: #94A3B8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .ticker-badge {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #7DD3FC !important;
+}
+
+body.induccion-ui.dark-hall-mode table.tms-table th,
+body.induccion-ui.dark-hall-mode .tms-table thead th,
+body.induccion-ui.dark-hall-mode .table th {
+  background: #0D131C !important;
+  color: #94A3B8 !important;
+  border-color: #222F3F !important;
+}
+
+body.induccion-ui.dark-hall-mode table.tms-table td,
+body.induccion-ui.dark-hall-mode .tms-table tbody td,
+body.induccion-ui.dark-hall-mode .table td {
+  color: #E2E8F0 !important;
+  border-color: #1B2635 !important;
+}
+
+body.induccion-ui.dark-hall-mode table.tms-table tbody tr:hover td,
+body.induccion-ui.dark-hall-mode .table tbody tr:hover td {
+  background: #172130 !important;
+}
+
+body.induccion-ui.dark-hall-mode .form-input,
+body.induccion-ui.dark-hall-mode .form-select,
+body.induccion-ui.dark-hall-mode .form-textarea,
+body.induccion-ui.dark-hall-mode .input,
+body.induccion-ui.dark-hall-mode .tps-form-input,
+body.induccion-ui.dark-hall-mode .tms-custom-select-trigger,
+body.induccion-ui.dark-hall-mode .tps-date-input-field,
+body.induccion-ui.dark-hall-mode input[type="text"],
+body.induccion-ui.dark-hall-mode input[type="email"],
+body.induccion-ui.dark-hall-mode input[type="password"],
+body.induccion-ui.dark-hall-mode input[type="number"],
+body.induccion-ui.dark-hall-mode textarea {
+  background: #0D131C !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .form-input:focus,
+body.induccion-ui.dark-hall-mode .input:focus,
+body.induccion-ui.dark-hall-mode .tps-form-input:focus {
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16) !important;
+}
+
+body.induccion-ui.dark-hall-mode .btn-primary,
+body.induccion-ui.dark-hall-mode .tms-page-actions .btn-primary,
+body.induccion-ui.dark-hall-mode .tps-btn-login {
+  background: linear-gradient(135deg, #0EA5E9 0%, #1A659F 100%) !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  color: #FFFFFF !important;
+}
+
+body.induccion-ui.dark-hall-mode .btn-secondary,
+body.induccion-ui.dark-hall-mode .btn-outline {
+  background: #161F2D !important;
+  border-color: #2A3A4F !important;
+  color: #E2E8F0 !important;
+}
+
+body.induccion-ui.dark-hall-mode .btn-secondary:hover:not(:disabled),
+body.induccion-ui.dark-hall-mode .btn-outline:hover:not(:disabled) {
+  background: #1E2B3E !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-segmented-tabs {
+  background: #0D131C !important;
+  border-color: #222F3F !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-pill {
+  color: #94A3B8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .tms-tab-pill.active {
+  background: #1C293B !important;
+  color: #7DD3FC !important;
+}
+
+body.induccion-ui.dark-hall-mode .kpi-Gold,
+body.induccion-ui.dark-hall-mode .kpi-blue {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #38BDF8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .tps-calendar-popup,
+body.induccion-ui.dark-hall-mode .tms-custom-select-menu {
+  background: #111822 !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .mobile-bottom-nav {
+  background: rgba(15, 23, 34, 0.95) !important;
+  border-top-color: #222F3F !important;
+}
+
+body.induccion-ui.dark-hall-mode .tps-login-form-panel {
+  background: #080C12 !important;
+}
+
+body.induccion-ui.dark-hall-mode .tps-form-title {
+  color: #F8FAFC !important;
+}
+
+body.induccion-ui.dark-hall-mode .tps-form-label {
+  color: #94A3B8 !important;
+}
+
+body.induccion-ui.dark-hall-mode .ind-login-mode-tabs {
+  background: #0D131C !important;
+}
+
+body.induccion-ui.dark-hall-mode .ind-login-mode-tab.active {
+  background: #1C293B !important;
+  color: #7DD3FC !important;
+}
+
+@media print {
+  body.induccion-ui .app-sidebar,
+  body.induccion-ui .app-topbar,
+  body.induccion-ui .mobile-bottom-nav {
+    display: none !important;
+  }
+  body.induccion-ui .app-viewport {
+    padding: 0 !important;
+  }
+}
