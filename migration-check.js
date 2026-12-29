@@ -52,7 +52,9 @@ function banner(missingTables, missingColumns) {
   el.style.cssText = [
     'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:99999',
     'background:#7f1d1d', 'color:#fff', 'padding:12px 16px',
-    'font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;');
+    "font-family:'Anek Malayalam',system-ui,sans-serif", 'font-size:13px',
+    'line-height:1.5', 'box-shadow:0 4px 14px rgba(0,0,0,.35)'
+  ].join(';');
 
   const details = [];
   if (missingTables.length) details.push(`Missing tables: ${missingTables.join(', ')}`);
