@@ -1879,11 +1879,7 @@ a {
   .search-bar-trigger span {
     display: none !important;
   }
-  .search-bar-trigger::after {
-    content: "Search...";
-    font-size: 0.8rem;
-    color: var(--text-muted);
-  }
+
   .kbd-shortcut {
     display: none !important;
   }
@@ -1913,12 +1909,14 @@ a {
     padding: 0 !important;
   }
 
-  .tms-modal {
+  .tms-modal,
+  .modal-window {
     width: 100% !important;
     max-width: 100% !important;
-    border-radius: 20px 20px 0 0 !important;
-    max-height: 88vh !important;
+    border-radius: 22px 22px 0 0 !important;
+    max-height: 92dvh !important;
     margin: 0 !important;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
     animation: mobileModalSheet 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
