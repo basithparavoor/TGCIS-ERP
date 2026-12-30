@@ -48,4 +48,14 @@ CREATE POLICY "general_attendance_sessions_manage" ON public.general_attendance_
 REVOKE ALL ON TABLE public.general_attendance_sessions FROM anon;
 GRANT ALL ON TABLE public.general_attendance_sessions TO authenticated;
 
+-- Ensure attendance_records also has all columns used by attendance-module.js
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS class_id TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS class_name TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS time TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS method TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS confidence TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS rfid_uid TEXT;
+ALTER TABLE IF EXISTS public.attendance_records ADD COLUMN IF NOT EXISTS remarks TEXT;
+
 NOTIFY pgrst, 'reload schema';

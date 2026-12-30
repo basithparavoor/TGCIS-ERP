@@ -184,16 +184,20 @@ export class AttendanceModule {
     this._scheduleTab = this._scheduleTab || 'today'; // 'today' | 'weekly' | 'live'
     this._selectedTeacherFilter = this._selectedTeacherFilter || 'all';
 
-    // Fetch live datasets
+    // Fetch live datasets (force fresh cloud fetch for attendance so phone/desktop stay in sync)
+    const forceCloud = navigator.onLine !== false;
     const [allStudents, allRecords, allClassrooms, allLeaves, allGeneralSessions, allLevelAssigns, allStaffDir] = await Promise.all([
       dbService.select('students'),
-      dbService.select('attendance_records'),
+      dbService.select('attendance_records', null, forceCloud),
       dbService.select('academic_classes'),
       StudentLeaveService.getLeaves(),
-      dbService.select('general_attendance_sessions').catch(() => []),
+      dbService.select('general_attendance_sessions', null, forceCloud).catch(() => []),
       dbService.select('staff_level_assignments').catch(() => []),
       dbService.select('staff_directory').catch(() => [])
     ]);
+
+    // Auto-upload any locally-saved General Attendance sessions (e.g. taken on phone before SQL migration)
+    this._syncLocalGeneralSessions(false).catch(() => {});
 
     const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
     const scopedStudents = window.institutionService ? window.institutionService.filterByActiveSchool(allStudents || []) : (allStudents || []);
@@ -2333,6 +2337,87 @@ export class AttendanceModule {
     return { user, role, canTakeAll, assignedLevels };
   }
 
+  static async _syncLocalGeneralSessions(showToast = true) {
+    const client = dbService.getClient();
+    if (!client || navigator.onLine === false) {
+      if (showToast) UIComponents.showToast('You are offline. Connect to internet to sync attendance.', 'warning');
+      return { uploaded: 0, remoteCount: 0, error: 'offline' };
+    }
+
+    // Clear cached missing-table flag so user can immediately sync after running SQL
+    if (dbService._missingTables) dbService._missingTables.delete('general_attendance_sessions');
+
+    const localSessions = dbService.getLocal('general_attendance_sessions') || [];
+    const { data: remoteRows, error: fetchErr } = await client
+      .from('general_attendance_sessions')
+      .select('*');
+
+    if (fetchErr) {
+      if (dbService._isMissingTableError?.(fetchErr)) {
+        dbService._markMissingTable?.('general_attendance_sessions');
+        if (showToast) {
+          UIComponents.showToast('Cloud table "general_attendance_sessions" is not created yet. Run schema-update-6.sql in Supabase SQL Editor.', 'warning');
+        }
+        return { uploaded: 0, remoteCount: 0, error: 'missing_table' };
+      }
+      if (showToast) UIComponents.showToast(`Sync failed: ${fetchErr.message}`, 'danger');
+      return { uploaded: 0, remoteCount: 0, error: fetchErr.message };
+    }
+
+    const remoteIds = new Set((remoteRows || []).map(r => r.id));
+    const toUpload = localSessions.filter(s => s && s.id && !remoteIds.has(s.id));
+    let uploaded = 0;
+
+    for (const s of toUpload) {
+      const payload = {
+        id: s.id,
+        school_id: s.schoolId || s.school_id || 'tgcis',
+        session_name: s.sessionName || s.session_name || 'General Attendance',
+        level_scope: s.levelScope || s.level_scope || 'ALL',
+        date: s.date,
+        time: s.time || null,
+        location: s.location || null,
+        notes: s.notes || null,
+        taken_by: s.takenBy || s.taken_by || null,
+        taken_by_id: s.takenById || s.taken_by_id || null,
+        taken_by_email: s.takenByEmail || s.taken_by_email || null,
+        taken_by_role: s.takenByRole || s.taken_by_role || null,
+        recorded_at: s.recordedAt || s.recorded_at || null,
+        counts: s.counts || {},
+        entries: Array.isArray(s.entries) ? s.entries : [],
+        updated_at: s.updatedAt || s.updated_at || new Date().toISOString()
+      };
+      const { error: upErr } = await client.from('general_attendance_sessions').upsert(payload, { onConflict: 'id' });
+      if (!upErr) {
+        uploaded++;
+      } else {
+        console.warn('[TGCIS Attendance Sync] Upload failed for', s.id, upErr.message);
+      }
+    }
+
+    // Re-fetch unified list from cloud
+    dbService.invalidateCache('general_attendance_sessions');
+    const fresh = await dbService.select('general_attendance_sessions', null, true);
+    const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
+    this._generalSessions = (fresh || []).filter(s => {
+      if (activeSchoolId === 'all') return true;
+      return !s.schoolId || s.schoolId === activeSchoolId;
+    });
+
+    if (showToast) {
+      UIComponents.showToast(
+        uploaded > 0
+          ? `Synced! Uploaded ${uploaded} local session(s) from this device (${this._generalSessions.length} total in cloud).`
+          : `Cloud synced — ${this._generalSessions.length} session(s) loaded.`,
+        'success'
+      );
+      const vp = this._container?.querySelector('#att-mode-viewport');
+      if (vp && this._activeMode === 'general') this.renderGeneralAttendanceMode(vp);
+    }
+
+    return { uploaded, remoteCount: this._generalSessions.length, error: null };
+  }
+
   static _getGeneralLevelsList() {
     const base = TMS_CONFIG?.academic?.levels || ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8'];
     const found = new Set(base);
@@ -2429,6 +2514,9 @@ export class AttendanceModule {
             </p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="btn-gen-sync" style="border-radius:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; padding:10px 14px;" title="Upload local sessions from this device and pull latest from cloud">
+              <i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Sync Cloud
+            </button>
             <button type="button" class="btn btn-primary" id="btn-gen-new" ${canCreate ? '' : 'disabled title="Ask Admin/Principal to assign a level to your staff account"'} style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:12px; font-weight:700; display:inline-flex; align-items:center; gap:7px; padding:10px 18px;">
               <i data-lucide="plus-circle" style="width:16px; height:16px;"></i> New General Attendance
             </button>
@@ -2575,6 +2663,16 @@ export class AttendanceModule {
     `;
 
     // Bind events
+    viewport.querySelector('#btn-gen-sync')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Syncing...';
+      UIComponents.refreshIcons();
+      await this._syncLocalGeneralSessions(true);
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Sync Cloud';
+      UIComponents.refreshIcons();
+    });
     viewport.querySelector('#btn-gen-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
     viewport.querySelector('#btn-gen-empty-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
     viewport.querySelector('#gen-filter-search')?.addEventListener('input', (e) => {
@@ -2901,7 +2999,11 @@ export class AttendanceModule {
         updatedAt: nowIso
       };
 
-      await dbService.upsert('general_attendance_sessions', record);
+      const savedRes = await dbService.upsert('general_attendance_sessions', record);
+      const isLocalOnly = Boolean(
+        savedRes?._syncError ||
+        (dbService._missingTables && dbService._missingTables.has('general_attendance_sessions'))
+      );
       const idx = (this._generalSessions || []).findIndex(x => x.id === record.id);
       if (idx >= 0) this._generalSessions[idx] = record;
       else this._generalSessions.unshift(record);
@@ -2911,7 +3013,11 @@ export class AttendanceModule {
       } catch (_) {}
 
       UIComponents.closeModal();
-      UIComponents.showToast(`Saved "${sessionName}" — ${present}/${entries.length} Present!`, 'success');
+      if (isLocalOnly) {
+        UIComponents.showToast(`Saved "${sessionName}" on THIS device only. Run schema-update-6.sql in Supabase, then tap "Sync Cloud" so it shows on desktop!`, 'warning');
+      } else {
+        UIComponents.showToast(`Saved & synced "${sessionName}" — ${present}/${entries.length} Present!`, 'success');
+      }
       const vp = this._container?.querySelector('#att-mode-viewport');
       if (vp) this.renderGeneralAttendanceMode(vp);
     });
