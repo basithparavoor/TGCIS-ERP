@@ -2694,8 +2694,7 @@ body.induccion-ui.dark-hall-mode .modal-window [style*="border-bottom:1px solid"
   }
 
   /* Auto-scroll any wide table that isn't already inside .table-responsive */
-  body.induccion-ui .card > table:not(.no-mobile-scroll),
-  body.induccion-ui .app-viewport table.tms-table {
+  body.induccion-ui .card > table:not(.no-mobile-scroll) {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -3138,4 +3137,898 @@ body.induccion-ui.dark-hall-mode .tms-view-toggle .view-btn {
 body.induccion-ui.dark-hall-mode .tms-view-toggle .view-btn.active {
   background: #1C293B !important;
   color: #7DD3FC !important;
+}
+
+
+/* ==========================================================================
+   DARK HALL MODE V3 — EXHAUSTIVE COMPONENT COVERAGE
+   Covers Dashboard (.m-*), Breadcrumbs, Page Badges, Calendar (.cal-*),
+   Attendance (.att-*), Profile/Inst (.inst-*), CMS, Hostel, Wizard, Studio
+   ========================================================================== */
+
+/* ── 1. Dashboard Hero Card, Gauge Card & Quick Actions (.m-*) ── */
+body.induccion-ui.dark-hall-mode .m-hero-card {
+  background: linear-gradient(135deg, #0D1623 0%, #111E30 58%, #0F233A 100%) !important;
+  border-color: #24364E !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.55) !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-card::before {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, transparent 70%) !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-card::after {
+  background: radial-gradient(circle, rgba(26, 101, 159, 0.22) 0%, transparent 70%) !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-brand-pill,
+body.induccion-ui.dark-hall-mode .m-hero-eye-btn,
+body.induccion-ui.dark-hall-mode .m-hero-trend-badge {
+  background: #162233 !important;
+  border-color: #2A3F5A !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-brand-pill:hover,
+body.induccion-ui.dark-hall-mode .m-hero-eye-btn:hover {
+  background: #1D2D44 !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-brand-pill.has-alert {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  color: #FCA5A5 !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-metric-label {
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-big-number,
+body.induccion-ui.dark-hall-mode .m-hero-f-val {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-unit,
+body.induccion-ui.dark-hall-mode .m-hero-f-label,
+body.induccion-ui.dark-hall-mode .m-hero-trend-sep {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-footer-stats {
+  background: rgba(8, 13, 21, 0.65) !important;
+  border-color: #223248 !important;
+}
+body.induccion-ui.dark-hall-mode .m-hero-f-divider {
+  background: #223248 !important;
+}
+
+/* Dashboard Section Headers & Quick Action Tiles */
+body.induccion-ui.dark-hall-mode .m-section-title,
+body.induccion-ui.dark-hall-mode .m-action-name,
+body.induccion-ui.dark-hall-mode .m-gauge-title,
+body.induccion-ui.dark-hall-mode .m-gauge-center-val,
+body.induccion-ui.dark-hall-mode .m-leg-count,
+body.induccion-ui.dark-hall-mode .m-res-name {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-desc,
+body.induccion-ui.dark-hall-mode .m-gauge-sub,
+body.induccion-ui.dark-hall-mode .m-gauge-center-lbl {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .m-section-tag,
+body.induccion-ui.dark-hall-mode .m-gauge-badge {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .m-section-link {
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-tile,
+body.induccion-ui.dark-hall-mode .m-gauge-card {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4) !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-tile:hover {
+  background: #162131 !important;
+  border-color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-badge {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #BAE6FD !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-icon-wrap.mint {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.34) !important;
+  color: #34D399 !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-icon-wrap.blue {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-icon-wrap.amber {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(245, 158, 11, 0.34) !important;
+  color: #FBBF24 !important;
+}
+body.induccion-ui.dark-hall-mode .m-action-icon-wrap.purple {
+  background: rgba(168, 85, 247, 0.16) !important;
+  border-color: rgba(168, 85, 247, 0.34) !important;
+  color: #C084FC !important;
+}
+body.induccion-ui.dark-hall-mode .m-res-avatar {
+  background: #1C293B !important;
+  border-color: #2D4059 !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .m-res-avatar.absent,
+body.induccion-ui.dark-hall-mode .m-res-status-pill.status-absent {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #FCA5A5 !important;
+}
+body.induccion-ui.dark-hall-mode .m-res-avatar.late,
+body.induccion-ui.dark-hall-mode .m-res-status-pill.status-late {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #FCD34D !important;
+}
+body.induccion-ui.dark-hall-mode .m-res-avatar.leave,
+body.induccion-ui.dark-hall-mode .m-res-status-pill.status-leave {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #7DD3FC !important;
+}
+
+/* ── 2. Breadcrumbs, Page Titles & Badges (Fixes Admission Entry screenshot!) ── */
+body.induccion-ui.dark-hall-mode .tms-breadcrumbs-list {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  box-shadow: none !important;
+}
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-current {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #BAE6FD !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-link {
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-breadcrumb-icon {
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tms-page-title {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .tms-page-subtitle {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-page-title-row .badge {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #BAE6FD !important;
+}
+body.induccion-ui.dark-hall-mode .tms-tab-pill .tab-badge {
+  background: #1E2B3E !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-tab-pill.active .tab-badge {
+  background: rgba(56, 189, 248, 0.25) !important;
+  color: #FFFFFF !important;
+}
+body.induccion-ui.dark-hall-mode .tms-subtab-nav-btn {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #CBD5E1 !important;
+}
+/* Default neutral KPI icon box if no variant class */
+body.induccion-ui.dark-hall-mode .kpi-icon {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #7DD3FC;
+}
+
+/* ── 3. Attendance, Kiosk & Teacher Cards (.att-*, .kiosk-*, .teacher-*) ── */
+body.induccion-ui.dark-hall-mode .att-mode-hub-bar,
+body.induccion-ui.dark-hall-mode .att-timetable-tabs,
+body.induccion-ui.dark-hall-mode .cls-days-picker-row {
+  background: #0D141F !important;
+  border-color: #222F3F !important;
+}
+body.induccion-ui.dark-hall-mode .att-mode-btn,
+body.induccion-ui.dark-hall-mode .att-status-btn,
+body.induccion-ui.dark-hall-mode .cls-day-round-btn {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .att-mode-btn.active,
+body.induccion-ui.dark-hall-mode .att-timetable-tab-btn.is-active {
+  background: #1C2B40 !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .teacher-upcoming-card {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .teacher-upcoming-card.is-live {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+body.induccion-ui.dark-hall-mode .kiosk-activity-badge.method-qr {
+  background: rgba(56, 189, 248, 0.15) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .kiosk-activity-badge.method-face {
+  background: rgba(168, 85, 247, 0.16) !important;
+  color: #C084FC !important;
+}
+body.induccion-ui.dark-hall-mode .kiosk-activity-badge.method-roll {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #6EE7B7 !important;
+}
+
+/* ── 4. Calendar Module (.cal-*, .metric-*) ── */
+body.induccion-ui.dark-hall-mode .cal-executive-header,
+body.induccion-ui.dark-hall-mode .cal-overview-card,
+body.induccion-ui.dark-hall-mode .cal-agenda-card-box,
+body.induccion-ui.dark-hall-mode .cal-fluent-grid-card,
+body.induccion-ui.dark-hall-mode .cal-fluent-footer,
+body.induccion-ui.dark-hall-mode .cal-month-nav-bar,
+body.induccion-ui.dark-hall-mode .cal-range-action-bar,
+body.induccion-ui.dark-hall-mode .cal-agenda-empty {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .cal-agenda-item,
+body.induccion-ui.dark-hall-mode .cal-filter-pill,
+body.induccion-ui.dark-hall-mode .cal-nav-btn,
+body.induccion-ui.dark-hall-mode .cal-nav-select,
+body.induccion-ui.dark-hall-mode .cal-modal-tabs,
+body.induccion-ui.dark-hall-mode .cal-weekday-pill,
+body.induccion-ui.dark-hall-mode .cal-agenda-icon-wrap,
+body.induccion-ui.dark-hall-mode .cal-empty-icon,
+body.induccion-ui.dark-hall-mode .cal-header-brand-icon,
+body.induccion-ui.dark-hall-mode .cal-fluent-icon-badge {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .cal-modal-tab-btn.active,
+body.induccion-ui.dark-hall-mode .cal-weekday-pill.active,
+body.induccion-ui.dark-hall-mode .cal-badge-pill,
+body.induccion-ui.dark-hall-mode .cal-badge-session,
+body.induccion-ui.dark-hall-mode .cal-today-badge,
+body.induccion-ui.dark-hall-mode .cal-today-pill,
+body.induccion-ui.dark-hall-mode .cal-total-days-badge,
+body.induccion-ui.dark-hall-mode .cal-agenda-count-badge,
+body.induccion-ui.dark-hall-mode .cal-agenda-days-badge {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .cal-progress-track {
+  background: #1C293B !important;
+}
+body.induccion-ui.dark-hall-mode .metric-total { background: rgba(56, 189, 248, 0.14) !important; border-color: rgba(56, 189, 248, 0.3) !important; }
+body.induccion-ui.dark-hall-mode .metric-working { background: rgba(16, 185, 129, 0.14) !important; border-color: rgba(16, 185, 129, 0.3) !important; }
+body.induccion-ui.dark-hall-mode .metric-holiday { background: rgba(239, 68, 68, 0.14) !important; border-color: rgba(239, 68, 68, 0.3) !important; }
+body.induccion-ui.dark-hall-mode .metric-weekend { background: rgba(148, 163, 184, 0.12) !important; border-color: rgba(148, 163, 184, 0.28) !important; }
+body.induccion-ui.dark-hall-mode .cal-agenda-title,
+body.induccion-ui.dark-hall-mode .cal-agenda-item-name,
+body.induccion-ui.dark-hall-mode .cal-agenda-date,
+body.induccion-ui.dark-hall-mode .cal-agenda-audience strong,
+body.induccion-ui.dark-hall-mode .cal-header-title,
+body.induccion-ui.dark-hall-mode .cal-fluent-title,
+body.induccion-ui.dark-hall-mode .cal-month-nav-title,
+body.induccion-ui.dark-hall-mode .cal-overview-title,
+body.induccion-ui.dark-hall-mode .cal-metric-val,
+body.induccion-ui.dark-hall-mode .cal-empty-title,
+body.induccion-ui.dark-hall-mode .cal-footer-status,
+body.induccion-ui.dark-hall-mode .cal-range-info,
+body.induccion-ui.dark-hall-mode .cal-day-circle {
+  color: #F1F5F9 !important;
+}
+body.induccion-ui.dark-hall-mode .cal-metric-val.text-Gold,
+body.induccion-ui.dark-hall-mode .cal-overview-title svg {
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .cal-metric-val.text-slate {
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-holiday-single .cal-day-circle,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-holiday-middle .cal-cell-track,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-holiday-start .cal-cell-track:after,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-holiday-end .cal-cell-track:before {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #FCA5A5 !important;
+}
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-range-middle .cal-cell-track,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-range-start .cal-cell-track:after,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-range-end .cal-cell-track:before {
+  background: rgba(56, 189, 248, 0.2) !important;
+}
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-special-work-single .cal-day-circle,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-special-work-middle .cal-cell-track,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-special-work-start .cal-cell-track:after,
+body.induccion-ui.dark-hall-mode .cal-inst-day-cell.is-special-work-end .cal-cell-track:before {
+  background: rgba(16, 185, 129, 0.22) !important;
+  color: #6EE7B7 !important;
+}
+
+/* ── 5. Institution, Profile Modal & Onboarding (.inst-*) ── */
+body.induccion-ui.dark-hall-mode .inst-profile-hero-card,
+body.induccion-ui.dark-hall-mode .inst-credential-grid,
+body.induccion-ui.dark-hall-mode .inst-readonly-box,
+body.induccion-ui.dark-hall-mode .inst-pw-drawer,
+body.induccion-ui.dark-hall-mode .inst-input-addon-wrap,
+body.induccion-ui.dark-hall-mode .inst-profile-modal-body {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .inst-addon-label,
+body.induccion-ui.dark-hall-mode .inst-addon-flag,
+body.induccion-ui.dark-hall-mode .inst-readonly-badge,
+body.induccion-ui.dark-hall-mode .inst-badge-id,
+body.induccion-ui.dark-hall-mode .inst-badge-role,
+body.induccion-ui.dark-hall-mode .inst-org-pill {
+  background: #182334 !important;
+  border-color: #2A3C54 !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .inst-hero-name,
+body.induccion-ui.dark-hall-mode .inst-cred-val,
+body.induccion-ui.dark-hall-mode .inst-readonly-val,
+body.induccion-ui.dark-hall-mode .inst-section-title,
+body.induccion-ui.dark-hall-mode .inst-first-login-title,
+body.induccion-ui.dark-hall-mode .inst-addon-field {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .inst-label {
+  color: #94A3B8 !important;
+}
+body.induccion-ui.dark-hall-mode .inst-section-line {
+  background: #222F3F !important;
+}
+body.induccion-ui.dark-hall-mode .inst-section-title i,
+body.induccion-ui.dark-hall-mode .inst-first-login-icon {
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .inst-notice-card.notice-active,
+body.induccion-ui.dark-hall-mode .inst-first-login-banner {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  color: #BAE6FD !important;
+}
+body.induccion-ui.dark-hall-mode .inst-notice-card.notice-admin {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.34) !important;
+  color: #6EE7B7 !important;
+}
+body.induccion-ui.dark-hall-mode .inst-notice-card.notice-locked,
+body.induccion-ui.dark-hall-mode .inst-warning-banner {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(245, 158, 11, 0.34) !important;
+  color: #FCD34D !important;
+}
+
+/* ── 6. CMS, Hostel, Confirm, Timeline, Studio, Wizard & Admission Cards ── */
+body.induccion-ui.dark-hall-mode .tms-cms-card,
+body.induccion-ui.dark-hall-mode .tms-cms-header,
+body.induccion-ui.dark-hall-mode .tms-hostel-switch-box,
+body.induccion-ui.dark-hall-mode .tms-confirm-box,
+body.induccion-ui.dark-hall-mode .tms-timeline-content,
+body.induccion-ui.dark-hall-mode .wizard-fee-container,
+body.induccion-ui.dark-hall-mode .wizard-fee-table-wrap,
+body.induccion-ui.dark-hall-mode .wizard-review-card,
+body.induccion-ui.dark-hall-mode .wizard-mobile-track,
+body.induccion-ui.dark-hall-mode .admission-hero-card,
+body.induccion-ui.dark-hall-mode .admission-section-card,
+body.induccion-ui.dark-hall-mode .admission-side-card,
+body.induccion-ui.dark-hall-mode .admission-progress-wrapper {
+  background: #111822 !important;
+  border-color: #222F3F !important;
+  color: #E2E8F0 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-cms-icon-box,
+body.induccion-ui.dark-hall-mode .tms-btn-cms-preview,
+body.induccion-ui.dark-hall-mode .tms-timeline-badge,
+body.induccion-ui.dark-hall-mode .studio-template-pill,
+body.induccion-ui.dark-hall-mode .hostel-sub-pill,
+body.induccion-ui.dark-hall-mode .wizard-fee-notes,
+body.induccion-ui.dark-hall-mode .wizard-fee-table th,
+body.induccion-ui.dark-hall-mode .wizard-mobile-select,
+body.induccion-ui.dark-hall-mode .wizard-step-circle,
+body.induccion-ui.dark-hall-mode .btn-wizard-edit {
+  background: #161F2D !important;
+  border-color: #263548 !important;
+  color: #CBD5E1 !important;
+}
+body.induccion-ui.dark-hall-mode .hostel-sub-pill.active,
+body.induccion-ui.dark-hall-mode .wizard-step-node.completed .wizard-step-circle,
+body.induccion-ui.dark-hall-mode .wizard-mobile-badge,
+body.induccion-ui.dark-hall-mode .admission-section-badge,
+body.induccion-ui.dark-hall-mode .admission-hero-sub .session-pill {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #7DD3FC !important;
+}
+body.induccion-ui.dark-hall-mode .tms-cms-title,
+body.induccion-ui.dark-hall-mode .tms-confirm-title,
+body.induccion-ui.dark-hall-mode .admission-hero-badge,
+body.induccion-ui.dark-hall-mode .admission-hero-sub {
+  color: #F1F5F9 !important;
+}
+body.induccion-ui.dark-hall-mode .skeleton-line {
+  background: linear-gradient(90deg, #161F2D 25%, #1E2B3E 50%, #161F2D 75%) !important;
+}
+body.induccion-ui.dark-hall-mode .perforated-cut .cut-label {
+  background: #111822 !important;
+  color: #94A3B8 !important;
+}
+
+
+/* ==========================================================================
+   V4 FIXES: DESKTOP TOOLBARS, DARK MODE BADGE/KPI & PHONE UI PERFECTION
+   ========================================================================== */
+
+/* ── 1. Missing .kpi-emerald variant (Light + Dark) ── */
+body.induccion-ui .kpi-emerald {
+  background: #ECFDF5 !important;
+  color: #059669 !important;
+  border: 1px solid #A7F3D0 !important;
+}
+body.induccion-ui.dark-hall-mode .kpi-emerald {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.34) !important;
+  color: #34D399 !important;
+}
+
+/* ── 2. Dark Mode Page Badge ("Online Desk", etc.) ── */
+body.induccion-ui.dark-hall-mode .tms-page-badge,
+body.induccion-ui.dark-hall-mode .tms-page-title-row .badge {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #BAE6FD !important;
+  box-shadow: none !important;
+}
+
+/* ── 3. Desktop Roster Header & Universal Toolbar Alignment ── */
+body.induccion-ui .ind-roster-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+body.induccion-ui .ind-roster-heading {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+body.induccion-ui .ind-roster-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+}
+body.induccion-ui .ind-roster-controls .tms-view-toggle {
+  flex: 0 0 auto;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+}
+body.induccion-ui .ind-roster-controls select#filter-student-class,
+body.induccion-ui .ind-roster-controls .form-select {
+  height: 38px !important;
+  min-height: 38px !important;
+  width: auto !important;
+  min-width: 148px;
+  max-width: 210px;
+  flex: 0 0 auto;
+  padding: 0 32px 0 12px !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  border-radius: 12px !important;
+}
+body.induccion-ui .ind-roster-search {
+  height: 38px !important;
+  min-height: 38px !important;
+  width: 220px !important;
+  min-width: 170px;
+  max-width: 100%;
+  flex: 0 1 220px;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  font-size: 0.84rem !important;
+}
+
+/* Keep custom dropdowns compact inside ANY horizontal toolbar / card header on desktop */
+@media (min-width: 769px) {
+  body.induccion-ui .card-header .tms-custom-select-wrapper,
+  body.induccion-ui .ind-roster-controls .tms-custom-select-wrapper,
+  body.induccion-ui .tms-filter-toolbar .tms-custom-select-wrapper,
+  body.induccion-ui .tms-toolbar-filters .tms-custom-select-wrapper,
+  body.induccion-ui .tms-toolbar-actions .tms-custom-select-wrapper,
+  body.induccion-ui .bulk-actions-toolbar .tms-custom-select-wrapper {
+    width: auto !important;
+    min-width: 150px !important;
+    max-width: 260px !important;
+    flex: 0 0 auto !important;
+  }
+  body.induccion-ui .card-header .tms-custom-select-trigger,
+  body.induccion-ui .ind-roster-controls .tms-custom-select-trigger,
+  body.induccion-ui .tms-filter-toolbar .tms-custom-select-trigger,
+  body.induccion-ui .tms-toolbar-filters .tms-custom-select-trigger,
+  body.induccion-ui .bulk-actions-toolbar .tms-custom-select-trigger {
+    height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 0.82rem !important;
+    border-radius: 12px !important;
+    white-space: nowrap !important;
+    gap: 10px !important;
+  }
+  body.induccion-ui .ind-pagination .tms-custom-select-wrapper {
+    width: auto !important;
+    min-width: 68px !important;
+    flex: 0 0 auto !important;
+  }
+  body.induccion-ui .ind-pagination .tms-custom-select-trigger {
+    height: 32px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    gap: 6px !important;
+  }
+}
+
+/* Bulk actions toolbar clean alignment & dark mode polish */
+body.induccion-ui .bulk-actions-toolbar {
+  border-radius: 14px !important;
+  padding: 10px 14px !important;
+  gap: 8px !important;
+}
+body.induccion-ui.dark-hall-mode .bulk-actions-toolbar {
+  background: #0D141F !important;
+  border-color: #222F3F !important;
+}
+body.induccion-ui.dark-hall-mode .bulk-actions-toolbar span[style*="width:1px"] {
+  background: #243244 !important;
+}
+
+/* ── 4. Desktop & Tablet Sleek Scrollbars inside tables ── */
+body.induccion-ui .table-responsive {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+body.induccion-ui .table-responsive::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+body.induccion-ui .table-responsive::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+body.induccion-ui .table-responsive::-webkit-scrollbar-track {
+  background: transparent;
+}
+body.induccion-ui .table-responsive::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+body.induccion-ui.dark-hall-mode .table-responsive::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+/* ── 5. Medium Desktop / Small Laptop wrapping (<= 1180px) ── */
+@media (max-width: 1180px) {
+  body.induccion-ui .ind-roster-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+/* ── 6. Phone UI Comprehensive Overhaul (<= 768px) ── */
+@media (max-width: 768px) {
+  /* FIX #1: Eliminate 380px vertical gap inside .tms-page-header */
+  body.induccion-ui .tms-page-header {
+    padding: 14px 14px !important;
+    border-radius: 16px !important;
+    margin-bottom: 14px !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body.induccion-ui .tms-page-header-topbar {
+    margin-bottom: 10px !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body.induccion-ui .tms-page-header-main {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body.induccion-ui .tms-page-header-identity {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+  body.induccion-ui .tms-page-header-headings {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body.induccion-ui .tms-page-title-row {
+    gap: 6px 8px !important;
+    align-items: center !important;
+  }
+  body.induccion-ui .tms-page-title,
+  body.induccion-ui .tms-page-header-title {
+    font-size: 1.24rem !important;
+    line-height: 1.22 !important;
+  }
+  body.induccion-ui .tms-page-badge,
+  body.induccion-ui .tms-page-title-row .badge {
+    font-size: 0.7rem !important;
+    padding: 2px 9px !important;
+  }
+  body.induccion-ui .tms-page-subtitle,
+  body.induccion-ui .tms-page-header-subtitle {
+    font-size: 0.8rem !important;
+    line-height: 1.38 !important;
+    margin-top: 3px !important;
+  }
+  body.induccion-ui .tms-page-header-icon {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    border-radius: 12px !important;
+  }
+  body.induccion-ui .tms-page-actions {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin-top: 2px !important;
+  }
+  body.induccion-ui .tms-page-actions .btn {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 40px !important;
+    padding: 9px 14px !important;
+    font-size: 0.82rem !important;
+    white-space: normal !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+  body.induccion-ui .tms-breadcrumbs-list {
+    padding: 3px 10px !important;
+    max-width: 100% !important;
+    gap: 5px !important;
+  }
+
+  /* FIX #2: Tables, Empty States & Clipping on Phones */
+  body.induccion-ui .table-responsive {
+    border-radius: 12px !important;
+    border: 1px solid var(--ind-border) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: thin !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  body.induccion-ui .table-responsive::-webkit-scrollbar {
+    height: 4px !important;
+  }
+  body.induccion-ui .table-responsive::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  body.induccion-ui .table-responsive::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.5) !important;
+    border-radius: 9999px !important;
+  }
+  /* Only make direct un-wrapped tables scrollable blocks; NEVER override .table-responsive > table */
+  body.induccion-ui .card > table:not(.no-mobile-scroll) {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 580px !important;
+    border-collapse: collapse !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    white-space: nowrap;
+  }
+  body.induccion-ui table.tms-table th,
+  body.induccion-ui table.tms-table td {
+    padding: 10px 12px !important;
+    font-size: 0.8rem !important;
+  }
+  body.induccion-ui table.tms-table th:first-child,
+  body.induccion-ui table.tms-table td:first-child {
+    padding-left: 14px !important;
+  }
+  body.induccion-ui table.tms-table th:last-child,
+  body.induccion-ui table.tms-table td:last-child {
+    padding-right: 14px !important;
+  }
+
+  /* Empty-state tables render as a clean centered card with ZERO horizontal scroll! */
+  body.induccion-ui .table-responsive:has(tbody > tr:only-child > td[colspan]) {
+    overflow-x: hidden !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table:has(tbody > tr:only-child > td[colspan]) {
+    display: block !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    white-space: normal !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table:has(tbody > tr:only-child > td[colspan]) > thead {
+    display: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table:has(tbody > tr:only-child > td[colspan]) > tbody,
+  body.induccion-ui .table-responsive > table.tms-table:has(tbody > tr:only-child > td[colspan]) > tbody > tr,
+  body.induccion-ui .table-responsive > table.tms-table:has(tbody > tr:only-child > td[colspan]) > tbody > tr > td[colspan] {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
+    text-align: center !important;
+    padding: 26px 16px !important;
+    border: 0 !important;
+    line-height: 1.45 !important;
+    font-size: 0.85rem !important;
+  }
+
+  /* FIX #3: Roster controls clean stack on phone */
+  body.induccion-ui .ind-roster-header-inner {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  body.induccion-ui .ind-roster-heading {
+    flex: 0 0 auto !important;
+  }
+  body.induccion-ui .ind-roster-controls {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  body.induccion-ui .ind-roster-controls .tms-view-toggle {
+    width: auto !important;
+  }
+  body.induccion-ui .ind-roster-controls select#filter-student-class,
+  body.induccion-ui .ind-roster-controls .form-select,
+  body.induccion-ui .ind-roster-controls .tms-custom-select-wrapper {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  body.induccion-ui .ind-roster-search {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: none !important;
+  }
+
+  /* FIX #4: Bulk actions toolbar wraps cleanly on phone without floating divider */
+  body.induccion-ui .bulk-actions-toolbar {
+    padding: 10px !important;
+    gap: 6px !important;
+  }
+  body.induccion-ui .bulk-actions-toolbar > span[style*="width:1px"] {
+    display: none !important;
+  }
+  body.induccion-ui .bulk-actions-toolbar .btn {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+    min-height: 34px !important;
+    padding: 6px 10px !important;
+    font-size: 0.76rem !important;
+  }
+
+  /* FIX #5: KPI Cards prevent number clipping on narrow phones */
+  body.induccion-ui .kpi-card > div,
+  body.induccion-ui .kpi-meta {
+    min-width: 0 !important;
+  }
+  body.induccion-ui .kpi-value,
+  body.induccion-ui .kpi-meta h3 {
+    font-size: clamp(1rem, 4.4vw, 1.32rem) !important;
+    overflow-wrap: anywhere;
+    line-height: 1.18 !important;
+  }
+
+  /* FIX #6: Additional module inline grids & min-widths found in full audit */
+  body.induccion-ui .app-viewport [style*="minmax(440px" i],
+  body.induccion-ui .app-viewport [style*="minmax(380px" i],
+  body.induccion-ui .app-viewport [style*="minmax(220px" i],
+  body.induccion-ui .app-viewport [style*="minmax(200px" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 1.25fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:1fr 1.25fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 1.2fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:1fr 1.2fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 140px 1fr 100px" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:140px 1fr 100px" i],
+  body.induccion-ui .app-viewport [style*="minmax(0, 1.25fr) minmax(0, 1fr)" i] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:200px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 200px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:220px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 220px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:250px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 250px" i],
+  body.induccion-ui .modal-window [style*="min-width:200px" i],
+  body.induccion-ui .modal-window [style*="min-width:220px" i],
+  body.induccion-ui .modal-window [style*="min-width:250px" i] {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Keep card-header title and badge aligned nicely on phone */
+  body.induccion-ui .card-header .card-title {
+    font-size: 0.96rem !important;
+    line-height: 1.25 !important;
+  }
+  body.induccion-ui .card-header .badge {
+    flex-shrink: 0 !important;
+  }
+
+  /* Direct Enrollment Banner & other flex CTA cards wrap cleanly */
+  body.induccion-ui .card > div[style*="justify-content:space-between" i],
+  body.induccion-ui .card > div[style*="justify-content: space-between" i] {
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+  body.induccion-ui .card > div[style*="justify-content:space-between" i] > .btn,
+  body.induccion-ui .card > div[style*="justify-content: space-between" i] > .btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  /* Filter toolbar clean mobile stack */
+  body.induccion-ui .tms-filter-toolbar,
+  body.induccion-ui .tms-toolbar-left,
+  body.induccion-ui .tms-toolbar-filters,
+  body.induccion-ui .tms-toolbar-actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .tms-toolbar-search {
+    width: 100% !important;
+  }
+}
+
+/* Remove duplicate :not() specificity quirk on very small phones (<= 380px) */
+@media (max-width: 380px) {
+  body.induccion-ui .ind-roster-controls {
+    grid-template-columns: 1fr !important;
+  }
+  body.induccion-ui .ind-roster-controls .tms-view-toggle {
+    justify-self: start;
+  }
 }

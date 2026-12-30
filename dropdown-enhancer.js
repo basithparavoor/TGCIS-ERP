@@ -26,7 +26,7 @@ function ensureDropdownStyles() {
 .tms-custom-select-wrapper {
   position: relative !important;
   display: inline-block !important;
-  width: 100% !important;
+  width: 100%;
   box-sizing: border-box !important;
 }
 
@@ -275,7 +275,7 @@ if (typeof document !== 'undefined') {
 
 export function enhanceSelect(select) {
   if (!select || select.dataset.customSelectEnhanced === 'true') return;
-  if (select.classList.contains('no-custom-select')) return;
+  if (select.classList.contains('no-custom-select') || select.dataset.noEnhance === 'true') return;
   if (select.closest('.tms-custom-select-wrapper')) return;
 
   // Mark as enhanced to prevent duplicate wrapping
@@ -567,7 +567,7 @@ export function enhanceSelect(select) {
 
 export function enhanceAllSelects(root = document) {
   if (!root || !root.querySelectorAll) return;
-  const selects = root.querySelectorAll('select:not([data-custom-select-enhanced]):not(.no-custom-select)');
+  const selects = root.querySelectorAll('select:not([data-custom-select-enhanced]):not(.no-custom-select):not([data-no-enhance="true"])');
   selects.forEach((sel) => enhanceSelect(sel));
 }
 

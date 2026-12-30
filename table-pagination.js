@@ -37,7 +37,7 @@ export function renderTablePagination({
     <div class="ind-pagination" data-ind-pg="${idPrefix}">
       <div class="ind-pg-left">
         <span class="ind-pg-label">Rows per page</span>
-        <select class="ind-pg-select" data-pg-size aria-label="Rows per page" data-no-enhance="true">
+        <select class="ind-pg-select no-custom-select" data-pg-size aria-label="Rows per page" data-no-enhance="true">
           ${pageSizeOptions.map((opt) => `
             <option value="${opt}" ${opt === pageSize ? 'selected' : ''}>${opt}</option>
           `).join('')}

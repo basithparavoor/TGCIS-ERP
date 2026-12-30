@@ -77,13 +77,13 @@ export class StudentModule {
 
       <!-- Students List Card -->
       <div class="card">
-        <div class="card-header">
-          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; width: 100%;">
-            <div>
+        <div class="card-header ind-roster-header">
+          <div class="ind-roster-header-inner">
+            <div class="ind-roster-heading">
               <h3 class="card-title">Enrolled Students Roster</h3>
               <p class="card-desc" style="margin-top: 2px;">Comprehensive student profiles with zero horizontal scrolling.</p>
             </div>
-            <div style="margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <div class="ind-roster-controls">
               <div class="tms-view-toggle" id="student-view-toggle">
                 <button type="button" class="view-btn" data-view="cards" title="Switch to Cards View">
                   <i data-lucide="layout-grid"></i> Cards
@@ -92,13 +92,13 @@ export class StudentModule {
                   <i data-lucide="table"></i> Table
                 </button>
               </div>
-              <select class="form-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:130px;">
+              <select class="form-select no-custom-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:140px; width:auto;">
                 <option value="all">All Classes (${students.length})</option>
                 ${Array.from(new Set(students.map(x => x.grade || x.class || '').filter(Boolean))).sort().map(g => `
                   <option value="${esc(g)}">${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>
                 `).join('')}
               </select>
-              <input type="text" class="form-input" id="search-student-input" placeholder="Search name, ID, guardian..." style="width: 220px; max-width:100%; height:38px; padding: 6px 12px; border-radius:12px;">
+              <input type="text" class="form-input ind-roster-search" id="search-student-input" placeholder="Search name, ID, guardian...">
             </div>
           </div>
         </div>
