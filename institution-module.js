@@ -1,5 +1,5 @@
 /**
- * THAIBA HERITAGE GROUP OF INSTITUTIONS — Central Management & Member Schools Directory
+ * THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES — Central Management & Member Schools Directory
  * Central Management controlling all Sub-Managements (Schools & Campuses)
  */
 

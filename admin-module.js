@@ -7220,7 +7220,7 @@ export class AdminModule {
                       <div class="card" style="padding:16px; border:1px solid #e2e8f0; background:#f8fafc;">
                         <div style="font-weight:700; color:#0f172a; margin-bottom:6px;">Affiliated Board: ${esc(sch.board || 'State / Central Affiliated')}</div>
                         <p style="font-size:0.82rem; color:#475569; margin:0 0 10px 0;">Offered Grade Range: <strong>${esc(sch.gradesOffered || sch.grades_offered || 'Nursery to Grade 12')}</strong></p>
-                        <div style="font-size:0.8rem; color:#64748b;">Under the academic authority of the <strong>Academic Director</strong>, this campus follows standard Thaiba Heritage Group curriculum guidelines with integrated moral &amp; value education.</div>
+                        <div style="font-size:0.8rem; color:#64748b;">Under the academic authority of the <strong>Academic Director</strong>, this campus follows standard Thaiba Garden College of Integrated Studies curriculum guidelines with integrated moral &amp; value education.</div>
                       </div>
                     </div>
                   ` : currentSection === 'facilities' ? `
@@ -7249,7 +7249,7 @@ export class AdminModule {
                           </div>
                         ` : ''}
                         <div style="font-weight:700; color:#1A659F; font-style:italic; margin-bottom:6px;">&ldquo;${esc(sch.tagline || 'Modern Education with Morality')}&rdquo;</div>
-                        <p style="font-size:0.85rem; color:#475569; line-height:1.5; margin:0 0 14px 0;">${esc(sch.description || 'Welcome to this campus of Thaiba Heritage Group. We offer state-of-the-art facilities, supportive faculty, and value-based education.')}</p>
+                        <p style="font-size:0.85rem; color:#475569; line-height:1.5; margin:0 0 14px 0;">${esc(sch.description || 'Welcome to this campus of Thaiba Garden College of Integrated Studies. We offer state-of-the-art facilities, supportive faculty, and value-based education.')}</p>
                         <a href="/index.html#campuses" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                           <i data-lucide="external-link"></i> View on Live Website
                         </a>

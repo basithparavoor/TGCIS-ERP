@@ -75,7 +75,7 @@ export class AppointmentLetterModal {
    • Actively participate in departmental seminars, faculty development programs, and Central Directorate initiatives.
    • Uphold the noble ethos, vision, and charitable mission of Thaiba Heritage, Kolkata.`,
         signatoryName: 'C. M. Basith',
-        signatoryTitle: 'Super Administrator & Executive Director\nThaiba Heritage Group of Institutions'
+        signatoryTitle: 'Super Administrator & Executive Director\nThaiba Garden College of Integrated Studies'
       };
     };
 

@@ -1,13 +1,13 @@
 /**
- * THAIBA HERITAGE GROUP OF INSTITUTIONS — ERP Master Configuration
+ * THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES — ERP Master Configuration
  * Multi-Campus Architecture: Central Management & Campuses
  */
 
 export const TMS_CONFIG = {
   // Central Group of Institutions Hierarchy
   group: {
-    name: "THAIBA HERITAGE GROUP OF INSTITUTIONS",
-    shortName: "Thaiba Heritage Group",
+    name: "THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES",
+    shortName: "Thaiba Garden College",
     trust: "Thaiba Heritage, Kolkata",
     regNo: "IV 01894/2011",
     tagline: "Central Educational Trust & Group Governance",

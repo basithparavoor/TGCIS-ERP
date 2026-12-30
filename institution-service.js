@@ -1,5 +1,5 @@
 /**
- * THAIBA HERITAGE GROUP OF INSTITUTIONS — Group & Multi-Institution Service
+ * THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES — Group & Multi-Institution Service
  * Central Management & Sub-Managements Architecture
  * 
  * Manages:
@@ -39,8 +39,8 @@ const DEFAULT_PROFILE = {
 };
 
 const DEFAULT_GROUP_PROFILE = {
-  name: 'THAIBA HERITAGE GROUP OF INSTITUTIONS',
-  shortName: 'Thaiba Heritage Group',
+  name: 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES',
+  shortName: 'Thaiba Garden College',
   trust: 'Thaiba Heritage, Kolkata',
   regNo: 'Regd. No. IV 01894/2011',
   tagline: 'Central Educational Trust & Group Governance',
@@ -89,7 +89,12 @@ class InstitutionService {
   readGroupCache() {
     try {
       const stored = localStorage.getItem(GROUP_CACHE_KEY);
-      if (stored) return { ...DEFAULT_GROUP_PROFILE, ...JSON.parse(stored) };
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (/thaiba heritage group/i.test(parsed.name || '')) parsed.name = DEFAULT_GROUP_PROFILE.name;
+        if (/thaiba heritage group/i.test(parsed.shortName || '')) parsed.shortName = DEFAULT_GROUP_PROFILE.shortName;
+        return { ...DEFAULT_GROUP_PROFILE, ...parsed };
+      }
     } catch (e) { /* ignore */ }
     return { ...DEFAULT_GROUP_PROFILE, ...(TMS_CONFIG.group || {}) };
   }

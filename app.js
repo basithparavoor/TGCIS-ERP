@@ -130,8 +130,8 @@ export class AppController {
     }
     const isCentral = institutionService.isCentralManagementMode();
     const activeSchool = institutionService.getActiveSchool();
-    const brandTitle = isCentral ? 'THAIBA HERITAGE' : (activeSchool.shortName || activeSchool.name || 'THAIBA COLLEGE OF INTEGRATED STUDIES');
-    const brandSub = isCentral ? 'Group of Institutions' : (activeSchool.code ? `Campus ERP • ${activeSchool.code}` : 'Campus ERP');
+    const brandTitle = isCentral ? 'THAIBA GARDEN COLLEGE' : (activeSchool.shortName || activeSchool.name || 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES');
+    const brandSub = isCentral ? 'of Integrated Studies' : (activeSchool.code ? `Campus ERP • ${activeSchool.code}` : 'Campus ERP');
     const root = document.getElementById('app-root');
     if (!root) return;
 
@@ -628,8 +628,8 @@ if (!window._tgcisPresenceTimer) {
       const brandP = document.querySelector('#sidebar-brand-box p');
       const isCentralNow = institutionService.isCentralManagementMode();
       const currentSchool = institutionService.getActiveSchool();
-      const newTitle = isCentralNow ? 'THAIBA HERITAGE' : (currentSchool.shortName || currentSchool.name);
-      const newSub = isCentralNow ? 'Group of Institutions' : (currentSchool.code ? `Campus ERP • ${currentSchool.code}` : 'Campus ERP');
+      const newTitle = isCentralNow ? 'THAIBA GARDEN COLLEGE' : (currentSchool.shortName || currentSchool.name);
+      const newSub = isCentralNow ? 'of Integrated Studies' : (currentSchool.code ? `Campus ERP • ${currentSchool.code}` : 'Campus ERP');
       if (brandH2) {
         brandH2.innerText = newTitle;
         brandH2.title = newTitle;
