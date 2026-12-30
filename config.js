@@ -27,12 +27,12 @@ export const TMS_CONFIG = {
         id: "tgcis",
         code: "TGCIS-MAJHIKHANDA",
         name: "THAIBA COLLEGE OF INTEGRATED STUDIES",
-        shortName: "TGCIS (Main)",
-        tagline: "Higher Secondary & Integrated Studies",
+        shortName: "TGCIS Majhikhanda",
+        tagline: "Main Campus — Higher Secondary & Integrated Studies",
         board: "State / Central Affiliated",
         status: "Active",
-        principal: "C. M. Basith",
-        principalEmail: "cmbasith786@gmail.com",
+        principal: "Naseeb Nurani",
+        principalEmail: "",
         contact: {
           phone1: "+91 8653382851",
           phone2: "+91 8167782851",
@@ -53,6 +53,42 @@ export const TMS_CONFIG = {
         logo: "tps-logo.png",
         logoBadge: "TGCIS",
         founded: "2011",
+        gpsGeofence: {
+          latitude: 25.2891,
+          longitude: 88.5832,
+          radiusMeters: 300
+        }
+      },
+      {
+        id: "tgcis-choumini",
+        code: "TGCIS-CHOUMINI",
+        name: "TGCIS CHOUMINI",
+        shortName: "TGCIS Choumini",
+        tagline: "Junior Campus — Run by Thaiba Heritage, Kolkata",
+        board: "State / Central Affiliated",
+        status: "Active",
+        principal: "Murshid Alimi",
+        principalEmail: "",
+        contact: {
+          phone1: "+91 8653382851",
+          phone2: "+91 8167782851",
+          email: "tgcis@thaibagarden.com",
+          website: "https://tgcis.clubad.space"
+        },
+        address: {
+          campus: "Choumini",
+          village: "Choumini",
+          city: "Tapan",
+          district: "Dakshin Dinajpur",
+          state: "West Bengal",
+          country: "India",
+          pin: "733127",
+          locality: "Choumini Junior Campus"
+        },
+        themeColor: "#1A659F",
+        logo: "tps-logo.png",
+        logoBadge: "CHO",
+        founded: "2024",
         gpsGeofence: {
           latitude: 25.2891,
           longitude: 88.5832,

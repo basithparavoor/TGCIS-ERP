@@ -86,12 +86,21 @@ function readFileAsDataUrl(file) {
 }
 
 export class AdmissionsEntryModule {
-  static _tab = 'desk1'; // 'desk1' | 'desk2' | 'desk3' | 'duties' | 'direct'
+  static _tab = 'desk1'; // 'desk1' | 'desk2' | 'desk3' | 'transfer' | 'duties' | 'direct'
   static _search = '';
   static _campusFilter = 'all';
   static _candidates = [];
   static _duties = [];
   static _profiles = [];
+  static _chouminiStudents = [];
+
+  static _campusMeta(c) {
+    const isTransfer = Boolean(c?.extraData?.isTransfer || c?.intakeBatch === 'Choumini → Main Transfer');
+    if (isTransfer) return { id: 'tgcis', label: 'TGCIS MAJHIKHANDA (Transfer from Choumini)', short: 'Choumini → Main', isTransfer: true };
+    const loc = String(c?.assignedCampusLocation || '').toUpperCase();
+    if (loc.includes('CHOUMINI')) return { id: 'tgcis-choumini', label: 'TGCIS CHOUMINI (Junior Campus)', short: 'CHOUMINI (Junior)', isTransfer: false };
+    return { id: 'tgcis', label: 'TGCIS MAJHIKHANDA (Main Campus)', short: 'MAJHIKHANDA (Main)', isTransfer: false };
+  }
 
   static _isAdminUser(user) {
     return PermissionEngine.isSuperAdmin() ||
@@ -99,30 +108,33 @@ export class AdmissionsEntryModule {
   }
 
   static _allowedDesks(user) {
-    if (this._isAdminUser(user)) return new Set(['desk1', 'desk2', 'desk3', 'duties', 'direct']);
+    if (this._isAdminUser(user)) return new Set(['desk1', 'desk2', 'desk3', 'transfer', 'duties', 'direct']);
     const myDuty = this._duties.find((d) => d.userId === user?.id || (user?.email && d.userEmail === user.email));
     const set = new Set(Array.isArray(myDuty?.desks) ? myDuty.desks : []);
+    set.add('transfer');
     set.add('direct');
-    if (set.size === 1) set.add('desk1'); // default desk 1 if unassigned office staff
+    if (set.size === 2) set.add('desk1'); // default desk 1 if unassigned office staff
     return set;
   }
 
   static async render(container) {
     this._container = container;
     const user = authService.getCurrentUser() || {};
-    let apps = [], candidates = [], duties = [], profiles = [];
+    let apps = [], candidates = [], duties = [], profiles = [], allStudents = [];
     try {
-      [apps, candidates, duties, profiles] = await Promise.all([
+      [apps, candidates, duties, profiles, allStudents] = await Promise.all([
         admissionService.listApplications().catch(() => []),
         dbService.select('induccion_passed_candidates').catch(() => []),
         dbService.select('admission_desk_duties').catch(() => []),
-        dbService.select('profiles').catch(() => [])
+        dbService.select('profiles').catch(() => []),
+        dbService.select('students').catch(() => [])
       ]);
     } catch (_) {}
 
     this._candidates = (candidates || []).sort((a, b) => String(a.registrationNo || '').localeCompare(String(b.registrationNo || '')));
     this._duties = duties || [];
     this._profiles = (profiles || []).filter((p) => !['student', 'parent', 'pending'].includes(p.role));
+    this._chouminiStudents = (allStudents || []).filter((s) => String(s.schoolId || s.school_id || '').toLowerCase() === 'tgcis-choumini');
 
     const allowed = this._allowedDesks(user);
     const isAdmin = this._isAdminUser(user);
@@ -168,16 +180,26 @@ export class AdmissionsEntryModule {
           ${UIComponents.renderKpiCard({ title: 'Approved & Enrolled', value: cApproved.length, icon: 'check-circle-2', color: 'emerald', subtitle: `of ${this._candidates.length} candidates` })}
         </div>
 
+        <!-- Reporting Venue Info Banner -->
+        <div class="card" style="margin-bottom:16px; padding:12px 16px; border-left:4px solid #1A659F; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="font-size:0.84rem; line-height:1.45;">
+            <strong>4 Jan 2027 Reporting Venue:</strong> TGCIS Majhikhanda (Main Campus) — Both <strong>Majhikhanda</strong> &amp; <strong>Choumini (Junior)</strong> parents report together at Main Campus.
+            <span style="display:inline-block; margin-left:8px; color:var(--text-muted);">Main Principal: <strong>Naseeb Nurani</strong> • Choumini Principal: <strong>Murshid Alimi</strong></span>
+          </div>
+          <span class="badge badge-info">Auto-Routes by Campus</span>
+        </div>
+
         <!-- 3-Desk Navigation Tabs -->
         <div class="tms-segmented-tabs" style="margin-bottom:16px;">
           ${allowed.has('desk1') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk1' ? 'active' : ''}" data-adm-tab="desk1"><i data-lucide="clipboard-list"></i><span>Desk 1 · Data</span><span class="tab-badge">${cDesk1.length}</span></button>` : ''}
           ${allowed.has('desk2') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk2' ? 'active' : ''}" data-adm-tab="desk2"><i data-lucide="camera"></i><span>Desk 2 · Photo, Docs &amp; Fee</span><span class="tab-badge">${cDesk2.length}</span></button>` : ''}
           ${allowed.has('desk3') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk3' ? 'active' : ''}" data-adm-tab="desk3"><i data-lucide="shield-check"></i><span>Desk 3 · Principal Approval</span><span class="tab-badge">${cDesk3.length}</span></button>` : ''}
+          <button type="button" class="tms-tab-pill ${this._tab === 'transfer' ? 'active' : ''}" data-adm-tab="transfer"><i data-lucide="arrow-left-right"></i><span>Choumini → Main</span><span class="tab-badge">${this._chouminiStudents.length}</span></button>
           ${isAdmin ? `<button type="button" class="tms-tab-pill ${this._tab === 'duties' ? 'active' : ''}" data-adm-tab="duties"><i data-lucide="user-cog"></i><span>Assign Desk Duties</span><span class="tab-badge">${this._duties.length}</span></button>` : ''}
           <button type="button" class="tms-tab-pill ${this._tab === 'direct' ? 'active' : ''}" data-adm-tab="direct"><i data-lucide="file-text"></i><span>Direct Forms</span><span class="tab-badge">${mine.length}</span></button>
         </div>
 
-        ${this._tab === 'duties' ? this._renderDutiesTab() : this._tab === 'direct' ? this._renderDirectTab(mine) : `
+        ${this._tab === 'transfer' ? this._renderTransferTab() : this._tab === 'duties' ? this._renderDutiesTab() : this._tab === 'direct' ? this._renderDirectTab(mine) : `
           <div class="card">
             <div class="card-header ind-roster-header">
               <div class="ind-roster-header-inner">
@@ -320,6 +342,81 @@ export class AdmissionsEntryModule {
     `;
   }
 
+  static _renderTransferTab() {
+    const transfers = this._candidates.filter((c) => c.extraData?.isTransfer || c.intakeBatch === 'Choumini → Main Transfer');
+    return `
+      <div class="card" style="margin-bottom:16px; border-left:4px solid #0284c7;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0 0 4px; font-size:1rem;">TGCIS Choumini (Junior) → TGCIS Majhikhanda (Main) Transfers</h3>
+            <p style="margin:0; font-size:0.84rem; color:var(--text-muted);">
+              <strong>Admission Fee: WAIVED (₹0)</strong> • <strong>Monthly Fee: Applicable</strong> • Required: Photo, Documents (Aadhaar / Birth Cert / TC) &amp; Signed Affidavit. Can be processed on or after 4 Jan 2027.
+            </p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add-choumini-transfer"><i data-lucide="user-plus"></i> Add Choumini Transfer</button>
+        </div>
+      </div>
+
+      ${transfers.length ? `
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header"><h3 class="card-title">Active Transfer Queue</h3><span class="badge badge-info">${transfers.length} transfer(s)</span></div>
+          <div class="table-responsive">
+            <table class="tms-table" style="width:100%;">
+              <thead><tr><th>STUDENT</th><th>REG ID</th><th>FEE RULE</th><th>STAGE</th><th style="text-align:right;">ACTIONS</th></tr></thead>
+              <tbody>
+                ${transfers.map((c) => {
+                  const st = c.pipelineStage || 'desk2_pending';
+                  const meta = STAGE_META[st] || STAGE_META.desk2_pending;
+                  return `
+                    <tr>
+                      <td><strong>${esc(c.fullName)}</strong><div style="font-size:0.74rem; color:var(--text-muted);">${esc(c.parentName || '—')} · ${esc(c.parentPhone || '—')}</div></td>
+                      <td><span class="tms-id-badge">${esc(c.admissionNo || c.registrationNo)}</span></td>
+                      <td><span class="badge badge-success">Adm Fee ₹0</span> <span style="font-size:0.75rem; color:var(--text-muted);">Monthly Fee: ${fmtInr(c.feeAmount || 0)}</span></td>
+                      <td><span class="badge ${meta.cls}">${meta.label}</span></td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        <button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}">Photo / Docs / Affidavit</button>
+                        <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print Transfer Form + Affidavit"><i data-lucide="printer" style="width:15px;height:15px;"></i></button>
+                        ${st !== 'approved' ? `<button type="button" class="btn btn-secondary btn-sm btn-desk3-approve" data-id="${esc(c.id)}">Approve</button>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Current TGCIS Choumini Students (${this._chouminiStudents.length} / 27)</h3>
+          <span class="badge badge-secondary">Junior Campus</span>
+        </div>
+        <div class="table-responsive">
+          <table class="tms-table" style="width:100%;">
+            <thead><tr><th>STUDENT</th><th>REG ID</th><th>LEVEL / CLASS</th><th>GUARDIAN</th><th style="text-align:right;">ACTION</th></tr></thead>
+            <tbody>
+              ${this._chouminiStudents.length ? this._chouminiStudents.map((s) => {
+                const already = transfers.some((t) => t.admittedStudentId === s.id || (s.admissionNo && t.admissionNo === s.admissionNo));
+                return `
+                  <tr>
+                    <td><strong>${esc(s.fullName)}</strong></td>
+                    <td><span class="tms-id-badge">${esc(s.admissionNo || '—')}</span></td>
+                    <td>${esc(s.level || '—')} ${s.grade ? `· ${esc(s.grade)}` : ''}</td>
+                    <td style="font-size:0.8rem;">${esc(s.guardianName || '—')} ${s.guardianPhone ? `<div style="color:var(--text-muted);">${esc(s.guardianPhone)}</div>` : ''}</td>
+                    <td style="text-align:right;">
+                      ${already ? '<span class="badge badge-info">In Transfer Queue</span>' : `<button type="button" class="btn btn-primary btn-sm btn-start-choumini-transfer" data-stu-id="${esc(s.id)}"><i data-lucide="arrow-right"></i> Start Transfer</button>`}
+                    </td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="5" style="text-align:center; padding:26px; color:var(--text-muted);">No students added to <strong>TGCIS Choumini</strong> yet. Import/add the 27 Choumini students under Student Directory (selecting Campus: TGCIS Choumini) or click <strong>+ Add Choumini Transfer</strong> above.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
   static _renderDutiesTab() {
     return `
       <div class="card">
@@ -409,6 +506,47 @@ export class AdmissionsEntryModule {
       UIComponents.showToast('Pipeline exported to CSV.', 'success');
     });
 
+    container.querySelector('#btn-add-choumini-transfer')?.addEventListener('click', () => {
+      this.openEditCandidateModal(null, user, { isTransfer: true });
+    });
+    container.querySelectorAll('.btn-start-choumini-transfer').forEach((b) => b.addEventListener('click', async () => {
+      const stu = this._chouminiStudents.find((s) => s.id === b.dataset.stuId);
+      if (!stu) return;
+      const created = await dbService.insert('induccion_passed_candidates', {
+        id: `TRF-${Date.now().toString(36).toUpperCase()}`,
+        registrationNo: stu.admissionNo || `TRF-${Date.now().toString().slice(-5)}`,
+        admissionNo: stu.admissionNo || null,
+        admittedStudentId: stu.id,
+        fullName: stu.fullName,
+        gender: (stu.gender || 'Male').toUpperCase(),
+        dob: stu.dob || null,
+        classGrade: stu.grade || null,
+        parentName: stu.guardianName || null,
+        parentPhone: stu.guardianPhone || null,
+        address: stu.address || null,
+        assignedCampusLocation: 'MAJHIKHANDA',
+        intakeBatch: 'Choumini → Main Transfer',
+        pipelineStage: 'desk2_pending',
+        finalPassStatus: 'passed',
+        feeAmount: 0,
+        feePaid: 0,
+        extraData: {
+          isTransfer: true,
+          fromCampus: 'tgcis-choumini',
+          admissionFeeWaived: true,
+          monthlyFeeApplicable: true,
+          level: stu.level || null,
+          schoolClass: stu.grade || null,
+          parentName: stu.guardianName || null,
+          parentPhone: stu.guardianPhone || null,
+          address: stu.address || null
+        }
+      });
+      if (created?._syncError) { UIComponents.showToast('Failed to start transfer: ' + created._syncError, 'danger'); return; }
+      UIComponents.showToast(`Started Main Campus transfer for ${stu.fullName} (Admission Fee Waived).`, 'success');
+      this._tab = 'transfer';
+      await this.render(container);
+    }));
     container.querySelector('#btn-ind-add-candidate')?.addEventListener('click', () => {
       this.openEditCandidateModal(null, user);
     });
@@ -573,11 +711,12 @@ export class AdmissionsEntryModule {
   }
 
   /* ── EDIT / ADD CANDIDATE ── */
-  static openEditCandidateModal(c, user) {
+  static openEditCandidateModal(c, user, opts = {}) {
     const isNew = !c;
     const item = c || {};
-    const extra = item.extraData || {};
-    const curStage = item.pipelineStage || (item.enrollmentStatus === 'enrolled' ? 'approved' : 'desk1_pending');
+    const isTransfer = Boolean(opts.isTransfer || item.extraData?.isTransfer || item.intakeBatch === 'Choumini → Main Transfer');
+    const extra = { ...(item.extraData || {}), ...(isTransfer ? { isTransfer: true, fromCampus: 'tgcis-choumini', admissionFeeWaived: true, monthlyFeeApplicable: true } : {}) };
+    const curStage = item.pipelineStage || (isTransfer ? 'desk2_pending' : (item.enrollmentStatus === 'enrolled' ? 'approved' : 'desk1_pending'));
 
     UIComponents.openModal({
       title: isNew ? 'Add Selected Candidate (4 Jan 2027 Intake)' : `Edit Candidate — ${item.fullName}`,
@@ -713,8 +852,8 @@ export class AdmissionsEntryModule {
 
       if (isNew) {
         const created = await dbService.insert('induccion_passed_candidates', {
-          id: `IND-${Date.now().toString(36).toUpperCase()}`,
-          intakeBatch: '4 Jan 2027',
+          id: `${isTransfer ? 'TRF' : 'IND'}-${Date.now().toString(36).toUpperCase()}`,
+          intakeBatch: isTransfer ? 'Choumini → Main Transfer' : '4 Jan 2027',
           ...payload
         });
         if (created?._syncError) {
@@ -864,8 +1003,9 @@ export class AdmissionsEntryModule {
           </div>
 
           <!-- Fee Payment -->
+          ${c.extraData?.isTransfer ? '<div style="padding:8px 12px; border-radius:10px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-size:0.8rem; font-weight:700;">Choumini → Main Campus Transfer: Admission Fee WAIVED (₹0) • Collect Monthly Fee below (if applicable)</div>' : ''}
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px;">
-            <div class="form-group"><label class="form-label">Total Fee (₹)</label><input type="number" class="form-input" id="d2-fee-tot" value="${Number(c.feeAmount || 0)}"></div>
+            <div class="form-group"><label class="form-label">${c.extraData?.isTransfer ? 'Monthly Fee (₹)' : 'Total Fee (₹)'}</label><input type="number" class="form-input" id="d2-fee-tot" value="${Number(c.feeAmount || 0)}"></div>
             <div class="form-group"><label class="form-label">Paid Now (₹)</label><input type="number" class="form-input" id="d2-fee-paid" value="${Number(c.feePaid || 0)}"></div>
             <div class="form-group"><label class="form-label">Mode</label><select class="form-select" id="d2-fee-mode">${['Cash','UPI / QR','Bank Transfer','Card'].map((m) => `<option ${(c.feeMode || 'Cash') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label">Receipt No</label><input class="form-input font-mono" id="d2-rcpt" value="${esc(defaultReceipt)}"></div>
@@ -983,10 +1123,13 @@ export class AdmissionsEntryModule {
 
   /* ── DESK 3: Principal Approval ── */
   static async approveAtDesk3(c, user) {
+    const cm = this._campusMeta(c);
     const ok = await UIComponents.confirm({
-      title: `Approve & Enroll ${c.fullName}?`,
-      message: 'Confirm that Student & Parent signed the printed Admission Form & Affidavit at Principal Desk. This will add the student to Student Directory & record their School Fee Invoice.',
-      confirmText: 'Approve & Enroll',
+      title: `${cm.isTransfer ? 'Approve Transfer' : 'Approve & Enroll'} ${c.fullName}?`,
+      message: cm.isTransfer
+        ? `Confirm signed Affidavit & Documents for internal transfer from TGCIS Choumini → TGCIS Majhikhanda (Main Campus). Admission Fee is WAIVED (₹0).`
+        : `Confirm signed Admission Form & Affidavit at Principal Desk. This student will be enrolled into <strong>${cm.label}</strong>.`,
+      confirmText: cm.isTransfer ? 'Approve Transfer' : 'Approve & Enroll',
       icon: 'check-circle-2'
     });
     if (!ok) return;
@@ -994,7 +1137,20 @@ export class AdmissionsEntryModule {
     const extra = c.extraData || {};
     let admittedStudentId = c.admittedStudentId || null;
     let assignedAdmissionNo = c.admissionNo || null;
-    if (!admittedStudentId) {
+    if (cm.isTransfer && admittedStudentId) {
+      // Internal transfer: move existing student from Choumini -> Main Campus, preserving Register ID
+      try {
+        await dbService.update('students', admittedStudentId, {
+          schoolId: 'tgcis',
+          school_id: 'tgcis',
+          level: extra.level || undefined,
+          grade: extra.schoolClass || c.classGrade || undefined,
+          guardianName: extra.parentName || c.parentName || undefined,
+          guardianPhone: extra.parentPhone || c.parentPhone || undefined,
+          address: extra.address || c.address || undefined
+        });
+      } catch (e) {}
+    } else if (!admittedStudentId) {
       try {
         const existingStudents = await dbService.select('students').catch(() => []);
         assignedAdmissionNo = generateNextStudentRegNo(existingStudents);
@@ -1012,7 +1168,7 @@ export class AdmissionsEntryModule {
           address: extra.address || c.address || null,
           residentialStatus: extra.residentialStatus || 'Hosteller',
           status: 'Active',
-          schoolId: 'tgcis'
+          schoolId: cm.id
         });
         admittedStudentId = newStu?.id || null;
       } catch (e) {}
@@ -1025,13 +1181,13 @@ export class AdmissionsEntryModule {
           studentId: admittedStudentId,
           studentName: c.fullName,
           grade: extra.schoolClass || extra.level || '',
-          term: 'Admission Fee (4 Jan 2027 Intake)',
+          term: cm.isTransfer ? 'Monthly Fee (Choumini → Main Transfer; Adm Fee Waived)' : `Admission Fee (${cm.short} • 4 Jan 2027 Intake)`,
           amount: Number(c.feeAmount || 0),
           paid: Number(c.feePaid || 0),
           balance: Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0)),
           status: Number(c.feePaid || 0) >= Number(c.feeAmount || 0) ? 'Paid' : 'Partial',
           paymentMode: c.feeMode || 'Cash',
-          schoolId: 'tgcis'
+          schoolId: cm.id
         });
       } catch (e) {}
     }
@@ -1045,8 +1201,8 @@ export class AdmissionsEntryModule {
       principalApprovedAt: new Date().toISOString(),
       principalRemarks: null
     });
-    await auditService.log('ADMISSION_PRINCIPAL_APPROVED', 'ADMISSIONS', { reg: c.registrationNo, admissionNo: assignedAdmissionNo, name: c.fullName }, c.id);
-    UIComponents.showToast(`Approved & Enrolled ${c.fullName}${assignedAdmissionNo ? ` (${assignedAdmissionNo})` : ''}!`, 'success');
+    await auditService.log('ADMISSION_PRINCIPAL_APPROVED', 'ADMISSIONS', { reg: c.registrationNo, admissionNo: assignedAdmissionNo, campus: cm.id, isTransfer: cm.isTransfer, name: c.fullName }, c.id);
+    UIComponents.showToast(`${cm.isTransfer ? 'Transfer approved to Main Campus' : `Enrolled in ${cm.short}`}: ${c.fullName}${assignedAdmissionNo ? ` (${assignedAdmissionNo})` : ''}!`, 'success');
     await this.render(this._container);
   }
 
@@ -1118,22 +1274,24 @@ export class AdmissionsEntryModule {
 
   static printFeeReceipt(c) {
     const extra = c.extraData || {};
+    const cm = this._campusMeta(c);
     const bal = Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0));
     const html = `
       <div style="border:2px solid #0f172a; padding:22px; font-family:Arial, sans-serif; color:#0f172a;">
         <div style="display:flex; justify-content:space-between; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <div><h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2><div style="font-size:11px; color:#475569;">OFFICIAL ADMISSION FEE RECEIPT • 4TH JANUARY 2027 INTAKE</div></div>
+          <div><h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2><div style="font-size:11px; color:#475569;">${cm.isTransfer ? 'MONTHLY FEE RECEIPT • CHOUMINI → MAIN TRANSFER (ADM FEE WAIVED)' : 'OFFICIAL ADMISSION FEE RECEIPT • 4TH JANUARY 2027 INTAKE'}</div></div>
           <div style="text-align:right; font-size:12px;"><div><strong>Receipt No:</strong> ${esc(c.receiptNo || '—')}</div><div><strong>Date:</strong> ${fmtDate(c.feePaidAt || new Date())}</div></div>
         </div>
         <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;" border="1" cellpadding="7">
-          <tr><td><strong>Student Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
+          <tr><td><strong>Student Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.admissionNo || c.registrationNo)}</td></tr>
           <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
-          <tr><td><strong>Campus</strong></td><td>${esc(c.assignedCampusLocation || 'TGCIS')}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
+          <tr><td><strong>Selected Campus</strong></td><td>${esc(cm.label)}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
           <tr><td><strong>Payment Mode</strong></td><td>${esc(c.feeMode || 'Cash')}</td><td><strong>Counter Staff</strong></td><td>${esc(c.desk2By || c.enrolledBy || 'Desk 2')}</td></tr>
         </table>
         <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:32px;" border="1" cellpadding="8">
           <tr style="background:#eef5fa;"><th style="text-align:left;">Particulars</th><th style="text-align:right;">Amount (₹)</th></tr>
-          <tr><td>Total Admission Fee Charged</td><td style="text-align:right;">${fmtInr(c.feeAmount || 0)}</td></tr>
+          ${cm.isTransfer ? '<tr><td>Admission Fee (Internal Transfer — Waived)</td><td style="text-align:right; color:#059669;">₹ 0 (WAIVED)</td></tr>' : ''}
+          <tr><td>${cm.isTransfer ? 'Monthly Fee Charged' : 'Total Admission Fee Charged'}</td><td style="text-align:right;">${fmtInr(c.feeAmount || 0)}</td></tr>
           <tr><td><strong>Amount Received Now</strong></td><td style="text-align:right; color:#059669;"><strong>${fmtInr(c.feePaid || 0)}</strong></td></tr>
           <tr><td>Balance Due</td><td style="text-align:right;">${fmtInr(bal)}</td></tr>
         </table>
@@ -1148,6 +1306,7 @@ export class AdmissionsEntryModule {
 
   static printAdmissionAndAffidavit(c) {
     const extra = c.extraData || {};
+    const cm = this._campusMeta(c);
     const docs = c.documents || {};
     const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
     const docChecks = DOC_SLOTS.map((s) => `${docs[s.key]?.dataUrl ? '☑' : '☐'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
@@ -1156,22 +1315,22 @@ export class AdmissionsEntryModule {
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:12px;">
           <div>
             <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-            <div style="font-size:10.5px; color:#475569;">Run by: Thaiba Heritage, Kolkata • Admission Form &amp; Affidavit (4 Jan 2027 Intake)</div>
+            <div style="font-size:10.5px; color:#475569;">Run by: Thaiba Heritage, Kolkata • ${cm.isTransfer ? 'Internal Campus Transfer (Choumini → Main) &amp; Affidavit' : 'Admission Form &amp; Affidavit (Reporting: 4 Jan 2027 at TGCIS Majhikhanda Main Campus)'}</div>
           </div>
           <div style="width:82px; height:106px; border:1.5px solid #0f172a; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center;">
             ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}
           </div>
         </div>
         <table style="width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
-          <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; INDUCCION DETAILS</th></tr>
-          <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
-          <tr><td><strong>Campus</strong></td><td>${esc(c.assignedCampusLocation || '—')}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
+          <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; CAMPUS DETAILS</th></tr>
+          <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No / ID</strong></td><td>${esc(c.registrationNo)}${c.admissionNo ? ` / ${esc(c.admissionNo)}` : ''}</td></tr>
+          <tr><td><strong>Selected Campus</strong></td><td><strong>${esc(cm.label)}</strong></td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
           <tr><td><strong>DOB</strong></td><td>${esc((extra.dob || c.dob || '—').slice(0, 10))}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
           <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
           <tr><td><strong>Aadhaar</strong></td><td>${esc(extra.aadhaar || '—')}</td><td><strong>Residential</strong></td><td>${esc(extra.residentialStatus || 'Hosteller')}</td></tr>
           <tr><td><strong>Address</strong></td><td colspan="3">${esc(extra.address || c.address || '—')}</td></tr>
           <tr><td><strong>Documents</strong></td><td colspan="3">${docChecks}</td></tr>
-          <tr><td><strong>Fee Paid / Receipt</strong></td><td colspan="3">${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})</td></tr>
+          <tr><td><strong>Fee Status</strong></td><td colspan="3">${cm.isTransfer ? '<strong>Admission Fee: WAIVED (₹0 — Choumini → Main Transfer)</strong> • Monthly Fee Applicable' : `${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})`}</td></tr>
         </table>
         <div style="border:1.5px solid #0f172a; padding:12px 14px; border-radius:4px; margin-bottom:18px;">
           <h3 style="margin:0 0 6px; text-align:center; font-size:13px; text-transform:uppercase; text-decoration:underline;">B. AFFIDAVIT &amp; UNDERTAKING</h3>
