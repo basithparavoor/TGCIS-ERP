@@ -31,20 +31,21 @@ CREATE INDEX IF NOT EXISTS idx_gen_att_scope ON public.general_attendance_sessio
 ALTER TABLE public.general_attendance_sessions ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "general_attendance_sessions_select" ON public.general_attendance_sessions;
-CREATE POLICY "general_attendance_sessions_select" ON public.general_attendance_sessions
-  FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "general_attendance_sessions_select_auth" ON public.general_attendance_sessions;
+CREATE POLICY "general_attendance_sessions_select_auth" ON public.general_attendance_sessions
+  FOR SELECT TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "general_attendance_sessions_manage" ON public.general_attendance_sessions;
 CREATE POLICY "general_attendance_sessions_manage" ON public.general_attendance_sessions
   FOR ALL TO authenticated USING (
-    public.has_role(ARRAY['admin','principal','coordinator','teacher','operations','super_admin'])
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','operations','super_admin','central_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
   ) WITH CHECK (
-    public.has_role(ARRAY['admin','principal','coordinator','teacher','operations','super_admin'])
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','operations','super_admin','central_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
   );
 
+REVOKE ALL ON TABLE public.general_attendance_sessions FROM anon;
 GRANT ALL ON TABLE public.general_attendance_sessions TO authenticated;
-GRANT SELECT ON TABLE public.general_attendance_sessions TO anon;
 
 NOTIFY pgrst, 'reload schema';
