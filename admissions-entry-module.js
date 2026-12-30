@@ -1649,7 +1649,33 @@ export class AdmissionsEntryModule {
     const principalName = cm.isChoumini ? 'MURSHID ALIMI' : 'NASEEB NURANI';
     const principalCampus = cm.isChoumini ? 'TGCIS Choumini' : 'TGCIS-MAJHIKHANDA';
 
-    const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '<span style="display:inline-flex;width:11px;height:11px;border:1.5px solid #1A659F;background:#1A659F;color:#fff;font-size:8.5px;align-items:center;justify-content:center;border-radius:2px;vertical-align:-1px;">&#10003;</span>' : '<span style="display:inline-block;width:11px;height:11px;border:1.5px solid #64748b;border-radius:2px;vertical-align:-1px;"></span>'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
+    const docAliases = {
+      aadhaar: ['aadhaar', 'aadhaarDoc', 'aadhar', 'aadhaarCard'],
+      birthCert: ['birthCert', 'birthCertificate', 'birth_cert'],
+      tc: ['tc', 'transferCertificate', 'transferCert', 'schoolTc'],
+      other: ['other', 'marksheet', 'otherDoc', 'previousMarksheet']
+    };
+    const isDocUploaded = (slotKey) => {
+      const keys = docAliases[slotKey] || [slotKey];
+      return keys.some((k) => {
+        const entry = docs[k];
+        if (!entry) return false;
+        if (typeof entry === 'string') return entry.trim().length > 0;
+        return Boolean(entry.url || entry.dataUrl || entry.fileId || entry.driveUrl || entry.path);
+      });
+    };
+    const tickBox = (checked, label) => `
+      <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap; margin-right:12px; margin-bottom:2px; font-weight:${checked ? '700' : '500'}; color:${checked ? '#0b2239' : '#475569'};">
+        <span style="display:inline-block; width:14px; height:14px; flex-shrink:0; border:1.5px solid ${checked ? '#1A659F' : '#64748b'}; border-radius:2.5px; background:${checked ? '#1A659F' : '#ffffff'}; position:relative; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${checked ? '<svg viewBox="0 0 12 12" width="11" height="11" style="position:absolute; top:0; left:0; width:11px; height:11px;" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+        </span>
+        <span>${esc(label)}</span>
+      </span>`;
+    const uploadedDocCount = DOC_SLOTS.filter((s) => isDocUploaded(s.key)).length;
+    const docChecks = `${DOC_SLOTS.map((s) => tickBox(isDocUploaded(s.key), s.label)).join('')} <span style="display:inline-block; padding:1px 7px; border-radius:999px; font-size:9px; font-weight:800; background:${uploadedDocCount > 0 ? '#dcfce7' : '#f1f5f9'}; color:${uploadedDocCount > 0 ? '#166534' : '#64748b'}; border:1px solid ${uploadedDocCount > 0 ? '#86efac' : '#cbd5e1'}; -webkit-print-color-adjust:exact; print-color-adjust:exact;">${uploadedDocCount}/${DOC_SLOTS.length} Uploaded</span>`;
+    const isApproved = c.pipelineStage === 'approved' || c.enrollmentStatus === 'enrolled';
+    const isFeeCleared = cm.isTransfer || Number(c.feePaid || 0) > 0;
+    const hasHostel = Boolean(c.hostelRoom || extra.hostelRoom);
 
     const BILINGUAL_CLAUSES = [
       {
@@ -2180,12 +2206,12 @@ export class AdmissionsEntryModule {
             <div>
               <div style="${thBar} font-size:12px; padding:7px 11px; margin-bottom:0;">IV. For Official Use &amp; Institutional Approval &nbsp;/&nbsp; <span class="bn-txt" style="text-transform:none; letter-spacing:0; font-size:12px;">দাপ্তরিক ব্যবহার ও প্রাতিষ্ঠানিক অনুমোদনের জন্য</span></div>
               <div style="border:1px solid #cbd5e1; border-top:none; padding:14px 15px; background:#f8fafc;">
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; font-size:10px; color:#334155; border-bottom:1px dashed #cbd5e1; padding-bottom:10px; margin-bottom:16px;">
-                  <span>&#9744; Admission Form Verified</span>
-                  <span>&#9744; Original Documents Checked</span>
-                  <span>&#9744; Fee / Transfer Cleared</span>
-                  <span>&#9744; Hostel Seat Allotted</span>
-                  <span>&#9744; Portal Issued</span>
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:10px; color:#334155; border-bottom:1px dashed #cbd5e1; padding-bottom:10px; margin-bottom:16px;">
+                  ${tickBox(isApproved, 'Admission Form Verified')}
+                  ${tickBox(isApproved && uploadedDocCount > 0, 'Original Documents Checked')}
+                  ${tickBox(isFeeCleared, 'Fee / Transfer Cleared')}
+                  ${tickBox(hasHostel, 'Hostel Seat Allotted')}
+                  ${tickBox(Boolean(c.portalIssued || extra.portalIssued), 'Portal Issued')}
                 </div>
                 <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
                   <tr>
