@@ -777,7 +777,10 @@ export class ExamLogisticsModule {
                       </td>
                       <td style="text-align:right; white-space:nowrap;">
                         ${pay ? `
-                          <button type="button" class="btn btn-secondary btn-sm btn-ef-receipt" data-id="${esc(pay.id)}"><i data-lucide="printer"></i> Receipt</button>
+                          <div style="display:inline-flex; align-items:center; gap:6px;">
+                            <button type="button" class="btn btn-secondary btn-sm btn-ef-receipt" data-id="${esc(pay.id)}"><i data-lucide="printer"></i> Receipt</button>
+                            ${(canCollect || isAdmin) ? `<button type="button" class="btn btn-secondary btn-sm btn-ef-delete" data-id="${esc(pay.id)}" title="Delete Exam Fee Collection" style="color:#dc2626; border-color:#fca5a5; padding:6px 8px;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
+                          </div>
                         ` : canCollect ? `
                           <button type="button" class="btn btn-primary btn-sm btn-ef-collect" data-sid="${esc(s.id)}"><i data-lucide="indian-rupee"></i> Collect</button>
                         ` : '<span style="font-size:0.74rem; color:var(--text-muted);">Collector Only</span>'}
@@ -1116,6 +1119,34 @@ export class ExamLogisticsModule {
     container.querySelectorAll('.btn-ef-receipt').forEach((b) => b.addEventListener('click', () => {
       const pay = this._feePayments.find((p) => p.id === b.dataset.id);
       if (pay) this.printExamFeeReceipt(pay);
+    }));
+    container.querySelectorAll('.btn-ef-delete').forEach((b) => b.addEventListener('click', async () => {
+      const pay = this._feePayments.find((p) => p.id === b.dataset.id);
+      if (!pay) return;
+      const stu = this._students.find((s) => s.id === pay.studentId);
+      if (!this._isAdminUser() && !this._canCollectExamFee(stu)) {
+        UIComponents.showToast('Only Admin, Accountant, or assigned collector can delete this payment.', 'warning');
+        return;
+      }
+      const ok = await UIComponents.confirm({
+        title: 'Delete Exam Fee Collection?',
+        message: `Remove payment of ₹${Number(pay.amount || 0).toLocaleString('en-IN')} (${pay.receiptNo || pay.id}) for ${pay.studentName || stu?.fullName || 'this student'} — ${pay.term}? Their status will return to PENDING and Hall Ticket will be locked again.`,
+        confirmText: 'Delete Collection',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      try {
+        await dbService.delete('exam_fee_payments', pay.id);
+        this._feePayments = this._feePayments.filter((p) => p.id !== pay.id);
+        try {
+          const user = authService.getCurrentUser() || {};
+          await auditService.log('EXAM_FEE_DELETED', `Deleted exam fee collection ${pay.receiptNo || pay.id} (₹${pay.amount || 0}) for ${pay.studentName || ''} (${pay.term}) by ${user.name || 'Staff'}.`, pay);
+        } catch (_) {}
+        UIComponents.showToast(`Exam fee collection deleted (${pay.receiptNo || pay.id}).`, 'success');
+        await this.render(container);
+      } catch (err) {
+        UIComponents.showToast(`Failed to delete exam fee collection: ${err?.message || err}`, 'danger');
+      }
     }));
     container.querySelector('#btn-ef-export')?.addEventListener('click', () => {
       const activeTerm = this._getActiveFeeTerm();
