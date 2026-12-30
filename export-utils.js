@@ -608,15 +608,129 @@ export function exportPdf(title, bodyHtml, options = {}) {
     .tms-toolbar-title {
       font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13.5px;
       color: #ffffff;
       letter-spacing: 0.01em;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+    }
+
+    .tms-toolbar-sub {
+      font-size: 10.5px;
+      color: #bae6fd;
+      font-weight: 600;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .tms-toolbar-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tms-toolbar-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 2px;
     }
 
     .tms-toolbar-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
+      flex-shrink: 0;
+    }
+
+    .tms-sheet-scroller {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 12px 28px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .tms-btn-zoom {
+      display: none;
+    }
+
+    /* Mobile Print Preview Polish (Screen Only — Print remains pure A4) */
+    @media screen and (max-width: 768px) {
+      .tms-pdf-toolbar {
+        padding: 10px 12px;
+        gap: 10px;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .tms-toolbar-info {
+        gap: 10px;
+        width: 100%;
+        align-items: flex-start;
+      }
+      .tms-toolbar-logo {
+        width: 32px !important;
+        height: 32px !important;
+      }
+      .tms-toolbar-badge {
+        font-size: 9px;
+        padding: 2.5px 8px;
+      }
+      .tms-toolbar-title {
+        font-size: 12px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .tms-toolbar-sub {
+        font-size: 9.5px;
+      }
+      .tms-toolbar-actions {
+        display: grid;
+        grid-template-columns: auto auto 1fr;
+        gap: 7px;
+        width: 100%;
+      }
+      .tms-btn {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 11.5px;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      .tms-btn-zoom {
+        display: inline-flex;
+      }
+      .tms-toolbar-tip {
+        padding: 6px 12px;
+        font-size: 10px;
+        line-height: 1.35;
+        text-align: left;
+      }
+      .tms-sheet-scroller {
+        padding: 10px 8px 24px;
+        justify-content: flex-start;
+        align-items: flex-start;
+      }
+      .tms-pdf-sheet {
+        width: ${orientation === 'landscape' ? '287mm' : '210mm'} !important;
+        min-width: ${orientation === 'landscape' ? '287mm' : '210mm'} !important;
+        max-width: none !important;
+        margin: 0 auto !important;
+        padding: 10mm 11mm !important;
+        border-radius: 6px;
+        flex-shrink: 0;
+        transform-origin: top left;
+      }
+      .tms-sheet-scroller.is-fit {
+        overflow-x: hidden;
+        justify-content: center;
+      }
+      .tms-sheet-scroller.is-fit .tms-pdf-sheet {
+        margin: 0 !important;
+      }
     }
 
     .tms-btn {
@@ -686,14 +800,24 @@ export function exportPdf(title, bodyHtml, options = {}) {
       .no-print, .tms-pdf-toolbar, .tms-toolbar-tip {
         display: none !important;
       }
+      .tms-sheet-scroller {
+        display: block !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        height: auto !important;
+      }
       .tms-pdf-sheet {
         max-width: 100% !important;
+        min-width: 0 !important;
         width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
         box-shadow: none !important;
         min-height: auto !important;
+        zoom: 1 !important;
+        transform: none !important;
       }
     }
 
@@ -991,34 +1115,99 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <!-- Print Screen Toolbar -->
   <div class="tms-pdf-toolbar no-print">
     <div class="tms-toolbar-info">
-      <img src="${attrEsc(logoSrc)}" alt="TGCIS" style="width:28px; height:28px; object-fit:contain; background:#ffffff; border-radius:7px; padding:2px; flex-shrink:0;" onerror="this.style.display='none'">
-      <span class="tms-toolbar-badge">TGCIS ERP • ${attrEsc(serialMeta.categoryCode)} • A4 ${orientation.toUpperCase()}</span>
-      <div>
+      <img src="${attrEsc(logoSrc)}" alt="TGCIS" class="tms-toolbar-logo" style="width:30px; height:30px; object-fit:contain; background:#ffffff; border-radius:7px; padding:2px; flex-shrink:0;" onerror="this.style.display='none'">
+      <div class="tms-toolbar-meta">
+        <div class="tms-toolbar-badge-row">
+          <span class="tms-toolbar-badge">TGCIS ERP • ${attrEsc(serialMeta.categoryCode)} • A4 ${orientation.toUpperCase()}</span>
+        </div>
         <div class="tms-toolbar-title">${attrEsc(defaultFilename)}</div>
-        <div style="font-size:10.5px; color:#bae6fd; font-weight:600; margin-top:1px;">Category: ${attrEsc(serialMeta.categoryLabel)} &nbsp;•&nbsp; Serial: ${attrEsc(serialMeta.serialNo)}</div>
+        <div class="tms-toolbar-sub">Category: ${attrEsc(serialMeta.categoryLabel)} • Serial: ${attrEsc(serialMeta.serialNo)}</div>
       </div>
     </div>
     <div class="tms-toolbar-actions">
       <button class="tms-btn tms-btn-secondary" onclick="window.close()" title="Close document preview">
-        ✕ Close
+        Close
+      </button>
+      <button class="tms-btn tms-btn-secondary tms-btn-zoom" id="btn-toggle-fit" type="button" title="Toggle Fit-to-Screen vs Actual A4 size">
+        Actual A4
       </button>
       <button class="tms-btn tms-btn-primary" onclick="window.print()" title="Print or Save as PDF (Ctrl + P)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print / Save as PDF
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:2px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print / Save PDF
       </button>
     </div>
   </div>
 
   <div class="tms-toolbar-tip no-print">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><strong>Tip:</strong> In the print preview, select <strong>"Save as PDF"</strong>, ensure Paper Size is set to <strong>A4</strong>, and turn ON <strong>"Background graphics"</strong> under More Settings for sharp colors and logos.
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><strong>Tip:</strong> Select <strong>"Save as PDF"</strong>, Paper Size <strong>A4</strong>, and turn ON <strong>"Background graphics"</strong> for sharp logos &amp; colors.
   </div>
 
-  <main class="tms-pdf-sheet">
-    ${watermarkHtml}
-    ${customSerialStripHtml}
-    ${headerHtml}
-    ${bodyHtml}
-    ${footerHtml}
-  </main>
+  <div class="tms-sheet-scroller" id="tms-sheet-scroller">
+    <main class="tms-pdf-sheet" id="tms-pdf-sheet">
+      ${watermarkHtml}
+      ${customSerialStripHtml}
+      ${headerHtml}
+      ${bodyHtml}
+      ${footerHtml}
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var scroller = document.getElementById('tms-sheet-scroller');
+      var sheet = document.getElementById('tms-pdf-sheet');
+      var btnFit = document.getElementById('btn-toggle-fit');
+      var fitMode = true;
+
+      function applyMobileScale() {
+        if (!scroller || !sheet) return;
+        if (window.innerWidth > 768) {
+          scroller.classList.remove('is-fit');
+          scroller.style.height = '';
+          sheet.style.transform = '';
+          sheet.style.marginBottom = '';
+          return;
+        }
+        if (!fitMode) {
+          scroller.classList.remove('is-fit');
+          scroller.style.height = '';
+          sheet.style.transform = 'none';
+          sheet.style.marginBottom = '';
+          if (btnFit) btnFit.textContent = 'Fit Screen';
+          return;
+        }
+        scroller.classList.add('is-fit');
+        sheet.style.transform = 'none';
+        var avail = Math.max(240, window.innerWidth - 16);
+        var naturalW = sheet.scrollWidth || sheet.offsetWidth || 794;
+        var scale = Math.min(1, avail / naturalW);
+        sheet.style.transformOrigin = 'top center';
+        sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+        var scaledH = Math.ceil((sheet.offsetHeight || 1000) * scale);
+        scroller.style.height = (scaledH + 34) + 'px';
+        if (btnFit) btnFit.textContent = 'Actual A4';
+      }
+
+      if (btnFit) {
+        btnFit.addEventListener('click', function () {
+          fitMode = !fitMode;
+          applyMobileScale();
+        });
+      }
+      window.addEventListener('resize', applyMobileScale);
+      window.addEventListener('beforeprint', function () {
+        if (scroller) { scroller.style.height = ''; scroller.classList.remove('is-fit'); }
+        if (sheet) { sheet.style.transform = 'none'; }
+      });
+      window.addEventListener('afterprint', applyMobileScale);
+      window.addEventListener('load', function () {
+        setTimeout(applyMobileScale, 40);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () { setTimeout(applyMobileScale, 40); });
+        }
+      });
+      applyMobileScale();
+    })();
+  <\/script>
 
   ${autoPrint ? `<script>
     window.addEventListener('load', function() {
