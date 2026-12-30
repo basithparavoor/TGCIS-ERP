@@ -255,7 +255,7 @@ export class StudentModule {
                   </td>
                   <td style="padding:14px 16px;">
                     <div style="font-weight:700; font-size:0.84rem; color:#1E293B;">${esc(s.hostelBlock || s.residentialStatus || s.residential_status || 'Hosteller')}</div>
-                    <div style="font-size:0.75rem; color:#64748B; margin-top:2px;">${s.hostelRoom ? esc(s.hostelRoom + (s.hostelBed ? ' • ' + s.hostelBed : '')) : (esc(s.residentialStatus || s.residential_status || 'Day Scholar') === 'Hosteller' ? 'Room not assigned yet' : 'Campus Student')}</div>
+                    <div style="font-size:0.75rem; color:#64748B; margin-top:2px;">${s.hostelRoom ? esc(s.hostelRoom + (s.hostelBed ? ' • ' + s.hostelBed : '')) : 'Room not assigned yet'}</div>
                   </td>
                   <td style="padding:14px 16px;">
                     <div style="font-weight:700; font-size:0.86rem; color:#1E293B;">${esc(s.guardianName || s.parentName || 'Parent')}</div>

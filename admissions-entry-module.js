@@ -756,10 +756,7 @@ export class AdmissionsEntryModule {
           <div class="form-group"><label class="form-label">Emergency Phone</label><input class="form-input font-mono" id="ec-ephone" value="${esc(item.emergencyPhone || '')}"></div>
           <div class="form-group"><label class="form-label">Aadhaar / ID No</label><input class="form-input font-mono" id="ec-aadhaar" value="${esc(extra.aadhaar || '')}"></div>
           <div class="form-group"><label class="form-label">Residential Status</label>
-            <select class="form-select" id="ec-res">
-              <option value="Hosteller" ${(extra.residentialStatus || 'Hosteller') === 'Hosteller' ? 'selected' : ''}>Hosteller</option>
-              <option value="Day Scholar" ${extra.residentialStatus === 'Day Scholar' ? 'selected' : ''}>Day Scholar</option>
-            </select>
+            <input class="form-input" id="ec-res" value="Hosteller" readonly style="opacity:0.85;">
           </div>
           <div class="form-group"><label class="form-label">District</label><input class="form-input" id="ec-district" value="${esc(item.district || '')}"></div>
           <div class="form-group"><label class="form-label">Written Marks</label><input type="number" step="0.5" class="form-input" id="ec-wm" value="${esc(item.writtenMarks ?? '')}"></div>
@@ -896,7 +893,7 @@ export class AdmissionsEntryModule {
           <div class="form-group"><label class="form-label">Guardian Name</label><input class="form-input" id="d1-parent" value="${esc(extra.parentName || c.parentName || '')}"></div>
           <div class="form-group"><label class="form-label">Guardian Phone</label><input class="form-input font-mono" id="d1-phone" value="${esc(extra.parentPhone || c.parentPhone || '')}"></div>
           <div class="form-group"><label class="form-label">Aadhaar / ID Number</label><input class="form-input font-mono" id="d1-aadhaar" value="${esc(extra.aadhaar || '')}"></div>
-          <div class="form-group"><label class="form-label">Residential Status</label><select class="form-select" id="d1-res"><option value="Hosteller" ${(extra.residentialStatus || 'Hosteller') === 'Hosteller' ? 'selected' : ''}>Hosteller</option><option value="Day Scholar" ${extra.residentialStatus === 'Day Scholar' ? 'selected' : ''}>Day Scholar</option></select></div>
+          <div class="form-group"><label class="form-label">Residential Status</label><input class="form-input" id="d1-res" value="Hosteller" readonly style="opacity:0.85;"></div>
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Previous School</label><input class="form-input" id="d1-prev" value="${esc(extra.prevSchool || c.institution || '')}"></div>
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Full Address</label><input class="form-input" id="d1-addr" value="${esc(extra.address || c.address || '')}"></div>
         </div>
