@@ -915,6 +915,8 @@ export class IdCardsModule {
   <link rel="stylesheet" href="${origin}/app.css">
   <link rel="stylesheet" href="${origin}/induccion-theme.css">
   <script src="${origin}/vendor/qrcode.min.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"><\/script>
   <style>
     @font-face {
       font-family: 'Anek Malayalam';
@@ -979,9 +981,10 @@ export class IdCardsModule {
       <div style="font-weight:800; font-size:0.96rem;">${items.length === 1 ? `Exact CR-80 Single ID Card (${mmW} × ${mmH} mm)` : `Batch CR-80 ID Cards (${items.length} cards • ${totalPages} pages)`}</div>
       <div class="meta">1 exact CR-80 page per card side (${mmW} × ${mmH} mm). Save as PDF with <strong>Scale: 100%</strong> &amp; <strong>Background graphics: ON</strong>.</div>
     </div>
-    <div style="display:flex; gap:8px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button class="btn-close-win" onclick="window.close()">Close</button>
-      <button class="btn-do-print" onclick="window.print()">Download / Print PDF</button>
+      <button class="btn-do-print" id="btn-direct-dl-pdf" style="background:linear-gradient(135deg,#059669,#10b981);">Direct Download PDF</button>
+      <button class="btn-do-print" onclick="window.print()">Print / Vector PDF</button>
     </div>
   </div>
   ${pagesHtml}
@@ -999,6 +1002,66 @@ export class IdCardsModule {
       }
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function () { setTimeout(function () { window.focus(); }, 200); });
+      }
+      var dlBtn = document.getElementById('btn-direct-dl-pdf');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', async function () {
+          if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+            alert('Direct PDF library is still loading or blocked. Please use "Print / Vector PDF" instead.');
+            return;
+          }
+          var origTxt = dlBtn.textContent;
+          dlBtn.disabled = true;
+          try {
+            if (document.fonts && document.fonts.ready) await document.fonts.ready;
+            var mmW = ${mmW};
+            var mmH = ${mmH};
+            var orient = mmW > mmH ? 'landscape' : 'portrait';
+            var pdf = new window.jspdf.jsPDF({ orientation: orient, unit: 'mm', format: [mmW, mmH], compress: true });
+            var pages = Array.from(document.querySelectorAll('.cr80-exact-page'));
+            for (var idx = 0; idx < pages.length; idx++) {
+              dlBtn.textContent = 'Generating ' + (idx + 1) + ' / ' + pages.length + '...';
+              var cardNode = pages[idx].querySelector('.pvc-card-side') || pages[idx];
+              var cloneWrap = document.createElement('div');
+              cloneWrap.style.cssText = 'position:fixed; left:-9999px; top:0; width:${pxW}px; height:${pxH}px; background:#ffffff; z-index:-1;';
+              var cloned = cardNode.cloneNode(true);
+              cloned.style.transform = 'none';
+              cloned.style.margin = '0';
+              cloned.style.boxShadow = 'none';
+              cloneWrap.appendChild(cloned);
+              document.body.appendChild(cloneWrap);
+
+              var origQr = cardNode.querySelector('canvas');
+              var cloneQr = cloned.querySelector('canvas');
+              if (origQr && cloneQr) {
+                var cctx = cloneQr.getContext('2d');
+                if (cctx) cctx.drawImage(origQr, 0, 0);
+              }
+
+              var canvas = await window.html2canvas(cloned, {
+                scale: 4,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: '#ffffff',
+                width: ${pxW},
+                height: ${pxH},
+                logging: false
+              });
+              document.body.removeChild(cloneWrap);
+
+              var imgData = canvas.toDataURL('image/png');
+              if (idx > 0) pdf.addPage([mmW, mmH], orient);
+              pdf.addImage(imgData, 'PNG', 0, 0, mmW, mmH, undefined, 'NONE');
+            }
+            pdf.save('${docName}.pdf');
+            dlBtn.textContent = 'Downloaded!';
+            setTimeout(function () { dlBtn.textContent = origTxt; dlBtn.disabled = false; }, 1600);
+          } catch (err) {
+            alert('Direct PDF download failed: ' + (err && err.message ? err.message : err) + '. Use "Print / Vector PDF" for lossless output.');
+            dlBtn.textContent = origTxt;
+            dlBtn.disabled = false;
+          }
+        });
       }
     });
   <\/script>
