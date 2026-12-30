@@ -1759,23 +1759,9 @@ if (!window._tgcisPresenceTimer) {
               <h2 style="font-size:clamp(1.18rem, 2.5vw, 1.65rem); font-weight:800; margin:0 0 6px 0; color:#ffffff; letter-spacing:-0.02em; line-height:1.2;">
                 ${esc(groupProfile.name)}
               </h2>
-              <p style="font-size:0.88rem; color:rgba(255,255,255,0.78); margin:0 0 14px 0; max-width:680px; line-height:1.55;">
+              <p style="font-size:0.88rem; color:rgba(255,255,255,0.78); margin:0; max-width:680px; line-height:1.55;">
                 Controlling, directing and governing all affiliated campuses and academic units under central trust administration.
               </p>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:0.75rem;">
-                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
-                  <i data-lucide="building-2" style="width:13px;height:13px;color:#bae6fd;"></i> Trust: <strong style="color:#ffffff;">${esc(groupProfile.trust || 'Thaiba Heritage, Kolkata')}</strong> (${esc(groupProfile.regNo || 'IV 01894/2011')})
-                </span>
-                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
-                  <i data-lucide="award" style="width:13px;height:13px;color:#bae6fd;"></i> Founder: <strong style="color:#ffffff;">${esc(groupProfile.founder || 'SUHAIRUDHEEN NURANI')}</strong>
-                </span>
-                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
-                  <i data-lucide="user-check" style="width:13px;height:13px;color:#bae6fd;"></i> Director: <strong style="color:#ffffff;">${esc(groupProfile.executiveDirector || 'C. M. Basith')}</strong>
-                </span>
-                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
-                  <i data-lucide="map-pin" style="width:13px;height:13px;color:#bae6fd;"></i> HQ: <strong style="color:#ffffff;">${esc(groupProfile.headquarters || 'Kolkata, West Bengal')}</strong>
-                </span>
-              </div>
             </div>
           </div>
 
