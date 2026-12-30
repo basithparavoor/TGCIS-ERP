@@ -4550,8 +4550,18 @@ body.induccion-ui.dark-hall-mode .id-card-item-name {
 /* ==========================================================================
    UNIVERSAL SECTION SWITCHER DROPDOWN (Replaces multi-tab horizontal rails)
    ========================================================================== */
-.tms-tab-rail-hidden {
+.tms-tab-rail-hidden,
+body.induccion-ui .tms-tab-rail-hidden,
+body.induccion-ui .tms-segmented-tabs.tms-tab-rail-hidden,
+body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs.tms-tab-rail-hidden,
+body.induccion-ui .tms-tab-scroll-wrapper.tms-tab-rail-hidden,
+body.induccion-ui [data-tms-dd-enhanced="true"] {
   display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
 }
 .tms-tab-dd-host {
   position: relative;

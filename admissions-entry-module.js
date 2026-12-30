@@ -181,7 +181,7 @@ export class AdmissionsEntryModule {
         </div>
 
         <!-- Organized Navigation Tabs -->
-        <div class="tms-segmented-tabs adm-pipeline-tabs" style="margin-bottom:16px; display:flex; flex-wrap:wrap; gap:6px; overflow:visible;">
+        <div class="tms-segmented-tabs adm-pipeline-tabs" style="margin-bottom:16px;">
           ${allowed.has('desk1') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk1' ? 'active' : ''}" data-adm-tab="desk1"><i data-lucide="clipboard-list"></i><span>Desk 1 · Data</span><span class="tab-badge">${cDesk1.length}</span></button>` : ''}
           ${allowed.has('desk2') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk2' ? 'active' : ''}" data-adm-tab="desk2"><i data-lucide="camera"></i><span>Desk 2 · Photo &amp; Fee</span><span class="tab-badge">${cDesk2.length}</span></button>` : ''}
           ${allowed.has('desk3') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk3' ? 'active' : ''}" data-adm-tab="desk3"><i data-lucide="shield-check"></i><span>Desk 3 · Principal</span><span class="tab-badge">${cDesk3.length}</span></button>` : ''}
