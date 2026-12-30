@@ -196,8 +196,17 @@ export class AttendanceModule {
       dbService.select('staff_directory').catch(() => [])
     ]);
 
-    // Auto-upload any locally-saved General Attendance sessions (e.g. taken on phone before SQL migration)
-    this._syncLocalGeneralSessions(false).catch(() => {});
+    // Auto-start live cloud sync (every 20s + on tab focus / reconnect)
+    this._startAttendanceAutoSync();
+    this._syncLocalGeneralSessions(false).then((res) => {
+      if (res && !res.error && (res.uploaded > 0 || res.changed)) {
+        const vp = this._container?.querySelector('#att-mode-viewport');
+        const hasOpenModal = document.querySelector('#global-modal-overlay.is-open, #global-modal-overlay[style*="display: flex"], #global-modal-overlay[style*="display:flex"]');
+        if (vp && this._activeMode === 'general' && !hasOpenModal) {
+          this.renderGeneralAttendanceMode(vp);
+        }
+      }
+    }).catch(() => {});
 
     const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
     const scopedStudents = window.institutionService ? window.institutionService.filterByActiveSchool(allStudents || []) : (allStudents || []);
@@ -2337,6 +2346,43 @@ export class AttendanceModule {
     return { user, role, canTakeAll, assignedLevels };
   }
 
+  static _startAttendanceAutoSync() {
+    if (this._autoSyncTimer) return;
+    const isModalOpen = () => Boolean(
+      document.querySelector('#global-modal-overlay.is-open, #global-modal-overlay[style*="display: flex"], #global-modal-overlay[style*="display:flex"]')
+    );
+    const runBg = async () => {
+      if (!this._container || !this._container.isConnected) {
+        clearInterval(this._autoSyncTimer);
+        this._autoSyncTimer = null;
+        return;
+      }
+      if (document.hidden || navigator.onLine === false || this._isAutoSyncing) return;
+      this._isAutoSyncing = true;
+      try {
+        const res = await this._syncLocalGeneralSessions(false);
+        if (res && !res.error && (res.uploaded > 0 || res.changed) && !isModalOpen()) {
+          const vp = this._container?.querySelector('#att-mode-viewport');
+          if (vp && this._activeMode === 'general') {
+            this.renderGeneralAttendanceMode(vp);
+          }
+        }
+      } finally {
+        this._isAutoSyncing = false;
+      }
+    };
+
+    this._autoSyncTimer = setInterval(runBg, 20000);
+    if (!this._autoSyncListenersBound) {
+      this._autoSyncListenersBound = true;
+      window.addEventListener('online', runBg);
+      window.addEventListener('focus', runBg);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) runBg();
+      });
+    }
+  }
+
   static async _syncLocalGeneralSessions(showToast = true) {
     const client = dbService.getClient();
     if (!client || navigator.onLine === false) {
@@ -2396,6 +2442,7 @@ export class AttendanceModule {
     }
 
     // Re-fetch unified list from cloud
+    const prevSig = (this._generalSessions || []).map(x => `${x.id}:${x.updatedAt || x.updated_at || ''}`).sort().join('|');
     dbService.invalidateCache('general_attendance_sessions');
     const fresh = await dbService.select('general_attendance_sessions', null, true);
     const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
@@ -2403,19 +2450,22 @@ export class AttendanceModule {
       if (activeSchoolId === 'all') return true;
       return !s.schoolId || s.schoolId === activeSchoolId;
     });
+    const nextSig = (this._generalSessions || []).map(x => `${x.id}:${x.updatedAt || x.updated_at || ''}`).sort().join('|');
+    const changed = prevSig !== nextSig;
+    this._lastAutoSyncAt = new Date().toISOString();
 
     if (showToast) {
       UIComponents.showToast(
         uploaded > 0
-          ? `Synced! Uploaded ${uploaded} local session(s) from this device (${this._generalSessions.length} total in cloud).`
-          : `Cloud synced — ${this._generalSessions.length} session(s) loaded.`,
+          ? `Auto-synced! Uploaded ${uploaded} local session(s) from this device (${this._generalSessions.length} total in cloud).`
+          : `Cloud synced — ${this._generalSessions.length} session(s) up to date.`,
         'success'
       );
       const vp = this._container?.querySelector('#att-mode-viewport');
       if (vp && this._activeMode === 'general') this.renderGeneralAttendanceMode(vp);
     }
 
-    return { uploaded, remoteCount: this._generalSessions.length, error: null };
+    return { uploaded, changed, remoteCount: this._generalSessions.length, error: null };
   }
 
   static _getGeneralLevelsList() {
@@ -2513,9 +2563,10 @@ export class AttendanceModule {
               Take custom-named attendance (e.g. Morning Assembly, Fajr Prayer, Night Roll Call, Study Hour, Jumuah) with automatic date, 12-hour time, and locked Leave / Sick statuses.
             </p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary" id="btn-gen-sync" style="border-radius:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; padding:10px 14px;" title="Upload local sessions from this device and pull latest from cloud">
-              <i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Sync Cloud
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-secondary" id="btn-gen-sync" style="border-radius:999px; font-weight:700; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; font-size:0.78rem; color:#059669; border-color:rgba(16,185,129,0.4); background:rgba(16,185,129,0.08);" title="Cloud auto-syncs every 20s and on reconnect. Click to sync immediately.">
+              <span style="width:7px; height:7px; border-radius:50%; background:#10B981; display:inline-block;"></span>
+              <span>${this._lastAutoSyncAt ? `Auto-Sync • ${esc(formatTime12h(this._lastAutoSyncAt))}` : 'Auto-Sync Live'}</span>
             </button>
             <button type="button" class="btn btn-primary" id="btn-gen-new" ${canCreate ? '' : 'disabled title="Ask Admin/Principal to assign a level to your staff account"'} style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:12px; font-weight:700; display:inline-flex; align-items:center; gap:7px; padding:10px 18px;">
               <i data-lucide="plus-circle" style="width:16px; height:16px;"></i> New General Attendance
@@ -2666,12 +2717,8 @@ export class AttendanceModule {
     viewport.querySelector('#btn-gen-sync')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Syncing...';
-      UIComponents.refreshIcons();
       await this._syncLocalGeneralSessions(true);
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="refresh-cw" style="width:15px; height:15px;"></i> Sync Cloud';
-      UIComponents.refreshIcons();
     });
     viewport.querySelector('#btn-gen-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
     viewport.querySelector('#btn-gen-empty-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
