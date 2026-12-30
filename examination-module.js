@@ -10,6 +10,7 @@ import { auditService } from './audit-service.js';
 import { TMS_LOGO } from './logo.js';
 import { WhatsAppService } from './whatsapp-service.js';
 import { exportPdf, formatPdfFilename, shareContent } from './export-utils.js';
+import { ExamLogisticsModule } from './exam-logistics-module.js';
 
 export const STANDARD_SUBJECTS = [
   { code: 'ENG', name: 'English Language & Literature', maxTheory: 80, maxPractical: 20 },
@@ -83,11 +84,11 @@ export class ExaminationModule {
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
           title: 'Examinations & Assessment Engine',
-          subtitle: 'Class gradebooks, bulk marks ledger, official CBSE/State-Board A4 Cumulative Progress Report Cards.',
+          subtitle: 'Exam halls, timetable, bench seating arrangement, invigilators, marks ledger & gradebook evaluation.',
           breadcrumbs: [
             { label: 'Campus Core' },
             { label: 'Academics & Operations' },
-            { label: 'Examinations & Reports', active: true }
+            { label: 'Examinations', active: true }
           ],
           icon: 'award',
           badge: 'Evaluation Suite',
@@ -144,9 +145,13 @@ export class ExaminationModule {
           <i data-lucide="chevron-left"></i>
         </button>
         <div class="tms-segmented-tabs tms-tab-scroll-rail">
+          <button class="tms-tab-pill ${this._examViewTab === 'logistics' ? 'active' : ''}" id="tab-exam-logistics">
+            <i data-lucide="building-2"></i>
+            <span>Halls, Timetable, Seating &amp; Invigilators</span>
+          </button>
           <button class="tms-tab-pill ${this._examViewTab === 'ledger' ? 'active' : ''}" id="tab-exam-ledger">
             <i data-lucide="table"></i>
-            <span>Marks Ledger &amp; Report Cards</span>
+            <span>Marks Ledger &amp; Gradebook</span>
           </button>
           <button class="tms-tab-pill ${this._examViewTab === 'warning' ? 'active' : ''}" id="tab-exam-warning">
             <i data-lucide="alert-triangle" style="color: #f59e0b;"></i>
@@ -164,6 +169,7 @@ export class ExaminationModule {
         </button>
       </div>
 
+      ${this._examViewTab === 'logistics' ? '<div id="exam-logistics-mount"></div>' : ''}
       ${this._examViewTab === 'ledger' ? `
       <!-- Result Cards / Roster -->
       <div class="card">
@@ -562,6 +568,17 @@ export class ExaminationModule {
     const esc = (v) => UIComponents.escapeHtml(v);
 
     // Tab switching
+    const tabLogistics = container.querySelector('#tab-exam-logistics');
+    if (tabLogistics) {
+      tabLogistics.addEventListener('click', () => {
+        this._examViewTab = 'logistics';
+        this.render(container);
+      });
+    }
+    if (this._examViewTab === 'logistics') {
+      const mount = container.querySelector('#exam-logistics-mount');
+      if (mount) ExamLogisticsModule.render(mount);
+    }
     const tabLedger = container.querySelector('#tab-exam-ledger');
     const tabWarning = container.querySelector('#tab-exam-warning');
     const tabAdmit = container.querySelector('#tab-exam-admit');

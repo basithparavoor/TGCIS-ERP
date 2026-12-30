@@ -362,7 +362,7 @@ if (!window._tgcisPresenceTimer) {
           { id: 'timetable', label: 'Class Timetables', icon: 'calendar-days', module: 'timetable' },
           { id: 'homework', label: 'Homework Diary', icon: 'book-check', module: 'homework' },
           { id: 'calendar', label: 'Academic Calendar', icon: 'calendar', module: 'calendar' },
-          { id: 'examinations', label: 'Exams & Reports', icon: 'award', module: 'examinations' },
+          { id: 'examinations', label: 'Examinations', icon: 'award', module: 'examinations' },
           { id: 'certificates', label: 'Certificates (TC & Merit)', icon: 'file-check', module: 'certificates' },
           { id: 'operations', label: websiteService.isHostelEnabled() ? 'Hostel & Operations' : 'Campus Operations', icon: websiteService.isHostelEnabled() ? 'home' : 'truck', module: 'operations' }
         ]
@@ -373,7 +373,7 @@ if (!window._tgcisPresenceTimer) {
           { id: 'finance', label: 'Finance & Accounts', icon: 'credit-card', module: 'finance' },
           { id: 'staff', label: 'Staff & HR', icon: 'users', module: 'staff' },
           { id: 'communication', label: 'Notice & Bulletins', icon: 'message-square', module: 'communication' },
-          { id: 'reports', label: 'School Analytics', icon: 'bar-chart-3', module: 'reports' },
+          { id: 'reports', label: 'Analytics & Reports', icon: 'bar-chart-3', module: 'reports' },
           { id: 'institution', label: isCentralAdmin ? 'Central & Schools' : 'Campus Facilities', icon: 'building-2', module: 'institution' },
           { id: 'users', label: 'User & Permissions', icon: 'shield-check', module: 'users' },
           { id: 'administration', label: 'School Administration', icon: 'settings', module: 'administration' }
@@ -1386,7 +1386,7 @@ if (!window._tgcisPresenceTimer) {
       'timetable': 'Class Timetables',
       'homework': 'Homework Diary',
       'calendar': 'Academic Calendar',
-      'examinations': 'Exams & Reports',
+      'examinations': 'Examinations',
       'certificates': 'Certificates (TC & Merit)',
       'finance': 'Finance & Accounts',
       'staff': 'Staff & HR',
@@ -2312,7 +2312,7 @@ if (!window._tgcisPresenceTimer) {
                 <i data-lucide="award" style="width:20px; height:20px;"></i>
               </div>
               <div style="min-width:0;">
-                <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Exams & Reports</div>
+                <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Examinations</div>
                 <div style="font-size:0.74rem; color:var(--text-secondary);">CBSE Grade Cards</div>
               </div>
             </a>
