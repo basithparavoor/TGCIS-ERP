@@ -1,9 +1,10 @@
 /**
- * THAIBA COLLEGE OF INTEGRATED STUDIES — Exam Halls, Timetable, Seating & Invigilators
- * Adapted from INDUCCION's app/exams/page.tsx & lib/examHallLayout.ts
+ * THAIBA COLLEGE OF INTEGRATED STUDIES — Exam Halls, Day-by-Day Timetable,
+ * Non-Mixing Bench Seating (A-Z / A1, A2), Hall Tickets, Door Charts,
+ * Sitting-Order Sign Sheets & Main Notice Board Summaries.
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h } from './config.js';
 import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
@@ -11,17 +12,65 @@ import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
+const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
+
+export function benchIndexToCode(benchNo) {
+  let n = Math.max(1, Number(benchNo) || 1);
+  let code = '';
+  while (n > 0) {
+    n -= 1;
+    code = String.fromCharCode(65 + (n % 26)) + code;
+    n = Math.floor(n / 26);
+  }
+  return code;
+}
 
 export function formatSeatLabel(benchNo, seatPos) {
-  return `B${String(benchNo).padStart(2, '0')}-S${String(seatPos).padStart(2, '0')}`;
+  return `${benchIndexToCode(benchNo)}${Number(seatPos) || 1}`;
+}
+
+function getDayName(isoDate) {
+  if (!isoDate) return '';
+  const d = new Date(`${isoDate}T00:00:00`);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function fmtDateFull(isoDate) {
+  if (!isoDate) return '—';
+  const day = getDayName(isoDate);
+  return `${day ? day + ', ' : ''}${formatDateDDMMYYYY(isoDate)}`;
+}
+
+function fmtTimeRange(start, end) {
+  const s = start ? formatTime12h(start) : '';
+  const e = end ? formatTime12h(end) : '';
+  return s && e ? `${s} – ${e}` : (s || e || '—');
+}
+
+function matchStudentToTarget(student, levelOrClass) {
+  if (!levelOrClass || levelOrClass === 'All') return true;
+  const target = String(levelOrClass).trim().toLowerCase();
+  const sLv = String(student.level || '').trim().toLowerCase();
+  const sGr = String(student.grade || student.class || '').trim().toLowerCase();
+  return sLv === target || sGr === target;
+}
+
+function getStudentExamKey(student) {
+  return String(student.level || student.grade || 'Unassigned').trim();
 }
 
 export class ExamLogisticsModule {
-  static _subTab = 'halls'; // 'halls' | 'timetable' | 'seating' | 'invigilators'
+  static _subTab = 'halls'; // 'halls' | 'timetable' | 'seating' | 'tickets' | 'invigilators'
   static _selectedHallId = '';
+  static _selectedDate = '';
   static _termFilter = 'all';
+  static _streamFilter = 'all';
+  static _ticketSearch = '';
+  static _ticketLevelFilter = 'all';
   static _halls = [];
   static _timetable = [];
+  static _arrangements = []; // exam_day_arrangements
   static _invigilators = [];
   static _students = [];
   static _staff = [];
@@ -30,11 +79,12 @@ export class ExamLogisticsModule {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
 
-    let rawHalls = [], rawTT = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    let rawHalls = [], rawTT = [], rawArr = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
-      [rawHalls, rawTT, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
+      [rawHalls, rawTT, rawArr, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
+        dbService.select('exam_day_arrangements').catch(() => []),
         dbService.select('exam_invigilators').catch(() => []),
         dbService.select('students').catch(() => []),
         dbService.select('staff_directory').catch(() => []),
@@ -47,12 +97,14 @@ export class ExamLogisticsModule {
     const activeSchoolId = institutionService.getActiveSchoolId();
     const matchSchool = (r) => !activeSchoolId || activeSchoolId === 'all' || !r.schoolId || r.schoolId === activeSchoolId;
 
-    this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || '')));
+    this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+    this._arrangements = (rawArr || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
-    this._students = institutionService.filterByActiveSchool(rawStudents || []).sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+      .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
 
-    // Build unified staff list for invigilator dropdowns
+    // Unified staff list
     const staffMap = new Map();
     (rawStaff || []).forEach((s) => { if (s.name || s.fullName) staffMap.set(s.id, { id: s.id, name: s.name || s.fullName, role: s.designation || s.role || 'Faculty' }); });
     (rawProfiles || []).forEach((p) => {
@@ -66,42 +118,49 @@ export class ExamLogisticsModule {
       this._selectedHallId = this._halls[0]?.id || '';
     }
 
-    const totalSeats = this._halls.reduce((s, h) => s + Number(h.capacity || (Number(h.benchCount || 5) * Number(h.seatsPerBench || 4))), 0);
-    const seatedCount = this._students.filter((s) => Boolean(s.examHallId)).length;
-    const unseatedCount = Math.max(0, this._students.length - seatedCount);
+    const examDates = this._getExamDates();
+    if (!this._selectedDate || (examDates.length && !examDates.includes(this._selectedDate) && !this._arrangements.some((a) => a.examDate === this._selectedDate))) {
+      this._selectedDate = examDates[0] || new Date().toISOString().slice(0, 10);
+    }
+
+    const totalSeats = this._halls.reduce((s, h) => s + Number(h.capacity || (Number(h.benchCount || 5) * Number(h.seatsPerBench || 2))), 0);
+    const activeArr = this._getDayArrangement(this._selectedDate);
+    const daySeatedCount = activeArr?.seats?.length || 0;
 
     container.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:16px;">
         <!-- Mini KPI Bar -->
         <div class="kpi-grid">
-          ${UIComponents.renderKpiCard({ title: 'Exam Halls', value: this._halls.length, icon: 'building-2', color: 'blue', subtitle: `${totalSeats} Total Seats` })}
-          ${UIComponents.renderKpiCard({ title: 'Timetable Slots', value: this._timetable.length, icon: 'calendar-clock', color: 'purple', subtitle: 'Scheduled Papers' })}
-          ${UIComponents.renderKpiCard({ title: 'Students Seated', value: `${seatedCount} / ${this._students.length}`, icon: 'armchair', color: 'emerald', subtitle: `${unseatedCount} Unassigned` })}
+          ${UIComponents.renderKpiCard({ title: 'Exam Halls', value: this._halls.length, icon: 'building-2', color: 'blue', subtitle: `${totalSeats} Persistent Seats` })}
+          ${UIComponents.renderKpiCard({ title: 'Exam Days / Papers', value: `${examDates.length} / ${this._timetable.length}`, icon: 'calendar-clock', color: 'purple', subtitle: 'Dates & Level Subjects' })}
+          ${UIComponents.renderKpiCard({ title: 'Seated (Selected Day)', value: `${daySeatedCount} / ${this._students.length}`, icon: 'armchair', color: 'emerald', subtitle: this._selectedDate ? formatDateDDMMYYYY(this._selectedDate) : 'Pick Day' })}
           ${UIComponents.renderKpiCard({ title: 'Invigilator Duties', value: this._invigilators.length, icon: 'user-check', color: 'amber', subtitle: 'Assigned Faculty' })}
         </div>
 
-        <!-- Sub-navigation pills -->
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
-          <div class="tms-segmented-tabs">
-            <button type="button" class="tms-tab-pill ${this._subTab === 'halls' ? 'active' : ''}" data-exlog-tab="halls">
-              <i data-lucide="building-2"></i><span>Exam Halls</span><span class="tab-badge">${this._halls.length}</span>
-            </button>
-            <button type="button" class="tms-tab-pill ${this._subTab === 'timetable' ? 'active' : ''}" data-exlog-tab="timetable">
-              <i data-lucide="calendar-clock"></i><span>Exam Timetable</span><span class="tab-badge">${this._timetable.length}</span>
-            </button>
-            <button type="button" class="tms-tab-pill ${this._subTab === 'seating' ? 'active' : ''}" data-exlog-tab="seating">
-              <i data-lucide="layout-grid"></i><span>Hall Arrangement &amp; Seating</span><span class="tab-badge">${seatedCount}</span>
-            </button>
-            <button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
-              <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
-            </button>
-          </div>
+        <!-- Sub-navigation tabs (auto-dropdown via tab-dropdown.js) -->
+        <div class="tms-segmented-tabs">
+          <button type="button" class="tms-tab-pill ${this._subTab === 'halls' ? 'active' : ''}" data-exlog-tab="halls">
+            <i data-lucide="building-2"></i><span>Exam Halls</span><span class="tab-badge">${this._halls.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'timetable' ? 'active' : ''}" data-exlog-tab="timetable">
+            <i data-lucide="calendar-clock"></i><span>Exam Days &amp; Timetable</span><span class="tab-badge">${this._timetable.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'seating' ? 'active' : ''}" data-exlog-tab="seating">
+            <i data-lucide="layout-grid"></i><span>Daily Hall Arrangement</span><span class="tab-badge">${daySeatedCount}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'tickets' ? 'active' : ''}" data-exlog-tab="tickets">
+            <i data-lucide="ticket"></i><span>Hall Tickets</span><span class="tab-badge">${this._students.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
+            <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
+          </button>
         </div>
 
         <div id="exlog-body">
           ${this._subTab === 'halls' ? this._renderHallsView() : ''}
           ${this._subTab === 'timetable' ? this._renderTimetableView() : ''}
           ${this._subTab === 'seating' ? this._renderSeatingView() : ''}
+          ${this._subTab === 'tickets' ? this._renderHallTicketsView() : ''}
           ${this._subTab === 'invigilators' ? this._renderInvigilatorsView() : ''}
         </div>
       </div>
@@ -109,12 +168,28 @@ export class ExamLogisticsModule {
 
     this._bindEvents(container);
     UIComponents.refreshIcons();
+    UIComponents.enhanceAllSelects();
   }
 
+  static _getExamDates() {
+    const s = new Set();
+    this._timetable.forEach((t) => { if (t.examDate) s.add(t.examDate); });
+    return Array.from(s).sort();
+  }
+
+  static _getDayArrangement(examDate) {
+    if (!examDate) return null;
+    return this._arrangements.find((a) => a.examDate === examDate) || null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* TAB 1: Exam Halls (Persistent A-Z Benches, A1/A2 Seats)            */
+  /* ------------------------------------------------------------------ */
   static _renderHallsView() {
+    const activeArr = this._getDayArrangement(this._selectedDate);
     const countByHall = new Map();
-    this._students.forEach((s) => {
-      if (s.examHallId) countByHall.set(s.examHallId, (countByHall.get(s.examHallId) || 0) + 1);
+    (activeArr?.seats || []).forEach((s) => {
+      countByHall.set(s.hallId, (countByHall.get(s.hallId) || 0) + 1);
     });
 
     return `
@@ -123,20 +198,20 @@ export class ExamLogisticsModule {
           <div class="ind-roster-header-inner">
             <div class="ind-roster-heading">
               <h3 class="card-title">Exam Halls Configuration</h3>
-              <p class="card-desc" style="margin-top:2px;">Define rooms, bench counts, seats per bench, seating rule, and default invigilator.</p>
+              <p class="card-desc" style="margin-top:2px;">Benches are labeled <strong>A–Z</strong> and seats <strong>A1, A2, B1, B2…</strong> — layout stays permanent across all exam days.</p>
             </div>
             <div class="ind-roster-controls">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-hall-auto-open"><i data-lucide="wand-2"></i> Auto-Arrange Students</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-hall-add"><i data-lucide="plus"></i> Add Exam Hall</button>
             </div>
           </div>
         </div>
         ${this._halls.length ? `
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:14px;">
             ${this._halls.map((h) => {
               const benches = Math.max(1, Number(h.benchCount || 5));
-              const spb = Math.max(1, Number(h.seatsPerBench || 4));
+              const spb = Math.max(1, Number(h.seatsPerBench || 2));
               const cap = Number(h.capacity || benches * spb);
+              const lastBench = benchIndexToCode(benches);
               const used = countByHall.get(h.id) || 0;
               const pct = Math.min(100, Math.round((used / Math.max(1, cap)) * 100));
               return `
@@ -145,21 +220,24 @@ export class ExamLogisticsModule {
                     <div>
                       <span class="tms-id-badge" style="margin-bottom:4px; display:inline-block;">${esc(h.hallCode)}</span>
                       <h4 style="margin:2px 0 0; font-size:1rem; font-weight:800;">${esc(h.hallName)}</h4>
-                      <div style="font-size:0.76rem; color:var(--text-muted);">${esc(h.roomLocation || 'Campus Room')} · ${benches} benches × ${spb} seats</div>
+                      <div style="font-size:0.76rem; color:var(--text-muted);">${esc(h.roomLocation || 'Campus Room')} · Benches <strong>A–${lastBench}</strong> (${benches}) × ${spb} seats</div>
                     </div>
                     <div style="display:flex; gap:4px;">
                       <button type="button" class="tms-table-action-btn btn-hall-edit" data-id="${esc(h.id)}" title="Edit hall"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
                       <button type="button" class="tms-table-action-btn btn-hall-del" data-id="${esc(h.id)}" style="color:#ef4444;" title="Delete hall"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
                     </div>
                   </div>
+                  <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:8px;">
+                    Seats: <span class="font-mono" style="font-weight:700; color:var(--text-main);">A1${spb > 1 ? `..A${spb}` : ''}, B1…${lastBench}${spb}</span>
+                  </div>
                   <div class="ind-dorm-progress"><div class="ind-dorm-progress-bar" style="width:${pct}%;"></div></div>
                   <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
-                    <span><strong style="color:var(--text-main);">${used}</strong> / ${cap} seated (${pct}%)</span>
-                    <span class="badge badge-info">${h.seatingRule === 'sequential' ? 'Sequential' : 'Mix Levels'}</span>
+                    <span><strong style="color:var(--text-main);">${used}</strong> / ${cap} seated (${formatDateDDMMYYYY(this._selectedDate)})</span>
+                    <span class="badge badge-info">No-Mix Levels</span>
                   </div>
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem; border-top:1px dashed var(--border-color); padding-top:8px;">
-                    <span><strong style="color:var(--text-main);">Invigilator:</strong> ${esc(h.invigilatorName || 'Unassigned')}</span>
-                    <button type="button" class="btn btn-secondary btn-sm btn-hall-open-map" data-id="${esc(h.id)}"><i data-lucide="layout-grid"></i> Seating</button>
+                    <span><strong style="color:var(--text-main);">Default Invig:</strong> ${esc(h.invigilatorName || 'Unassigned')}</span>
+                    <button type="button" class="btn btn-secondary btn-sm btn-hall-open-map" data-id="${esc(h.id)}"><i data-lucide="layout-grid"></i> Arrangement</button>
                   </div>
                 </div>
               `;
@@ -167,7 +245,7 @@ export class ExamLogisticsModule {
           </div>
         ` : `
           <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
-            <p style="margin:0 0 12px;">No exam halls created yet. Add your first hall to arrange benches and assign students.</p>
+            <p style="margin:0 0 12px;">No exam halls created yet. Add your first hall with bench count (A–Z) and persons per bench (A1, A2…).</p>
             <button type="button" class="btn btn-primary btn-sm" id="btn-hall-empty-add"><i data-lucide="plus"></i> Create First Exam Hall</button>
           </div>
         `}
@@ -175,6 +253,9 @@ export class ExamLogisticsModule {
     `;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* TAB 2: Exam Days & Per-Level Subjects Timetable                    */
+  /* ------------------------------------------------------------------ */
   static _renderTimetableView() {
     const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
     const sf = this._streamFilter || 'all';
@@ -183,121 +264,167 @@ export class ExamLogisticsModule {
       if (sf !== 'all' && (t.examStream || 'School Exam') !== sf) return false;
       return true;
     });
+
+    // Group by examDate for crisp Day cards
+    const byDate = new Map();
+    list.forEach((t) => {
+      const k = t.examDate || 'TBD';
+      if (!byDate.has(k)) byDate.set(k, []);
+      byDate.get(k).push(t);
+    });
+    const sortedDates = Array.from(byDate.keys()).sort();
+
     return `
       <div class="card">
         <div class="card-header ind-roster-header">
           <div class="ind-roster-header-inner">
             <div class="ind-roster-heading">
-              <h3 class="card-title">Examination Timetable</h3>
-              <p class="card-desc" style="margin-top:2px;">Schedule <strong>School Exams</strong> (Class 5 – Degree 3) and <strong>Hostel / Madrassa Exams</strong> (Level 1 – 8).</p>
+              <h3 class="card-title">Exam Days &amp; Per-Level Timetable</h3>
+              <p class="card-desc" style="margin-top:2px;">Add an <strong>Exam Date</strong>, pick which <strong>Levels / Classes</strong> have exams, and set each level's subject separately.</p>
             </div>
             <div class="ind-roster-controls">
-              <select class="form-select" id="tt-filter-stream" style="height:38px; min-width:145px; border-radius:12px;">
-                <option value="all" ${sf === 'all' ? 'selected' : ''}>All Exam Streams</option>
+              <select class="form-select" id="tt-filter-stream" style="height:38px; min-width:140px; border-radius:12px;">
+                <option value="all" ${sf === 'all' ? 'selected' : ''}>All Streams</option>
                 <option value="School Exam" ${sf === 'School Exam' ? 'selected' : ''}>School Exam</option>
                 <option value="Hostel / Madrassa Exam" ${sf === 'Hostel / Madrassa Exam' ? 'selected' : ''}>Hostel / Madrassa Exam</option>
               </select>
-              <select class="form-select" id="tt-filter-term" style="height:38px; min-width:130px; border-radius:12px;">
+              <select class="form-select" id="tt-filter-term" style="height:38px; min-width:125px; border-radius:12px;">
                 <option value="all" ${this._termFilter === 'all' ? 'selected' : ''}>All Terms</option>
                 ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-export"><i data-lucide="download"></i> CSV</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-print"><i data-lucide="printer"></i> Print</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-tt-add"><i data-lucide="plus"></i> Add Exam Slot</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-add"><i data-lucide="plus"></i> Single Paper</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-tt-add-day"><i data-lucide="calendar-plus"></i> Add Exam Day (Multi-Level)</button>
             </div>
           </div>
         </div>
-        <div class="table-responsive">
-          <table class="tms-table" style="width:100%;">
-            <thead>
-              <tr>
-                <th>DATE</th>
-                <th>TIME</th>
-                <th>EXAM STREAM / TERM</th>
-                <th>SUBJECT</th>
-                <th>LEVEL / CLASS</th>
-                <th>MARKS</th>
-                <th>HALL</th>
-                <th>INVIGILATOR</th>
-                <th style="text-align:right;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.length ? list.map((t) => `
-                <tr>
-                  <td style="font-weight:700; white-space:nowrap;">${esc(t.examDate || '—')}</td>
-                  <td style="white-space:nowrap; font-size:0.82rem;">${esc(t.startTime || '')}${t.endTime ? ' – ' + esc(t.endTime) : ''}</td>
-                  <td>
-                    <span class="badge" style="${(t.examStream || 'School Exam').includes('Hostel') ? 'background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;' : 'background:#eff6ff; color:#1A659F; border:1px solid #bfdbfe;'} font-weight:700; display:block; width:fit-content; margin-bottom:2px;">${esc(t.examStream || 'School Exam')}</span>
-                    <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">${esc(t.term || 'Term 1')}</span>
-                  </td>
-                  <td style="font-weight:700;">${esc(t.subject)}</td>
-                  <td><span class="badge badge-info">${esc(t.levelOrClass || 'All')}</span></td>
-                  <td style="font-size:0.8rem;">${esc(t.maxMarks ?? 100)} / <span style="color:var(--text-muted);">${esc(t.passMarks ?? 33)}</span></td>
-                  <td>${esc(t.hallName || '—')}</td>
-                  <td>${esc(t.invigilatorName || '—')}</td>
-                  <td style="text-align:right; white-space:nowrap;">
-                    <button type="button" class="tms-table-action-btn btn-tt-edit" data-id="${esc(t.id)}" title="Edit"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
-                    <button type="button" class="tms-table-action-btn btn-tt-del" data-id="${esc(t.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
-                  </td>
-                </tr>
-              `).join('') : '<tr><td colspan="9" style="text-align:center; padding:30px; color:var(--text-muted);">No exam timetable entries yet. Click "Add Exam Slot" to create your schedule.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
+
+        ${sortedDates.length ? `
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            ${sortedDates.map((dKey) => {
+              const papers = byDate.get(dKey) || [];
+              const arr = this._getDayArrangement(dKey);
+              const seatedCnt = arr?.seats?.length || 0;
+              return `
+                <div style="border:1.5px solid var(--border-color); border-radius:14px; overflow:hidden;">
+                  <div style="padding:12px 16px; background:var(--bg-subtle, #f1f5f9); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+                    <div>
+                      <div style="font-weight:800; font-size:0.98rem; color:var(--text-main);">${esc(fmtDateFull(dKey))}</div>
+                      <div style="font-size:0.75rem; color:var(--text-muted);">${papers.length} paper(s) · ${seatedCnt ? `<strong style="color:#059669;">${seatedCnt} seated</strong>` : 'Arrangement not generated yet'}</div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-secondary btn-sm btn-tt-day-add-paper" data-date="${esc(dKey)}"><i data-lucide="plus"></i> Add Subject</button>
+                      <button type="button" class="btn btn-primary btn-sm btn-tt-day-arrange" data-date="${esc(dKey)}"><i data-lucide="layout-grid"></i> Hall Arrangement</button>
+                    </div>
+                  </div>
+                  <div class="table-responsive" style="border:0; border-radius:0;">
+                    <table class="tms-table" style="width:100%; margin:0;">
+                      <thead>
+                        <tr>
+                          <th>LEVEL / CLASS</th>
+                          <th>SUBJECT</th>
+                          <th>STREAM / TERM</th>
+                          <th>TIME</th>
+                          <th>MARKS</th>
+                          <th style="text-align:right;">ACTION</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${papers.map((t) => `
+                          <tr>
+                            <td><span class="badge badge-info" style="font-weight:700;">${esc(t.levelOrClass || 'All')}</span></td>
+                            <td style="font-weight:700;">${esc(t.subject)}</td>
+                            <td>
+                              <span class="badge" style="${(t.examStream || 'School Exam').includes('Hostel') ? 'background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;' : 'background:#eff6ff; color:#1A659F; border:1px solid #bfdbfe;'} font-weight:700;">${esc(t.examStream || 'School Exam')}</span>
+                              <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${esc(t.term || 'Term 1')}</div>
+                            </td>
+                            <td style="white-space:nowrap; font-size:0.82rem;">${esc(fmtTimeRange(t.startTime, t.endTime))}</td>
+                            <td style="font-size:0.8rem;">${esc(t.maxMarks ?? 100)} / <span style="color:var(--text-muted);">${esc(t.passMarks ?? 33)}</span></td>
+                            <td style="text-align:right; white-space:nowrap;">
+                              <button type="button" class="tms-table-action-btn btn-tt-edit" data-id="${esc(t.id)}" title="Edit"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
+                              <button type="button" class="tms-table-action-btn btn-tt-del" data-id="${esc(t.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
+            <p style="margin:0 0 12px;">No exam days scheduled yet. Click <strong>Add Exam Day (Multi-Level)</strong> to add a date, select levels, and enter each level's subject.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-tt-empty-day"><i data-lucide="calendar-plus"></i> Schedule First Exam Day</button>
+          </div>
+        `}
       </div>
     `;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* TAB 3: Daily Hall Arrangement (Stored per Date, No-Mix Levels!)    */
+  /* ------------------------------------------------------------------ */
   static _renderSeatingView() {
     if (!this._halls.length) {
       return `
         <div class="card" style="text-align:center; padding:36px 20px;">
-          <p style="color:var(--text-muted); margin-bottom:12px;">Create at least one Exam Hall first to arrange benches and assign student seats.</p>
+          <p style="color:var(--text-muted); margin-bottom:12px;">Create at least one Exam Hall first to arrange benches (A–Z) and seats (A1, A2…).</p>
           <button type="button" class="btn btn-primary btn-sm" id="btn-hall-empty-add"><i data-lucide="plus"></i> Add Exam Hall</button>
         </div>
       `;
     }
+
+    const examDates = this._getExamDates();
+    const dateOpts = Array.from(new Set([...examDates, this._selectedDate].filter(Boolean))).sort();
+    const dayPapers = this._timetable.filter((t) => t.examDate === this._selectedDate);
+    const activeLevels = Array.from(new Set(dayPapers.map((p) => p.levelOrClass).filter(Boolean)));
+    const arrangement = this._getDayArrangement(this._selectedDate);
+    const allSeats = arrangement?.seats || [];
     const hall = this._halls.find((h) => h.id === this._selectedHallId) || this._halls[0];
     const benches = Math.max(1, Number(hall.benchCount || 5));
-    const spb = Math.max(1, Number(hall.seatsPerBench || 4));
+    const spb = Math.max(1, Number(hall.seatsPerBench || 2));
     const bpr = Math.max(1, Math.min(4, Number(hall.benchesPerRow || 2)));
 
+    const hallSeats = allSeats.filter((s) => s.hallId === hall.id);
     const occMap = new Map();
-    const hallStudents = this._students.filter((s) => s.examHallId === hall.id);
-    hallStudents.forEach((s) => {
-      if (s.examBenchNo && s.examSeatPos) occMap.set(`${s.examBenchNo}-${s.examSeatPos}`, s);
-    });
+    hallSeats.forEach((s) => occMap.set(`${s.benchNo}-${s.seatPos}`, s));
+
+    const dayInvig = arrangement?.invigilators?.[hall.id] || (hall.invigilatorId ? { id: hall.invigilatorId, name: hall.invigilatorName } : null);
 
     const benchCards = [];
     for (let b = 1; b <= benches; b++) {
+      const bCode = benchIndexToCode(b);
       const seatBtns = [];
       for (let p = 1; p <= spb; p++) {
         const st = occMap.get(`${b}-${p}`);
         const lbl = formatSeatLabel(b, p);
         if (st) {
           seatBtns.push(`
-            <button type="button" class="ind-seat-tile is-occupied" data-exam-seat-edit="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo)}) — Click to reassign/remove">
+            <div class="ind-seat-tile is-occupied" style="cursor:default;">
               <span class="ind-seat-no">${esc(lbl)}</span>
-              <span class="ind-seat-name">${esc(st.fullName)}</span>
-              <span class="ind-seat-id">${esc(st.level || st.grade || '')} · ${esc(st.admissionNo || '')}</span>
-            </button>
+              <span class="ind-seat-name">${esc(st.admissionNo || st.studentName)}</span>
+              <span class="ind-seat-id">${esc(st.studentName)}</span>
+              <span class="ind-seat-id" style="color:var(--ind-brand, #1A659F); font-weight:700;">${esc(st.level)} · ${esc(st.subject || '')}</span>
+            </div>
           `);
         } else {
           seatBtns.push(`
-            <button type="button" class="ind-seat-tile is-empty" data-exam-seat-pick="${b}:${p}" data-hall-id="${esc(hall.id)}" title="Empty seat ${esc(lbl)} — Click to assign student">
+            <div class="ind-seat-tile is-empty" style="cursor:default;">
               <span class="ind-seat-no">${esc(lbl)}</span>
-              <span class="ind-seat-add">+ Assign</span>
-            </button>
+              <span class="ind-seat-add">Empty</span>
+            </div>
           `);
         }
       }
       benchCards.push(`
         <div style="border:1.5px solid var(--border-color); border-radius:14px; padding:10px; background:var(--bg-subtle, #f8fafc);">
           <div style="font-size:11px; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">
-            Bench ${String(b).padStart(2, '0')}
+            Bench ${esc(bCode)}
           </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:6px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(115px, 1fr)); gap:6px;">
             ${seatBtns.join('')}
           </div>
         </div>
@@ -307,34 +434,125 @@ export class ExamLogisticsModule {
     return `
       <div class="card">
         <div class="card-header ind-roster-header">
-          <div class="ind-roster-header-inner">
-            <div class="ind-roster-heading">
-              <h3 class="card-title">Hall Arrangement — ${esc(hall.hallName)} (${esc(hall.hallCode)})</h3>
-              <p class="card-desc" style="margin-top:2px;">${hallStudents.length} / ${benches * spb} seats assigned · Click any seat to assign, transfer, or remove a student.</p>
+          <div class="ind-roster-header-inner" style="flex-direction:column; align-items:stretch; gap:12px;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px;">
+              <div>
+                <h3 class="card-title">Daily Hall Arrangement — ${esc(fmtDateFull(this._selectedDate))}</h3>
+                <p class="card-desc" style="margin-top:2px;">
+                  ${dayPapers.length
+                    ? `Exams scheduled: <strong>${esc(activeLevels.join(', '))}</strong> · ${allSeats.length} student(s) seated across halls.`
+                    : `No papers scheduled for ${esc(formatDateDDMMYYYY(this._selectedDate))}. Add an Exam Day first or pick another date.`}
+                </p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select class="form-select" id="seating-date-select" style="height:38px; min-width:190px; border-radius:12px; font-weight:700;">
+                  ${dateOpts.map((d) => `<option value="${esc(d)}" ${d === this._selectedDate ? 'selected' : ''}>${esc(fmtDateFull(d))}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-day-generate"><i data-lucide="wand-2"></i> Generate No-Mix Arrangement</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-day-clear" style="color:#ef4444;"><i data-lucide="eraser"></i> Clear Day</button>
+              </div>
             </div>
-            <div class="ind-roster-controls">
-              <select class="form-select" id="seating-hall-select" style="height:38px; min-width:150px; border-radius:12px;">
-                ${this._halls.map((h) => `<option value="${esc(h.id)}" ${h.id === hall.id ? 'selected' : ''}>${esc(h.hallCode)} — ${esc(h.hallName)}</option>`).join('')}
-              </select>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-auto"><i data-lucide="wand-2"></i> Auto-Arrange</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-export"><i data-lucide="download"></i> CSV</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-print"><i data-lucide="printer"></i> Door Chart</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-clear" style="color:#ef4444;"><i data-lucide="eraser"></i> Clear Hall</button>
+
+            <!-- Hall Switcher + Day Downloads Bar -->
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border-color);">
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <select class="form-select" id="seating-hall-select" style="height:36px; min-width:165px; border-radius:10px;">
+                  ${this._halls.map((h) => `<option value="${esc(h.id)}" ${h.id === hall.id ? 'selected' : ''}>${esc(h.hallCode)} — ${esc(h.hallName)} (${allSeats.filter((s) => s.hallId === h.id).length})</option>`).join('')}
+                </select>
+                <select class="form-select" id="seating-day-invig" style="height:36px; min-width:170px; border-radius:10px;" title="Assign Invigilator for this Hall & Day">
+                  <option value="">Invigilator (Unassigned)</option>
+                  ${this._staff.map((st) => `<option value="${esc(st.id)}" ${dayInvig?.id === st.id ? 'selected' : ''}>Invig: ${esc(st.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-door-sheet"><i data-lucide="file-text"></i> Door Sheet (A4)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-sign-sheet"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-notice-board"><i data-lucide="clipboard-list"></i> Notice Board (All Halls)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-export"><i data-lucide="download"></i> CSV</button>
+              </div>
             </div>
           </div>
         </div>
+
         <div style="text-align:center; padding:8px; margin-bottom:14px; border-radius:10px; background:rgba(26,101,159,0.08); border:1px dashed rgba(26,101,159,0.35); font-size:0.75rem; font-weight:800; letter-spacing:0.12em; color:var(--ind-brand, #1A659F);">
-          FRONT OF HALL / BOARD / INVIGILATOR DESK
+          ${esc(hall.hallName.toUpperCase())} · FRONT / BOARD / INVIGILATOR: ${esc((dayInvig?.name || 'UNASSIGNED').toUpperCase())}
         </div>
-        <div style="display:grid; grid-template-columns:repeat(${bpr}, minmax(0, 1fr)); gap:12px;">
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, ${bpr === 1 ? '460px' : '260px'}), 1fr)); gap:12px;">
           ${benchCards.join('')}
         </div>
       </div>
     `;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* TAB 4: Student Hall Tickets (NO Hall / NO Seat — Timetable Only!)  */
+  /* ------------------------------------------------------------------ */
+  static _renderHallTicketsView() {
+    const q = this._ticketSearch.trim().toLowerCase();
+    const lv = this._ticketLevelFilter;
+    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+    const filtered = this._students.filter((s) => {
+      if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
+      if (!q) return true;
+      return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+    });
+
+    return `
+      <div class="card">
+        <div class="card-header ind-roster-header">
+          <div class="ind-roster-header-inner">
+            <div class="ind-roster-heading">
+              <h3 class="card-title">Student Hall Tickets (Admit Cards)</h3>
+              <p class="card-desc" style="margin-top:2px;">Contains student details &amp; personal exam timetable only — <strong>halls and seat numbers are intentionally excluded</strong>.</p>
+            </div>
+            <div class="ind-roster-controls">
+              <input type="text" class="form-input" id="ht-search" value="${esc(this._ticketSearch)}" placeholder="Search name or Reg ID..." style="height:38px; max-width:200px; border-radius:10px;">
+              <select class="form-select" id="ht-level-filter" style="height:38px; min-width:130px; border-radius:10px;">
+                <option value="all">All Levels</option>
+                ${levels.map((l) => `<option value="${esc(l)}" ${lv === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ht-print-all"><i data-lucide="printer"></i> Print All (${filtered.length})</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="tms-table" style="width:100%;">
+            <thead>
+              <tr>
+                <th>REG ID</th>
+                <th>STUDENT NAME</th>
+                <th>LEVEL / CLASS</th>
+                <th>SCHEDULED PAPERS</th>
+                <th style="text-align:right;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length ? filtered.map((s) => {
+                const papers = this._timetable.filter((t) => matchStudentToTarget(s, t.levelOrClass));
+                return `
+                  <tr>
+                    <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
+                    <td style="font-weight:700;">${esc(s.fullName)}</td>
+                    <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
+                    <td>${papers.length} exam(s)</td>
+                    <td style="text-align:right;">
+                      <button type="button" class="btn btn-secondary btn-sm btn-ht-print-one" data-id="${esc(s.id)}"><i data-lucide="printer"></i> Hall Ticket</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--text-muted);">No matching students found.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* TAB 5: Invigilators                                                */
+  /* ------------------------------------------------------------------ */
   static _renderInvigilatorsView() {
-    // Detect date+time clashes for same staff
     const clashIds = new Set();
     for (let i = 0; i < this._invigilators.length; i++) {
       for (let j = i + 1; j < this._invigilators.length; j++) {
@@ -386,7 +604,7 @@ export class ExamLogisticsModule {
                   <td><span class="badge badge-info">${esc(iv.roleLabel || 'Invigilator')}</span></td>
                   <td>${esc(iv.hallName || '—')}</td>
                   <td>${esc(iv.subject || 'General Duty')}</td>
-                  <td style="font-size:0.82rem; white-space:nowrap;">${esc(iv.examDate || '—')}${iv.startTime ? ' · ' + esc(iv.startTime) : ''}${iv.endTime ? '–' + esc(iv.endTime) : ''}</td>
+                  <td style="font-size:0.82rem; white-space:nowrap;">${esc(iv.examDate ? formatDateDDMMYYYY(iv.examDate) : '—')}${iv.startTime ? ' · ' + esc(fmtTimeRange(iv.startTime, iv.endTime)) : ''}</td>
                   <td>${clashIds.has(iv.id) ? '<span class="badge badge-warning">Clash</span>' : '<span class="badge badge-success">OK</span>'}</td>
                   <td style="text-align:right;">
                     <button type="button" class="tms-table-action-btn btn-inv-del" data-id="${esc(iv.id)}" style="color:#ef4444;" title="Remove duty"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
@@ -400,10 +618,13 @@ export class ExamLogisticsModule {
     `;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* EVENT BINDINGS                                                     */
+  /* ------------------------------------------------------------------ */
   static _bindEvents(container) {
-    container.querySelectorAll('[data-exlog-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this._subTab = btn.dataset.exlogTab;
+    container.querySelectorAll('[data-exlog-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this._subTab = b.dataset.exlogTab;
         this.render(container);
       });
     });
@@ -411,42 +632,41 @@ export class ExamLogisticsModule {
     // Halls
     container.querySelector('#btn-hall-add')?.addEventListener('click', () => this.openHallModal(null));
     container.querySelector('#btn-hall-empty-add')?.addEventListener('click', () => this.openHallModal(null));
-    container.querySelector('#btn-hall-auto-open')?.addEventListener('click', () => this.openAutoArrangeModal());
     container.querySelectorAll('.btn-hall-edit').forEach((b) => b.addEventListener('click', () => {
       const h = this._halls.find((x) => x.id === b.dataset.id);
       if (h) this.openHallModal(h);
+    }));
+    container.querySelectorAll('.btn-hall-del').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({ title: 'Delete Exam Hall?', message: 'This removes the hall configuration permanently.' });
+      if (!ok) return;
+      await dbService.delete('exam_halls', b.dataset.id);
+      UIComponents.showToast('Exam hall deleted.', 'success');
+      await this.render(container);
     }));
     container.querySelectorAll('.btn-hall-open-map').forEach((b) => b.addEventListener('click', () => {
       this._selectedHallId = b.dataset.id;
       this._subTab = 'seating';
       this.render(container);
     }));
-    container.querySelectorAll('.btn-hall-del').forEach((b) => b.addEventListener('click', async () => {
-      const h = this._halls.find((x) => x.id === b.dataset.id);
-      if (!h) return;
-      const ok = await UIComponents.confirm({ title: `Delete Hall "${h.hallName}"?`, message: 'Students seated in this hall will become unassigned.', confirmText: 'Delete', type: 'danger' });
-      if (!ok) return;
-      const seated = this._students.filter((s) => s.examHallId === h.id);
-      for (const s of seated) {
-        // eslint-disable-next-line no-await-in-loop
-        await dbService.update('students', s.id, { examHallId: null, examBenchNo: null, examSeatPos: null, examSeatNo: null });
-      }
-      await dbService.delete('exam_halls', h.id);
-      await auditService.log('EXAM_HALL_DELETED', 'EXAMINATIONS', { hallName: h.hallName }, h.id);
-      UIComponents.showToast(`Deleted hall "${h.hallName}".`, 'success');
-      await this.render(container);
-    }));
 
     // Timetable
     container.querySelector('#tt-filter-stream')?.addEventListener('change', (e) => { this._streamFilter = e.target.value; this.render(container); });
     container.querySelector('#tt-filter-term')?.addEventListener('change', (e) => { this._termFilter = e.target.value; this.render(container); });
     container.querySelector('#btn-tt-add')?.addEventListener('click', () => this.openTimetableModal(null));
+    container.querySelector('#btn-tt-add-day')?.addEventListener('click', () => this.openAddExamDayModal());
+    container.querySelector('#btn-tt-empty-day')?.addEventListener('click', () => this.openAddExamDayModal());
+    container.querySelectorAll('.btn-tt-day-add-paper').forEach((b) => b.addEventListener('click', () => this.openTimetableModal({ examDate: b.dataset.date })));
+    container.querySelectorAll('.btn-tt-day-arrange').forEach((b) => b.addEventListener('click', () => {
+      this._selectedDate = b.dataset.date;
+      this._subTab = 'seating';
+      this.render(container);
+    }));
     container.querySelectorAll('.btn-tt-edit').forEach((b) => b.addEventListener('click', () => {
       const t = this._timetable.find((x) => x.id === b.dataset.id);
       if (t) this.openTimetableModal(t);
     }));
     container.querySelectorAll('.btn-tt-del').forEach((b) => b.addEventListener('click', async () => {
-      const ok = await UIComponents.confirm({ title: 'Delete Exam Slot?', message: 'Remove this paper from the exam timetable?', confirmText: 'Delete', type: 'danger' });
+      const ok = await UIComponents.confirm({ title: 'Delete Exam Slot?', message: 'Remove this paper from the timetable?' });
       if (!ok) return;
       await dbService.delete('exam_timetable', b.dataset.id);
       UIComponents.showToast('Exam slot removed.', 'success');
@@ -454,61 +674,91 @@ export class ExamLogisticsModule {
     }));
     container.querySelector('#btn-tt-export')?.addEventListener('click', () => {
       downloadCsv(`TGCIS-Exam-Timetable-${new Date().toISOString().slice(0, 10)}.csv`, [
-        ['Date', 'Start', 'End', 'Term', 'Subject', 'Level/Class', 'Max Marks', 'Pass Marks', 'Hall', 'Invigilator'],
-        ...this._timetable.map((t) => [t.examDate || '', t.startTime || '', t.endTime || '', t.term || '', t.subject || '', t.levelOrClass || '', t.maxMarks ?? 100, t.passMarks ?? 33, t.hallName || '', t.invigilatorName || ''])
+        ['Date', 'Day', 'Start', 'End', 'Stream', 'Term', 'Level/Class', 'Subject', 'Max Marks', 'Pass Marks'],
+        ...this._timetable.map((t) => [formatDateDDMMYYYY(t.examDate), getDayName(t.examDate), formatTime12h(t.startTime), formatTime12h(t.endTime), t.examStream || 'School Exam', t.term || '', t.levelOrClass || '', t.subject || '', t.maxMarks ?? 100, t.passMarks ?? 33])
       ]);
       UIComponents.showToast('Timetable exported to CSV.', 'success');
     });
     container.querySelector('#btn-tt-print')?.addEventListener('click', () => {
-      const rows = this._timetable.map((t) => `<tr><td>${esc(t.examDate || '—')}</td><td>${esc(t.startTime || '')}–${esc(t.endTime || '')}</td><td>${esc(t.term || '')}</td><td><strong>${esc(t.subject)}</strong></td><td>${esc(t.levelOrClass || 'All')}</td><td>${esc(t.hallName || '—')}</td><td>${esc(t.invigilatorName || '—')}</td></tr>`).join('');
-      exportPdf(formatPdfFilename('Exam-Timetable'), 'Examination Timetable', `<table style="width:100%; border-collapse:collapse; font-size:12px;" border="1" cellpadding="6"><thead><tr><th>Date</th><th>Time</th><th>Term</th><th>Subject</th><th>Level/Class</th><th>Hall</th><th>Invigilator</th></tr></thead><tbody>${rows}</tbody></table>`);
+      const rows = this._timetable.map((t) => `<tr><td>${esc(fmtDateFull(t.examDate))}</td><td>${esc(fmtTimeRange(t.startTime, t.endTime))}</td><td>${esc(t.examStream || 'School Exam')}</td><td>${esc(t.levelOrClass || 'All')}</td><td><strong>${esc(t.subject)}</strong></td><td>${esc(t.maxMarks ?? 100)}</td></tr>`).join('');
+      exportPdf(formatPdfFilename('Exam-Timetable'), 'Examination Timetable', `<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr><th>Date &amp; Day</th><th>Time</th><th>Stream</th><th>Level / Class</th><th>Subject</th><th>Max</th></tr></thead><tbody>${rows}</tbody></table>`);
     });
 
-    // Seating
-    container.querySelector('#seating-hall-select')?.addEventListener('change', (e) => { this._selectedHallId = e.target.value; this.render(container); });
-    container.querySelector('#btn-seating-auto')?.addEventListener('click', () => this.openAutoArrangeModal());
-    container.querySelector('#btn-seating-export')?.addEventListener('click', () => {
-      const hall = this._halls.find((h) => h.id === this._selectedHallId);
-      const list = this._students.filter((s) => !hall || s.examHallId === hall.id);
-      downloadCsv(`TGCIS-Seating-${(hall?.hallCode || 'All').replace(/\s+/g, '-')}.csv`, [
-        ['Hall', 'Seat No', 'Bench', 'Pos', 'Admission No', 'Student Name', 'Level', 'School Class'],
-        ...list.map((s) => {
-          const hh = this._halls.find((x) => x.id === s.examHallId);
-          return [hh?.hallName || '', s.examSeatNo || '', s.examBenchNo || '', s.examSeatPos || '', s.admissionNo || '', s.fullName || '', s.level || '', s.grade || ''];
-        })
-      ]);
-      UIComponents.showToast('Seating chart exported.', 'success');
+    // Daily Hall Arrangement
+    container.querySelector('#seating-date-select')?.addEventListener('change', (e) => {
+      this._selectedDate = e.target.value;
+      this.render(container);
     });
-    container.querySelector('#btn-seating-print')?.addEventListener('click', () => {
-      const hall = this._halls.find((h) => h.id === this._selectedHallId);
-      if (!hall) return;
-      const seated = this._students.filter((s) => s.examHallId === hall.id).sort((a, b) => (a.examBenchNo - b.examBenchNo) || (a.examSeatPos - b.examSeatPos));
-      const rows = seated.map((s) => `<tr><td><strong>${esc(s.examSeatNo || '')}</strong></td><td>${esc(s.admissionNo)}</td><td>${esc(s.fullName)}</td><td>${esc(s.level || '')}</td><td>${esc(s.grade || '—')}</td><td style="width:90px;"></td></tr>`).join('');
-      exportPdf(formatPdfFilename(`Door-Chart-${hall.hallCode}`), `Hall Door Chart — ${hall.hallName} (${hall.hallCode})`, `<p><strong>Invigilator:</strong> ${esc(hall.invigilatorName || 'Unassigned')} &nbsp;|&nbsp; <strong>Seated:</strong> ${seated.length}</p><table style="width:100%; border-collapse:collapse; font-size:12px;" border="1" cellpadding="6"><thead><tr><th>Seat</th><th>Admission No</th><th>Student Name</th><th>Level</th><th>Class</th><th>Signature</th></tr></thead><tbody>${rows}</tbody></table>`);
+    container.querySelector('#seating-hall-select')?.addEventListener('change', (e) => {
+      this._selectedHallId = e.target.value;
+      this.render(container);
     });
-    container.querySelector('#btn-seating-clear')?.addEventListener('click', async () => {
-      const hall = this._halls.find((h) => h.id === this._selectedHallId);
-      if (!hall) return;
-      const seated = this._students.filter((s) => s.examHallId === hall.id);
-      if (!seated.length) return;
-      const ok = await UIComponents.confirm({ title: `Clear all ${seated.length} seats in ${hall.hallName}?`, message: 'Students will become unassigned.', confirmText: 'Clear Hall', type: 'danger' });
-      if (!ok) return;
-      for (const s of seated) {
-        // eslint-disable-next-line no-await-in-loop
-        await dbService.update('students', s.id, { examHallId: null, examBenchNo: null, examSeatPos: null, examSeatNo: null });
-      }
-      UIComponents.showToast(`Cleared seats in ${hall.hallName}.`, 'success');
+    container.querySelector('#seating-day-invig')?.addEventListener('change', async (e) => {
+      const staffId = e.target.value;
+      const staffObj = this._staff.find((s) => s.id === staffId);
+      const arr = this._getDayArrangement(this._selectedDate) || {
+        id: `arr_${this._selectedDate}`,
+        schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
+        examDate: this._selectedDate,
+        seats: [],
+        invigilators: {}
+      };
+      arr.invigilators = arr.invigilators || {};
+      if (staffObj) arr.invigilators[this._selectedHallId] = { id: staffObj.id, name: staffObj.name };
+      else delete arr.invigilators[this._selectedHallId];
+      arr.updatedAt = new Date().toISOString();
+      await dbService.upsert('exam_day_arrangements', arr);
+      UIComponents.showToast(staffObj ? `Assigned ${staffObj.name} as invigilator for ${formatDateDDMMYYYY(this._selectedDate)}.` : 'Invigilator unassigned for this day.', 'success');
       await this.render(container);
     });
-    container.querySelectorAll('[data-exam-seat-pick]').forEach((btn) => btn.addEventListener('click', () => {
-      const [b, p] = btn.dataset.examSeatPick.split(':').map(Number);
-      const h = this._halls.find((x) => x.id === btn.dataset.hallId);
-      if (h) this.openSeatPickerModal(h, b, p);
+    container.querySelector('#btn-day-generate')?.addEventListener('click', () => this.generateDayArrangement(this._selectedDate));
+    container.querySelector('#btn-day-clear')?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({ title: `Clear ${formatDateDDMMYYYY(this._selectedDate)} Arrangement?`, message: 'This only clears the hall seating for this single exam date. Other days remain saved.' });
+      if (!ok) return;
+      await dbService.delete('exam_day_arrangements', `arr_${this._selectedDate}`);
+      UIComponents.showToast('Day arrangement cleared.', 'info');
+      await this.render(container);
+    });
+    container.querySelector('#btn-print-door-sheet')?.addEventListener('click', () => this.printDoorSheet(this._selectedDate, this._selectedHallId));
+    container.querySelector('#btn-print-sign-sheet')?.addEventListener('click', () => this.printSignSheet(this._selectedDate, this._selectedHallId));
+    container.querySelector('#btn-print-notice-board')?.addEventListener('click', () => this.printNoticeBoard(this._selectedDate));
+    container.querySelector('#btn-seating-export')?.addEventListener('click', () => {
+      const arr = this._getDayArrangement(this._selectedDate);
+      const seats = arr?.seats || [];
+      downloadCsv(`TGCIS-Seating-${this._selectedDate}.csv`, [
+        ['Date', 'Hall', 'Bench', 'Seat No', 'Reg ID', 'Student Name', 'Level', 'Subject'],
+        ...seats.map((s) => [formatDateDDMMYYYY(this._selectedDate), s.hallName, s.benchCode, s.seatNo, s.admissionNo, s.studentName, s.level, s.subject])
+      ]);
+    });
+
+    // Hall Tickets
+    container.querySelector('#ht-search')?.addEventListener('input', (e) => {
+      this._ticketSearch = e.target.value;
+      const caret = e.target.selectionStart;
+      this.render(container).then(() => {
+        const inp = container.querySelector('#ht-search');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (_) {} }
+      });
+    });
+    container.querySelector('#ht-level-filter')?.addEventListener('change', (e) => {
+      this._ticketLevelFilter = e.target.value;
+      this.render(container);
+    });
+    container.querySelectorAll('.btn-ht-print-one').forEach((b) => b.addEventListener('click', () => {
+      const s = this._students.find((x) => x.id === b.dataset.id);
+      if (s) this.printHallTickets([s]);
     }));
-    container.querySelectorAll('[data-exam-seat-edit]').forEach((btn) => btn.addEventListener('click', () => {
-      const st = this._students.find((x) => x.id === btn.dataset.examSeatEdit);
-      if (st) this.openManageSeatedStudentModal(st);
-    }));
+    container.querySelector('#btn-ht-print-all')?.addEventListener('click', () => {
+      const q = this._ticketSearch.trim().toLowerCase();
+      const lv = this._ticketLevelFilter;
+      const list = this._students.filter((s) => {
+        if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
+        if (!q) return true;
+        return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+      });
+      if (!list.length) { UIComponents.showToast('No students to print.', 'warning'); return; }
+      this.printHallTickets(list);
+    });
 
     // Invigilators
     container.querySelector('#btn-inv-add')?.addEventListener('click', () => this.openInvigilatorModal());
@@ -519,13 +769,313 @@ export class ExamLogisticsModule {
     }));
     container.querySelector('#btn-inv-export')?.addEventListener('click', () => {
       downloadCsv(`TGCIS-Invigilators-${new Date().toISOString().slice(0, 10)}.csv`, [
-        ['Staff', 'Role', 'Hall', 'Subject', 'Date', 'Start', 'End'],
-        ...this._invigilators.map((iv) => [iv.staffName || '', iv.roleLabel || '', iv.hallName || '', iv.subject || '', iv.examDate || '', iv.startTime || '', iv.endTime || ''])
+        ['Staff', 'Role', 'Hall', 'Subject', 'Date', 'Time'],
+        ...this._invigilators.map((iv) => [iv.staffName, iv.roleLabel, iv.hallName, iv.subject, formatDateDDMMYYYY(iv.examDate), fmtTimeRange(iv.startTime, iv.endTime)])
       ]);
-      UIComponents.showToast('Invigilator duty roster exported.', 'success');
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* ANTI-MIXING DAILY HALL ARRANGEMENT GENERATOR                       */
+  /* ------------------------------------------------------------------ */
+  static async generateDayArrangement(examDate) {
+    if (!this._halls.length) { UIComponents.showToast('Add at least one Exam Hall first.', 'warning'); return; }
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    if (!dayPapers.length) {
+      UIComponents.showToast(`No exam subjects scheduled for ${formatDateDDMMYYYY(examDate)}. Add an Exam Day first.`, 'warning');
+      return;
+    }
+
+    // Build student -> paper map for this exact date
+    const eligible = [];
+    for (const s of this._students) {
+      const paper = dayPapers.find((t) => matchStudentToTarget(s, t.levelOrClass));
+      if (paper) {
+        eligible.push({ student: s, paper, levelKey: getStudentExamKey(s) });
+      }
+    }
+    if (!eligible.length) {
+      UIComponents.showToast('No students match the levels/classes scheduled on this date.', 'warning');
+      return;
+    }
+
+    // Group students by Level/Class (sorted by Reg ID inside each level)
+    const buckets = new Map();
+    eligible.forEach((item) => {
+      if (!buckets.has(item.levelKey)) buckets.set(item.levelKey, []);
+      buckets.get(item.levelKey).push(item);
+    });
+    buckets.forEach((arr) => arr.sort((a, b) => String(a.student.admissionNo || '').localeCompare(String(b.student.admissionNo || ''), undefined, { numeric: true })));
+
+    // Helper: pick next student whose level is NOT already on this bench
+    const pickNext = (benchLevels) => {
+      const sortedKeys = Array.from(buckets.keys())
+        .filter((k) => buckets.get(k).length > 0)
+        .sort((a, b) => buckets.get(b).length - buckets.get(a).length);
+      if (!sortedKeys.length) return null;
+      const nonMixed = sortedKeys.find((k) => !benchLevels.has(k));
+      const chosenKey = nonMixed || sortedKeys[0];
+      return buckets.get(chosenKey).shift();
+    };
+
+    const existingArr = this._getDayArrangement(examDate);
+    const invigilators = { ...(existingArr?.invigilators || {}) };
+    this._halls.forEach((h) => {
+      if (!invigilators[h.id] && h.invigilatorId) {
+        invigilators[h.id] = { id: h.invigilatorId, name: h.invigilatorName };
+      }
+    });
+
+    const seats = [];
+    let unseated = 0;
+
+    for (const h of this._halls) {
+      const benches = Math.max(1, Number(h.benchCount || 5));
+      const spb = Math.max(1, Number(h.seatsPerBench || 2));
+      for (let b = 1; b <= benches; b++) {
+        const bCode = benchIndexToCode(b);
+        const benchLevels = new Set();
+        for (let p = 1; p <= spb; p++) {
+          const picked = pickNext(benchLevels);
+          if (!picked) break;
+          benchLevels.add(picked.levelKey);
+          seats.push({
+            hallId: h.id,
+            hallCode: h.hallCode,
+            hallName: h.hallName,
+            benchNo: b,
+            benchCode: bCode,
+            seatPos: p,
+            seatNo: formatSeatLabel(b, p),
+            studentId: picked.student.id,
+            admissionNo: picked.student.admissionNo || '',
+            studentName: picked.student.fullName || '',
+            level: picked.levelKey,
+            subject: picked.paper.subject || '',
+            term: picked.paper.term || '',
+            examStream: picked.paper.examStream || 'School Exam',
+            startTime: picked.paper.startTime || '',
+            endTime: picked.paper.endTime || ''
+          });
+        }
+      }
+    }
+
+    buckets.forEach((arr) => { unseated += arr.length; });
+
+    const arrDoc = {
+      id: `arr_${examDate}`,
+      schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
+      examDate,
+      seats,
+      invigilators,
+      updatedAt: new Date().toISOString()
+    };
+
+    await dbService.upsert('exam_day_arrangements', arrDoc);
+    try {
+      await auditService.log('EXAM_DAY_ARRANGEMENT_GENERATED', `Generated seating for ${formatDateDDMMYYYY(examDate)}: ${seats.length} seated (${unseated} unseated).`, { examDate, count: seats.length });
+    } catch (_) {}
+
+    UIComponents.showToast(
+      `Generated ${formatDateDDMMYYYY(examDate)} arrangement: ${seats.length} student(s) seated with anti-mixing levels${unseated ? ` (${unseated} need more hall capacity)` : ''}!`,
+      unseated ? 'warning' : 'success'
+    );
+    await this.render(this._container);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 1: HALL DOOR ARRANGEMENT (Reg ID — Seat No)           */
+  /* ------------------------------------------------------------------ */
+  static printDoorSheet(examDate, hallId) {
+    const hall = this._halls.find((h) => h.id === hallId);
+    const arr = this._getDayArrangement(examDate);
+    if (!hall || !arr) { UIComponents.showToast('Generate the arrangement for this day first.', 'warning'); return; }
+    const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
+      .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
+    const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || 'Unassigned';
+    const html = `
+      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:18px;">
+        <div style="text-align:center; border-bottom:3px solid #1A659F; padding-bottom:10px; margin-bottom:16px;">
+          <h1 style="margin:0; font-size:22px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
+          <div style="font-size:13px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; margin-top:4px;">Hall Door Seating Arrangement — Outside Display</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:13.5px;">
+          <div><strong>Hall:</strong> <span style="font-size:16px; color:#1A659F; font-weight:800;">${esc(hall.hallName)} (${esc(hall.hallCode)})</span></div>
+          <div><strong>Day &amp; Date:</strong> ${esc(fmtDateFull(examDate))}</div>
+          <div><strong>Total:</strong> ${seats.length} Students</div>
+          <div><strong>Invigilator:</strong> ${esc(invName)}</div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
+          ${seats.map((s) => `
+            <div style="border:1.8px solid #0f172a; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; font-size:14px;">
+              <strong style="font-family:monospace; font-size:15px;">${esc(s.admissionNo || s.studentName)}</strong>
+              <span style="background:#1A659F; color:#fff; font-weight:800; padding:3px 10px; border-radius:6px; font-size:14px;">${esc(s.seatNo)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    exportPdf(formatPdfFilename(`DoorSheet-${hall.hallCode}-${examDate}`), `Door Arrangement — ${hall.hallName}`, html);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 2: SITTING-ORDER SIGN SHEET (BASITH ADANY)            */
+  /* ------------------------------------------------------------------ */
+  static printSignSheet(examDate, hallId) {
+    const hall = this._halls.find((h) => h.id === hallId);
+    const arr = this._getDayArrangement(examDate);
+    if (!hall || !arr) { UIComponents.showToast('Generate the arrangement for this day first.', 'warning'); return; }
+    const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
+      .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
+    const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || '_______________________';
+    const html = `
+      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:14px;">
+        <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:8px; margin-bottom:12px;">
+          <h2 style="margin:0; font-size:19px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
+          <div style="font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.08em;">Examination Attendance &amp; Signature Sheet</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 14px; margin-bottom:12px; font-size:12px;">
+          <div><strong>Hall:</strong> ${esc(hall.hallName)} (${esc(hall.hallCode)})</div>
+          <div><strong>Day &amp; Date:</strong> ${esc(fmtDateFull(examDate))}</div>
+          <div><strong>Total Seated:</strong> ${seats.length}</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+          <thead>
+            <tr style="background:#eef5fa;">
+              <th style="border:1px solid #334155; padding:7px 6px; width:56px;">Seat</th>
+              <th style="border:1px solid #334155; padding:7px 8px; width:105px;">Reg ID</th>
+              <th style="border:1px solid #334155; padding:7px 8px; text-align:left;">Student Name</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:72px;">Level</th>
+              <th style="border:1px solid #334155; padding:7px 6px;">Subject</th>
+              <th style="border:1px solid #334155; padding:7px 8px; width:130px;">Signature</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${seats.map((s) => `
+              <tr>
+                <td style="border:1px solid #475569; padding:9px 6px; text-align:center; font-weight:800;">${esc(s.seatNo)}</td>
+                <td style="border:1px solid #475569; padding:9px 8px; font-family:monospace; font-weight:700;">${esc(s.admissionNo)}</td>
+                <td style="border:1px solid #475569; padding:9px 8px; font-weight:600;">${esc(s.studentName)}</td>
+                <td style="border:1px solid #475569; padding:9px 6px; text-align:center;">${esc(s.level)}</td>
+                <td style="border:1px solid #475569; padding:9px 6px;">${esc(s.subject)}</td>
+                <td style="border:1px solid #475569; padding:9px 8px; height:28px;"></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:46px; font-size:12px;">
+          <div style="text-align:center; min-width:200px;">
+            <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Invigilator Signature</strong></div>
+            <div style="font-size:11px; color:#334155; margin-top:2px;">Name: <strong>${esc(invName)}</strong></div>
+          </div>
+          <div style="text-align:center; min-width:220px;">
+            <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Controller of Examinations</strong></div>
+            <div style="font-size:11.5px; color:#1A659F; font-weight:800; margin-top:2px;">${EXAM_CONTROLLER_NAME}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    exportPdf(formatPdfFilename(`SignSheet-${hall.hallCode}-${examDate}`), `Sign Sheet — ${hall.hallName} (${formatDateDDMMYYYY(examDate)})`, html);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 3: MAIN NOTICE BOARD (1 Page per Hall, Reg IDs ONLY)  */
+  /* ------------------------------------------------------------------ */
+  static printNoticeBoard(examDate) {
+    const arr = this._getDayArrangement(examDate);
+    if (!arr || !(arr.seats || []).length) { UIComponents.showToast('Generate the arrangement for this day first.', 'warning'); return; }
+    const pages = this._halls.map((h) => {
+      const hSeats = (arr.seats || []).filter((s) => s.hallId === h.id)
+        .sort((a, b) => String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''), undefined, { numeric: true }));
+      if (!hSeats.length) return '';
+      return `
+        <div style="page-break-after:always; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:24px; border:3px solid #1A659F; border-radius:14px; margin-bottom:20px;">
+          <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:12px; margin-bottom:18px;">
+            <div style="font-size:13px; font-weight:700; color:#475569; letter-spacing:0.12em; text-transform:uppercase;">Main Notice Board — Hall Allocation</div>
+            <h1 style="margin:6px 0 4px; font-size:30px; color:#1A659F; font-weight:900;">${esc(h.hallName)} (${esc(h.hallCode)})</h1>
+            <div style="font-size:15px; font-weight:700; color:#0f172a;">${esc(fmtDateFull(examDate))} &nbsp;•&nbsp; Total Students: <span style="color:#1A659F;">${hSeats.length}</span></div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
+            ${hSeats.map((s) => `
+              <div style="border:2px solid #0f172a; border-radius:10px; padding:14px 8px; text-align:center; font-family:monospace; font-size:18px; font-weight:900;">
+                ${esc(s.admissionNo || s.studentName)}
+              </div>
+            `).join('')}
+          </div>
+          <div style="margin-top:30px; text-align:right; font-size:12px; color:#334155;">
+            Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong>
+          </div>
+        </div>
+      `;
+    }).filter(Boolean).join('');
+    exportPdf(formatPdfFilename(`NoticeBoard-${examDate}`), `Notice Board — ${formatDateDDMMYYYY(examDate)}`, pages);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 4: HALL TICKETS (NO Hall / NO Seat — Timetable Only!) */
+  /* ------------------------------------------------------------------ */
+  static printHallTickets(students) {
+    const cards = students.map((s) => {
+      const papers = this._timetable
+        .filter((t) => matchStudentToTarget(s, t.levelOrClass))
+        .sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+      return `
+        <div style="page-break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:16px; margin-bottom:18px; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:8px; margin-bottom:10px;">
+            <div>
+              <h2 style="margin:0; font-size:16px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
+              <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#475569;">Official Examination Hall Ticket / Admit Card</div>
+            </div>
+            <div style="text-align:right; font-size:11px; font-weight:800; color:#1A659F;">Session ${esc(TMS_CONFIG.academic.currentYear)}</div>
+          </div>
+          <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px;">
+            <div style="width:66px; height:80px; border:1.5px solid #cbd5e1; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:9px; color:#64748b; text-align:center;">
+              ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : 'PHOTO'}
+            </div>
+            <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px;">
+              <div><span style="color:#64748b;">Name:</span> <strong>${esc(s.fullName)}</strong></div>
+              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:monospace;">${esc(s.admissionNo || '—')}</strong></div>
+              <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
+              <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
+            </div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#eef5fa;">
+                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Date &amp; Day</th>
+                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Time</th>
+                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Stream</th>
+                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Subject</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${papers.length ? papers.map((p) => `
+                <tr>
+                  <td style="border:1px solid #94a3b8; padding:5px 6px;">${esc(fmtDateFull(p.examDate))}</td>
+                  <td style="border:1px solid #94a3b8; padding:5px 6px; white-space:nowrap;">${esc(fmtTimeRange(p.startTime, p.endTime))}</td>
+                  <td style="border:1px solid #94a3b8; padding:5px 6px;">${esc(p.examStream || 'School Exam')}</td>
+                  <td style="border:1px solid #94a3b8; padding:5px 6px; font-weight:700;">${esc(p.subject)}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="4" style="border:1px solid #94a3b8; padding:10px; text-align:center; color:#64748b;">No exams scheduled yet for this level.</td></tr>'}
+            </tbody>
+          </table>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; font-size:10.5px;">
+            <div style="color:#475569;">Check the <strong>Main Notice Board</strong> before the exam for hall allocation.</div>
+            <div style="text-align:center; min-width:170px;">
+              <div style="border-top:1px solid #0f172a; padding-top:3px;"><strong>Controller of Examinations</strong></div>
+              <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    exportPdf(formatPdfFilename(`HallTickets-${students.length === 1 ? (students[0].admissionNo || students[0].fullName) : 'All'}`), 'Examination Hall Tickets', cards);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* MODALS: Hall (A-Z / A1, A2), Multi-Level Exam Day, Single Slot     */
+  /* ------------------------------------------------------------------ */
   static openHallModal(hall) {
     const isEdit = Boolean(hall?.id);
     const bodyHtml = `
@@ -539,36 +1089,26 @@ export class ExamLogisticsModule {
           <input class="form-input" id="eh-name" value="${esc(hall?.hallName || '')}" placeholder="e.g. Main Exam Hall A">
         </div>
         <div class="form-group">
-          <label class="form-label">Number of Benches *</label>
-          <input type="number" class="form-input" id="eh-benches" min="1" max="100" value="${Number(hall?.benchCount || 5)}">
+          <label class="form-label">Number of Benches (A–Z) *</label>
+          <input type="number" class="form-input" id="eh-benches" min="1" max="52" value="${Number(hall?.benchCount || 8)}">
         </div>
         <div class="form-group">
-          <label class="form-label">Seats per Bench *</label>
-          <input type="number" class="form-input" id="eh-spb" min="1" max="8" value="${Number(hall?.seatsPerBench || 4)}">
+          <label class="form-label">Persons per Bench (A1, A2…) *</label>
+          <input type="number" class="form-input" id="eh-spb" min="1" max="6" value="${Number(hall?.seatsPerBench || 2)}">
         </div>
-        <div class="form-group">
-          <label class="form-label">Benches per Row</label>
-          <select class="form-select" id="eh-bpr">
-            ${[1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(hall?.benchesPerRow || 2) === n ? 'selected' : ''}>${n} per row</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Default Seating Rule</label>
-          <select class="form-select" id="eh-rule">
-            <option value="mix_levels" ${(hall?.seatingRule || 'mix_levels') !== 'sequential' ? 'selected' : ''}>Mix Levels (Anti-copy)</option>
-            <option value="sequential" ${hall?.seatingRule === 'sequential' ? 'selected' : ''}>Sequential Fill</option>
-          </select>
+        <div style="grid-column:1/-1; background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:8px 12px; font-size:0.8rem; color:#0f3d61;" id="eh-preview-line">
+          Bench codes auto-label <strong>A–${benchIndexToCode(hall?.benchCount || 8)}</strong> with seats <strong>A1${(hall?.seatsPerBench || 2) > 1 ? `..A${hall?.seatsPerBench || 2}` : ''}</strong>. Permanent layout across all exam days.
         </div>
         <div class="form-group">
           <label class="form-label">Default Invigilator</label>
           <select class="form-select" id="eh-invig">
             <option value="">Unassigned</option>
-            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${hall?.invigilatorId === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
+            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${hall?.invigilatorId === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Room / Floor Location</label>
-          <input class="form-input" id="eh-loc" value="${esc(hall?.roomLocation || '')}" placeholder="e.g. Ground Floor Block A">
+          <input class="form-input" id="eh-loc" value="${esc(hall?.roomLocation || '')}" placeholder="e.g. First Floor Block A">
         </div>
       </div>
     `;
@@ -581,12 +1121,21 @@ export class ExamLogisticsModule {
       `,
       maxWidth: '600px'
     });
+    const updatePrev = () => {
+      const b = Math.max(1, Number(document.getElementById('eh-benches')?.value || 1));
+      const p = Math.max(1, Number(document.getElementById('eh-spb')?.value || 1));
+      const el = document.getElementById('eh-preview-line');
+      if (el) el.innerHTML = `Benches: <strong>A–${benchIndexToCode(b)}</strong> (${b}) × <strong>${p}</strong> per bench = <strong>${b * p} seats</strong> (<code>A1${p > 1 ? `–A${p}` : ''}</code> … <code>${benchIndexToCode(b)}${p}</code>).`;
+    };
+    document.getElementById('eh-benches')?.addEventListener('input', updatePrev);
+    document.getElementById('eh-spb')?.addEventListener('input', updatePrev);
+
     document.getElementById('btn-eh-save')?.addEventListener('click', async () => {
       const hallCode = document.getElementById('eh-code')?.value.trim();
       const hallName = document.getElementById('eh-name')?.value.trim();
       if (!hallCode || !hallName) { UIComponents.showToast('Hall code and name are required.', 'warning'); return; }
-      const benchCount = Math.max(1, Number(document.getElementById('eh-benches')?.value || 5));
-      const seatsPerBench = Math.max(1, Number(document.getElementById('eh-spb')?.value || 4));
+      const benchCount = Math.max(1, Number(document.getElementById('eh-benches')?.value || 8));
+      const seatsPerBench = Math.max(1, Number(document.getElementById('eh-spb')?.value || 2));
       const invId = document.getElementById('eh-invig')?.value || null;
       const invObj = this._staff.find((x) => x.id === invId);
       const payload = {
@@ -595,18 +1144,129 @@ export class ExamLogisticsModule {
         hallName,
         benchCount,
         seatsPerBench,
-        benchesPerRow: Number(document.getElementById('eh-bpr')?.value || 2),
+        benchesPerRow: 2,
         capacity: benchCount * seatsPerBench,
-        seatingRule: document.getElementById('eh-rule')?.value || 'mix_levels',
+        seatingRule: 'mix_levels',
         roomLocation: document.getElementById('eh-loc')?.value.trim() || null,
         invigilatorId: invId,
         invigilatorName: invObj?.name || null
       };
       if (isEdit) await dbService.update('exam_halls', hall.id, payload);
       else await dbService.insert('exam_halls', payload);
-      await auditService.log(isEdit ? 'EXAM_HALL_UPDATED' : 'EXAM_HALL_CREATED', 'EXAMINATIONS', { hallCode, hallName, capacity: payload.capacity });
       UIComponents.closeModal();
-      UIComponents.showToast(`Saved hall "${hallName}" (${payload.capacity} seats).`, 'success');
+      UIComponents.showToast(`Saved hall "${hallName}" (${benchCount} benches A–${benchIndexToCode(benchCount)}).`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  static openAddExamDayModal() {
+    const levels = TMS_CONFIG.academic.levels || [];
+    const classes = TMS_CONFIG.academic.classes || [];
+    const allTargets = [
+      ...levels.map((l) => ({ name: l, group: 'Hostel Levels' })),
+      ...classes.map((c) => ({ name: c, group: 'School Classes' }))
+    ];
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Exam Date *</label>
+            <input type="date" class="form-input" id="ed-date" value="${new Date().toISOString().slice(0, 10)}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Exam Stream *</label>
+            <select class="form-select" id="ed-stream">
+              <option value="Hostel / Madrassa Exam">Hostel / Madrassa Exam</option>
+              <option value="School Exam">School Exam</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Term</label>
+            <select class="form-select" id="ed-term">
+              ${['Term 1 Exam', 'Term 2 Exam', 'Mid-Term Exam', 'Annual Examination', 'Madrassa Half-Yearly', 'Madrassa Annual Exam'].map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Start Time</label>
+            <input type="time" class="form-input" id="ed-start" value="09:30">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">End Time</label>
+            <input type="time" class="form-input" id="ed-end" value="11:30">
+          </div>
+        </div>
+        <div>
+          <label class="form-label" style="margin-bottom:6px; display:block;">Select Levels / Classes &amp; Enter Subject for Each *</label>
+          <div style="max-height:260px; overflow-y:auto; border:1px solid var(--border-color); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+            ${allTargets.map((t, i) => `
+              <div style="display:grid; grid-template-columns:auto 135px 1fr; gap:8px; align-items:center;">
+                <input type="checkbox" class="ed-lv-check" data-idx="${i}" data-name="${esc(t.name)}" style="width:16px; height:16px;">
+                <span style="font-size:0.84rem; font-weight:700;">${esc(t.name)}</span>
+                <input type="text" class="form-input ed-lv-subj" data-idx="${i}" placeholder="Subject for ${esc(t.name)}" disabled style="height:34px; font-size:0.82rem;">
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: 'Add Exam Day & Per-Level Subjects',
+      bodyHtml,
+      maxWidth: '660px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-ed-save"><i data-lucide="check"></i> Save Exam Day</button>
+      `
+    });
+
+    document.querySelectorAll('.ed-lv-check').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const inp = document.querySelector(`.ed-lv-subj[data-idx="${cb.dataset.idx}"]`);
+        if (inp) {
+          inp.disabled = !cb.checked;
+          if (cb.checked) inp.focus();
+        }
+      });
+    });
+
+    document.getElementById('btn-ed-save')?.addEventListener('click', async () => {
+      const examDate = document.getElementById('ed-date')?.value;
+      const examStream = document.getElementById('ed-stream')?.value || 'Hostel / Madrassa Exam';
+      const term = document.getElementById('ed-term')?.value || 'Term 1 Exam';
+      const startTime = document.getElementById('ed-start')?.value || '09:30';
+      const endTime = document.getElementById('ed-end')?.value || '11:30';
+      if (!examDate) { UIComponents.showToast('Pick an exam date.', 'warning'); return; }
+
+      const checked = Array.from(document.querySelectorAll('.ed-lv-check:checked'));
+      if (!checked.length) { UIComponents.showToast('Select at least one level or class.', 'warning'); return; }
+
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      let saved = 0;
+      for (const cb of checked) {
+        const lvName = cb.dataset.name;
+        const subj = document.querySelector(`.ed-lv-subj[data-idx="${cb.dataset.idx}"]`)?.value.trim() || `${lvName} Paper`;
+        await dbService.insert('exam_timetable', {
+          schoolId,
+          examDate,
+          examStream,
+          term,
+          levelOrClass: lvName,
+          subject: subj,
+          startTime,
+          endTime,
+          maxMarks: 100,
+          passMarks: 33
+        });
+        saved++;
+      }
+
+      this._selectedDate = examDate;
+      UIComponents.closeModal();
+      UIComponents.showToast(`Saved ${saved} subject(s) for ${formatDateDDMMYYYY(examDate)}!`, 'success');
       await this.render(this._container);
     });
   }
@@ -616,9 +1276,9 @@ export class ExamLogisticsModule {
     const bodyHtml = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div class="form-group">
-          <label class="form-label">Exam Stream / Category *</label>
+          <label class="form-label">Exam Stream *</label>
           <select class="form-select" id="et-stream">
-            ${['School Exam', 'Hostel / Madrassa Exam'].map((st) => `<option value="${esc(st)}" ${(slot?.examStream || 'School Exam') === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+            ${['School Exam', 'Hostel / Madrassa Exam'].map((st) => `<option value="${esc(st)}" ${(slot?.examStream || 'Hostel / Madrassa Exam') === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -626,10 +1286,6 @@ export class ExamLogisticsModule {
           <select class="form-select" id="et-term">
             ${['Term 1 Exam', 'Term 2 Exam', 'Mid-Term Exam', 'Annual Examination', 'Unit Assessment 1', 'Madrassa Half-Yearly', 'Madrassa Annual Exam'].map((t) => `<option value="${esc(t)}" ${(slot?.term || 'Term 1 Exam') === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Subject / Paper *</label>
-          <input class="form-input" id="et-subject" value="${esc(slot?.subject || '')}" placeholder="e.g. Arabic Reading / Fiqh / Maths">
         </div>
         <div class="form-group">
           <label class="form-label">Level (Hostel) / School Class</label>
@@ -644,8 +1300,12 @@ export class ExamLogisticsModule {
           </select>
         </div>
         <div class="form-group">
+          <label class="form-label">Subject / Paper *</label>
+          <input class="form-input" id="et-subject" value="${esc(slot?.subject || '')}" placeholder="e.g. Fiqh / Arabic / Maths">
+        </div>
+        <div class="form-group">
           <label class="form-label">Exam Date *</label>
-          <input type="date" class="form-input" id="et-date" value="${esc(slot?.examDate || new Date().toISOString().slice(0, 10))}">
+          <input type="date" class="form-input" id="et-date" value="${esc(slot?.examDate || this._selectedDate || new Date().toISOString().slice(0, 10))}">
         </div>
         <div class="form-group">
           <label class="form-label">Start Time</label>
@@ -663,24 +1323,10 @@ export class ExamLogisticsModule {
           <label class="form-label">Pass Marks</label>
           <input type="number" class="form-input" id="et-pass" value="${Number(slot?.passMarks ?? 33)}">
         </div>
-        <div class="form-group">
-          <label class="form-label">Exam Hall</label>
-          <select class="form-select" id="et-hall">
-            <option value="">Unassigned</option>
-            ${this._halls.map((h) => `<option value="${esc(h.id)}" ${slot?.hallId === h.id ? 'selected' : ''}>${esc(h.hallCode)} — ${esc(h.hallName)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Invigilator</label>
-          <select class="form-select" id="et-invig">
-            <option value="">Unassigned</option>
-            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${slot?.invigilatorId === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}
-          </select>
-        </div>
       </div>
     `;
     UIComponents.openModal({
-      title: isEdit ? 'Edit Exam Timetable Slot' : 'Add Exam Timetable Slot',
+      title: isEdit ? 'Edit Exam Timetable Slot' : 'Add Exam Subject Slot',
       bodyHtml,
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
@@ -692,28 +1338,21 @@ export class ExamLogisticsModule {
       const subject = document.getElementById('et-subject')?.value.trim();
       const examDate = document.getElementById('et-date')?.value;
       if (!subject || !examDate) { UIComponents.showToast('Subject and exam date are required.', 'warning'); return; }
-      const hallId = document.getElementById('et-hall')?.value || null;
-      const hallObj = this._halls.find((x) => x.id === hallId);
-      const invId = document.getElementById('et-invig')?.value || null;
-      const invObj = this._staff.find((x) => x.id === invId);
       const payload = {
         schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
         term: document.getElementById('et-term')?.value || 'Term 1 Exam',
-        examStream: document.getElementById('et-stream')?.value || 'School Exam',
+        examStream: document.getElementById('et-stream')?.value || 'Hostel / Madrassa Exam',
         subject,
         levelOrClass: document.getElementById('et-level')?.value || 'All',
         examDate,
         startTime: document.getElementById('et-start')?.value || '',
         endTime: document.getElementById('et-end')?.value || '',
         maxMarks: Number(document.getElementById('et-max')?.value || 100),
-        passMarks: Number(document.getElementById('et-pass')?.value || 33),
-        hallId,
-        hallName: hallObj ? `${hallObj.hallCode} — ${hallObj.hallName}` : null,
-        invigilatorId: invId,
-        invigilatorName: invObj?.name || null
+        passMarks: Number(document.getElementById('et-pass')?.value || 33)
       };
       if (isEdit) await dbService.update('exam_timetable', slot.id, payload);
       else await dbService.insert('exam_timetable', payload);
+      this._selectedDate = examDate;
       UIComponents.closeModal();
       UIComponents.showToast(`Saved "${subject}" to timetable.`, 'success');
       await this.render(this._container);
@@ -733,33 +1372,25 @@ export class ExamLogisticsModule {
         <div class="form-group">
           <label class="form-label">Duty Role</label>
           <select class="form-select" id="iv-role">
-            <option>Invigilator</option>
-            <option>Chief Invigilator</option>
-            <option>Reliever</option>
-            <option>Observer</option>
+            <option value="Invigilator">Invigilator</option>
+            <option value="Chief Superintendent">Chief Superintendent</option>
+            <option value="Reliever">Reliever</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Exam Hall *</label>
           <select class="form-select" id="iv-hall">
-            <option value="">Choose hall...</option>
+            <option value="">Select Hall</option>
             ${this._halls.map((h) => `<option value="${esc(h.id)}">${esc(h.hallCode)} — ${esc(h.hallName)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group" style="grid-column:1/-1;">
-          <label class="form-label">Link Timetable Slot (Optional)</label>
-          <select class="form-select" id="iv-tt">
-            <option value="">Custom Date &amp; Time</option>
-            ${this._timetable.map((t) => `<option value="${esc(t.id)}">${esc(t.examDate)} ${esc(t.startTime)} — ${esc(t.subject)} (${esc(t.levelOrClass || 'All')})</option>`).join('')}
-          </select>
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-input" id="iv-date" value="${esc(this._selectedDate || new Date().toISOString().slice(0, 10))}">
         </div>
         <div class="form-group">
-          <label class="form-label">Exam Date</label>
-          <input type="date" class="form-input" id="iv-date" value="${new Date().toISOString().slice(0, 10)}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Subject / Session</label>
-          <input class="form-input" id="iv-subject" placeholder="e.g. Written Exam">
+          <label class="form-label">Subject / Duty</label>
+          <input class="form-input" id="iv-subj" placeholder="e.g. General Duty / Morning Session">
         </div>
         <div class="form-group">
           <label class="form-label">Start Time</label>
@@ -780,209 +1411,27 @@ export class ExamLogisticsModule {
       `,
       maxWidth: '580px'
     });
-    document.getElementById('iv-tt')?.addEventListener('change', (e) => {
-      const slot = this._timetable.find((t) => t.id === e.target.value);
-      if (!slot) return;
-      if (slot.examDate) document.getElementById('iv-date').value = slot.examDate;
-      if (slot.subject) document.getElementById('iv-subject').value = slot.subject;
-      if (slot.startTime) document.getElementById('iv-start').value = slot.startTime;
-      if (slot.endTime) document.getElementById('iv-end').value = slot.endTime;
-      if (slot.hallId) document.getElementById('iv-hall').value = slot.hallId;
-    });
     document.getElementById('btn-iv-save')?.addEventListener('click', async () => {
       const staffId = document.getElementById('iv-staff')?.value;
       const hallId = document.getElementById('iv-hall')?.value;
-      const stObj = this._staff.find((s) => s.id === staffId);
-      const hObj = this._halls.find((h) => h.id === hallId);
-      if (!stObj || !hObj) { UIComponents.showToast('Please select both staff and exam hall.', 'warning'); return; }
+      const examDate = document.getElementById('iv-date')?.value;
+      if (!staffId || !hallId || !examDate) { UIComponents.showToast('Staff, hall, and date are required.', 'warning'); return; }
+      const st = this._staff.find((x) => x.id === staffId);
+      const h = this._halls.find((x) => x.id === hallId);
       await dbService.insert('exam_invigilators', {
         schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
-        staffId: stObj.id,
-        staffName: stObj.name,
+        staffId,
+        staffName: st?.name || '',
         roleLabel: document.getElementById('iv-role')?.value || 'Invigilator',
-        hallId: hObj.id,
-        hallName: `${hObj.hallCode} — ${hObj.hallName}`,
-        timetableId: document.getElementById('iv-tt')?.value || null,
-        examDate: document.getElementById('iv-date')?.value || null,
-        subject: document.getElementById('iv-subject')?.value.trim() || 'Exam Duty',
+        hallId,
+        hallName: h ? `${h.hallCode} — ${h.hallName}` : '',
+        examDate,
+        subject: document.getElementById('iv-subj')?.value.trim() || 'General Duty',
         startTime: document.getElementById('iv-start')?.value || '',
         endTime: document.getElementById('iv-end')?.value || ''
       });
       UIComponents.closeModal();
-      UIComponents.showToast(`Assigned ${stObj.name} to ${hObj.hallName}.`, 'success');
-      await this.render(this._container);
-    });
-  }
-
-  static openSeatPickerModal(hall, benchNo, seatPos) {
-    const label = formatSeatLabel(benchNo, seatPos);
-    const unseated = this._students.filter((s) => !s.examHallId);
-    UIComponents.openModal({
-      title: `Assign Seat ${label} — ${hall.hallCode}`,
-      bodyHtml: `
-        <input class="form-input" id="ex-pick-search" placeholder="Search unassigned student name, ID, level..." style="margin-bottom:12px;">
-        <div id="ex-pick-list" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
-      `,
-      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`,
-      maxWidth: '500px'
-    });
-    const render = (q = '') => {
-      const box = document.getElementById('ex-pick-list');
-      if (!box) return;
-      const needle = q.trim().toLowerCase();
-      const matches = unseated.filter((s) => !needle || `${s.fullName} ${s.admissionNo} ${s.level || ''}`.toLowerCase().includes(needle));
-      box.innerHTML = matches.length ? matches.slice(0, 40).map((s) => `
-        <button type="button" class="ind-picker-row" data-ex-pick="${esc(s.id)}">
-          <div>
-            <div style="font-weight:700; font-size:0.88rem;">${esc(s.fullName)}</div>
-            <div style="font-size:0.75rem; color:var(--text-muted);">${esc(s.admissionNo)} · ${esc(s.level || 'No Level')}</div>
-          </div>
-          <span class="badge badge-info">+ Seat</span>
-        </button>
-      `).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted);">No unassigned students match.</div>';
-      box.querySelectorAll('[data-ex-pick]').forEach((b) => b.addEventListener('click', async () => {
-        const st = this._students.find((x) => x.id === b.dataset.exPick);
-        if (!st) return;
-        await dbService.update('students', st.id, { examHallId: hall.id, examBenchNo: benchNo, examSeatPos: seatPos, examSeatNo: label });
-        UIComponents.closeModal();
-        UIComponents.showToast(`Seated ${st.fullName} at ${hall.hallCode} (${label}).`, 'success');
-        await this.render(this._container);
-      }));
-    };
-    render();
-    document.getElementById('ex-pick-search')?.addEventListener('input', (e) => render(e.target.value));
-  }
-
-  static openManageSeatedStudentModal(student) {
-    const hall = this._halls.find((h) => h.id === student.examHallId);
-    UIComponents.openModal({
-      title: `Seat Details — ${student.fullName}`,
-      bodyHtml: `
-        <p style="font-size:0.88rem; margin:0 0 12px;">
-          Currently seated in <strong>${esc(hall?.hallName || 'Unknown')}</strong> at <span class="badge badge-info font-mono">${esc(student.examSeatNo || '')}</span>.
-        </p>
-        <div class="form-group">
-          <label class="form-label">Move to Another Hall (auto-picks next open seat)</label>
-          <select class="form-select" id="ex-move-hall">
-            ${this._halls.map((h) => `<option value="${esc(h.id)}" ${h.id === student.examHallId ? 'selected' : ''}>${esc(h.hallCode)} — ${esc(h.hallName)}</option>`).join('')}
-          </select>
-        </div>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" id="btn-ex-unseat" style="color:#ef4444; margin-right:auto;">Remove from Seat</button>
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-ex-move">Move Student</button>
-      `,
-      maxWidth: '480px'
-    });
-    document.getElementById('btn-ex-unseat')?.addEventListener('click', async () => {
-      await dbService.update('students', student.id, { examHallId: null, examBenchNo: null, examSeatPos: null, examSeatNo: null });
-      UIComponents.closeModal();
-      UIComponents.showToast(`Unseated ${student.fullName}.`, 'success');
-      await this.render(this._container);
-    });
-    document.getElementById('btn-ex-move')?.addEventListener('click', async () => {
-      const targetHallId = document.getElementById('ex-move-hall')?.value;
-      const th = this._halls.find((x) => x.id === targetHallId);
-      if (!th) return;
-      const used = new Set(this._students.filter((s) => s.examHallId === th.id && s.id !== student.id).map((s) => `${s.examBenchNo}-${s.examSeatPos}`));
-      let placed = null;
-      for (let b = 1; b <= Number(th.benchCount || 5) && !placed; b++) {
-        for (let p = 1; p <= Number(th.seatsPerBench || 4); p++) {
-          if (!used.has(`${b}-${p}`)) { placed = { b, p, lbl: formatSeatLabel(b, p) }; break; }
-        }
-      }
-      if (!placed) { UIComponents.showToast(`Hall "${th.hallName}" is full.`, 'warning'); return; }
-      await dbService.update('students', student.id, { examHallId: th.id, examBenchNo: placed.b, examSeatPos: placed.p, examSeatNo: placed.lbl });
-      UIComponents.closeModal();
-      UIComponents.showToast(`Moved ${student.fullName} → ${th.hallCode} (${placed.lbl}).`, 'success');
-      await this.render(this._container);
-    });
-  }
-
-  static openAutoArrangeModal() {
-    if (!this._halls.length) { UIComponents.showToast('Create at least one exam hall first.', 'warning'); return; }
-    UIComponents.openModal({
-      title: 'Auto-Arrange Exam Seating',
-      bodyHtml: `
-        <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">Automatically distribute students across your exam halls &amp; benches.</p>
-        <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Seating Strategy</label>
-          <select class="form-select" id="auto-rule">
-            <option value="mix_levels">Mix Levels Round-Robin (Recommended — avoids copying)</option>
-            <option value="sequential">Sequential (By Admission No / Name)</option>
-          </select>
-        </div>
-        <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Scope</label>
-          <select class="form-select" id="auto-scope">
-            <option value="unassigned">Only Unassigned Students (${this._students.filter((s) => !s.examHallId).length})</option>
-            <option value="all">Re-arrange ALL Students (${this._students.length})</option>
-          </select>
-        </div>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-auto-run"><i data-lucide="wand-2"></i> Arrange Now</button>
-      `,
-      maxWidth: '500px'
-    });
-    document.getElementById('btn-auto-run')?.addEventListener('click', async () => {
-      const rule = document.getElementById('auto-rule')?.value || 'mix_levels';
-      const scope = document.getElementById('auto-scope')?.value || 'unassigned';
-      const pool = scope === 'all' ? [...this._students] : this._students.filter((s) => !s.examHallId);
-      if (!pool.length) { UIComponents.showToast('No students to arrange.', 'info'); return; }
-
-      // Order students: round-robin mix by level when requested
-      let ordered = [];
-      if (rule === 'mix_levels') {
-        const buckets = new Map();
-        pool.forEach((s) => {
-          const k = s.level || s.grade || 'Other';
-          if (!buckets.has(k)) buckets.set(k, []);
-          buckets.get(k).push(s);
-        });
-        const queues = Array.from(buckets.values());
-        let added = true;
-        while (added) {
-          added = false;
-          for (const q of queues) {
-            if (q.length) { ordered.push(q.shift()); added = true; }
-          }
-        }
-      } else {
-        ordered = pool.sort((a, b) => String(a.admissionNo || '').localeCompare(String(b.admissionNo || '')));
-      }
-
-      // Build open slot list across all halls
-      const used = new Set(scope === 'all' ? [] : this._students.filter((s) => s.examHallId).map((s) => `${s.examHallId}:${s.examBenchNo}-${s.examSeatPos}`));
-      const slots = [];
-      for (const h of this._halls) {
-        const benches = Math.max(1, Number(h.benchCount || 5));
-        const spb = Math.max(1, Number(h.seatsPerBench || 4));
-        for (let b = 1; b <= benches; b++) {
-          for (let p = 1; p <= spb; p++) {
-            const key = `${h.id}:${b}-${p}`;
-            if (!used.has(key)) slots.push({ h, b, p, lbl: formatSeatLabel(b, p) });
-          }
-        }
-      }
-
-      const btn = document.getElementById('btn-auto-run');
-      if (btn) { btn.disabled = true; btn.textContent = 'Arranging...'; }
-
-      let count = 0;
-      for (let i = 0; i < Math.min(ordered.length, slots.length); i++) {
-        const st = ordered[i];
-        const sl = slots[i];
-        // eslint-disable-next-line no-await-in-loop
-        await dbService.update('students', st.id, { examHallId: sl.h.id, examBenchNo: sl.b, examSeatPos: sl.p, examSeatNo: sl.lbl });
-        count++;
-      }
-      await auditService.log('EXAM_SEATING_AUTO_ARRANGED', 'EXAMINATIONS', { count, rule, scope });
-      UIComponents.closeModal();
-      UIComponents.showToast(`Auto-arranged ${count} student(s) across ${this._halls.length} hall(s).`, 'success');
-      this._subTab = 'seating';
+      UIComponents.showToast('Invigilator duty assigned.', 'success');
       await this.render(this._container);
     });
   }
