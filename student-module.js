@@ -18,6 +18,14 @@ import { admissionService } from './admission-service.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
+import { mediaService } from './media-service.js';
+
+const STUDENT_DOC_SLOTS = [
+  { key: 'aadhaar', label: 'Aadhaar Card' },
+  { key: 'birthCert', label: 'Birth Certificate' },
+  { key: 'tc', label: 'Transfer Certificate (TC)' },
+  { key: 'other', label: 'Other Document / Marksheet' }
+];
 
 
 export const STUDENT_IMPORT_FIELDS = [
@@ -632,6 +640,7 @@ export class StudentModule {
               </select>
             </div>
           </div>
+          ${StudentModule.buildStudentDocsHtml('ed', s.documents || {})}
         </form>
       </div>
     `;
@@ -650,6 +659,10 @@ export class StudentModule {
       maxWidth: '820px'
     });
     StudentModule.bindExtendedStudentFieldLogic('ed', 'ed-phone');
+    const edDocs = { ...(s.documents || {}) };
+    StudentModule.bindStudentDocsLogic('ed', edDocs, {
+      getFolder: () => (document.getElementById('ed-admission')?.value.trim() || s.admissionNo || s.id || 'STU')
+    });
 
     // Photo file picker
     const photoBox = document.getElementById('ed-photo-box');
@@ -697,6 +710,7 @@ export class StudentModule {
         photo: uploadedPhotoUrl,
         school_id: document.getElementById('ed-school')?.value || s.school_id || 'tgcis',
         schoolId: document.getElementById('ed-school')?.value || s.schoolId || 'tgcis',
+        documents: edDocs,
         ...ext
       };
 
@@ -1097,6 +1111,7 @@ export class StudentModule {
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; margin-top:10px;">
                 ${StudentModule.buildExtendedStudentFieldsHtml('adm', {})}
               </div>
+              ${StudentModule.buildStudentDocsHtml('adm', {})}
             </form>
           `,
           maxWidth: '820px',
@@ -1106,6 +1121,10 @@ export class StudentModule {
           `
         });
         StudentModule.bindExtendedStudentFieldLogic('adm', 'adm-phone');
+        const admDocs = {};
+        StudentModule.bindStudentDocsLogic('adm', admDocs, {
+          getFolder: () => (document.getElementById('adm-manual-no')?.value.trim() || document.getElementById('adm-fullname')?.value.trim().replace(/\s+/g, '_').toUpperCase() || 'NEW_STU')
+        });
 
         const histCb = document.getElementById('adm-is-historical');
         const histContainer = document.getElementById('historical-fields-container');
@@ -1165,6 +1184,7 @@ export class StudentModule {
             schoolId: targetSchoolId,
             status: 'Active',
             leaveStatus: null,
+            documents: admDocs,
             ...ext,
             bloodGroup: ext.bloodGroup || bloodGroup || null
           });
@@ -1419,6 +1439,20 @@ export class StudentModule {
   static async openStudentProfileModal(student, container) {
     const esc = (v) => UIComponents.escapeHtml(v);
     const s = student || {};
+    const profileDocs = { ...(s.documents || {}) };
+    if (!STUDENT_DOC_SLOTS.some((sl) => profileDocs[sl.key]?.url || profileDocs[sl.key]?.dataUrl)) {
+      try {
+        const cands = await dbService.select('induccion_passed_candidates').catch(() => []);
+        const match = (Array.isArray(cands) ? cands : []).find((c) =>
+          (s.id && (c.admittedStudentId === s.id || c.admitted_student_id === s.id)) ||
+          (s.admissionNo && (c.admissionNo === s.admissionNo || c.admission_no === s.admissionNo))
+        );
+        if (match?.documents && typeof match.documents === 'object') {
+          Object.assign(profileDocs, match.documents);
+          s.documents = { ...profileDocs };
+        }
+      } catch (_) {}
+    }
 
     const bodyHtml = `
       <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif); padding:4px 0;">
@@ -1479,6 +1513,8 @@ export class StudentModule {
             <div style="font-size:0.84rem; color:#334155;">Bank / Branch: <strong style="color:#0F172A;">${esc(s.bankName || s.bank_name || '—')}${(s.bankBranch || s.bank_branch) ? ` • ${esc(s.bankBranch || s.bank_branch)}` : ''}</strong></div>
           </div>
         </div>
+
+        ${StudentModule.buildStudentDocsHtml('prof', profileDocs)}
       </div>
     `;
 
@@ -1505,7 +1541,22 @@ export class StudentModule {
       title: `Student Profile — ${esc(s.fullName || 'Student')}`,
       bodyHtml,
       footerHtml,
-      maxWidth: '680px'
+      maxWidth: '760px'
+    });
+
+    StudentModule.bindStudentDocsLogic('prof', profileDocs, {
+      getFolder: () => (s.admissionNo || s.id || 'STU'),
+      onChange: async (nextDocs) => {
+        s.documents = { ...nextDocs };
+        if (s.id && !String(s.id).startsWith('std-')) {
+          try {
+            await dbService.update('students', s.id, { documents: nextDocs });
+            await auditService.log('STUDENT_DOCUMENTS_UPDATED', 'STUDENTS', { studentId: s.id, admissionNo: s.admissionNo }, s.id);
+          } catch (err) {
+            UIComponents.showToast('Document saved locally; cloud sync failed: ' + (err.message || err), 'warning');
+          }
+        }
+      }
     });
 
     document.getElementById('btn-modal-enroll-biometrics')?.addEventListener('click', () => {
@@ -1544,6 +1595,7 @@ export class StudentModule {
         address: s.address,
         photoDataUrl: s.photo || s.avatar || '',
         category: s.category || 'GENERAL',
+        documents: profileDocs,
         isOrphan: Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN'),
         campusType: String(s.schoolId || s.school_id || '').toLowerCase().includes('choumini') ? 'choumini' : 'main',
         extraData: {
@@ -3401,6 +3453,157 @@ export class StudentModule {
       bankName: up('bank-name'),
       bankBranch: up('bank-branch')
     };
+  }
+
+  static buildStudentDocsHtml(prefix = 'prof', docs = {}) {
+    const esc = (v) => UIComponents.escapeHtml(v);
+    const attachedCount = STUDENT_DOC_SLOTS.filter((sl) => Boolean(docs[sl.key]?.url || docs[sl.key]?.dataUrl)).length;
+    return `
+      <div style="margin-top:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+            <i data-lucide="folder-open" style="width:14px;height:14px;"></i> Student Documents
+          </div>
+          <span id="${prefix}-docs-count" class="badge ${attachedCount > 0 ? 'badge-success' : 'badge-secondary'}" style="font-size:0.68rem;">${attachedCount}/${STUDENT_DOC_SLOTS.length} Attached</span>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap:8px;">
+          ${STUDENT_DOC_SLOTS.map((sl) => {
+            const d = docs[sl.key];
+            const hasD = Boolean(d?.url || d?.dataUrl);
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px;">
+                <div style="min-width:0; flex:1;">
+                  <div style="font-size:0.8rem; font-weight:700; color:#0f172a;">${esc(sl.label)}</div>
+                  <div id="${prefix}-doc-st-${sl.key}" style="font-size:0.71rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${hasD ? '#059669' : '#64748b'};">${hasD ? `Attached (${esc(d.name || 'file')})` : 'Not uploaded'}</div>
+                </div>
+                <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+                  <button type="button" class="btn btn-secondary btn-sm ${prefix}-doc-open" data-key="${sl.key}" title="Open ${esc(sl.label)}" style="display:${hasD ? 'inline-flex' : 'none'}; padding:4px 7px; font-size:0.72rem;">Open</button>
+                  <button type="button" class="btn btn-secondary btn-sm ${prefix}-doc-dl" data-key="${sl.key}" title="Download ${esc(sl.label)}" style="display:${hasD ? 'inline-flex' : 'none'}; padding:4px 6px; color:#1A659F; border-color:#bfdbfe;"><i data-lucide="download" style="width:13px;height:13px;"></i></button>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:4px 8px; font-size:0.72rem;" title="Upload or replace ${esc(sl.label)}">
+                    <span class="${prefix}-doc-lbl" data-key="${sl.key}">${hasD ? 'Replace' : 'Upload'}</span>
+                    <input type="file" class="${prefix}-doc-inp" data-key="${sl.key}" accept="image/*,application/pdf" style="display:none;">
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm ${prefix}-doc-del" data-key="${sl.key}" title="Delete ${esc(sl.label)}" style="display:${hasD ? 'inline-flex' : 'none'}; padding:4px 6px; color:#dc2626;"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  static bindStudentDocsLogic(prefix = 'prof', docs = {}, { getFolder = () => 'STU', onChange = null } = {}) {
+    const refreshBadge = () => {
+      const cnt = STUDENT_DOC_SLOTS.filter((sl) => Boolean(docs[sl.key]?.url || docs[sl.key]?.dataUrl)).length;
+      const badge = document.getElementById(`${prefix}-docs-count`);
+      if (badge) {
+        badge.textContent = `${cnt}/${STUDENT_DOC_SLOTS.length} Attached`;
+        badge.className = `badge ${cnt > 0 ? 'badge-success' : 'badge-secondary'}`;
+      }
+    };
+    const readFile = (file) => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+
+    document.querySelectorAll(`.${prefix}-doc-open`).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await mediaService.openDocument(docs[btn.dataset.key]);
+        } catch (err) {
+          UIComponents.showToast(err.message || 'Unable to open document.', 'warning');
+        }
+      });
+    });
+
+    document.querySelectorAll(`.${prefix}-doc-dl`).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.key;
+        const folder = String(getFolder() || 'STU').replace(/[^a-zA-Z0-9_-]+/g, '_');
+        try {
+          await mediaService.downloadDocument(docs[key], `TGCIS_${folder}_${key}`);
+        } catch (err) {
+          UIComponents.showToast(err.message || 'Unable to download document.', 'warning');
+        }
+      });
+    });
+
+    document.querySelectorAll(`.${prefix}-doc-inp`).forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        const key = inp.dataset.key;
+        const stEl = document.getElementById(`${prefix}-doc-st-${key}`);
+        if (stEl) { stEl.style.color = '#1A659F'; stEl.textContent = 'Uploading...'; }
+        try {
+          const dataUrl = await readFile(file);
+          const folder = String(getFolder() || 'STU');
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+          const up = await mediaService.uploadDocument({
+            dataUrl,
+            mimeType: file.type,
+            folder,
+            fileName: `${key}.${ext}`
+          });
+          docs[key] = {
+            name: file.name,
+            type: up.mimeType || file.type,
+            url: up.url,
+            dataUrl: up.provider === 'drive-proxy' ? null : up.dataUrl,
+            fileId: up.fileId || null,
+            provider: up.provider,
+            isPrivate: true,
+            uploadedAt: new Date().toISOString()
+          };
+          if (stEl) {
+            stEl.style.color = '#059669';
+            stEl.textContent = up.provider === 'drive-proxy' ? `Saved to Drive (${file.name})` : `Attached (${file.name})`;
+          }
+          document.querySelector(`.${prefix}-doc-open[data-key="${key}"]`)?.style.setProperty('display', 'inline-flex');
+          document.querySelector(`.${prefix}-doc-dl[data-key="${key}"]`)?.style.setProperty('display', 'inline-flex');
+          document.querySelector(`.${prefix}-doc-del[data-key="${key}"]`)?.style.setProperty('display', 'inline-flex');
+          const lbl = document.querySelector(`.${prefix}-doc-lbl[data-key="${key}"]`);
+          if (lbl) lbl.textContent = 'Replace';
+          refreshBadge();
+          if (onChange) await onChange(docs);
+          UIComponents.showToast(`${file.name} uploaded.`, 'success');
+        } catch (err) {
+          if (stEl) { stEl.style.color = '#dc2626'; stEl.textContent = 'Upload failed'; }
+          UIComponents.showToast('Document upload failed: ' + (err.message || err), 'danger');
+        } finally {
+          inp.value = '';
+        }
+      });
+    });
+
+    document.querySelectorAll(`.${prefix}-doc-del`).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.key;
+        const sl = STUDENT_DOC_SLOTS.find((x) => x.key === key);
+        const ok = await UIComponents.confirm({
+          title: `Delete ${sl?.label || 'Document'}?`,
+          message: `Remove the uploaded ${sl?.label || 'document'} from this student record?`,
+          confirmText: 'Delete Document',
+          icon: 'trash-2'
+        });
+        if (!ok) return;
+        delete docs[key];
+        const stEl = document.getElementById(`${prefix}-doc-st-${key}`);
+        if (stEl) { stEl.style.color = '#64748b'; stEl.textContent = 'Not uploaded'; }
+        document.querySelector(`.${prefix}-doc-open[data-key="${key}"]`)?.style.setProperty('display', 'none');
+        document.querySelector(`.${prefix}-doc-dl[data-key="${key}"]`)?.style.setProperty('display', 'none');
+        btn.style.display = 'none';
+        const lbl = document.querySelector(`.${prefix}-doc-lbl[data-key="${key}"]`);
+        if (lbl) lbl.textContent = 'Upload';
+        refreshBadge();
+        if (onChange) await onChange(docs);
+        UIComponents.showToast(`${sl?.label || 'Document'} removed.`, 'info');
+      });
+    });
+    UIComponents.refreshIcons();
   }
 }
 

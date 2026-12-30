@@ -821,7 +821,10 @@ export class AdmissionsEntryModule {
                       <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
                       <div style="font-size:0.72rem; color:${hasFile ? '#059669' : 'var(--text-muted)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${hasFile ? esc(d.name || 'Attached') : 'Not uploaded'}</div>
                     </div>
-                    ${hasFile ? `<button type="button" class="btn btn-secondary btn-sm btn-vw-open-doc" data-doc-key="${s.key}" style="padding:4px 8px; font-size:0.74rem;">Open</button>` : ''}
+                    ${hasFile ? `<div style="display:flex; gap:4px; flex-shrink:0;">
+                      <button type="button" class="btn btn-secondary btn-sm btn-vw-open-doc" data-doc-key="${s.key}" style="padding:4px 8px; font-size:0.74rem;" title="Open ${esc(s.label)}">Open</button>
+                      <button type="button" class="btn btn-secondary btn-sm btn-vw-dl-doc" data-doc-key="${s.key}" style="padding:4px 7px; font-size:0.74rem; color:#1A659F; border-color:#bfdbfe;" title="Download ${esc(s.label)}"><i data-lucide="download" style="width:13px;height:13px;"></i></button>
+                    </div>` : ''}
                   </div>
                 `;
               }).join('')}
@@ -853,6 +856,15 @@ export class AdmissionsEntryModule {
         await mediaService.openDocument(docs[b.dataset.docKey]);
       } catch (err) {
         UIComponents.showToast(err.message || 'Unable to open document.', 'warning');
+      }
+    }));
+    document.querySelectorAll('.btn-vw-dl-doc').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const key = b.dataset.docKey;
+        const reg = c.admissionNo || c.registrationNo || c.id || 'STU';
+        await mediaService.downloadDocument(docs[key], `TGCIS_${reg}_${key}`);
+      } catch (err) {
+        UIComponents.showToast(err.message || 'Unable to download document.', 'warning');
       }
     }));
     document.getElementById('vw-ind-form')?.addEventListener('click', () => this.printAdmissionAndAffidavit(c));
@@ -1417,7 +1429,9 @@ export class AdmissionsEntryModule {
           grade: extra.schoolClass || c.classGrade || undefined,
           guardianName: extra.parentName || c.parentName || undefined,
           guardianPhone: extra.parentPhone || c.parentPhone || undefined,
-          address: extra.address || c.address || undefined
+          address: extra.address || c.address || undefined,
+          documents: (c.documents && Object.keys(c.documents).length) ? c.documents : undefined,
+          photo: c.photoDataUrl || undefined
         });
       } catch (e) {}
     } else if (!admittedStudentId) {
@@ -1438,7 +1452,9 @@ export class AdmissionsEntryModule {
           address: extra.address || c.address || null,
           residentialStatus: extra.residentialStatus || 'Hosteller',
           status: 'Active',
-          schoolId: cm.id
+          schoolId: cm.id,
+          documents: (c.documents && Object.keys(c.documents).length) ? c.documents : {},
+          photo: c.photoDataUrl || null
         });
         admittedStudentId = newStu?.id || null;
       } catch (e) {}

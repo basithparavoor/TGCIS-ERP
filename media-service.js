@@ -176,6 +176,54 @@ export const mediaService = {
       return;
     }
     window.open(targetUrl, '_blank', 'noopener');
+  },
+
+  /** Fetch a private document as a Blob and trigger a clean file download. */
+  async downloadDocument(doc, fallbackName = 'TGCIS_document') {
+    if (!doc) return;
+    let blob = null;
+    let ext = '';
+    const inferExt = (mime, name) => {
+      const m = String(name || '').match(/\.([a-zA-Z0-9]{2,5})$/);
+      if (m) return '.' + m[1].toLowerCase();
+      const map = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+      return map[String(mime || '').toLowerCase()] || '';
+    };
+
+    if (doc.dataUrl && String(doc.dataUrl).startsWith('data:')) {
+      const { mimeType, base64 } = splitDataUrl(doc.dataUrl);
+      const allowedMime = /^(image\/(jpeg|jpg|png|webp|gif)|application\/pdf)$/i;
+      if (!allowedMime.test(mimeType) || !base64) {
+        throw new Error('Blocked unsupported or unsafe document format.');
+      }
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      blob = new Blob([bytes], { type: mimeType });
+      ext = inferExt(mimeType, doc.name);
+    } else {
+      const targetUrl = doc.url || doc.dataUrl;
+      if (!targetUrl) throw new Error('No file available to download.');
+      const isProtected = doc.provider === 'drive-proxy' || /\/d\/[A-Za-z0-9_-]{10,}/.test(targetUrl);
+      const token = isProtected ? await getAccessToken() : '';
+      const res = await fetch(targetUrl, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) throw new Error('Unable to download protected document (check login session).');
+      blob = await res.blob();
+      ext = inferExt(doc.type || blob.type, doc.name);
+    }
+
+    const base = String(fallbackName || doc.name || 'TGCIS_document').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'TGCIS_document';
+    const fileName = `${base.startsWith('TGCIS_') ? base : `TGCIS_${base}`}${ext}`;
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 30000);
   }
 };
 
