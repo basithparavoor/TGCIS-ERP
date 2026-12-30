@@ -1527,6 +1527,11 @@ export class StudentModule {
 
     document.getElementById('btn-modal-print-undertaking')?.addEventListener('click', async () => {
       const { AdmissionsEntryModule } = await import('./admissions-entry-module.js');
+      const primaryPhone = s.guardianPhone || s.guardian_phone || s.phone || '';
+      const waSame = s.whatsappSame !== false && s.whatsapp_same !== false;
+      const pinCode = s.pinCode || s.pin_code || s.pin || '';
+      const fatherName = s.fatherName || s.father_name || s.guardianName || s.parentName || '';
+      const motherName = s.motherName || s.mother_name || '';
       AdmissionsEntryModule.printAdmissionAndAffidavit({
         fullName: s.fullName,
         admissionNo: s.admissionNo,
@@ -1535,7 +1540,7 @@ export class StudentModule {
         dob: s.dob,
         classGrade: s.grade,
         parentName: s.guardianName || s.parentName,
-        parentPhone: s.guardianPhone || s.phone,
+        parentPhone: primaryPhone,
         address: s.address,
         photoDataUrl: s.photo || s.avatar || '',
         category: s.category || 'GENERAL',
@@ -1545,15 +1550,27 @@ export class StudentModule {
           level: s.level,
           schoolClass: s.grade,
           dob: s.dob,
-          bloodGroup: s.bloodGroup,
-          fatherName: s.fatherName || s.guardianName || s.parentName,
-          motherName: s.motherName || '',
-          parentName: s.guardianName || s.parentName,
-          parentPhone: s.guardianPhone || s.phone,
-          address: [s.address, s.district, s.state, (s.pinCode || s.pin_code || s.pin) ? `PIN: ${s.pinCode || s.pin_code || s.pin}` : ''].filter(Boolean).join(', '),
-          aadhaar: s.aadhaar,
-          fatherName: s.fatherName || s.father_name || s.guardianName || s.parentName,
-          motherName: s.motherName || s.mother_name || '',
+          bloodGroup: s.bloodGroup || s.blood_group || '',
+          aadhaar: s.aadhaar || '',
+          email: s.email || '',
+          fatherName,
+          motherName,
+          parentName: s.guardianName || s.parentName || '',
+          guardianRelation: s.guardianRelation || s.guardian_relation || '',
+          parentPhone: primaryPhone,
+          altPhone: s.altPhone || s.alt_phone || '',
+          whatsappSame: waSame,
+          whatsappPhone: s.whatsappPhone || s.whatsapp_phone || (waSame ? primaryPhone : ''),
+          address: s.address || '',
+          district: s.district || '',
+          state: s.state || '',
+          pinCode,
+          previousSchool: s.previousSchool || s.previous_school || '',
+          previousMadrassa: s.previousMadrassa || s.previous_madrassa || '',
+          bankAccountNo: s.bankAccountNo || s.bank_account_no || '',
+          bankIfsc: s.bankIfsc || s.bank_ifsc || '',
+          bankName: s.bankName || s.bank_name || '',
+          bankBranch: s.bankBranch || s.bank_branch || '',
           residentialStatus: s.residentialStatus || 'Hosteller (Boys)',
           category: s.category || 'GENERAL',
           isOrphan: Boolean(s.isOrphan || s.is_orphan)

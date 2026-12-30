@@ -568,6 +568,11 @@ export function exportPdf(title, bodyHtml, options = {}) {
       ? `<img src="${attrEsc(logoSrc)}" alt="" aria-hidden="true" class="tms-logo-watermark">`
       : '');
 
+  const hasBengali = /[\u0980-\u09FF]/.test(String(bodyHtml || '')) || options.loadBengali === true;
+  const bengaliFontLinks = hasBengali
+    ? `  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap">\n`
+    : '';
+
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -575,7 +580,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${attrEsc(defaultFilename)}</title>
   <link rel="preload" href="${anekFontHref}" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="${cssHref}">
+${bengaliFontLinks}  <link rel="stylesheet" href="${cssHref}">
   <style>
     @font-face {
       font-family: 'Anek Malayalam';
@@ -587,7 +592,11 @@ export function exportPdf(title, bodyHtml, options = {}) {
 
     *, *::before, *::after {
       box-sizing: border-box;
-      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
+      font-family: 'Anek Malayalam', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+    }
+
+    .bn-txt, .bn-txt * {
+      font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', 'Lohit Bengali', sans-serif !important;
     }
 
     @page {
