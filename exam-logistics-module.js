@@ -71,10 +71,16 @@ export class ExamLogisticsModule {
   static _ticketLevelFilter = 'all';
   static _marksTermFilter = 'all';
   static _marksLevelFilter = 'all';
+  static _feeTermFilter = 'all';
+  static _feeLevelFilter = 'all';
+  static _feeStatusFilter = 'all';
+  static _feeSearch = '';
   static _halls = [];
   static _timetable = [];
   static _arrangements = []; // exam_day_arrangements
   static _marks = []; // exam_marks
+  static _feeConfigs = []; // exam_fee_configs
+  static _feePayments = []; // exam_fee_payments
   static _invigilators = [];
   static _students = [];
   static _staff = [];
@@ -83,13 +89,15 @@ export class ExamLogisticsModule {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
 
-    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
-      [rawHalls, rawTT, rawArr, rawMarks, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
+      [rawHalls, rawTT, rawArr, rawMarks, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
         dbService.select('exam_day_arrangements').catch(() => []),
         dbService.select('exam_marks').catch(() => []),
+        dbService.select('exam_fee_configs').catch(() => []),
+        dbService.select('exam_fee_payments').catch(() => []),
         dbService.select('exam_invigilators').catch(() => []),
         dbService.select('students').catch(() => []),
         dbService.select('staff_directory').catch(() => []),
@@ -106,6 +114,8 @@ export class ExamLogisticsModule {
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._arrangements = (rawArr || []).filter(matchSchool);
     this._marks = (rawMarks || []).filter(matchSchool);
+    this._feeConfigs = (rawFeeCfg || []).filter(matchSchool);
+    this._feePayments = (rawFeePay || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._students = institutionService.filterByActiveSchool(rawStudents || [])
       .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
@@ -154,6 +164,9 @@ export class ExamLogisticsModule {
           <button type="button" class="tms-tab-pill ${this._subTab === 'seating' ? 'active' : ''}" data-exlog-tab="seating">
             <i data-lucide="layout-grid"></i><span>Daily Hall Arrangement</span><span class="tab-badge">${daySeatedCount}</span>
           </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'fees' ? 'active' : ''}" data-exlog-tab="fees">
+            <i data-lucide="indian-rupee"></i><span>Exam Fees</span><span class="tab-badge">${this._feePayments.length}</span>
+          </button>
           <button type="button" class="tms-tab-pill ${this._subTab === 'tickets' ? 'active' : ''}" data-exlog-tab="tickets">
             <i data-lucide="ticket"></i><span>Hall Tickets</span><span class="tab-badge">${this._students.length}</span>
           </button>
@@ -169,6 +182,7 @@ export class ExamLogisticsModule {
           ${this._subTab === 'halls' ? this._renderHallsView() : ''}
           ${this._subTab === 'timetable' ? this._renderTimetableView() : ''}
           ${this._subTab === 'seating' ? this._renderSeatingView() : ''}
+          ${this._subTab === 'fees' ? this._renderExamFeesView() : ''}
           ${this._subTab === 'tickets' ? this._renderHallTicketsView() : ''}
           ${this._subTab === 'marks' ? this._renderMarksView() : ''}
           ${this._subTab === 'invigilators' ? this._renderInvigilatorsView() : ''}
@@ -498,15 +512,171 @@ export class ExamLogisticsModule {
   /* ------------------------------------------------------------------ */
   /* TAB 4: Student Hall Tickets (NO Hall / NO Seat — Timetable Only!)  */
   /* ------------------------------------------------------------------ */
+  static _getActiveFeeTerm() {
+    const terms = Array.from(new Set([
+      ...this._timetable.map((t) => t.term),
+      ...this._feeConfigs.map((c) => c.term)
+    ].filter(Boolean))).sort();
+    if (this._feeTermFilter !== 'all' && terms.includes(this._feeTermFilter)) return this._feeTermFilter;
+    return terms[0] || 'Term 1 Exam';
+  }
+
+  static _getExamFeeAmount(student, term) {
+    const lv = student?.level || student?.grade || '';
+    const exact = this._feeConfigs.find((c) => c.term === term && c.levelOrClass === lv);
+    if (exact) return Number(exact.amount || 0);
+    const def = this._feeConfigs.find((c) => c.term === term && c.levelOrClass === 'All');
+    return Number(def?.amount || 0);
+  }
+
+  static _isExamFeePaid(studentId, term) {
+    return this._feePayments.find((p) => p.studentId === studentId && p.term === term && p.status === 'paid') || null;
+  }
+
+  static _canCollectExamFee(student) {
+    const user = authService.getCurrentUser() || {};
+    const role = String(user.role || '').toLowerCase();
+    const title = String(user.title || '').toLowerCase();
+    if (user.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director', 'finance', 'accountant'].includes(role) || title.includes('accountant')) {
+      return true;
+    }
+    const lv = String(student?.level || student?.grade || '');
+    const cfg = this._feeConfigs.find((c) => c.levelOrClass === lv && c.assignedCollectorId) || this._feeConfigs.find((c) => c.levelOrClass === 'All' && c.assignedCollectorId);
+    if (cfg && (cfg.assignedCollectorId === user.id || (user.name && cfg.assignedCollectorName?.toLowerCase() === user.name.toLowerCase()))) {
+      return true;
+    }
+    return false;
+  }
+
+  static _isAdminUser() {
+    const user = authService.getCurrentUser() || {};
+    return Boolean(user.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director'].includes(user.role));
+  }
+
+  static _renderExamFeesView() {
+    const isAdmin = this._isAdminUser();
+    const terms = Array.from(new Set([
+      ...this._timetable.map((t) => t.term),
+      ...this._feeConfigs.map((c) => c.term),
+      'Term 1 Exam'
+    ].filter(Boolean))).sort();
+    const activeTerm = this._getActiveFeeTerm();
+    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+
+    const paidTotal = this._students.reduce((sum, s) => {
+      const p = this._isExamFeePaid(s.id, activeTerm);
+      return sum + (p ? Number(p.amount || 0) : 0);
+    }, 0);
+    const expectedTotal = this._students.reduce((sum, s) => sum + this._getExamFeeAmount(s, activeTerm), 0);
+    const paidCount = this._students.filter((s) => Boolean(this._isExamFeePaid(s.id, activeTerm))).length;
+    const pendingCount = Math.max(0, this._students.length - paidCount);
+
+    const q = this._feeSearch.trim().toLowerCase();
+    const filtered = this._students.filter((s) => {
+      if (this._feeLevelFilter !== 'all' && (s.level || s.grade) !== this._feeLevelFilter) return false;
+      const isPaid = Boolean(this._isExamFeePaid(s.id, activeTerm));
+      if (this._feeStatusFilter === 'paid' && !isPaid) return false;
+      if (this._feeStatusFilter === 'pending' && isPaid) return false;
+      if (!q) return true;
+      return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+    });
+
+    return `
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="kpi-grid">
+          ${UIComponents.renderKpiCard({ title: 'Expected Exam Fee', value: `₹${expectedTotal.toLocaleString('en-IN')}`, icon: 'receipt', color: 'blue', subtitle: activeTerm })}
+          ${UIComponents.renderKpiCard({ title: 'Collected Amount', value: `₹${paidTotal.toLocaleString('en-IN')}`, icon: 'indian-rupee', color: 'emerald', subtitle: `${paidCount} Paid` })}
+          ${UIComponents.renderKpiCard({ title: 'Paid Students', value: paidCount, icon: 'check-circle-2', color: 'purple', subtitle: 'Hall Ticket Unlocked' })}
+          ${UIComponents.renderKpiCard({ title: 'Pending Students', value: pendingCount, icon: 'clock', color: 'amber', subtitle: 'Hall Ticket Locked' })}
+        </div>
+
+        <div class="card">
+          <div class="card-header ind-roster-header">
+            <div class="ind-roster-header-inner">
+              <div class="ind-roster-heading">
+                <h3 class="card-title">Exam Fee Collection — ${esc(activeTerm)}</h3>
+                <p class="card-desc" style="margin-top:2px;">Admin sets exam fee amount &amp; assigned level collector. Assigned Level Teacher, Accountant, or Admin can collect. <strong>Only fee-paid students can print Hall Tickets.</strong></p>
+              </div>
+              <div class="ind-roster-controls">
+                <input type="text" class="form-input" id="ef-search" value="${esc(this._feeSearch)}" placeholder="Search name or Reg ID..." style="height:38px; max-width:190px; border-radius:10px;">
+                <select class="form-select" id="ef-term-filter" style="height:38px; min-width:130px; border-radius:10px;">
+                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                </select>
+                <select class="form-select" id="ef-level-filter" style="height:38px; min-width:120px; border-radius:10px;">
+                  <option value="all">All Levels</option>
+                  ${levels.map((l) => `<option value="${esc(l)}" ${this._feeLevelFilter === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+                </select>
+                <select class="form-select" id="ef-status-filter" style="height:38px; min-width:110px; border-radius:10px;">
+                  <option value="all" ${this._feeStatusFilter === 'all' ? 'selected' : ''}>All Status</option>
+                  <option value="paid" ${this._feeStatusFilter === 'paid' ? 'selected' : ''}>Paid</option>
+                  <option value="pending" ${this._feeStatusFilter === 'pending' ? 'selected' : ''}>Pending</option>
+                </select>
+                ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-ef-config"><i data-lucide="settings"></i> Set Fee Amount</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-ef-export"><i data-lucide="download"></i> CSV</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="tms-table" style="width:100%;">
+              <thead>
+                <tr>
+                  <th>REG ID</th>
+                  <th>STUDENT</th>
+                  <th>LEVEL</th>
+                  <th>FEE AMOUNT</th>
+                  <th>STATUS</th>
+                  <th>RECEIPT / COLLECTED BY</th>
+                  <th style="text-align:right;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.length ? filtered.map((s) => {
+                  const pay = this._isExamFeePaid(s.id, activeTerm);
+                  const amt = pay ? Number(pay.amount || 0) : this._getExamFeeAmount(s, activeTerm);
+                  const canCollect = this._canCollectExamFee(s);
+                  return `
+                    <tr>
+                      <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
+                      <td style="font-weight:700;">${esc(s.fullName)}</td>
+                      <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
+                      <td style="font-weight:800;">₹${amt.toLocaleString('en-IN')}</td>
+                      <td>${pay ? '<span class="badge badge-success">PAID</span>' : '<span class="badge badge-warning">PENDING</span>'}</td>
+                      <td style="font-size:0.78rem;">
+                        ${pay
+                          ? `<div class="font-mono" style="font-weight:700;">${esc(pay.receiptNo || pay.id)}</div><div style="color:var(--text-muted);">${esc(pay.collectedBy || '')} · ${esc(pay.paidAtDisplay || '')}</div>`
+                          : '<span style="color:var(--text-muted);">—</span>'}
+                      </td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        ${pay ? `
+                          <button type="button" class="btn btn-secondary btn-sm btn-ef-receipt" data-id="${esc(pay.id)}"><i data-lucide="printer"></i> Receipt</button>
+                        ` : canCollect ? `
+                          <button type="button" class="btn btn-primary btn-sm btn-ef-collect" data-sid="${esc(s.id)}"><i data-lucide="indian-rupee"></i> Collect</button>
+                        ` : '<span style="font-size:0.74rem; color:var(--text-muted);">Collector Only</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : '<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">No students found.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   static _renderHallTicketsView() {
     const q = this._ticketSearch.trim().toLowerCase();
     const lv = this._ticketLevelFilter;
+    const activeTerm = this._getActiveFeeTerm();
+    const isAdmin = this._isAdminUser();
     const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
     const filtered = this._students.filter((s) => {
       if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
       if (!q) return true;
       return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
     });
+    const paidFilteredCount = filtered.filter((s) => Boolean(this._isExamFeePaid(s.id, activeTerm))).length;
 
     return `
       <div class="card">
@@ -514,7 +684,7 @@ export class ExamLogisticsModule {
           <div class="ind-roster-header-inner">
             <div class="ind-roster-heading">
               <h3 class="card-title">Student Hall Tickets (Admit Cards)</h3>
-              <p class="card-desc" style="margin-top:2px;">Contains student details &amp; personal exam timetable only — <strong>halls and seat numbers are intentionally excluded</strong>.</p>
+              <p class="card-desc" style="margin-top:2px;">Contains student details &amp; personal timetable only (no hall/seat). <strong>Locked until Exam Fee (${esc(activeTerm)}) is paid</strong> (Admin can double-verify override).</p>
             </div>
             <div class="ind-roster-controls">
               <input type="text" class="form-input" id="ht-search" value="${esc(this._ticketSearch)}" placeholder="Search name or Reg ID..." style="height:38px; max-width:200px; border-radius:10px;">
@@ -522,7 +692,7 @@ export class ExamLogisticsModule {
                 <option value="all">All Levels</option>
                 ${levels.map((l) => `<option value="${esc(l)}" ${lv === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
               </select>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-ht-print-all"><i data-lucide="printer"></i> Print All (${filtered.length})</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ht-print-all"><i data-lucide="printer"></i> Print Paid (${paidFilteredCount})</button>
             </div>
           </div>
         </div>
@@ -533,6 +703,7 @@ export class ExamLogisticsModule {
                 <th>REG ID</th>
                 <th>STUDENT NAME</th>
                 <th>LEVEL / CLASS</th>
+                <th>EXAM FEE (${esc(activeTerm)})</th>
                 <th>SCHEDULED PAPERS</th>
                 <th style="text-align:right;">ACTION</th>
               </tr>
@@ -540,18 +711,26 @@ export class ExamLogisticsModule {
             <tbody>
               ${filtered.length ? filtered.map((s) => {
                 const papers = this._timetable.filter((t) => matchStudentToTarget(s, t.levelOrClass));
+                const isPaid = Boolean(this._isExamFeePaid(s.id, activeTerm));
                 return `
                   <tr>
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
                     <td style="font-weight:700;">${esc(s.fullName)}</td>
                     <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
+                    <td>${isPaid ? '<span class="badge badge-success">Paid</span>' : '<span class="badge badge-warning">Pending</span>'}</td>
                     <td>${papers.length} exam(s)</td>
-                    <td style="text-align:right;">
-                      <button type="button" class="btn btn-secondary btn-sm btn-ht-print-one" data-id="${esc(s.id)}"><i data-lucide="printer"></i> Hall Ticket</button>
+                    <td style="text-align:right; white-space:nowrap;">
+                      ${isPaid ? `
+                        <button type="button" class="btn btn-primary btn-sm btn-ht-print-one" data-id="${esc(s.id)}"><i data-lucide="printer"></i> Hall Ticket</button>
+                      ` : isAdmin ? `
+                        <button type="button" class="btn btn-secondary btn-sm btn-ht-override-one" data-id="${esc(s.id)}" style="color:#b45309; border-color:#f59e0b;"><i data-lucide="shield-alert"></i> Override Print</button>
+                      ` : `
+                        <button type="button" class="btn btn-secondary btn-sm" disabled title="Exam fee must be paid first"><i data-lucide="lock"></i> Fee Pending</button>
+                      `}
                     </td>
                   </tr>
                 `;
-              }).join('') : '<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--text-muted);">No matching students found.</td></tr>'}
+              }).join('') : '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No matching students found.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -741,6 +920,38 @@ export class ExamLogisticsModule {
       ]);
     });
 
+    // Exam Fees Workflow Events
+    container.querySelector('#ef-search')?.addEventListener('input', (e) => {
+      this._feeSearch = e.target.value;
+      const caret = e.target.selectionStart;
+      this.render(container).then(() => {
+        const inp = container.querySelector('#ef-search');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (_) {} }
+      });
+    });
+    container.querySelector('#ef-term-filter')?.addEventListener('change', (e) => { this._feeTermFilter = e.target.value; this.render(container); });
+    container.querySelector('#ef-level-filter')?.addEventListener('change', (e) => { this._feeLevelFilter = e.target.value; this.render(container); });
+    container.querySelector('#ef-status-filter')?.addEventListener('change', (e) => { this._feeStatusFilter = e.target.value; this.render(container); });
+    container.querySelector('#btn-ef-config')?.addEventListener('click', () => this.openExamFeeConfigModal());
+    container.querySelectorAll('.btn-ef-collect').forEach((b) => b.addEventListener('click', () => {
+      const stu = this._students.find((s) => s.id === b.dataset.sid);
+      if (stu) this.openCollectExamFeeModal(stu);
+    }));
+    container.querySelectorAll('.btn-ef-receipt').forEach((b) => b.addEventListener('click', () => {
+      const pay = this._feePayments.find((p) => p.id === b.dataset.id);
+      if (pay) this.printExamFeeReceipt(pay);
+    }));
+    container.querySelector('#btn-ef-export')?.addEventListener('click', () => {
+      const activeTerm = this._getActiveFeeTerm();
+      downloadCsv(`TGCIS-Exam-Fees-${activeTerm}.csv`, [
+        ['Reg ID', 'Student', 'Level', 'Term', 'Amount', 'Status', 'Receipt No', 'Collected By', 'Paid At'],
+        ...this._students.map((s) => {
+          const p = this._isExamFeePaid(s.id, activeTerm);
+          return [s.admissionNo || '', s.fullName || '', s.level || s.grade || '', activeTerm, p ? p.amount : this._getExamFeeAmount(s, activeTerm), p ? 'PAID' : 'PENDING', p?.receiptNo || '', p?.collectedBy || '', p?.paidAtDisplay || ''];
+        })
+      ]);
+    });
+
     // Hall Tickets
     container.querySelector('#ht-search')?.addEventListener('input', (e) => {
       this._ticketSearch = e.target.value;
@@ -758,15 +969,21 @@ export class ExamLogisticsModule {
       const s = this._students.find((x) => x.id === b.dataset.id);
       if (s) this.printHallTickets([s]);
     }));
+    container.querySelectorAll('.btn-ht-override-one').forEach((b) => b.addEventListener('click', () => {
+      const s = this._students.find((x) => x.id === b.dataset.id);
+      if (s) this.openAdminDoubleVerifyPrintModal(s);
+    }));
     container.querySelector('#btn-ht-print-all')?.addEventListener('click', () => {
+      const activeTerm = this._getActiveFeeTerm();
       const q = this._ticketSearch.trim().toLowerCase();
       const lv = this._ticketLevelFilter;
       const list = this._students.filter((s) => {
         if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
+        if (!this._isExamFeePaid(s.id, activeTerm)) return false;
         if (!q) return true;
         return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
       });
-      if (!list.length) { UIComponents.showToast('No students to print.', 'warning'); return; }
+      if (!list.length) { UIComponents.showToast('No fee-paid students found to print Hall Tickets.', 'warning'); return; }
       this.printHallTickets(list);
     });
 
@@ -824,6 +1041,206 @@ export class ExamLogisticsModule {
         ['Staff', 'Role', 'Hall', 'Subject', 'Date', 'Time'],
         ...this._invigilators.map((iv) => [iv.staffName, iv.roleLabel, iv.hallName, iv.subject, formatDateDDMMYYYY(iv.examDate), fmtTimeRange(iv.startTime, iv.endTime)])
       ]);
+    });
+  }
+
+  static openExamFeeConfigModal() {
+    const activeTerm = this._getActiveFeeTerm();
+    const targets = ['All', ...(TMS_CONFIG.academic.levels || []), ...(TMS_CONFIG.academic.classes || [])];
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Exam Term / Season *</label>
+            <input class="form-input" id="efc-term" value="${esc(activeTerm)}" placeholder="e.g. Term 1 Exam">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Level / Class *</label>
+            <select class="form-select" id="efc-level">
+              ${targets.map((t) => `<option value="${esc(t)}">${t === 'All' ? 'All Levels (Default)' : esc(t)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Exam Fee Amount (₹) *</label>
+            <input type="number" class="form-input" id="efc-amount" min="0" value="200">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Assigned Fee Collector (Teacher)</label>
+            <select class="form-select" id="efc-collector">
+              <option value="">Accountant / Admin Only</option>
+              ${this._staff.map((st) => `<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        ${this._feeConfigs.length ? `
+          <div style="border-top:1px solid var(--border-color); padding-top:10px; font-size:0.8rem;">
+            <strong>Configured Exam Fees:</strong>
+            <div style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
+              ${this._feeConfigs.map((c) => `
+                <div style="display:flex; justify-content:space-between; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px;">
+                  <span><strong>${esc(c.term)}</strong> · ${esc(c.levelOrClass)}</span>
+                  <span><strong>₹${Number(c.amount || 0).toLocaleString('en-IN')}</strong>${c.assignedCollectorName ? ` · ${esc(c.assignedCollectorName)}` : ''}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    UIComponents.openModal({
+      title: 'Set Exam Fee Amount & Assigned Collector',
+      bodyHtml,
+      maxWidth: '580px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-primary" id="btn-efc-save">Save Fee Setup</button>
+      `
+    });
+    document.getElementById('btn-efc-save')?.addEventListener('click', async () => {
+      const term = document.getElementById('efc-term')?.value.trim() || 'Term 1 Exam';
+      const levelOrClass = document.getElementById('efc-level')?.value || 'All';
+      const amount = Math.max(0, Number(document.getElementById('efc-amount')?.value || 0));
+      const cid = document.getElementById('efc-collector')?.value || null;
+      const cObj = this._staff.find((x) => x.id === cid);
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      const id = `efc_${term}_${levelOrClass}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+      await dbService.upsert('exam_fee_configs', {
+        id, schoolId, term, levelOrClass, amount,
+        assignedCollectorId: cid, assignedCollectorName: cObj?.name || null,
+        updatedAt: new Date().toISOString()
+      });
+      this._feeTermFilter = term;
+      UIComponents.closeModal();
+      UIComponents.showToast(`Exam fee set: ${term} (${levelOrClass}) = ₹${amount}.`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  static openCollectExamFeeModal(student) {
+    const user = authService.getCurrentUser() || {};
+    const activeTerm = this._getActiveFeeTerm();
+    const defaultAmt = this._getExamFeeAmount(student, activeTerm);
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.86rem;">
+          <strong>${esc(student.fullName)}</strong> (${esc(student.admissionNo || '—')}) · ${esc(student.level || student.grade || '')}<br>
+          Season: <strong>${esc(activeTerm)}</strong>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Amount Paid (₹) *</label>
+            <input type="number" class="form-input" id="col-ef-amt" min="0" value="${defaultAmt}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Payment Mode *</label>
+            <select class="form-select" id="col-ef-mode">
+              <option value="Cash">Cash</option>
+              <option value="UPI / Online">UPI / Online</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">Collecting as: <strong>${esc(user.name || 'Staff')}</strong></div>
+      </div>
+    `;
+    UIComponents.openModal({
+      title: `Collect Exam Fee — ${student.fullName}`,
+      bodyHtml,
+      maxWidth: '480px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-col-ef-save"><i data-lucide="check-circle-2"></i> Confirm &amp; Print Receipt</button>
+      `
+    });
+    document.getElementById('btn-col-ef-save')?.addEventListener('click', async () => {
+      const amount = Math.max(0, Number(document.getElementById('col-ef-amt')?.value || defaultAmt));
+      const mode = document.getElementById('col-ef-mode')?.value || 'Cash';
+      const nowIso = new Date().toISOString();
+      const receiptNo = `EXF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      const record = {
+        id: `efp_${activeTerm.replace(/[^a-zA-Z0-9]/g, '_')}_${student.id}`,
+        schoolId, term: activeTerm, studentId: student.id, admissionNo: student.admissionNo || '',
+        studentName: student.fullName || '', level: student.level || student.grade || '',
+        amount, mode, receiptNo, status: 'paid',
+        collectedBy: user.name || 'Staff', collectedById: user.id || '',
+        paidAt: nowIso, paidAtDisplay: `${formatDateDDMMYYYY(nowIso.slice(0, 10))} ${formatTime12h(nowIso)}`
+      };
+      await dbService.upsert('exam_fee_payments', record);
+      try { await auditService.log('EXAM_FEE_COLLECTED', `Collected ₹${amount} exam fee from ${student.fullName} (${activeTerm}) by ${record.collectedBy}.`, record); } catch (_) {}
+      UIComponents.closeModal();
+      UIComponents.showToast(`Exam fee collected (${receiptNo})! Hall Ticket unlocked.`, 'success');
+      this.printExamFeeReceipt(record);
+      await this.render(this._container);
+    });
+  }
+
+  static printExamFeeReceipt(pay) {
+    const html = `
+      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:12px; max-width:520px; margin:0 auto;">
+        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:8px; margin-bottom:12px;">
+          <h2 style="margin:0; font-size:17px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Official Exam Fee Receipt</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <tr><td style="padding:5px 4px; color:#64748b;">Receipt No:</td><td style="padding:5px 4px; font-weight:800;">${esc(pay.receiptNo || pay.id)}</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Student:</td><td style="padding:5px 4px; font-weight:800;">${esc(pay.studentName)} (${esc(pay.admissionNo)})</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Level / Class:</td><td style="padding:5px 4px;">${esc(pay.level)}</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Exam Season:</td><td style="padding:5px 4px; font-weight:700;">${esc(pay.term)}</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Amount Paid:</td><td style="padding:5px 4px; font-weight:900; font-size:15px; color:#059669;">₹${Number(pay.amount || 0).toLocaleString('en-IN')} (${esc(pay.mode)})</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Collected By:</td><td style="padding:5px 4px;">${esc(pay.collectedBy)}</td></tr>
+          <tr><td style="padding:5px 4px; color:#64748b;">Date &amp; Time:</td><td style="padding:5px 4px;">${esc(pay.paidAtDisplay)}</td></tr>
+        </table>
+      </div>
+    `;
+    exportPdf(formatPdfFilename(`ExamFeeReceipt-${pay.receiptNo}`), `Exam Fee Receipt — ${pay.studentName}`, html);
+  }
+
+  static openAdminDoubleVerifyPrintModal(student) {
+    const activeTerm = this._getActiveFeeTerm();
+    const user = authService.getCurrentUser() || {};
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="background:#fef3c7; border:1.5px solid #f59e0b; border-radius:10px; padding:12px; color:#92400e; font-size:0.86rem;">
+          <strong>Double Verification Required:</strong><br>
+          <strong>${esc(student.fullName)}</strong> (${esc(student.admissionNo || '—')}) has <strong>NOT paid</strong> the Exam Fee for <strong>${esc(activeTerm)}</strong>.
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="dv-chk-1" style="width:16px; height:16px;">
+          I confirm this is an authorized Admin override for an unpaid Hall Ticket.
+        </label>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Type <code>PRINT</code> to confirm second verification *</label>
+          <input type="text" class="form-input font-mono" id="dv-confirm-txt" placeholder="Type PRINT">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Override Reason (logged in Audit Trail)</label>
+          <input type="text" class="form-input" id="dv-reason" placeholder="e.g. Approved to pay after exam">
+        </div>
+      </div>
+    `;
+    UIComponents.openModal({
+      title: `Admin Double-Verify — Unpaid Hall Ticket`,
+      bodyHtml,
+      maxWidth: '480px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-dv-print" style="background:#b45309; border-color:#b45309;">Verify &amp; Print Hall Ticket</button>
+      `
+    });
+    document.getElementById('btn-dv-print')?.addEventListener('click', async () => {
+      const c1 = document.getElementById('dv-chk-1')?.checked;
+      const txt = (document.getElementById('dv-confirm-txt')?.value || '').trim().toUpperCase();
+      const reason = document.getElementById('dv-reason')?.value.trim() || 'Admin override';
+      if (!c1 || txt !== 'PRINT') {
+        UIComponents.showToast('Check the box and type PRINT to complete double verification.', 'warning');
+        return;
+      }
+      try {
+        await auditService.log('HALL_TICKET_ADMIN_OVERRIDE', `Admin ${user.name || 'Admin'} printed unpaid Hall Ticket for ${student.fullName} (${activeTerm}). Reason: ${reason}`, { studentId: student.id, activeTerm, reason });
+      } catch (_) {}
+      UIComponents.closeModal();
+      this.printHallTickets([student]);
     });
   }
 
