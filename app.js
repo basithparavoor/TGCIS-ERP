@@ -2621,14 +2621,20 @@ if (!window._tgcisPresenceTimer) {
         const dateStr = formatDateDDMMYYYY(now);
         const timeStr = formatTime12h(now);
         const activeSchool = institutionService.getActiveSchool?.() || {};
-        const campusName = institutionService.isCentralManagementMode?.()
+        const isCentralPulse = Boolean(institutionService.isCentralManagementMode?.());
+        const campusName = isCentralPulse
           ? 'TGCIS Central Directorate'
           : (activeSchool.shortName || activeSchool.name || 'TGCIS Majhikhanda');
         const rawPrincipal = activeSchool.principal || '';
         const isChouminiCampus = String(activeSchool.id || '').toLowerCase().includes('choumini') || String(activeSchool.code || '').toLowerCase().includes('choumini');
-        const principalName = (!rawPrincipal || /suhair/i.test(rawPrincipal))
-          ? (isChouminiCampus ? 'Murshid Alimi' : 'Naseeb Nurani')
-          : rawPrincipal;
+        const principalName = isCentralPulse
+          ? 'C. M. Basith'
+          : ((!rawPrincipal || /suhair/i.test(rawPrincipal))
+              ? (isChouminiCampus ? 'Murshid Alimi' : 'NASEEB NURANI')
+              : rawPrincipal);
+        const principalTitle = isCentralPulse
+          ? 'Executive Director • Central Office'
+          : (isChouminiCampus ? 'Principal • TGCIS Choumini' : 'Principal • TGCIS-MAJHIKHANDA');
         const founderName = 'SUHAIRUDHEEN NURANI';
 
         const [
@@ -2783,7 +2789,7 @@ if (!window._tgcisPresenceTimer) {
               <div style="flex:1; min-width:140px;">
                 <div style="border-bottom:1.5px solid #0B2239; margin-bottom:5px; height:24px;"></div>
                 <strong style="color:#1A659F;">${esc(principalName)}</strong>
-                <div style="font-size:0.7rem; color:#64748B;">Principal / Head of Campus</div>
+                <div style="font-size:0.7rem; color:#64748B;">${esc(principalTitle)}</div>
               </div>
             </div>
 
