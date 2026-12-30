@@ -723,7 +723,7 @@ export class AttendanceModule {
                     <td style="padding:10px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
                         <div class="tms-student-avatar" style="width:34px; height:34px;">
-                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '👧' : '👦')}
+                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
                         </div>
                         <div>
                           <div style="font-weight:700; font-size:0.86rem; color:#0F172A;">${esc(s.fullName)}</div>
@@ -1044,7 +1044,7 @@ export class AttendanceModule {
           feedback.innerHTML = `
             <div style="display:flex; align-items:center; gap:14px; text-align:left; width:100%;">
               <div class="tms-student-avatar" style="width:52px; height:52px; border:2px solid #F59E0B;">
-                ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+                ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
@@ -1096,7 +1096,7 @@ export class AttendanceModule {
         feedback.innerHTML = `
           <div style="display:flex; align-items:center; gap:14px; text-align:left; width:100%;">
             <div class="tms-student-avatar" style="width:52px; height:52px; border:2px solid #10B981;">
-              ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+              ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
             </div>
             <div style="flex:1;">
               <div style="font-weight:800; font-size:1.1rem; color:#0F172A;">
@@ -1336,7 +1336,7 @@ export class AttendanceModule {
           feedback.innerHTML = `
             <div style="display:flex; align-items:center; gap:14px; text-align:left; width:100%;">
               <div class="tms-student-avatar" style="width:52px; height:52px; border:2px solid #F59E0B;">
-                ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+                ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
@@ -1396,7 +1396,7 @@ export class AttendanceModule {
         feedback.innerHTML = `
           <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%;">
             <div class="tms-student-avatar" style="width:52px; height:52px; border:2px solid #10B981;">
-              ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+              ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
             </div>
             <div style="flex:1;">
               <div style="font-weight:800; font-size:1.1rem; color:#0F172A;">
@@ -1608,7 +1608,7 @@ export class AttendanceModule {
           feedback.innerHTML = `
             <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%; background:#FEF3C7; border:2px solid #F59E0B; padding:12px 16px; border-radius:12px;">
               <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #F59E0B;">
-                ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+                ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
@@ -1673,7 +1673,7 @@ export class AttendanceModule {
         feedback.innerHTML = `
           <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%;">
             <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #10B981;">
-              ${student.photo ? `<img src="${esc(student.photo)}">` : (student.gender === 'Girl' ? '👧' : '👦')}
+              ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
             </div>
             <div style="flex:1;">
               <div style="font-weight:800; font-size:1.12rem; color:#0F172A;">
@@ -1872,7 +1872,7 @@ export class AttendanceModule {
                     <td style="padding:12px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
                         <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? 'border:2px solid #F59E0B;' : ''}">
-                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '👧' : '👦')}
+                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
                         </div>
                         <div>
                           <div style="font-weight:700; color:#0F172A; font-size:0.88rem;">${esc(s.fullName)}</div>

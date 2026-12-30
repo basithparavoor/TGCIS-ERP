@@ -154,7 +154,7 @@ export class NfcEnrollerModal {
               <!-- Left: Student Badge Card -->
               <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:18px; text-align:center;">
                 <div class="tms-student-avatar" style="width:72px; height:72px; border:3px solid #1A659F; border-radius:50%; margin:0 auto 12px; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:2rem; background:#E2E8F0;">
-                  ${selectedStudent?.photo ? `<img src="${esc(selectedStudent.photo)}" style="width:100%;height:100%;object-fit:cover;">` : (selectedStudent?.gender === 'Girl' ? '👧' : '👦')}
+                  ${selectedStudent?.photo ? `<img src="${esc(selectedStudent.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:22px;height:22px;color:#64748b;"></i>'}
                 </div>
                 <div style="font-weight:800; font-size:1.1rem; color:#0F172A;">${esc(selectedStudent?.fullName || 'Student')}</div>
                 <div style="margin-top:4px;">
@@ -270,7 +270,7 @@ export class NfcEnrollerModal {
                       ` : ''}
                       <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
                         <div class="tms-student-avatar" style="width:42px; height:42px; border:2px solid ${isTarget ? '#1A659F' : '#CBD5E1'}; border-radius:50%; overflow:hidden; font-size:1.3rem; display:flex; align-items:center; justify-content:center; background:#E2E8F0; flex-shrink:0;">
-                          ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : (s.gender === 'Girl' ? '👧' : '👦')}
+                          ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>'}
                         </div>
                         <div style="flex:1; min-width:0;">
                           <div style="font-weight:800; font-size:0.88rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(s.fullName)}</div>

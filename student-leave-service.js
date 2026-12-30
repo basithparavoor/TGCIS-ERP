@@ -234,7 +234,7 @@ export class StudentLeaveService {
         <!-- Student Banner -->
         <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px 18px; margin-bottom:18px; display:flex; align-items:center; gap:14px;">
           <div class="tms-student-avatar" style="width:48px; height:48px; border-radius:50%; background:#E2E8F0; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">
-            ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : (s.gender === 'Girl' ? '👧' : '👦')}
+            ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>'}
           </div>
           <div style="flex:1;">
             <div style="font-weight:800; font-size:1.1rem; color:#0F172A;">

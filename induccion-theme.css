@@ -4339,6 +4339,31 @@ body.induccion-ui #act-search {
   }
 }
 
+/* Clean Admission-Entry-style rounded slate student avatar placeholder */
+body.induccion-ui .tms-student-avatar {
+  width: 38px !important;
+  height: 44px !important;
+  border-radius: 10px !important;
+  background: #EEF2F6 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #64748B !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-student-avatar {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #94A3B8 !important;
+}
+body.induccion-ui .tms-student-avatar svg {
+  width: 17px !important;
+  height: 17px !important;
+  stroke: currentColor !important;
+}
+
 /* ==========================================================================
    ID CARD & SMART BADGE STUDIO — GLOBAL STANDARD UI + IRIDESCENT HOLOGRAM
    ========================================================================== */

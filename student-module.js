@@ -231,7 +231,7 @@ export class StudentModule {
                   <td style="padding:14px 16px;">
                     <div style="display:flex; align-items:center; gap:12px;">
                       <div class="tms-student-avatar">
-                        ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '${s.gender === 'Girl' || s.gender === 'Female' ? '👧' : '👦'}';">` : (s.gender === 'Girl' || s.gender === 'Female' ? '👧' : '👦')}
+                        ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '<svg width=18 height=18 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:17px;height:17px;color:#64748b;"></i>'}
                       </div>
                       <div>
                         <div style="font-weight:800; font-size:0.92rem; color:#0F172A;">${esc(s.fullName)}</div>
@@ -347,7 +347,7 @@ export class StudentModule {
           <div style="position:relative; width:80px; height:106px; border-radius:10px; overflow:hidden; background:#E2E8F0; border:2px solid #CBD5E1; flex-shrink:0; cursor:pointer;" id="ed-photo-box" title="Click to browse photo">
             <img id="ed-photo-preview" src="${esc(s.photo || '')}" alt="${esc(s.fullName || 'Student')}" style="width:100%; height:100%; object-fit:cover; display:${s.photo ? 'block' : 'none'};" onerror="this.style.display='none'; document.getElementById('ed-photo-empty').style.display='flex';">
             <div id="ed-photo-empty" style="width:100%; height:100%; display:${s.photo ? 'none' : 'flex'}; align-items:center; justify-content:center; color:#94A3B8; font-size:2rem;">
-              ${s.gender === 'Girl' || s.gender === 'Female' ? '👧' : '👦'}
+              <i data-lucide="user" style="width:32px;height:32px;color:#64748b;"></i>
             </div>
             <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(15,23,42,0.75); color:#ffffff; font-size:0.62rem; font-weight:700; text-align:center; padding:3px 2px; text-transform:uppercase;">
               Click to Browse
@@ -1235,7 +1235,7 @@ export class StudentModule {
         <!-- Top Profile Banner (Image 3 Match) -->
         <div style="display:flex; gap:20px; align-items:center; margin-bottom:20px;">
           <div style="width:76px; height:76px; border-radius:50%; overflow:hidden; background:#E2E8F0; border:2.5px solid #E2E8F0; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:2.2rem; font-weight:800; color:#1E293B;">
-            ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '${s.gender === 'Girl' || s.gender === 'Female' ? '👧' : '👦'}';">` : (s.gender === 'Girl' || s.gender === 'Female' ? '👧' : '👦')}
+            ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '<svg width=18 height=18 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:17px;height:17px;color:#64748b;"></i>'}
           </div>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">

@@ -115,7 +115,7 @@ export class BiometricCredentialModal {
         <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:16px; padding:16px 20px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
           <div style="display:flex; align-items:center; gap:14px;">
             <div class="tms-student-avatar" style="width:56px; height:56px; border:2.5px solid #10B981; border-radius:50%; overflow:hidden; background:#E2E8F0; display:flex; align-items:center; justify-content:center; font-size:1.6rem;">
-              ${p.photo || p.avatar ? `<img src="${esc(p.photo || p.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : (p.gender === 'Girl' ? '👧' : '👦')}
+              ${p.photo || p.avatar ? `<img src="${esc(p.photo || p.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:20px;height:20px;color:#64748b;"></i>'}
             </div>
             <div>
               <div style="display:flex; align-items:center; gap:8px;">
