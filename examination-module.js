@@ -105,40 +105,6 @@ export class ExaminationModule {
         ${UIComponents.renderKpiCard({ title: 'Remedial Support', value: recordedList.length ? `${remedialCount}` : '—', icon: 'alert-triangle', color: 'rose', subtitle: 'Score < 33%' })}
       </div>
 
-      <!-- Filters Filter Card -->
-      <div class="card" style="margin-bottom: 20px;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: flex-end;">
-          <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-weight: 600;">Grade / Class</label>
-            <select class="form-select" id="exam-filter-grade">
-              ${TMS_CONFIG.academic.classes.map(c => `<option value="${esc(c)}" ${this._selectedGrade === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-weight: 600;">Section</label>
-            <select class="form-select" id="exam-filter-section">
-              <option value="all" ${this._selectedSection === 'all' ? 'selected' : ''}>All Sections</option>
-              <option value="A" ${this._selectedSection === 'A' ? 'selected' : ''}>Section A</option>
-              <option value="B" ${this._selectedSection === 'B' ? 'selected' : ''}>Section B</option>
-              <option value="C" ${this._selectedSection === 'C' ? 'selected' : ''}>Section C</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-weight: 600;">Examination Term</label>
-            <select class="form-select" id="exam-filter-term">
-              ${['Term 1 Exam', 'Term 2 Exam', 'Mid-Term Exam', 'Annual Examination', 'Unit Assessment 1'].map(t => `
-                <option value="${esc(t)}" ${this._selectedTerm === t ? 'selected' : ''}>${esc(t)}</option>
-              `).join('')}
-            </select>
-          </div>
-          <div>
-            <button class="btn btn-secondary" style="width: 100%;" id="btn-print-class-roster">
-              <i data-lucide="printer"></i> Print Class Ledger
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- Tabs Navigation -->
       <div class="tms-tab-scroll-wrapper">
         <button type="button" class="tms-tab-nav-btn tms-tab-nav-prev" aria-label="Scroll left" title="Scroll tabs left">
