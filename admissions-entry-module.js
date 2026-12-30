@@ -1584,7 +1584,6 @@ export class AdmissionsEntryModule {
     const extra = c.extraData || {};
     const cm = this._campusMeta(c);
     const docs = c.documents || {};
-    const rawClauses = getAffidavitText().split(/\n+/).map(l => l.trim()).filter(Boolean);
     const studentName = String(c.fullName || '').toUpperCase();
     const regId = c.admissionNo || c.registrationNo || '—';
     const fatherName = String(extra.fatherName || extra.parentName || c.parentName || '—').toUpperCase();
@@ -1597,9 +1596,45 @@ export class AdmissionsEntryModule {
 
     const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '<span style="display:inline-flex;width:12px;height:12px;border:1.5px solid #1A659F;background:#1A659F;color:#fff;font-size:9px;align-items:center;justify-content:center;border-radius:2px;vertical-align:-1px;">&#10003;</span>' : '<span style="display:inline-block;width:12px;height:12px;border:1.5px solid #64748b;border-radius:2px;vertical-align:-1px;"></span>'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
 
+    const BILINGUAL_CLAUSES = [
+      {
+        en: '1. I/We confirm that the student and parent/guardian have read and understood the current TGCIS Student Rules, Regulations & Residential Life Manual and agree to follow it and all duly communicated institutional instructions. Ignorance of the rules shall not be an excuse.',
+        bn: '১. আমি/আমরা নিশ্চিত করছি যে, শিক্ষার্থী এবং পিতা-মাতা/অভিভাবক বর্তমান TGCIS ছাত্র বিধিমালা ও আবাসিক জীবন নির্দেশিকা পড়েছি ও বুঝেছি এবং প্রতিষ্ঠানের সকল নির্দেশনা মেনে চলতে সম্মত। নিয়ম না জানা কোনো অজুহাত হিসেবে গ্রহণযোগ্য হবে না।'
+      },
+      {
+        en: '2. We understand the fees: admission ₹5,000 including first-year books (₹2,500 for eligible orphan students); monthly fee ₹1,000; examination ₹50 per exam; revaluation ₹100 per paper. A score above 80% in a semester examination qualifies the student for a 100% scholarship on the applicable fee for the immediately following semester. Examination fees are separate.',
+        bn: '২. আমরা ফি সম্পর্কে অবগত: ভর্তি ফি ₹৫,০০০ (প্রথম বর্ষের বইসহ; যোগ্য এতিম শিক্ষার্থীদের জন্য ₹২,৫০০); মাসিক ফি ₹১,০০০; পরীক্ষা ফি প্রতি পরীক্ষায় ₹৫০; পুনর্মূল্যায়ন ফি প্রতি পত্রে ₹১০০। কোনো সেমিস্টার পরীক্ষায় ৮০%-এর বেশি নম্বর পেলে পরবর্তী সেমিস্টারের প্রযোজ্য ফিতে ১০০% বৃত্তি পাবে। পরীক্ষার ফি আলাদা।'
+      },
+      {
+        en: '3. We agree to the leave policy: maximum four leave occasions and an annual allowance of 44 days, subject to both limits. Planned leave requires a written application at least 48 hours in advance stating departure and expected return date/time. Extensions must be reported and approved before the return deadline. Unauthorised late return may incur ₹100 per day, subject to review of exceptional circumstances.',
+        bn: '৩. আমরা ছুটির নীতিমালায় সম্মত: বছরে সর্বোচ্চ ৪ বার এবং মোট ৪৪ দিন ছুটি প্রযোজ্য (উভয় সীমা সাপেক্ষে)। পরিকল্পিত ছুটির ক্ষেত্রে কমপক্ষে ৪৮ ঘণ্টা আগে যাওয়ার ও ফেরার তারিখ/সময় উল্লেখ করে লিখিত আবেদন করতে হবে। ছুটি বাড়াতে হলে নির্ধারিত সময়ের আগেই জানিয়ে অনুমোদন নিতে হবে। বিনা অনুমতিতে দেরিতে ফিরলে প্রতিদিন ₹১০০ জরিমানা হতে পারে (বিশেষ পরিস্থিতি পর্যালোচনা সাপেক্ষে)।'
+      },
+      {
+        en: '4. We will follow communication and visit rules: one weekly scheduled parent call of up to seven minutes per student; parent calls through the official office number from 2:00 PM until Maghrib; Friday campus visits after informing the batch teacher on Thursday; meetings at reception/office only; and Friday outings with parents only with prior permission. Emergencies may be reported to the office at any time.',
+        bn: '৪. আমরা যোগাযোগ ও সাক্ষাতের নিয়ম মেনে চলব: সপ্তাহে নির্ধারিত সময়ে প্রতি শিক্ষার্থীর জন্য সর্বোচ্চ ৭ মিনিট ফোনে কথা; দুপুর ২:০০টা থেকে মাগরিব পর্যন্ত অফিসের নির্ধারিত নম্বরের মাধ্যমে যোগাযোগ; বৃহস্পতিবার ব্যাচ শিক্ষককে জানিয়ে শুক্রবার ক্যাম্পাসে সাক্ষাৎ; শুধুমাত্র রিসেপশন/অফিসে সাক্ষাৎ; এবং পূর্বানুমতি সাপেক্ষে শুক্রবার পিতা-মাতার সাথে বাইরে যাওয়া। জরুরি প্রয়োজনে যেকোনো সময় অফিসে জানানো যাবে।'
+      },
+      {
+        en: '5. We will follow the prescribed dress code, academic and examination requirements, prayer and daily timetable, hostel discipline, cleanliness, health and safety instructions. Personal mobile phones or electronic devices may not be kept or used without specific institutional authorisation.',
+        bn: '৫. আমরা নির্ধারিত পোশাকবিধি, শিক্ষা ও পরীক্ষার নিয়মাবলি, নামাজ ও দৈনন্দিন সময়সূচি, হোস্টেলের শৃঙ্খলা, পরিচ্ছন্নতা, স্বাস্থ্য ও নিরাপত্তা নির্দেশনা মেনে চলব। প্রতিষ্ঠানের বিশেষ অনুমতি ছাড়া ব্যক্তিগত মোবাইল ফোন বা ইলেকট্রনিক ডিভাইস রাখা বা ব্যবহার করা যাবে না।'
+      },
+      {
+        en: '6. The student shall act respectfully and shall not engage in bullying, harassment, fighting, theft, substance use, property damage or conduct endangering others or disrupting the institution. Damage caused by the student may require reasonable compensation after review. The student shall not leave campus without prior permission.',
+        bn: '৬. শিক্ষার্থী শালীন ও সম্মানজনক আচরণ করবে এবং বুলিং, হয়রানি, মারামারি, চুরি, মাদক ব্যবহার, সম্পত্তির ক্ষতি বা প্রতিষ্ঠানের শৃঙ্খলা ও অন্যদের নিরাপত্তা বিঘ্নিত হয় এমন কোনো কাজে জড়িত হবে না। কোনো ক্ষতি করলে পর্যালোচনা সাপেক্ষে যুক্তিসঙ্গত ক্ষতিপূরণ দিতে হতে পারে। পূর্বানুমতি ছাড়া ক্যাম্পাস ত্যাগ করা যাবে না।'
+      },
+      {
+        en: '7. We understand that a reported violation may lead to counselling or proportionate disciplinary action after the student is given an opportunity to explain. We will cooperate with the institution and promptly report relevant medical, safety or emergency matters.',
+        bn: '৭. আমরা বুঝি যে কোনো নিয়ম ভঙ্গের অভিযোগ প্রমাণিত হলে শিক্ষার্থীকে আত্মপক্ষ সমর্থনের সুযোগ দেওয়ার পর পরামর্শ (কাউন্সেলিং) বা যথাযথ শৃঙ্খলামূলক ব্যবস্থা নেওয়া হতে পারে। আমরা প্রতিষ্ঠানের সাথে সহযোগিতা করব এবং চিকিৎসা, নিরাপত্তা বা জরুরি যেকোনো বিষয় দ্রুত অবহিত করব।'
+      }
+    ];
+
     const html = `
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap');
+        .bn-txt { font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', 'Lohit Bengali', sans-serif; color: #1e293b; }
+      </style>
+
       <!-- PAGE 1: MAIN DETAILED ADMISSION FORM -->
-      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:11.2px; line-height:1.45; background:#ffffff; page-break-after:always; padding:4px;">
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam','Noto Sans Bengali',system-ui,sans-serif; color:#0f172a; font-size:11.2px; line-height:1.45; background:#ffffff; page-break-after:always; padding:4px;">
         ${renderPdfWatermarkImg(0.04, 300)}
         ${renderPdfBrandHeader({
           logoSize: 58,
@@ -1624,77 +1659,96 @@ export class AdmissionsEntryModule {
           <tr><td><strong>Admission Fee Status</strong></td><td colspan="3">${cm.isTransfer ? '<strong>Admission Fee: WAIVED (₹0 — Choumini → Main Transfer)</strong> • Monthly Fee Applicable' : `${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})`}</td></tr>
         </table>
         <div style="position:relative; z-index:1; border:1px solid #cbd5e1; border-radius:6px; padding:10px 12px; background:#f8fafc; font-size:10.5px; color:#334155;">
-          <strong>Note:</strong> Please review and sign the official <strong>Student &amp; Parent Undertaking / Affidavit</strong> attached on the next page.
+          <strong>Note:</strong> The bilingual (English–Bangla) <strong>Student &amp; Parent Undertaking / Affidavit</strong> is attached on the following pages.
         </div>
-        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 1 of 2 • Main Admission Form', marginTop: '18px' })}
+        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 1 of 3 • Main Admission Form', marginTop: '18px' })}
       </div>
 
-      <!-- PAGE 2: OFFICIAL STUDENT & PARENT UNDERTAKING / AFFIDAVIT (AUTO-FILLED) -->
-      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:10.2px; line-height:1.48; background:#ffffff; padding:4px;">
-        ${renderPdfWatermarkImg(0.035, 290)}
-        <div style="text-align:center; position:relative; z-index:1; margin-bottom:10px;">
-          <div style="font-size:10.5px; font-weight:800; color:#134e7a; letter-spacing:0.06em; text-transform:uppercase;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-          <h2 style="margin:2px 0 0; font-size:16.5px; font-weight:800; color:#0b2239; letter-spacing:0.02em;">STUDENT &amp; PARENT UNDERTAKING / AFFIDAVIT</h2>
+      <!-- PAGE 2: BILINGUAL STUDENT & PARENT UNDERTAKING / AFFIDAVIT (ENGLISH–BANGLA) -->
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam','Noto Sans Bengali',system-ui,sans-serif; color:#0f172a; font-size:9.5px; line-height:1.4; background:#ffffff; page-break-after:always; padding:4px;">
+        ${renderPdfWatermarkImg(0.03, 280)}
+        <div style="text-align:center; position:relative; z-index:1; margin-bottom:8px;">
+          <div style="font-size:10px; font-weight:800; color:#134e7a; letter-spacing:0.06em; text-transform:uppercase;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+          <h2 style="margin:2px 0 0; font-size:15px; font-weight:800; color:#0b2239;">STUDENT &amp; PARENT UNDERTAKING / AFFIDAVIT</h2>
+          <div class="bn-txt" style="font-size:11px; font-weight:700; color:#134e7a; margin-top:1px;">শিক্ষার্থী ও অভিভাবকের অঙ্গীকারনামা / হলফনামা</div>
         </div>
 
-        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:11px; font-size:10px;" cellpadding="5">
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:8px; font-size:9px;" cellpadding="4">
           <tr style="background:#eef5fa; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1;">
-            <td style="width:17%; font-weight:700; color:#334155;">Student's Name:</td>
-            <td style="width:33%; font-weight:800; color:#0b2239; border-bottom:1px solid #64748b;">${esc(studentName)}</td>
-            <td style="width:18%; font-weight:700; color:#334155;">Registration ID:</td>
-            <td style="width:32%; font-weight:800; color:#1A659F; border-bottom:1px solid #64748b;">${esc(regId)}</td>
+            <td style="width:24%; font-weight:700; color:#334155;">Student's Name (<span class="bn-txt">শিক্ষার্থীর নাম</span>):</td>
+            <td style="width:26%; font-weight:800; color:#0b2239; border-bottom:1px solid #64748b;">${esc(studentName)}</td>
+            <td style="width:24%; font-weight:700; color:#334155;">Registration ID (<span class="bn-txt">রেজি. আইডি</span>):</td>
+            <td style="width:26%; font-weight:800; color:#1A659F; border-bottom:1px solid #64748b;">${esc(regId)}</td>
           </tr>
           <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
-            <td style="font-weight:700; color:#334155;">Father's Name:</td>
+            <td style="font-weight:700; color:#334155;">Father's Name (<span class="bn-txt">পিতার নাম</span>):</td>
             <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(fatherName)}</td>
-            <td style="font-weight:700; color:#334155;">Mother's Name:</td>
+            <td style="font-weight:700; color:#334155;">Mother's Name (<span class="bn-txt">মাতার নাম</span>):</td>
             <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(motherName)}</td>
           </tr>
           <tr style="background:#eef5fa; border-bottom:1px solid #cbd5e1;">
-            <td style="font-weight:700; color:#334155;">Parent / Guardian:</td>
+            <td style="font-weight:700; color:#334155;">Parent/Guardian (<span class="bn-txt">অভিভাবক</span>):</td>
             <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(guardianName)}</td>
-            <td style="font-weight:700; color:#334155;">Contact No.:</td>
+            <td style="font-weight:700; color:#334155;">Contact No. (<span class="bn-txt">মোবাইল নং</span>):</td>
             <td style="font-weight:800; color:#0f172a; border-bottom:1px solid #64748b;">${esc(contactNo)}</td>
           </tr>
         </table>
 
         <div style="position:relative; z-index:1;">
-          <div style="font-size:10.5px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px; border-bottom:1.5px solid #134e7a; padding-bottom:2px;">UNDERTAKING</div>
-          ${rawClauses.map(line => `<p style="margin:0 0 7px; text-align:justify; font-size:9.6px; line-height:1.45; color:#1e293b;">${esc(line)}</p>`).join('')}
+          <div style="font-size:9.8px; font-weight:800; color:#134e7a; text-transform:uppercase; margin-bottom:5px; border-bottom:1.5px solid #134e7a; padding-bottom:2px;">UNDERTAKING / <span class="bn-txt">অঙ্গীকারনামা</span></div>
+          ${BILINGUAL_CLAUSES.map(cl => `
+            <div style="margin-bottom:6px; padding-bottom:4px; border-bottom:0.5px dashed #e2e8f0; break-inside:avoid;">
+              <div style="font-size:8.6px; line-height:1.36; color:#0f172a; text-align:justify; font-weight:500;">${esc(cl.en)}</div>
+              <div class="bn-txt" style="font-size:8.5px; line-height:1.42; color:#334155; text-align:justify; margin-top:2px;">${esc(cl.bn)}</div>
+            </div>
+          `).join('')}
         </div>
 
-        <div style="position:relative; z-index:1; margin-top:10px; padding:8px 10px; background:#f8fafc; border-left:3px solid #134e7a; border-radius:4px;">
-          <div style="font-size:10px; font-weight:800; color:#134e7a; text-transform:uppercase;">DECLARATION</div>
-          <div style="font-size:9.6px; color:#0f172a; font-weight:600; margin-top:2px;">I/We declare that the information provided is true and voluntarily agree to this undertaking.</div>
+        <div style="position:relative; z-index:1; margin-top:7px; padding:6px 10px; background:#f8fafc; border-left:3px solid #134e7a; border-radius:4px;">
+          <div style="font-size:9px; font-weight:800; color:#134e7a;">DECLARATION / <span class="bn-txt">ঘোষণাপত্র</span></div>
+          <div style="font-size:8.6px; color:#0f172a; font-weight:600;">I/We declare that the information provided is true and voluntarily agree to this undertaking.</div>
+          <div class="bn-txt" style="font-size:8.5px; color:#334155;">আমি/আমরা ঘোষণা করছি যে উপরে প্রদত্ত সকল তথ্য সত্য এবং আমি/আমরা স্বেচ্ছায় এই অঙ্গীকারনামায় সম্মত আছি।</div>
         </div>
 
-        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-top:14px; font-size:9.8px;" cellpadding="8">
+        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 2 of 3 • TGCIS | STUDENT & PARENT UNDERTAKING | ENGLISH–BANGLA', marginTop: '8px' })}
+      </div>
+
+      <!-- PAGE 3: SIGNATURES & INSTITUTIONAL APPROVAL -->
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam','Noto Sans Bengali',system-ui,sans-serif; color:#0f172a; font-size:10.5px; line-height:1.5; background:#ffffff; padding:8px;">
+        ${renderPdfWatermarkImg(0.03, 280)}
+        <div style="text-align:center; position:relative; z-index:1; margin-bottom:14px; border-bottom:1.5px solid #134e7a; padding-bottom:6px;">
+          <div style="font-size:10.5px; font-weight:800; color:#134e7a; letter-spacing:0.05em;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+          <div style="font-size:13px; font-weight:800; color:#0b2239;">SIGNATURES &amp; INSTITUTIONAL APPROVAL / <span class="bn-txt">স্বাক্ষর ও প্রাতিষ্ঠানিক অনুমোদন</span></div>
+          <div style="font-size:9.5px; color:#475569; margin-top:2px;">Student: <strong>${esc(studentName)}</strong> &bull; Registration ID: <strong>${esc(regId)}</strong></div>
+        </div>
+
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-top:10px; font-size:10.5px;" cellpadding="12">
           <tr style="background:#eef5fa; border:1px solid #cbd5e1;">
             <td style="width:50%; border-right:1px solid #cbd5e1; vertical-align:top;">
-              <div style="font-weight:800; color:#134e7a; margin-bottom:18px; text-transform:uppercase;">STUDENT'S SIGNATURE</div>
-              <div style="margin-bottom:5px;">Signature: _______________________________</div>
-              <div style="margin-bottom:5px;">Name: <strong>${esc(studentName)}</strong></div>
+              <div style="font-weight:800; color:#134e7a; margin-bottom:28px;">STUDENT'S SIGNATURE / <span class="bn-txt">শিক্ষার্থীর স্বাক্ষর</span></div>
+              <div style="margin-bottom:8px;">Signature: _______________________________</div>
+              <div style="margin-bottom:8px;">Name: <strong>${esc(studentName)}</strong></div>
               <div>Date: <strong>${esc(todayStr)}</strong></div>
             </td>
             <td style="width:50%; vertical-align:top;">
-              <div style="font-weight:800; color:#134e7a; margin-bottom:18px; text-transform:uppercase;">PARENT / GUARDIAN'S SIGNATURE</div>
-              <div style="margin-bottom:5px;">Signature: _______________________________</div>
-              <div style="margin-bottom:5px;">Name: <strong>${esc(guardianName)}</strong></div>
+              <div style="font-weight:800; color:#134e7a; margin-bottom:28px;">PARENT / GUARDIAN'S SIGNATURE / <span class="bn-txt">অভিভাবকের স্বাক্ষর</span></div>
+              <div style="margin-bottom:8px;">Signature: _______________________________</div>
+              <div style="margin-bottom:8px;">Name: <strong>${esc(guardianName)}</strong></div>
               <div>Date: <strong>${esc(todayStr)}</strong></div>
             </td>
           </tr>
         </table>
 
-        <div style="position:relative; z-index:1; margin-top:18px; text-align:center;">
-          <div style="font-size:10px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:26px;">FOR INSTITUTIONAL APPROVAL</div>
-          <div style="display:inline-block; min-width:260px; border-top:1.5px solid #0f172a; padding-top:4px; font-size:10px;">
+        <div style="position:relative; z-index:1; margin-top:44px; text-align:center;">
+          <div style="font-size:11px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:52px;">FOR INSTITUTIONAL APPROVAL / <span class="bn-txt">প্রাতিষ্ঠানিক অনুমোদনের জন্য</span></div>
+          <div style="display:inline-block; min-width:300px; border-top:1.5px solid #0f172a; padding-top:6px; font-size:10.5px;">
             <strong>PRINCIPAL'S SIGNATURE &amp; OFFICIAL SEAL</strong>
-            <div style="color:#475569; margin-top:2px;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
-            <div style="margin-top:6px;">Date: _______________</div>
+            <div style="color:#475569; margin-top:3px;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
+            <div style="margin-top:10px;">Date: ___________________</div>
           </div>
         </div>
 
-        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 2 of 2 • TGCIS | STUDENT & PARENT UNDERTAKING / AFFIDAVIT', marginTop: '14px' })}
+        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 3 of 3 • TGCIS | STUDENT & PARENT UNDERTAKING | ENGLISH–BANGLA', marginTop: '48px' })}
       </div>`;
     exportPdf(`Admission Form & Undertaking — ${studentName}`, html, {
       filename: `Admission_Undertaking_${regId}_${studentName.replace(/\s+/g, '_')}`,
