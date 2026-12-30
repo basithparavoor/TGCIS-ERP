@@ -1233,12 +1233,45 @@
       font-weight: 800;
       line-height: 1.2;
       margin-bottom: 12px;
+      color: #ffffff !important;
+      letter-spacing: -0.015em;
+      text-shadow: 0 2px 10px rgba(7, 20, 38, 0.22);
     }
 
     .admission-cta-desc {
-      font-size: 1.05rem;
-      opacity: 0.92;
+      font-size: 1.02rem;
+      color: #e0f2fe !important;
+      opacity: 0.96;
       line-height: 1.6;
+      margin: 0;
+    }
+
+    .admission-cta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(125, 211, 252, 0.18) !important;
+      border: 1px solid rgba(186, 230, 253, 0.45) !important;
+      color: #e0f2fe !important;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+
+    .admission-cta-banner::after {
+      content: '';
+      position: absolute;
+      top: -60px;
+      right: -40px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, transparent 70%);
+      pointer-events: none;
     }
 
     .admission-cta-actions {
@@ -2289,22 +2322,26 @@
     }
     .notices-dd-select-box {
       position: relative;
-      flex: 1 1 220px;
+      flex: 0 0 260px;
       max-width: 320px;
       min-width: 180px;
+    }
+    .notices-dd-select-box .tms-custom-select-wrapper {
+      width: 100% !important;
+      max-width: none !important;
     }
     .notices-filter-select {
       width: 100%;
       appearance: none;
       -webkit-appearance: none;
-      height: 40px;
+      height: 42px;
       padding: 0 38px 0 14px;
       border-radius: 10px;
       border: 1.5px solid #cbd5e1;
       background: #f8fafc;
       color: #0f172a;
       font-family: inherit;
-      font-size: 0.86rem;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
       outline: none;
@@ -2317,24 +2354,20 @@
       box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.14);
     }
     .notices-dd-chevron {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      pointer-events: none;
-      color: #1A659F;
-      display: inline-flex;
+      display: none !important;
     }
     @media (max-width: 640px) {
       .notices-dd-wrap {
         flex-direction: column;
         align-items: stretch;
         gap: 8px;
-        padding: 12px;
+        padding: 12px 14px;
       }
       .notices-dd-select-box {
-        max-width: none;
-        width: 100%;
+        flex: 0 0 auto !important;
+        max-width: none !important;
+        width: 100% !important;
+        height: auto !important;
       }
       .notices-filter-select {
         height: 44px;
@@ -2397,16 +2430,27 @@
     }
     @media (max-width: 640px) {
       .campus-modal-footer {
-        flex-direction: column-reverse;
-        align-items: stretch;
-        padding: 12px 16px;
-        gap: 8px;
+        display: grid !important;
+        grid-template-columns: auto minmax(0, 1fr) !important;
+        align-items: center !important;
+        padding: 12px 14px !important;
+        gap: 8px !important;
       }
-      .campus-modal-btn-close,
+      .campus-modal-btn-close {
+        min-height: 44px;
+        padding: 0 18px;
+        font-size: 0.86rem;
+        white-space: nowrap;
+      }
       .campus-modal-btn-apply {
         width: 100%;
         min-height: 44px;
-        font-size: 0.86rem;
+        padding: 0 14px;
+        font-size: 0.84rem;
+        white-space: nowrap;
+      }
+      .apply-campus-suffix {
+        display: none;
       }
       #campus-detail-modal .campus-info-grid {
         grid-template-columns: 1fr !important;
@@ -3042,7 +3086,6 @@
               <option value="Events">Events &amp; Sports</option>
               <option value="Academic">Academic</option>
             </select>
-            <span class="notices-dd-chevron"><i data-lucide="chevron-down" style="width:16px;height:16px;"></i></span>
           </div>
         </div>
 
@@ -3099,7 +3142,7 @@
             <i data-lucide="pen-tool" style="width:18px; height:18px;"></i>
             <span id="cta-btn-text">Apply Online Today</span>
           </a>
-          <a href="/login" class="btn-inst-login" id="cta-login-btn" style="background:rgba(15, 23, 42, 0.4); border:1px solid rgba(255, 255, 255, 0.4); text-decoration:none;">
+          <a href="/login" class="btn-inst-login" id="cta-login-btn" style="background:rgba(255, 255, 255, 0.14); border:1.5px solid rgba(255, 255, 255, 0.45); color:#ffffff; text-decoration:none; border-radius:12px; padding:12px 22px;">
             <i data-lucide="lock" style="width:16px; height:16px;"></i>
             <span>Login</span>
           </a>
@@ -4311,7 +4354,7 @@
         <button type="button" class="campus-modal-btn-close" onclick="document.getElementById('campus-detail-modal').style.display='none'">Close</button>
         <a href="/admission" id="modal-camp-apply-btn" class="campus-modal-btn-apply">
           <i data-lucide="pen-tool" style="width:16px; height:16px;"></i>
-          <span>Apply for Admission at this Campus</span>
+          <span>Apply for Admission<span class="apply-campus-suffix"> at this Campus</span></span>
         </a>
       </div>
     </div>
