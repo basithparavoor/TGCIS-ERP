@@ -804,14 +804,12 @@
     import { TMS_CONFIG } from './config.js';
     import { dbService } from './supabase-client.js';
     import { brandingService } from './branding-service.js';
-    import { checkMigration } from './migration-check.js';
 
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const INSTITUTION_NAME = 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES';
 
     UIComponents.initTheme();
     brandingService.refresh();
-    checkMigration();
 
     // Theme toggle button
     const themeBtn = document.getElementById('btn-login-theme');

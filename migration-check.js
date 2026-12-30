@@ -96,6 +96,16 @@ export async function checkMigration() {
   const client = dbService.getClient ? dbService.getClient() : null;
   if (!client) return { tables: [], columns: [] };
 
+  // Skip probing protected ERP tables when unauthenticated (prevents 401 console errors on /login)
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData?.session?.access_token) {
+      return { tables: [], columns: [] };
+    }
+  } catch (e) {
+    return { tables: [], columns: [] };
+  }
+
   const missingTables = [];
   const missingColumns = [];
 
