@@ -5,6 +5,7 @@
  */
 
 import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h } from './config.js';
+import { authService } from './auth-service.js';
 import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
@@ -61,16 +62,19 @@ function getStudentExamKey(student) {
 }
 
 export class ExamLogisticsModule {
-  static _subTab = 'halls'; // 'halls' | 'timetable' | 'seating' | 'tickets' | 'invigilators'
+  static _subTab = 'halls'; // 'halls' | 'timetable' | 'seating' | 'tickets' | 'marks' | 'invigilators'
   static _selectedHallId = '';
   static _selectedDate = '';
   static _termFilter = 'all';
   static _streamFilter = 'all';
   static _ticketSearch = '';
   static _ticketLevelFilter = 'all';
+  static _marksTermFilter = 'all';
+  static _marksLevelFilter = 'all';
   static _halls = [];
   static _timetable = [];
   static _arrangements = []; // exam_day_arrangements
+  static _marks = []; // exam_marks
   static _invigilators = [];
   static _students = [];
   static _staff = [];
@@ -79,12 +83,13 @@ export class ExamLogisticsModule {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
 
-    let rawHalls = [], rawTT = [], rawArr = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
-      [rawHalls, rawTT, rawArr, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
+      [rawHalls, rawTT, rawArr, rawMarks, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
         dbService.select('exam_day_arrangements').catch(() => []),
+        dbService.select('exam_marks').catch(() => []),
         dbService.select('exam_invigilators').catch(() => []),
         dbService.select('students').catch(() => []),
         dbService.select('staff_directory').catch(() => []),
@@ -100,6 +105,7 @@ export class ExamLogisticsModule {
     this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._arrangements = (rawArr || []).filter(matchSchool);
+    this._marks = (rawMarks || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._students = institutionService.filterByActiveSchool(rawStudents || [])
       .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
@@ -151,6 +157,9 @@ export class ExamLogisticsModule {
           <button type="button" class="tms-tab-pill ${this._subTab === 'tickets' ? 'active' : ''}" data-exlog-tab="tickets">
             <i data-lucide="ticket"></i><span>Hall Tickets</span><span class="tab-badge">${this._students.length}</span>
           </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'marks' ? 'active' : ''}" data-exlog-tab="marks">
+            <i data-lucide="clipboard-check"></i><span>Marks &amp; Results</span><span class="tab-badge">${this._timetable.filter((t) => t.marksStatus === 'published').length}</span>
+          </button>
           <button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
             <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
           </button>
@@ -161,6 +170,7 @@ export class ExamLogisticsModule {
           ${this._subTab === 'timetable' ? this._renderTimetableView() : ''}
           ${this._subTab === 'seating' ? this._renderSeatingView() : ''}
           ${this._subTab === 'tickets' ? this._renderHallTicketsView() : ''}
+          ${this._subTab === 'marks' ? this._renderMarksView() : ''}
           ${this._subTab === 'invigilators' ? this._renderInvigilatorsView() : ''}
         </div>
       </div>
@@ -760,6 +770,48 @@ export class ExamLogisticsModule {
       this.printHallTickets(list);
     });
 
+    // Marks & Results Workflow Events
+    container.querySelector('#mk-term-filter')?.addEventListener('change', (e) => { this._marksTermFilter = e.target.value; this.render(container); });
+    container.querySelector('#mk-level-filter')?.addEventListener('change', (e) => { this._marksLevelFilter = e.target.value; this.render(container); });
+    container.querySelectorAll('.btn-mk-handover').forEach((b) => b.addEventListener('click', () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (p) this.openHandoverPaperModal(p);
+    }));
+    container.querySelectorAll('.btn-mk-enter').forEach((b) => b.addEventListener('click', () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (p) this.openMarksEntryModal(p);
+    }));
+    container.querySelectorAll('.btn-mk-publish').forEach((b) => b.addEventListener('click', async () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (!p) return;
+      const user = authService.getCurrentUser() || {};
+      const ok = await UIComponents.confirm({
+        title: `Verify & Publish Marks — ${p.subject}?`,
+        message: `This publishes ${p.levelOrClass} (${p.subject}) marks for Marklists and Notice Board Overview.`
+      });
+      if (!ok) return;
+      await dbService.update('exam_timetable', p.id, {
+        marksStatus: 'published',
+        verifiedBy: user.name || 'Admin',
+        publishedAt: new Date().toISOString()
+      });
+      UIComponents.showToast(`Published marks for ${p.subject} (${p.levelOrClass})!`, 'success');
+      await this.render(this._container);
+    }));
+    container.querySelectorAll('.btn-mk-return').forEach((b) => b.addEventListener('click', async () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (!p) return;
+      await dbService.update('exam_timetable', p.id, { marksStatus: 'handed_over' });
+      UIComponents.showToast(`Sent ${p.subject} back to teacher for corrections.`, 'info');
+      await this.render(this._container);
+    }));
+    container.querySelector('#btn-mk-notice-board')?.addEventListener('click', () => this.printOverviewMarklist());
+    container.querySelector('#btn-mk-all-marklists')?.addEventListener('click', () => this.printStudentMarklists(null));
+    container.querySelectorAll('.btn-mk-one-marklist').forEach((b) => b.addEventListener('click', () => {
+      const st = this._students.find((x) => x.id === b.dataset.id);
+      if (st) this.printStudentMarklists([st]);
+    }));
+
     // Invigilators
     container.querySelector('#btn-inv-add')?.addEventListener('click', () => this.openInvigilatorModal());
     container.querySelectorAll('.btn-inv-del').forEach((b) => b.addEventListener('click', async () => {
@@ -773,6 +825,515 @@ export class ExamLogisticsModule {
         ...this._invigilators.map((iv) => [iv.staffName, iv.roleLabel, iv.hallName, iv.subject, formatDateDDMMYYYY(iv.examDate), fmtTimeRange(iv.startTime, iv.endTime)])
       ]);
     });
+  }
+
+  static _calcGrade(marks, maxMarks, isAbsent) {
+    if (isAbsent) return { grade: 'AB', result: 'ABSENT' };
+    const max = Math.max(1, Number(maxMarks) || 100);
+    const pct = (Number(marks) / max) * 100;
+    const tiers = TMS_CONFIG.academic.gradingTiers || [];
+    const hit = tiers.find((t) => pct >= t.min && pct <= t.max) || tiers[tiers.length - 1] || { grade: 'F' };
+    const passPct = 33;
+    return { grade: hit.grade, result: pct >= passPct ? 'PASS' : 'FAIL' };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* TAB 5: Paper Handover, Teacher Marks Entry, Verify & Marklists     */
+  /* ------------------------------------------------------------------ */
+  static _renderMarksView() {
+    const user = authService.getCurrentUser() || {};
+    const isAdmin = Boolean(user.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director'].includes(user.role));
+    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
+    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
+      ? this._marksTermFilter
+      : (terms[0] || 'all');
+    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+
+    const filteredPapers = this._timetable.filter((t) => {
+      if (activeTerm !== 'all' && t.term !== activeTerm) return false;
+      if (this._marksLevelFilter !== 'all' && t.levelOrClass !== this._marksLevelFilter) return false;
+      if (!isAdmin) {
+        const assignedToMe = (t.assignedTeacherId && t.assignedTeacherId === user.id)
+          || (t.assignedTeacherName && user.name && t.assignedTeacherName.toLowerCase() === user.name.toLowerCase());
+        return assignedToMe;
+      }
+      return true;
+    });
+
+    const statusMeta = (st) => {
+      if (st === 'published') return '<span class="badge badge-success">Published</span>';
+      if (st === 'submitted') return '<span class="badge" style="background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;">Pending Verify</span>';
+      if (st === 'marks_draft') return '<span class="badge badge-warning">Draft Entered</span>';
+      if (st === 'handed_over') return '<span class="badge badge-info">Handed to Teacher</span>';
+      return '<span class="badge badge-secondary">Scheduled</span>';
+    };
+
+    const resultStudents = this._students.filter((s) => {
+      if (this._marksLevelFilter !== 'all' && (s.level || s.grade) !== this._marksLevelFilter) return false;
+      return true;
+    });
+
+    return `
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="card-header ind-roster-header">
+            <div class="ind-roster-header-inner">
+              <div class="ind-roster-heading">
+                <h3 class="card-title">Paper Handover, Marks Entry &amp; Publish</h3>
+                <p class="card-desc" style="margin-top:2px;">
+                  ${isAdmin
+                    ? 'Hand over completed exam papers to teachers → Teachers enter marks → Verify &amp; Publish → Download Marklists &amp; Notice Board Overview.'
+                    : 'Enter marks for exam papers handed over to you and submit for Admin verification &amp; publishing.'}
+                </p>
+              </div>
+              <div class="ind-roster-controls">
+                <select class="form-select" id="mk-term-filter" style="height:38px; min-width:140px; border-radius:10px;">
+                  <option value="all" ${activeTerm === 'all' ? 'selected' : ''}>All Seasons / Terms</option>
+                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                </select>
+                <select class="form-select" id="mk-level-filter" style="height:38px; min-width:130px; border-radius:10px;">
+                  <option value="all">All Levels</option>
+                  ${levels.map((l) => `<option value="${esc(l)}" ${this._marksLevelFilter === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+                </select>
+                ${isAdmin ? `
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-mk-notice-board"><i data-lucide="clipboard-list"></i> Notice Board Marklist</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-mk-all-marklists"><i data-lucide="printer"></i> All Student Marklists</button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="tms-table" style="width:100%;">
+              <thead>
+                <tr>
+                  <th>EXAM / SUBJECT</th>
+                  <th>LEVEL / CLASS</th>
+                  <th>DATE</th>
+                  <th>TEACHER (HANDOVER)</th>
+                  <th>ENTERED</th>
+                  <th>STATUS</th>
+                  <th style="text-align:right;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredPapers.length ? filteredPapers.map((p) => {
+                  const st = p.marksStatus || 'scheduled';
+                  const pMarks = this._marks.filter((m) => m.paperId === p.id);
+                  const eligibleCount = this._students.filter((s) => matchStudentToTarget(s, p.levelOrClass)).length;
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;">${esc(p.subject)}</div>
+                        <div style="font-size:0.72rem; color:var(--text-muted);">${esc(p.term || '')} · Max ${esc(p.maxMarks ?? 100)}</div>
+                      </td>
+                      <td><span class="badge badge-info">${esc(p.levelOrClass || 'All')}</span></td>
+                      <td style="white-space:nowrap; font-size:0.82rem;">${esc(formatDateDDMMYYYY(p.examDate))}</td>
+                      <td>
+                        ${p.assignedTeacherName
+                          ? `<div style="font-weight:700; font-size:0.82rem;">${esc(p.assignedTeacherName)}</div>`
+                          : '<span style="color:var(--text-muted); font-size:0.78rem;">Not handed over</span>'}
+                      </td>
+                      <td style="font-weight:700; font-size:0.82rem;">${pMarks.length} / ${eligibleCount}</td>
+                      <td>${statusMeta(st)}</td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                          ${isAdmin ? `
+                            <button type="button" class="btn btn-secondary btn-sm btn-mk-handover" data-id="${esc(p.id)}"><i data-lucide="send"></i> ${p.assignedTeacherName ? 'Reassign' : 'Handover'}</button>
+                          ` : ''}
+                          <button type="button" class="btn btn-primary btn-sm btn-mk-enter" data-id="${esc(p.id)}"><i data-lucide="pen-line"></i> ${st === 'published' ? 'View' : 'Marks'}</button>
+                          ${isAdmin && st === 'submitted' ? `
+                            <button type="button" class="btn btn-primary btn-sm btn-mk-publish" data-id="${esc(p.id)}" style="background:#059669; border-color:#059669;"><i data-lucide="check-circle-2"></i> Publish</button>
+                            <button type="button" class="btn btn-secondary btn-sm btn-mk-return" data-id="${esc(p.id)}" title="Send back to teacher"><i data-lucide="rotate-ccw"></i></button>
+                          ` : ''}
+                          ${isAdmin && st === 'marks_draft' && pMarks.length ? `
+                            <button type="button" class="btn btn-primary btn-sm btn-mk-publish" data-id="${esc(p.id)}" style="background:#059669; border-color:#059669;"><i data-lucide="check-circle-2"></i> Verify &amp; Publish</button>
+                          ` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">${isAdmin ? 'No exam papers scheduled for this filter yet.' : 'No exam papers have been handed over to your account yet.'}</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        ${isAdmin ? `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Individual Student Marklists (Season: ${esc(activeTerm === 'all' ? 'All Terms' : activeTerm)})</h3>
+                <p class="card-desc">Download separate progress card PDFs containing all published exams for each student, with a <strong>Parent / Guardian Sign Area</strong>.</p>
+              </div>
+              <span class="badge badge-info">${resultStudents.length} Students</span>
+            </div>
+            <div class="table-responsive">
+              <table class="tms-table" style="width:100%;">
+                <thead>
+                  <tr>
+                    <th>REG ID</th>
+                    <th>STUDENT</th>
+                    <th>LEVEL / CLASS</th>
+                    <th>PUBLISHED PAPERS</th>
+                    <th style="text-align:right;">MARKLIST</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${resultStudents.map((s) => {
+                    const pubPaperIds = new Set(this._timetable.filter((p) => p.marksStatus === 'published' && (activeTerm === 'all' || p.term === activeTerm)).map((p) => p.id));
+                    const cnt = this._marks.filter((m) => m.studentId === s.id && pubPaperIds.has(m.paperId)).length;
+                    return `
+                      <tr>
+                        <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
+                        <td style="font-weight:700;">${esc(s.fullName)}</td>
+                        <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
+                        <td>${cnt} published</td>
+                        <td style="text-align:right;">
+                          <button type="button" class="btn btn-secondary btn-sm btn-mk-one-marklist" data-id="${esc(s.id)}"><i data-lucide="file-text"></i> Marklist PDF</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  static openHandoverPaperModal(paper) {
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.84rem;">
+          <strong>${esc(paper.subject)}</strong> · ${esc(paper.levelOrClass)} · ${esc(formatDateDDMMYYYY(paper.examDate))} (${esc(paper.term || '')})
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Handover Answer Papers To Teacher *</label>
+          <select class="form-select" id="ho-teacher">
+            <option value="">— Select Teacher / Evaluator —</option>
+            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${paper.assignedTeacherId === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    `;
+    UIComponents.openModal({
+      title: `Handover Exam Paper — ${paper.subject}`,
+      bodyHtml,
+      maxWidth: '480px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-ho-save"><i data-lucide="send"></i> Confirm Handover</button>
+      `
+    });
+    document.getElementById('btn-ho-save')?.addEventListener('click', async () => {
+      const tid = document.getElementById('ho-teacher')?.value;
+      const tObj = this._staff.find((s) => s.id === tid);
+      if (!tObj) { UIComponents.showToast('Please select a teacher.', 'warning'); return; }
+      await dbService.update('exam_timetable', paper.id, {
+        assignedTeacherId: tObj.id,
+        assignedTeacherName: tObj.name,
+        handedOverAt: new Date().toISOString(),
+        marksStatus: paper.marksStatus === 'published' ? 'published' : 'handed_over'
+      });
+      UIComponents.closeModal();
+      UIComponents.showToast(`Handed over ${paper.subject} papers to ${tObj.name}.`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  static openMarksEntryModal(paper) {
+    const user = authService.getCurrentUser() || {};
+    const students = this._students.filter((s) => matchStudentToTarget(s, paper.levelOrClass));
+    const maxMarks = Number(paper.maxMarks ?? 100);
+    const passMarks = Number(paper.passMarks ?? 33);
+    const existingMap = new Map(this._marks.filter((m) => m.paperId === paper.id).map((m) => [m.studentId, m]));
+    const isReadOnly = paper.marksStatus === 'published' && !(user.isSuperAdmin || user.role === 'super_admin' || user.role === 'admin');
+
+    const bodyHtml = `
+      <div style="font-family:'Anek Malayalam',system-ui,sans-serif;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:0.84rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span><strong>${esc(paper.subject)}</strong> · ${esc(paper.levelOrClass)} · ${esc(formatDateDDMMYYYY(paper.examDate))}</span>
+          <span>Max: <strong>${maxMarks}</strong> · Pass: <strong>${passMarks}</strong></span>
+        </div>
+        <div style="max-height:400px; overflow-y:auto; border:1px solid var(--border-color); border-radius:10px;">
+          <table class="tms-table" style="width:100%; margin:0; font-size:0.84rem;">
+            <thead>
+              <tr style="background:#f8fafc;">
+                <th>Reg ID</th>
+                <th>Student Name</th>
+                <th style="width:110px;">Marks (/${maxMarks})</th>
+                <th style="width:70px; text-align:center;">AB</th>
+                <th style="width:90px; text-align:center;">Grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${students.map((s) => {
+                const ex = existingMap.get(s.id) || {};
+                const val = ex.isAbsent ? '' : (ex.marksObtained ?? '');
+                const gr = (ex.isAbsent || val !== '') ? this._calcGrade(val, maxMarks, Boolean(ex.isAbsent)) : { grade: '—' };
+                return `
+                  <tr class="mk-entry-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}">
+                    <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
+                    <td style="font-weight:600;">${esc(s.fullName)}</td>
+                    <td><input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${ex.isAbsent || isReadOnly ? 'disabled' : ''} style="height:34px; width:96px;"></td>
+                    <td style="text-align:center;"><input type="checkbox" class="mk-ab" ${ex.isAbsent ? 'checked' : ''} ${isReadOnly ? 'disabled' : ''} style="width:16px; height:16px;"></td>
+                    <td style="text-align:center; font-weight:800;" class="mk-grade">${esc(gr.grade)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Marks Entry — ${paper.subject} (${paper.levelOrClass})`,
+      bodyHtml,
+      maxWidth: '720px',
+      footerHtml: isReadOnly ? `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+      ` : `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" id="btn-mk-save-draft">Save Draft</button>
+        <button type="button" class="btn btn-primary" id="btn-mk-submit-admin"><i data-lucide="send"></i> Submit for Admin Verification</button>
+      `
+    });
+
+    const recalcRow = (row) => {
+      const inp = row.querySelector('.mk-inp');
+      const ab = row.querySelector('.mk-ab');
+      const grEl = row.querySelector('.mk-grade');
+      inp.disabled = ab.checked;
+      if (ab.checked) { inp.value = ''; grEl.textContent = 'AB'; grEl.style.color = '#dc2626'; return; }
+      if (inp.value === '') { grEl.textContent = '—'; grEl.style.color = ''; return; }
+      const g = this._calcGrade(Number(inp.value), maxMarks, false);
+      grEl.textContent = g.grade;
+      grEl.style.color = g.result === 'PASS' ? '#059669' : '#dc2626';
+    };
+    document.querySelectorAll('.mk-entry-row').forEach((row) => {
+      row.querySelector('.mk-inp')?.addEventListener('input', () => recalcRow(row));
+      row.querySelector('.mk-ab')?.addEventListener('change', () => recalcRow(row));
+    });
+
+    const saveMarks = async (newStatus) => {
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      const rows = Array.from(document.querySelectorAll('.mk-entry-row'));
+      let saved = 0;
+      for (const row of rows) {
+        const ab = row.querySelector('.mk-ab')?.checked || false;
+        const raw = row.querySelector('.mk-inp')?.value;
+        if (!ab && raw === '') continue;
+        const val = ab ? 0 : Math.min(maxMarks, Math.max(0, Number(raw)));
+        const { grade, result } = this._calcGrade(val, maxMarks, ab);
+        await dbService.upsert('exam_marks', {
+          id: `mk_${paper.id}_${row.dataset.sid}`,
+          schoolId,
+          paperId: paper.id,
+          examDate: paper.examDate,
+          term: paper.term || '',
+          examStream: paper.examStream || 'School Exam',
+          levelOrClass: paper.levelOrClass || '',
+          subject: paper.subject || '',
+          maxMarks,
+          passMarks,
+          studentId: row.dataset.sid,
+          admissionNo: row.dataset.adm,
+          studentName: row.dataset.name,
+          marksObtained: val,
+          isAbsent: ab,
+          grade,
+          result,
+          enteredBy: user.name || 'Teacher',
+          updatedAt: new Date().toISOString()
+        });
+        saved++;
+      }
+      await dbService.update('exam_timetable', paper.id, {
+        marksStatus: paper.marksStatus === 'published' ? 'published' : newStatus,
+        marksSubmittedAt: newStatus === 'submitted' ? new Date().toISOString() : undefined
+      });
+      UIComponents.closeModal();
+      UIComponents.showToast(
+        newStatus === 'submitted'
+          ? `Submitted ${saved} mark(s) for Admin Verification!`
+          : `Saved draft for ${saved} student(s).`,
+        'success'
+      );
+      await this.render(this._container);
+    };
+
+    document.getElementById('btn-mk-save-draft')?.addEventListener('click', () => saveMarks('marks_draft'));
+    document.getElementById('btn-mk-submit-admin')?.addEventListener('click', () => saveMarks('submitted'));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 5: SEPARATE STUDENT MARKLIST (WITH PARENT SIGN AREA!) */
+  /* ------------------------------------------------------------------ */
+  static printStudentMarklists(studentList) {
+    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
+    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
+      ? this._marksTermFilter
+      : (terms[0] || 'all');
+
+    const targets = studentList || this._students.filter((s) => this._marksLevelFilter === 'all' || (s.level || s.grade) === this._marksLevelFilter);
+    const pubPapers = this._timetable.filter((p) => p.marksStatus === 'published' && (activeTerm === 'all' || p.term === activeTerm));
+    const pubIds = new Set(pubPapers.map((p) => p.id));
+
+    if (!pubPapers.length) {
+      UIComponents.showToast('No published exam marks found for this season yet.', 'warning');
+      return;
+    }
+
+    const pages = targets.map((s) => {
+      const sMarks = this._marks.filter((m) => m.studentId === s.id && pubIds.has(m.paperId))
+        .sort((a, b) => String(a.examDate || '').localeCompare(String(b.examDate || '')));
+      const totalObt = sMarks.reduce((acc, m) => acc + (m.isAbsent ? 0 : Number(m.marksObtained || 0)), 0);
+      const totalMax = sMarks.reduce((acc, m) => acc + Number(m.maxMarks || 100), 0);
+      const pct = totalMax ? ((totalObt / totalMax) * 100).toFixed(1) : '0.0';
+      const failed = sMarks.some((m) => m.result === 'FAIL' || m.isAbsent);
+      const overall = this._calcGrade(totalObt, totalMax || 100, false);
+
+      return `
+        <div style="page-break-after:always; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:22px; border:2.5px solid #1A659F; border-radius:14px; margin-bottom:20px;">
+          <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
+            <h1 style="margin:0; font-size:21px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
+            <div style="font-size:12px; font-weight:800; letter-spacing:0.09em; text-transform:uppercase; color:#334155; margin-top:2px;">Official Progress Report &amp; Marklist — ${esc(activeTerm === 'all' ? 'All Exams' : activeTerm)} (${esc(TMS_CONFIG.academic.currentYear)})</div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:12.5px;">
+            <div><span style="color:#64748b;">Student Name:</span> <strong>${esc(s.fullName)}</strong></div>
+            <div><span style="color:#64748b;">Register No:</span> <strong style="font-family:monospace;">${esc(s.admissionNo || '—')}</strong></div>
+            <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
+            <div><span style="color:#64748b;">Parent / Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;">
+            <thead>
+              <tr style="background:#eef5fa;">
+                <th style="border:1px solid #475569; padding:7px 8px; text-align:left;">Date</th>
+                <th style="border:1px solid #475569; padding:7px 8px; text-align:left;">Subject</th>
+                <th style="border:1px solid #475569; padding:7px 6px; width:70px;">Max</th>
+                <th style="border:1px solid #475569; padding:7px 6px; width:70px;">Pass</th>
+                <th style="border:1px solid #475569; padding:7px 6px; width:85px;">Obtained</th>
+                <th style="border:1px solid #475569; padding:7px 6px; width:62px;">Grade</th>
+                <th style="border:1px solid #475569; padding:7px 6px; width:78px;">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sMarks.length ? sMarks.map((m) => `
+                <tr>
+                  <td style="border:1px solid #64748b; padding:7px 8px;">${esc(formatDateDDMMYYYY(m.examDate))}</td>
+                  <td style="border:1px solid #64748b; padding:7px 8px; font-weight:700;">${esc(m.subject)}</td>
+                  <td style="border:1px solid #64748b; padding:7px 6px; text-align:center;">${esc(m.maxMarks)}</td>
+                  <td style="border:1px solid #64748b; padding:7px 6px; text-align:center;">${esc(m.passMarks)}</td>
+                  <td style="border:1px solid #64748b; padding:7px 6px; text-align:center; font-weight:800;">${m.isAbsent ? 'AB' : esc(m.marksObtained)}</td>
+                  <td style="border:1px solid #64748b; padding:7px 6px; text-align:center; font-weight:800;">${esc(m.grade)}</td>
+                  <td style="border:1px solid #64748b; padding:7px 6px; text-align:center; font-weight:700; color:${m.result === 'PASS' ? '#059669' : '#dc2626'};">${esc(m.result)}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" style="border:1px solid #64748b; padding:14px; text-align:center; color:#64748b;">No published marks recorded yet for this student.</td></tr>'}
+            </tbody>
+          </table>
+
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center; font-size:12px; margin-bottom:28px;">
+            <div><div style="color:#64748b; font-size:10px; text-transform:uppercase; font-weight:700;">Total</div><strong style="font-size:15px;">${totalObt} / ${totalMax}</strong></div>
+            <div><div style="color:#64748b; font-size:10px; text-transform:uppercase; font-weight:700;">Percentage</div><strong style="font-size:15px; color:#1A659F;">${pct}%</strong></div>
+            <div><div style="color:#64748b; font-size:10px; text-transform:uppercase; font-weight:700;">Overall Grade</div><strong style="font-size:15px;">${sMarks.length ? overall.grade : '—'}</strong></div>
+            <div><div style="color:#64748b; font-size:10px; text-transform:uppercase; font-weight:700;">Status</div><strong style="font-size:14px; color:${!sMarks.length ? '#64748b' : failed ? '#dc2626' : '#059669'};">${!sMarks.length ? 'PENDING' : failed ? 'NEEDS SUPPORT' : 'PASSED'}</strong></div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:46px; font-size:11.5px;">
+            <div style="text-align:center; min-width:165px;">
+              <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Parent / Guardian Signature</strong></div>
+              <div style="font-size:10px; color:#64748b; margin-top:2px;">Date: ____ / ____ / ______</div>
+            </div>
+            <div style="text-align:center; min-width:155px;">
+              <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Mentor / Principal</strong></div>
+            </div>
+            <div style="text-align:center; min-width:175px;">
+              <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Controller of Examinations</strong></div>
+              <div style="color:#1A659F; font-weight:800; font-size:11px;">${EXAM_CONTROLLER_NAME}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    exportPdf(formatPdfFilename(`Marklist-${targets.length === 1 ? (targets[0].admissionNo || targets[0].fullName) : activeTerm}`), 'Student Marklists', pages);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4 6: CAMPUS NOTICE BOARD OVERVIEW MARKLIST              */
+  /* ------------------------------------------------------------------ */
+  static printOverviewMarklist() {
+    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
+    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
+      ? this._marksTermFilter
+      : (terms[0] || 'all');
+    const pubPapers = this._timetable.filter((p) => p.marksStatus === 'published' && (activeTerm === 'all' || p.term === activeTerm));
+    const pubIds = new Set(pubPapers.map((p) => p.id));
+
+    if (!pubPapers.length) {
+      UIComponents.showToast('Publish at least one exam paper before printing the Overview Marklist.', 'warning');
+      return;
+    }
+
+    const students = this._students.filter((s) => this._marksLevelFilter === 'all' || (s.level || s.grade) === this._marksLevelFilter);
+    const ranked = students.map((s) => {
+      const sMarks = this._marks.filter((m) => m.studentId === s.id && pubIds.has(m.paperId));
+      const totalObt = sMarks.reduce((a, m) => a + (m.isAbsent ? 0 : Number(m.marksObtained || 0)), 0);
+      const totalMax = sMarks.reduce((a, m) => a + Number(m.maxMarks || 100), 0);
+      const pct = totalMax ? (totalObt / totalMax) * 100 : 0;
+      const failed = sMarks.some((m) => m.result === 'FAIL' || m.isAbsent);
+      return { s, count: sMarks.length, totalObt, totalMax, pct, failed, grade: sMarks.length ? this._calcGrade(totalObt, totalMax || 100, false).grade : '—' };
+    }).filter((r) => r.count > 0).sort((a, b) => b.pct - a.pct);
+
+    const html = `
+      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:18px;">
+        <div style="text-align:center; border-bottom:3px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
+          <h1 style="margin:0; font-size:21px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
+          <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">Campus Notice Board — Consolidated Results Overview</div>
+          <div style="font-size:12px; color:#475569; margin-top:3px;">Season: <strong>${esc(activeTerm === 'all' ? 'All Exams' : activeTerm)}</strong> &nbsp;•&nbsp; Level: <strong>${esc(this._marksLevelFilter === 'all' ? 'All Levels' : this._marksLevelFilter)}</strong> &nbsp;•&nbsp; Total Published: <strong>${ranked.length}</strong></div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+          <thead>
+            <tr style="background:#eef5fa;">
+              <th style="border:1px solid #334155; padding:7px 6px; width:50px;">Rank</th>
+              <th style="border:1px solid #334155; padding:7px 8px; width:100px;">Reg ID</th>
+              <th style="border:1px solid #334155; padding:7px 8px; text-align:left;">Student Name</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:74px;">Level</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:90px;">Total</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:64px;">%</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:56px;">Grade</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:76px;">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ranked.map((r, i) => `
+              <tr>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:800;">#${i + 1}</td>
+                <td style="border:1px solid #475569; padding:7px 8px; font-family:monospace; font-weight:700;">${esc(r.s.admissionNo || '—')}</td>
+                <td style="border:1px solid #475569; padding:7px 8px; font-weight:700;">${esc(r.s.fullName)}</td>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center;">${esc(r.s.level || r.s.grade || '—')}</td>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:700;">${r.totalObt} / ${r.totalMax}</td>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:800;">${r.pct.toFixed(1)}%</td>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:800;">${esc(r.grade)}</td>
+                <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:700; color:${r.failed ? '#dc2626' : '#059669'};">${r.failed ? 'FAIL' : 'PASS'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div style="margin-top:34px; text-align:right; font-size:12px;">
+          Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong>
+        </div>
+      </div>
+    `;
+    exportPdf(formatPdfFilename(`NoticeBoard-Results-${activeTerm}`), 'Campus Notice Board — Results Overview', html);
   }
 
   /* ------------------------------------------------------------------ */
