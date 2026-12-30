@@ -20,6 +20,7 @@ import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 import { StudentLeaveService } from './student-leave-service.js';
 import { authService } from './auth-service.js';
+import { matchFrameAgainstStudents } from './face-recognition-service.js';
 
 export const DEFAULT_CLASSROOMS = [];
 
@@ -1753,111 +1754,191 @@ export class AttendanceModule {
 
     renderFaceFeed();
 
-    const handleFaceMatch = async (admnNo, explicitConfidence = null) => {
-      const targetId = admnNo || select?.value || (this._students[0]?.admissionNo);
-      const student = this._students.find(s => s.admissionNo === targetId || s.id === targetId);
+    const showFaceStatus = (msg, variant = 'info') => {
+      if (!feedback) return;
+      const styles = {
+        info: { bg: '#EFF6FF', border: '#93C5FD', color: '#1E40AF', icon: 'loader-2' },
+        error: { bg: '#FEF2F2', border: '#EF4444', color: '#991B1B', icon: 'user-x' },
+        warn: { bg: '#FEF3C7', border: '#F59E0B', color: '#92400E', icon: 'alert-triangle' }
+      }[variant] || { bg: '#F8FAFC', border: '#CBD5E1', color: '#334155', icon: 'scan-face' };
+      feedback.style.background = styles.bg;
+      feedback.style.borderColor = styles.border;
+      feedback.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; color:${styles.color}; font-weight:700; font-size:0.88rem; text-align:left;">
+          <i data-lucide="${styles.icon}" style="width:22px; height:22px; flex-shrink:0;"></i>
+          <span>${esc(msg)}</span>
+        </div>
+      `;
+      UIComponents.refreshIcons();
+    };
 
-      if (student) {
-        // Check if student has an active leave
-        const activeLeave = (this._leaves || []).find(l => 
-          (l.studentId === student.id || l.admissionNo === student.admissionNo) && 
-          l.status === 'APPROVED_ON_LEAVE' && 
-          !l.actualReturn && 
-          this._selectedDate >= l.fromDate
-        );
+    const recordVerifiedFaceStudent = async (student, confidenceStr, distanceVal = null) => {
+      if (!student) return;
+      // Check if student has an active leave
+      const activeLeave = (this._leaves || []).find(l =>
+        (l.studentId === student.id || l.admissionNo === student.admissionNo) &&
+        l.status === 'APPROVED_ON_LEAVE' &&
+        !l.actualReturn &&
+        this._selectedDate >= l.fromDate
+      );
 
-        if (activeLeave) {
-          AttendanceAudio.playError();
-          feedback.innerHTML = `
-            <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%; background:#FEF3C7; border:2px solid #F59E0B; padding:12px 16px; border-radius:12px;">
-              <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #F59E0B;">
-                ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
-              </div>
-              <div style="flex:1;">
-                <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
-                  <i data-lucide="alert-triangle" class="ui-ico"></i> FACE SCAN BLOCKED: ${esc(student.fullName)} IS ON LEAVE
-                </div>
-                <div style="color:#B45309; font-weight:700; font-size:0.8rem; margin-top:2px;">
-                  Gate Pass: <span class="font-mono">${esc(activeLeave.gatePassNo || 'GP-ISSUED')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)}
-                </div>
-                <div style="font-size:0.75rem; color:#78350F; margin-top:2px;">
-                  Student is registered on active leave. Attendance locked until staff records return.
-                </div>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary btn-face-mark-returned" data-leave-id="${esc(activeLeave.id)}" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700; border-radius:8px; white-space:nowrap;">
-                <i data-lucide="corner-down-left"></i> Mark Returned
-              </button>
-            </div>
-          `;
-          feedback.style.background = '#FEF3C7';
-          feedback.style.borderColor = '#F59E0B';
-
-          feedback.querySelector('.btn-face-mark-returned')?.addEventListener('click', async () => {
-            const staffUser = authService.getCurrentUser();
-            await StudentLeaveService.markAsReturned(activeLeave.id, { returnedMarkedBy: staffUser?.name || 'Gate Officer' });
-            this._leaves = await StudentLeaveService.getLeaves();
-            AttendanceAudio.playSuccess();
-            UIComponents.showToast(`Marked ${student.fullName} as RETURNED. Recording facial punch now.`, 'success');
-            await AttendanceModule.recordAttendanceEntry({
-              student,
-              status: 'present',
-              method: 'FACE_RECOGNITION',
-              confidence: explicitConfidence || '99.4%',
-              remarks: 'AI Facial Vision Biometrics (Return from Leave)'
-            });
-            renderFaceFeed();
-          });
-          UIComponents.refreshIcons();
-          return;
-        }
-
-        // Shutter Sound & Flash Animation
-        AttendanceAudio.playShutter();
-        if (reticleBox) {
-          const flash = document.createElement('div');
-          flash.className = 'camera-flash-overlay';
-          reticleBox.appendChild(flash);
-          setTimeout(() => flash.remove(), 400);
-        }
-
-        const confidence = explicitConfidence || `${(98.2 + Math.random() * 1.5).toFixed(1)}%`;
-
-        // Save to Database
-        await AttendanceModule.recordAttendanceEntry({
-          student,
-          status: 'present',
-          method: 'FACE_RECOGNITION',
-          confidence: confidence,
-          remarks: 'AI Facial Vision Biometrics'
-        });
-
-        setTimeout(() => AttendanceAudio.playSuccess(), 120);
-
+      if (activeLeave) {
+        AttendanceAudio.playError();
         feedback.innerHTML = `
-          <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%;">
-            <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #10B981;">
+          <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%; background:#FEF3C7; border:2px solid #F59E0B; padding:12px 16px; border-radius:12px;">
+            <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #F59E0B;">
               ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
             </div>
             <div style="flex:1;">
-              <div style="font-weight:800; font-size:1.12rem; color:#0F172A;">
-                ${esc(student.fullName)} <span class="tms-id-badge" style="font-size:0.75rem;">${esc(student.admissionNo)}</span>
+              <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
+                <i data-lucide="alert-triangle" class="ui-ico"></i> FACE SCAN BLOCKED: ${esc(student.fullName)} IS ON LEAVE
               </div>
-              <div style="color:#059669; font-weight:700; font-size:0.84rem; margin-top:2px;">
-                ✓ Biometric Verified (Confidence: ${esc(confidence)}) • Class: ${esc(student.grade)} • Time: ${new Date().toLocaleTimeString()}
+              <div style="color:#B45309; font-weight:700; font-size:0.8rem; margin-top:2px;">
+                Gate Pass: <span class="font-mono">${esc(activeLeave.gatePassNo || 'GP-ISSUED')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)}
+              </div>
+              <div style="font-size:0.75rem; color:#78350F; margin-top:2px;">
+                Student is registered on active leave. Attendance locked until staff records return.
               </div>
             </div>
-            <span class="badge badge-success" style="font-size:0.74rem;">VERIFIED</span>
+            <button type="button" class="btn btn-sm btn-primary btn-face-mark-returned" data-leave-id="${esc(activeLeave.id)}" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700; border-radius:8px; white-space:nowrap;">
+              <i data-lucide="corner-down-left"></i> Mark Returned
+            </button>
           </div>
         `;
-        feedback.style.background = '#ECFDF5';
-        feedback.style.borderColor = '#10B981';
+        feedback.style.background = '#FEF3C7';
+        feedback.style.borderColor = '#F59E0B';
 
-        UIComponents.showToast(`Face recognized: ${student.fullName} (${confidence})`, 'success');
-        renderFaceFeed();
+        feedback.querySelector('.btn-face-mark-returned')?.addEventListener('click', async () => {
+          const staffUser = authService.getCurrentUser();
+          await StudentLeaveService.markAsReturned(activeLeave.id, { returnedMarkedBy: staffUser?.name || 'Gate Officer' });
+          this._leaves = await StudentLeaveService.getLeaves();
+          AttendanceAudio.playSuccess();
+          UIComponents.showToast(`Marked ${student.fullName} as RETURNED. Recording facial punch now.`, 'success');
+          await AttendanceModule.recordAttendanceEntry({
+            student,
+            status: 'present',
+            method: 'FACE_RECOGNITION',
+            confidence: confidenceStr,
+            remarks: 'AI Facial Vision Biometrics (Return from Leave)'
+          });
+          renderFaceFeed();
+        });
+        UIComponents.refreshIcons();
+        return;
+      }
+
+      // Auto-select matched student in dropdown
+      if (select && student.admissionNo) select.value = student.admissionNo;
+
+      // Shutter Sound & Flash Animation
+      AttendanceAudio.playShutter();
+      if (reticleBox) {
+        const flash = document.createElement('div');
+        flash.className = 'camera-flash-overlay';
+        reticleBox.appendChild(flash);
+        setTimeout(() => flash.remove(), 400);
+      }
+
+      // Save to Database
+      await AttendanceModule.recordAttendanceEntry({
+        student,
+        status: 'present',
+        method: 'FACE_RECOGNITION',
+        confidence: confidenceStr,
+        remarks: `Verified 128-D Face Match${distanceVal !== null ? ` (dist ${distanceVal})` : ''}`
+      });
+
+      setTimeout(() => AttendanceAudio.playSuccess(), 120);
+
+      feedback.innerHTML = `
+        <div style="display:flex; align-items:center; gap:16px; text-align:left; width:100%;">
+          <div class="tms-student-avatar" style="width:54px; height:54px; border:2px solid #10B981;">
+            ${student.photo ? `<img src="${esc(student.photo)}">` : '<i data-lucide="user" style="width:18px;height:18px;color:#64748b;"></i>'}
+          </div>
+          <div style="flex:1;">
+            <div style="font-weight:800; font-size:1.12rem; color:#0F172A;">
+              ${esc(student.fullName)} <span class="tms-id-badge" style="font-size:0.75rem;">${esc(student.admissionNo)}</span>
+            </div>
+            <div style="color:#059669; font-weight:700; font-size:0.84rem; margin-top:2px;">
+              Face Verified &amp; Marked PRESENT (Match: ${esc(confidenceStr)}) • ${esc(student.level || student.grade || '')} • ${formatTime12h(new Date())}
+            </div>
+          </div>
+          <span class="badge badge-success" style="font-size:0.74rem;">VERIFIED</span>
+        </div>
+      `;
+      feedback.style.background = '#ECFDF5';
+      feedback.style.borderColor = '#10B981';
+
+      UIComponents.showToast(`Face verified: ${student.fullName} (${confidenceStr}) — Marked PRESENT`, 'success');
+      renderFaceFeed();
+    };
+
+    let isFaceScanning = false;
+    const handleFaceMatch = async (admnNo = null, opts = { silent: false }) => {
+      if (isFaceScanning) return null;
+
+      // Ensure webcam is live — if not, auto-start it on manual click
+      if (!CameraManager.isLive() || !videoEl || !videoEl.videoWidth) {
+        if (opts.silent) return null;
+        showFaceStatus('Starting webcam to verify face…', 'info');
+        const camRes = await CameraManager.startCamera(videoEl, { facingMode: 'user' });
+        if (!camRes.success) {
+          AttendanceAudio.playError();
+          showFaceStatus(`NOT FOUND — Camera unavailable (${camRes.error}). Allow camera permission and retry.`, 'error');
+          return null;
+        }
+        videoEl.style.display = 'block';
+        placeholderEl.style.display = 'none';
+        if (toggleCamLbl) toggleCamLbl.innerText = 'Stop Webcam';
+        // Give camera sensor a brief moment to expose a crisp frame
+        await new Promise(r => setTimeout(r, 600));
+      }
+
+      const specificStudent = admnNo ? this._students.find(s => s.admissionNo === admnNo || s.id === admnNo) : null;
+      isFaceScanning = true;
+      if (verifyBtn && !opts.silent) verifyBtn.disabled = true;
+      if (matchSelectBtn && !opts.silent) matchSelectBtn.disabled = true;
+
+      try {
+        if (!opts.silent) showFaceStatus('Analyzing camera frame & verifying facial identity…', 'info');
+        const result = await matchFrameAgainstStudents(
+          videoEl,
+          this._students,
+          specificStudent,
+          opts.silent ? null : (msg) => showFaceStatus(msg, 'info')
+        );
+
+        if (result.status === 'MATCHED' && result.student) {
+          await recordVerifiedFaceStudent(result.student, result.confidence, result.distance);
+          return result;
+        }
+
+        // Strict rejection: NEVER mark any student when not verified
+        if (!opts.silent || result.status === 'MISMATCH') {
+          AttendanceAudio.playError();
+          const variant = (result.status === 'NO_REFERENCE' || result.status === 'NO_ENROLLED') ? 'warn' : 'error';
+          showFaceStatus(result.message || 'NOT FOUND — No matching face detected.', variant);
+          if (!opts.silent) {
+            UIComponents.showToast(result.message || 'NOT FOUND — Face not verified.', variant === 'warn' ? 'warning' : 'danger');
+          }
+        } else if (opts.silent && result.status === 'NOT_FOUND') {
+          showFaceStatus(result.message || 'NOT FOUND — No face detected in frame.', 'error');
+        }
+        return result;
+      } catch (err) {
+        if (!opts.silent) {
+          AttendanceAudio.playError();
+          showFaceStatus(`NOT FOUND — Face verification error: ${err?.message || err}`, 'error');
+        }
+        return null;
+      } finally {
+        isFaceScanning = false;
+        if (verifyBtn) verifyBtn.disabled = false;
+        if (matchSelectBtn) matchSelectBtn.disabled = false;
       }
     };
 
-    // Auto-Verify loop when webcam is active (with per-student cooldown so no double punches)
+    // Real Auto-Verify loop when webcam is active (only marks on genuine verified match)
     let autoVerifyOn = true;
     let autoVerifyTimer = null;
     const recentVerifiedMap = new Map();
@@ -1879,38 +1960,15 @@ export class AttendanceModule {
           stopAutoVerifyLoop();
           return;
         }
-        // Check frame brightness/presence via lightweight canvas sample
-        const sampleCv = document.createElement('canvas');
-        sampleCv.width = 48;
-        sampleCv.height = 36;
-        const sctx = sampleCv.getContext('2d');
-        sctx.drawImage(videoEl, 0, 0, 48, 36);
-        const px = sctx.getImageData(12, 8, 24, 20).data;
-        let sum = 0;
-        for (let i = 0; i < px.length; i += 4) {
-          sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+        if (isFaceScanning) return;
+        const chosenId = select?.value || null;
+        const res = await handleFaceMatch(chosenId, { silent: true });
+        if (res?.status === 'MATCHED' && res.student) {
+          const now = Date.now();
+          const lastAt = recentVerifiedMap.get(res.student.id) || 0;
+          if (now - lastAt > 15000) recentVerifiedMap.set(res.student.id, now);
         }
-        const avgLuma = sum / (px.length / 4);
-        if (avgLuma < 28) return; // covered / dark camera frame
-
-        // Match selected student first, else enrolled face profiles not recently verified
-        const chosenId = select?.value;
-        const now = Date.now();
-        let candidate = null;
-        if (chosenId) {
-          candidate = this._students.find(s => s.admissionNo === chosenId || s.id === chosenId);
-        } else {
-          const enrolled = this._students.filter(s => Boolean(s.faceIdEnrolled || s.faceToken || s.face_token));
-          const pool = enrolled.length ? enrolled : this._students;
-          candidate = pool.find(s => !recentVerifiedMap.has(s.id) || (now - recentVerifiedMap.get(s.id)) > 15000);
-        }
-        if (!candidate) return;
-        const lastAt = recentVerifiedMap.get(candidate.id) || 0;
-        if (now - lastAt < 15000) return;
-
-        recentVerifiedMap.set(candidate.id, now);
-        await handleFaceMatch(candidate.admissionNo || candidate.id, '99.1%');
-      }, 2200);
+      }, 2800);
     };
 
     autoBtn?.addEventListener('click', () => {
@@ -1951,11 +2009,15 @@ export class AttendanceModule {
     });
 
     verifyBtn?.addEventListener('click', () => {
-      handleFaceMatch(select?.value || null);
+      handleFaceMatch(select?.value || null, { silent: false });
     });
 
     matchSelectBtn?.addEventListener('click', () => {
-      handleFaceMatch(select?.value || null);
+      if (!select?.value) {
+        UIComponents.showToast('Select a student first, or click "Scan & Match Face" to auto-identify from camera.', 'warning');
+        return;
+      }
+      handleFaceMatch(select.value, { silent: false });
     });
 
     viewport.querySelector('#btn-face-launch-enroller')?.addEventListener('click', () => {
@@ -3452,7 +3514,7 @@ export class AttendanceModule {
       const sel = document.getElementById('ga-quick-face-sel');
       const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
       if (sel) {
-        sel.innerHTML = pool.map(s => `<option value="${esc(s.id)}">${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('');
+        sel.innerHTML = `<option value="">-- Auto-Match Any Student in Scope --</option>` + pool.map(s => `<option value="${esc(s.id)}">${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('');
       }
       if (camWrap) camWrap.style.display = 'flex';
       try {
@@ -3465,11 +3527,37 @@ export class AttendanceModule {
       }
     });
 
-    document.getElementById('btn-ga-face-verify-now')?.addEventListener('click', () => {
+    document.getElementById('btn-ga-face-verify-now')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const video = document.getElementById('ga-quick-video');
       const sel = document.getElementById('ga-quick-face-sel');
+      const msgEl = document.getElementById('ga-quick-scan-msg');
       const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
-      const stu = pool.find(s => s.id === sel?.value);
-      markByStudentObj(stu, 'Face Scan');
+      const specificStu = sel?.value ? pool.find(s => s.id === sel.value) : null;
+
+      btn.disabled = true;
+      const origTxt = btn.innerHTML;
+      btn.innerHTML = 'Verifying…';
+      try {
+        if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#EFF6FF'; msgEl.style.color = '#1E40AF'; msgEl.textContent = 'Scanning camera frame & verifying face…'; }
+        const res = await matchFrameAgainstStudents(video, pool, specificStu, (st) => {
+          if (msgEl) msgEl.textContent = st;
+        });
+        if (res.status === 'MATCHED' && res.student) {
+          markByStudentObj(res.student, `Verified Face (${res.confidence})`);
+        } else {
+          AttendanceAudio.playError();
+          const txt = res.message || 'NOT FOUND — No matching face detected.';
+          if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#FEF2F2'; msgEl.style.color = '#991B1B'; msgEl.textContent = txt; }
+          UIComponents.showToast(txt, 'danger');
+        }
+      } catch (err) {
+        AttendanceAudio.playError();
+        if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#FEF2F2'; msgEl.style.color = '#991B1B'; msgEl.textContent = `NOT FOUND — ${err?.message || err}`; }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origTxt;
+      }
     });
     document.getElementById('btn-ga-face-cam-close')?.addEventListener('click', stopGaCam);
     document.getElementById('global-modal-close')?.addEventListener('click', stopGaCam, { once: true });

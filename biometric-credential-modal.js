@@ -9,6 +9,7 @@
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
+import { detectAndDescribe, serializeDescriptor, clearFaceDescriptorCache } from './face-recognition-service.js';
 
 class CredentialAudio {
   static init() {
@@ -495,37 +496,64 @@ export class BiometricCredentialModal {
       }
     });
 
-    snapFaceBtn?.addEventListener('click', () => {
-      CredentialAudio.playShutter();
-      const faceEnabledChk = modal.querySelector('#modal-face-enabled');
-      if (faceEnabledChk) {
-        faceEnabledChk.checked = true;
-        const sld = modal.querySelector('#modal-face-slider');
-        if (sld) sld.style.background = '#1A659F';
+    let capturedFaceDescriptorToken = '';
+
+    snapFaceBtn?.addEventListener('click', async () => {
+      if (!videoEl || !videoEl.srcObject || !videoEl.videoWidth) {
+        UIComponents.showToast('Open the camera first so the student’s face can be detected and verified.', 'warning');
+        return;
       }
 
-      const newToken = `NEURAL-EMB-${idKey}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-      if (tokenLbl) tokenLbl.innerText = newToken;
+      snapFaceBtn.disabled = true;
+      const origHtml = snapFaceBtn.innerHTML;
+      snapFaceBtn.innerHTML = '<span>Detecting face…</span>';
 
-      // If video is active, snap frame to canvas
-      if (videoEl && videoEl.srcObject && videoEl.videoWidth) {
+      try {
         const canvas = document.createElement('canvas');
-        canvas.width = videoEl.videoWidth || 320;
-        canvas.height = videoEl.videoHeight || 320;
+        canvas.width = Math.min(640, videoEl.videoWidth || 320);
+        canvas.height = Math.round((canvas.width / (videoEl.videoWidth || 320)) * (videoEl.videoHeight || 240));
         const ctx = canvas.getContext('2d');
         ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+        const det = await detectAndDescribe(canvas);
+        if (!det.found) {
+          UIComponents.showToast('NOT FOUND — No face detected in camera frame. Center the student’s face with good lighting and retry.', 'danger');
+          return;
+        }
+
+        CredentialAudio.playShutter();
+        capturedFaceDescriptorToken = serializeDescriptor(det.descriptor);
+        const faceEnabledChk = modal.querySelector('#modal-face-enabled');
+        if (faceEnabledChk) {
+          faceEnabledChk.checked = true;
+          const sld = modal.querySelector('#modal-face-slider');
+          if (sld) sld.style.background = '#1A659F';
+        }
+
+        if (tokenLbl) {
+          tokenLbl.innerText = 'VERIFIED 128-D EMBEDDING READY';
+          tokenLbl.dataset.rawToken = capturedFaceDescriptorToken;
+        }
+
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
         if (previewEl) {
           previewEl.src = dataUrl;
           previewEl.style.display = 'block';
         }
+        if (placeholderEl) placeholderEl.style.display = 'none';
         stopModalCamera();
         if (videoEl) videoEl.style.display = 'none';
         if (startCamLbl) startCamLbl.innerText = 'Open Camera';
-      }
 
-      CredentialAudio.playSuccess();
-      UIComponents.showToast('Face ID captured and neural template generated!', 'success');
+        CredentialAudio.playSuccess();
+        UIComponents.showToast('Face detected & real 128-D biometric template captured! Click Save to persist.', 'success');
+      } catch (err) {
+        UIComponents.showToast(`Face detection error: ${err?.message || err}`, 'danger');
+      } finally {
+        snapFaceBtn.disabled = false;
+        snapFaceBtn.innerHTML = origHtml;
+        UIComponents.refreshIcons();
+      }
     });
 
     // Individual Removal Controls (NFC, Face ID, Fingerprint)
@@ -618,6 +646,10 @@ export class BiometricCredentialModal {
       const updatedPhoto = previewEl && previewEl.src && !previewEl.src.includes('data:image') ? p.photo : (previewEl?.src || p.photo);
 
       const faceRemoved = !isFaceOn || tokenLbl?.innerText === 'REMOVED';
+      const finalFaceToken = (isFaceOn && !faceRemoved)
+        ? (capturedFaceDescriptorToken || tokenLbl?.dataset?.rawToken || (String(p.faceToken || '').startsWith('FD1:') ? p.faceToken : '') || faceToken)
+        : '';
+      clearFaceDescriptorCache(p.id);
       const updates = {
         rfidCardId: isNfcOn ? uidVal : '',
         rfid_uid: isNfcOn ? uidVal : '',
@@ -626,8 +658,8 @@ export class BiometricCredentialModal {
         nfcCardType: nfcTypeVal,
         nfcIssuedDate: new Date().toISOString().split('T')[0],
         faceIdEnrolled: Boolean(isFaceOn && !faceRemoved),
-        faceToken: (isFaceOn && !faceRemoved) ? (tokenLbl?.innerText || faceToken) : '',
-        faceConfidence: (isFaceOn && !faceRemoved) ? '99.4%' : '',
+        faceToken: finalFaceToken,
+        faceConfidence: (isFaceOn && !faceRemoved) ? (finalFaceToken.startsWith('FD1:') ? '128-D Verified' : 'Photo Match') : '',
         photo: faceRemoved ? (p.photo || '') : (updatedPhoto || p.photo),
         fingerprintEnrolled: Boolean(isFpOn && fpTokenVal),
         fingerprintToken: isFpOn ? fpTokenVal : '',
