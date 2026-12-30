@@ -741,8 +741,8 @@ export class AttendanceModule {
                   <tr style="border-bottom:1px solid #F1F5F9; ${rowBg}" data-student-id="${esc(s.id)}" class="session-roll-row">
                     <td style="padding:10px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <div class="tms-student-avatar" style="width:34px; height:34px; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : '')}">
-                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
+                        <div class="tms-student-avatar" style="width:36px; height:36px; overflow:hidden; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.74rem; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : 'border:1.5px solid #BFDBFE;')}">
+                          ${this._renderStudentAvatarInner(s)}
                         </div>
                         <div>
                           <div style="font-weight:700; font-size:0.86rem; color:#0F172A;">${esc(s.fullName)}</div>
@@ -2342,6 +2342,30 @@ export class AttendanceModule {
     return Array.from(found).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }
 
+  static _getStudentPhotoUrl(s) {
+    return s?.photo || s?.photoUrl || s?.photoDataUrl || s?.avatar || '';
+  }
+
+  static _getStudentInitials(name) {
+    const parts = String(name || 'S').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'S';
+    return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  }
+
+  static _renderStudentAvatarInner(s) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const url = this._getStudentPhotoUrl(s);
+    const initials = this._getStudentInitials(s?.fullName || s?.name || 'S');
+    if (url) {
+      return `<img src="${esc(url)}" alt="${esc(s?.fullName || 'Student')}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span style="display:none; width:100%; height:100%; align-items:center; justify-content:center;">${esc(initials)}</span>`;
+    }
+    return `<span style="display:flex; width:100%; height:100%; align-items:center; justify-content:center;">${esc(initials)}</span>`;
+  }
+
+  static _renderStudentAvatar(s, size = 40, borderColor = '#BFDBFE') {
+    return `<div class="ga-stu-avatar" style="width:${size}px; height:${size}px; border-radius:50%; overflow:hidden; flex-shrink:0; border:2px solid ${borderColor}; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:${Math.max(11, Math.round(size * 0.34))}px; display:flex; align-items:center; justify-content:center;">${this._renderStudentAvatarInner(s)}</div>`;
+  }
+
   static _getActiveLeaveForStudent(student, dateStr) {
     return (this._leaves || []).find(l =>
       (l.studentId === student.id || (student.admissionNo && l.admissionNo === student.admissionNo)) &&
@@ -2437,21 +2461,40 @@ export class AttendanceModule {
           </div>
         </div>
 
-        <!-- Filters -->
-        <div class="card" style="padding:14px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-          <div style="position:relative; flex:1 1 220px; min-width:0;">
-            <i data-lucide="search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--text-muted, #64748B); pointer-events:none;"></i>
-            <input type="search" id="gen-filter-search" class="form-input" value="${esc(this._genSearch)}" placeholder="Search session name, staff, or location..." style="padding-left:36px; width:100%; border-radius:10px;">
+        <!-- Improved Filter Card: Search, Level Filter & Date -->
+        <div class="card gen-filter-card">
+          <div class="gen-filter-header">
+            <div class="gen-filter-title">
+              <i data-lucide="sliders-horizontal" style="width:14px; height:14px; color:#1A659F;"></i>
+              <span>Filter Attendance Sessions</span>
+            </div>
+            ${(this._genSearch || this._genDateFilter || this._genLevelFilter !== 'all') ? `
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-clear-filters" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700;">
+                <i data-lucide="x" style="width:12px; height:12px;"></i> Clear Filters
+              </button>
+            ` : `<span class="gen-filter-count">${filtered.length} ${filtered.length === 1 ? 'session' : 'sessions'}</span>`}
           </div>
-          <input type="date" id="gen-filter-date" class="form-input" value="${esc(this._genDateFilter)}" title="Filter by Date" style="width:auto; min-width:150px; border-radius:10px;">
-          <select id="gen-filter-level" class="form-select" style="width:auto; min-width:160px; border-radius:10px;">
-            <option value="all" ${this._genLevelFilter === 'all' ? 'selected' : ''}>All Levels / Scopes</option>
-            ${access.canTakeAll ? `<option value="ALL" ${this._genLevelFilter === 'ALL' ? 'selected' : ''}>All Students</option>` : ''}
-            ${(access.canTakeAll ? allLevels : access.assignedLevels).map(lv => `<option value="${esc(lv)}" ${this._genLevelFilter === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
-          </select>
-          ${(this._genSearch || this._genDateFilter || this._genLevelFilter !== 'all') ? `
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-clear-filters" style="border-radius:10px;">Clear</button>
-          ` : ''}
+          <div class="gen-filter-grid">
+            <div class="gen-filter-field gen-filter-search-field">
+              <label for="gen-filter-search">Search</label>
+              <div class="gen-filter-input-wrap">
+                <i data-lucide="search" class="gen-filter-ico"></i>
+                <input type="search" id="gen-filter-search" class="form-input" value="${esc(this._genSearch)}" placeholder="Session name, staff, or location...">
+              </div>
+            </div>
+            <div class="gen-filter-field">
+              <label for="gen-filter-level">Level / Scope</label>
+              <select id="gen-filter-level" class="form-select">
+                <option value="all" ${this._genLevelFilter === 'all' ? 'selected' : ''}>All Levels / Scopes</option>
+                ${access.canTakeAll ? `<option value="ALL" ${this._genLevelFilter === 'ALL' ? 'selected' : ''}>All Students</option>` : ''}
+                ${(access.canTakeAll ? allLevels : access.assignedLevels).map(lv => `<option value="${esc(lv)}" ${this._genLevelFilter === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="gen-filter-date">Date</label>
+              <input type="date" id="gen-filter-date" class="form-input" value="${esc(this._genDateFilter)}" title="Filter by Date">
+            </div>
+          </div>
         </div>
 
         <!-- Sessions List (Zero Side-Scroll Cards) -->
@@ -2486,24 +2529,25 @@ export class AttendanceModule {
                     <span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #BFDBFE; font-weight:800; font-size:0.7rem; padding:3px 9px; border-radius:999px; white-space:nowrap;">${esc(scopeLabel)}</span>
                   </div>
 
-                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
-                    <div style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:6px 4px;">
-                      <div style="font-size:0.65rem; font-weight:700; color:#047857; text-transform:uppercase;">Present</div>
-                      <div style="font-size:1.05rem; font-weight:800; color:#059669;">${c.present}</div>
-                    </div>
-                    <div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:10px; padding:6px 4px;">
-                      <div style="font-size:0.65rem; font-weight:700; color:#B91C1C; text-transform:uppercase;">Absent</div>
-                      <div style="font-size:1.05rem; font-weight:800; color:#DC2626;">${c.absent}</div>
-                    </div>
-                    <div style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:6px 4px;">
-                      <div style="font-size:0.65rem; font-weight:700; color:#B45309; text-transform:uppercase;">Leave</div>
-                      <div style="font-size:1.05rem; font-weight:800; color:#D97706;">${c.leave || 0}</div>
-                    </div>
-                    <div style="background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.32); border-radius:10px; padding:6px 4px;">
-                      <div style="font-size:0.65rem; font-weight:700; color:#BE123C; text-transform:uppercase;">Sick</div>
-                      <div style="font-size:1.05rem; font-weight:800; color:#E11D48;">${c.sick || 0}</div>
-                    </div>
+                  <div class="gen-stat-grid">
+                    <button type="button" class="gen-stat-btn gen-stat-present" data-id="${esc(sess.id)}" data-status="present" title="View Present students">
+                      <span class="gen-stat-label">Present</span>
+                      <span class="gen-stat-value">${c.present}</span>
+                    </button>
+                    <button type="button" class="gen-stat-btn gen-stat-absent" data-id="${esc(sess.id)}" data-status="absent" title="View Absent students">
+                      <span class="gen-stat-label">Absent</span>
+                      <span class="gen-stat-value">${c.absent}</span>
+                    </button>
+                    <button type="button" class="gen-stat-btn gen-stat-leave" data-id="${esc(sess.id)}" data-status="leave" title="View students on Leave">
+                      <span class="gen-stat-label">Leave</span>
+                      <span class="gen-stat-value">${c.leave || 0}</span>
+                    </button>
+                    <button type="button" class="gen-stat-btn gen-stat-sick" data-id="${esc(sess.id)}" data-status="sick" title="View Sick students">
+                      <span class="gen-stat-label">Sick</span>
+                      <span class="gen-stat-value">${c.sick || 0}</span>
+                    </button>
                   </div>
+                  <div style="font-size:0.69rem; color:var(--text-muted, #64748B); margin-top:-6px; text-align:center;">Tap any count above to preview students</div>
 
                   <div>
                     <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--text-secondary, #64748B); margin-bottom:4px;">
@@ -2556,6 +2600,10 @@ export class AttendanceModule {
       UIComponents.refreshIcons();
     });
 
+    viewport.querySelectorAll('.gen-stat-btn').forEach(btn => btn.addEventListener('click', () => {
+      const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
+      if (s) this.openGeneralAttendancePreviewModal(s, btn.dataset.status || 'present');
+    }));
     viewport.querySelectorAll('.btn-gen-edit').forEach(btn => btn.addEventListener('click', () => {
       const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
       if (s) this.openGeneralAttendanceModal(s);
@@ -2746,17 +2794,20 @@ export class AttendanceModule {
         const borderCol = leave ? '#F59E0B' : (sick ? '#F43F5E' : 'var(--border-color, #E2E8F0)');
 
         return `
-          <div class="ga-roll-row" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid ${borderCol}; border-radius:12px; background:${rowBg}; flex-wrap:wrap;">
-            <div style="min-width:0; flex:1 1 160px;">
-              <div style="font-weight:800; font-size:0.87rem; color:var(--text-primary, #0F172A); overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
-              <div style="font-size:0.73rem; color:var(--text-secondary, #64748B);">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
+          <div class="ga-roll-row" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid ${borderCol}; border-radius:12px; background:${rowBg}; flex-wrap:nowrap;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+              ${this._renderStudentAvatar(s, 40, borderCol)}
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; font-size:0.86rem; color:var(--text-primary, #0F172A); line-height:1.2; overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary, #64748B); margin-top:1px;">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
+              </div>
             </div>
             ${leave ? `
-              <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px;">LEAVE</span>
+              <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px; flex-shrink:0;">LEAVE</span>
             ` : sick ? `
-              <span class="badge" style="background:#FFE4E6; color:#9F1239; border:1.5px solid #F43F5E; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px;">SICK</span>
+              <span class="badge" style="background:#FFE4E6; color:#9F1239; border:1.5px solid #F43F5E; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px; flex-shrink:0;">SICK</span>
             ` : `
-              <div style="display:inline-flex; gap:6px;">
+              <div style="display:inline-flex; gap:6px; flex-shrink:0;">
                 <button type="button" class="att-status-btn btn-p ga-tog ${cur === 'present' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="present">P</button>
                 <button type="button" class="att-status-btn btn-a ga-tog ${cur === 'absent' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="absent">A</button>
               </div>
@@ -2867,6 +2918,120 @@ export class AttendanceModule {
 
     renderList();
     UIComponents.enhanceAllSelects();
+    UIComponents.refreshIcons();
+  }
+
+  static openGeneralAttendancePreviewModal(sess, initialStatus = 'present') {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const entries = Array.isArray(sess?.entries) ? sess.entries : [];
+    const stuMap = new Map((this._students || []).map(s => [s.id, s]));
+    const counts = {
+      all: entries.length,
+      present: entries.filter(e => e.status === 'present').length,
+      absent: entries.filter(e => e.status === 'absent').length,
+      leave: entries.filter(e => e.status === 'leave').length,
+      sick: entries.filter(e => e.status === 'sick').length
+    };
+    let activeTab = ['all', 'present', 'absent', 'leave', 'sick'].includes(initialStatus) ? initialStatus : 'present';
+    const dateDisplay = formatDateDDMMYYYY(sess.date);
+    const timeDisplay = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
+    const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
+
+    const statusMeta = {
+      present: { label: 'Present', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+      absent: { label: 'Absent', bg: '#FEE2E2', color: '#B91C1C', border: '#FCA5A5' },
+      leave: { label: 'Leave', bg: '#FEF3C7', color: '#92400E', border: '#FCD34D' },
+      sick: { label: 'Sick', bg: '#FFE4E6', color: '#9F1239', border: '#FDA4AF' }
+    };
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="background:var(--surface-hover, #F4F8FC); border:1px solid var(--border-color, #CBD5E1); border-left:4px solid #1A659F; border-radius:12px; padding:10px 14px; font-size:0.8rem; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
+          <span><strong>Date:</strong> ${esc(dateDisplay)}</span>
+          <span><strong>Time:</strong> ${esc(timeDisplay)}</span>
+          <span><strong>Scope:</strong> ${esc(scopeLabel)}</span>
+          <span><strong>By:</strong> ${esc(sess.takenBy || 'Staff')}</span>
+        </div>
+
+        <div id="gap-tab-bar" style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${['present', 'absent', 'leave', 'sick', 'all'].map(k => {
+            const label = k === 'all' ? 'All' : statusMeta[k].label;
+            return `<button type="button" class="gap-tab-btn ${activeTab === k ? 'is-active' : ''}" data-status="${k}">${esc(label)} <span>${counts[k]}</span></button>`;
+          }).join('')}
+        </div>
+
+        <div style="position:relative;">
+          <i data-lucide="search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--text-muted, #64748B); pointer-events:none;"></i>
+          <input type="search" id="gap-search" class="form-input" placeholder="Search by student name or Reg ID..." style="padding-left:34px; border-radius:10px;">
+        </div>
+
+        <div id="gap-list" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:7px; padding-right:2px;"></div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `${sess.sessionName || 'General Attendance'} — ${activeTab === 'all' ? 'All Students' : statusMeta[activeTab].label} (${counts[activeTab]})`,
+      bodyHtml,
+      maxWidth: '620px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-secondary" id="btn-gap-pdf" style="color:#1A659F;"><i data-lucide="printer"></i> PDF</button>
+        <button type="button" class="btn btn-primary" id="btn-gap-edit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;"><i data-lucide="pencil"></i> Edit Attendance</button>
+      `
+    });
+
+    const listEl = document.getElementById('gap-list');
+    const searchEl = document.getElementById('gap-search');
+    const titleEl = document.getElementById('global-modal-title');
+
+    const renderRows = () => {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const rows = entries.filter(e => {
+        if (activeTab !== 'all' && e.status !== activeTab) return false;
+        if (q && !`${e.fullName || ''} ${e.admissionNo || ''} ${e.level || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (titleEl) {
+        const lbl = activeTab === 'all' ? 'All Students' : (statusMeta[activeTab]?.label || activeTab);
+        titleEl.textContent = `${sess.sessionName || 'General Attendance'} — ${lbl} (${counts[activeTab]})`;
+      }
+      if (!listEl) return;
+      if (!rows.length) {
+        const lbl = activeTab === 'all' ? 'students' : `${statusMeta[activeTab]?.label.toLowerCase()} students`;
+        listEl.innerHTML = `<div style="padding:28px 16px; text-align:center; color:var(--text-muted, #64748B); font-size:0.86rem;">No ${esc(lbl)} in this session.</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.map(e => {
+        const stu = stuMap.get(e.studentId) || { fullName: e.fullName, admissionNo: e.admissionNo, level: e.level, photo: e.photo };
+        const sm = statusMeta[e.status] || statusMeta.present;
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1.5px solid ${sm.border}; border-radius:12px; background:var(--card-bg, #FFFFFF);">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+              ${this._renderStudentAvatar(stu, 40, sm.border)}
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; font-size:0.86rem; color:var(--text-primary, #0F172A); line-height:1.2; overflow-wrap:anywhere;">${esc(e.fullName || 'Student')}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary, #64748B); margin-top:1px;">${esc(e.admissionNo || '—')} ${e.level ? `• ${esc(e.level)}` : ''}</div>
+              </div>
+            </div>
+            <span style="padding:4px 10px; border-radius:999px; font-size:0.7rem; font-weight:800; text-transform:uppercase; background:${sm.bg}; color:${sm.color}; border:1px solid ${sm.border}; flex-shrink:0;">${esc(sm.label)}</span>
+          </div>
+        `;
+      }).join('');
+    };
+
+    document.querySelectorAll('.gap-tab-btn').forEach(b => b.addEventListener('click', () => {
+      activeTab = b.dataset.status;
+      document.querySelectorAll('.gap-tab-btn').forEach(x => x.classList.toggle('is-active', x.dataset.status === activeTab));
+      renderRows();
+    }));
+    searchEl?.addEventListener('input', renderRows);
+    document.getElementById('btn-gap-pdf')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess));
+    document.getElementById('btn-gap-edit')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      this.openGeneralAttendanceModal(sess);
+    });
+
+    renderRows();
     UIComponents.refreshIcons();
   }
 
