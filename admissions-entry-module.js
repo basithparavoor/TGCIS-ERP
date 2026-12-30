@@ -12,7 +12,7 @@ import { dbService } from './supabase-client.js';
 import { admissionService } from './admission-service.js';
 import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
 import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 
@@ -674,10 +674,13 @@ export class AdmissionsEntryModule {
 
     const extra = c.extraData || {};
     let admittedStudentId = c.admittedStudentId || null;
+    let assignedAdmissionNo = c.admissionNo || null;
     if (!admittedStudentId) {
       try {
+        const existingStudents = await dbService.select('students').catch(() => []);
+        assignedAdmissionNo = generateNextStudentRegNo(existingStudents);
         const newStu = await dbService.insert('students', {
-          admissionNo: c.registrationNo,
+          admissionNo: assignedAdmissionNo,
           fullName: c.fullName,
           gender: c.gender === 'FEMALE' ? 'Female' : 'Male',
           dob: extra.dob || c.dob || null,
@@ -718,12 +721,13 @@ export class AdmissionsEntryModule {
       pipelineStage: 'approved',
       enrollmentStatus: 'enrolled',
       admittedStudentId,
+      admissionNo: assignedAdmissionNo || null,
       principalApprovedBy: user.name || user.email || 'Principal',
       principalApprovedAt: new Date().toISOString(),
       principalRemarks: null
     });
-    await auditService.log('ADMISSION_PRINCIPAL_APPROVED', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
-    UIComponents.showToast(`Approved & Enrolled ${c.fullName}!`, 'success');
+    await auditService.log('ADMISSION_PRINCIPAL_APPROVED', 'ADMISSIONS', { reg: c.registrationNo, admissionNo: assignedAdmissionNo, name: c.fullName }, c.id);
+    UIComponents.showToast(`Approved & Enrolled ${c.fullName}${assignedAdmissionNo ? ` (${assignedAdmissionNo})` : ''}!`, 'success');
     await this.render(this._container);
   }
 

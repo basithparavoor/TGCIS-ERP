@@ -228,4 +228,19 @@ export const TMS_CONFIG = {
   systemStatus: "Operational"
 };
 
+/**
+ * Generates the next sequential Student Register Number in official TGCIS format:
+ *   CIS<YY><####>   (e.g. CIS260065 in 2026, CIS270001 in 2027)
+ */
+export function generateNextStudentRegNo(existingStudents = [], year = new Date().getFullYear()) {
+  const yy = String(year).slice(-2);
+  const rx = new RegExp(`^CIS${yy}(\\d+)$`, 'i');
+  const maxSeq = (existingStudents || []).reduce((max, s) => {
+    const raw = String(s?.admissionNo || s?.admission_no || '').trim();
+    const m = raw.match(rx);
+    return m ? Math.max(max, parseInt(m[1], 10)) : max;
+  }, 0);
+  return `CIS${yy}${String(maxSeq + 1).padStart(4, '0')}`;
+}
+
 export default TMS_CONFIG;

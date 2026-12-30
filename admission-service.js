@@ -5,7 +5,7 @@
  * credential generation and payment ledger.
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
 import { dbService } from './supabase-client.js';
 import { createUserViaRpc, describeAccountError } from './account-utils.js';
 import { websiteService } from './website-service.js';
@@ -951,16 +951,9 @@ class AdmissionService {
     const photo = payload.photo || null;
     const aadhaar = payload.aadhaar || '';
 
-    // Calculate next sequence for admission number
+    // Calculate next sequential Register Number in official CIS<YY><####> format
     const existingStudents = await dbService.select('students');
-    const year = new Date().getFullYear();
-    const currentYearStudents = existingStudents.filter((s) => String(s.admissionNo || '').includes(String(year)));
-    const maxSeq = currentYearStudents.reduce((max, s) => {
-      const match = String(s.admissionNo || '').match(/(\d+)\s*$/);
-      return match ? Math.max(max, parseInt(match[1], 10)) : max;
-    }, 0);
-    const nextSeq = maxSeq + 1;
-    const admissionNo = `TMS/${year}/${nextSeq.toString().padStart(3, '0')}`;
+    const admissionNo = generateNextStudentRegNo(existingStudents);
 
     // Compute roll number if not provided
     let finalRoll = rollNo;

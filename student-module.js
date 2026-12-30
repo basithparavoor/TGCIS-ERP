@@ -6,7 +6,7 @@ export const SAMPLE_STUDENTS = [];
  * THAIBA COLLEGE OF INTEGRATED STUDIES — Student Lifecycle, Admissions & Identity Module
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -20,7 +20,7 @@ import { renderTablePagination, bindPaginationEvents } from './table-pagination.
 
 
 export const STUDENT_IMPORT_FIELDS = [
-  { key: 'admissionNo', label: 'Admission No', default: true, required: false, sample1: 'TMS/2022/012', sample2: 'TMS/2023/045', keywords: ['admission no', 'adm no', 'admission', 'id'] },
+  { key: 'admissionNo', label: 'Admission No', default: true, required: false, sample1: 'CIS260001', sample2: 'CIS260002', keywords: ['admission no', 'adm no', 'admission', 'id'] },
   { key: 'rollNo', label: 'Roll No', default: true, required: false, sample1: '01', sample2: '02', keywords: ['roll', 'roll no'] },
   { key: 'fullName', label: 'Full Name', default: true, required: true, sample1: 'Aayan Khan', sample2: 'Fatima Zahra', keywords: ['full name', 'name', 'student name', 'candidate name'] },
   { key: 'level', label: 'Level (1-8)', default: true, required: false, sample1: 'Level 1', sample2: 'Level 3', keywords: ['level', 'lvl', 'student level'] },
@@ -953,13 +953,9 @@ export class StudentModule {
             }
           } else {
             const existing = await dbService.select('students');
-            const maxSeq = existing.reduce((max, s) => {
-              const m = String(s.admissionNo || '').match(/(\d+)\s*$/);
-              return m ? Math.max(max, parseInt(m[1], 10)) : max;
-            }, 0);
-            const nextSeq = maxSeq + 1;
-            admissionNo = `TMS/${new Date().getFullYear()}/${nextSeq.toString().padStart(3, '0')}`;
-            rollNo = nextSeq.toString().padStart(2, '0');
+            admissionNo = generateNextStudentRegNo(existing);
+            const seqMatch = admissionNo.match(/(\d{4})$/);
+            rollNo = seqMatch ? String(parseInt(seqMatch[1], 10)).padStart(2, '0') : '01';
           }
 
           const targetSchoolId = document.getElementById('adm-school')?.value || (institutionService.getActiveSchoolId() === 'all' ? 'tps' : institutionService.getActiveSchoolId());
