@@ -539,6 +539,10 @@ class WebsiteService {
           merged.hero.secondaryCtaText = 'Explore Programs';
           merged.hero.secondaryCtaUrl = '#academics';
         }
+        // Strip legacy decorative stars from hero badge & topbar alert loaded from DB/cache
+        const cleanStars = (v) => String(v || '').replace(/[★☆⭐✦✧]+/g, '').replace(/\s{2,}/g, ' ').trim();
+        if (merged.hero && merged.hero.badge) merged.hero.badge = cleanStars(merged.hero.badge);
+        if (merged.meta && merged.meta.topbarAlert) merged.meta.topbarAlert = cleanStars(merged.meta.topbarAlert);
         return merged;
       }
     } catch (e) {

@@ -2085,27 +2085,85 @@
       .hero-title br {
         display: inline;
       }
+      .hero-cta-group {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
       .hero-cta-primary,
       .hero-cta-secondary,
       .hero-cta-login {
-        min-height: 46px !important;
-        font-size: 0.9rem !important;
-        padding: 11px 16px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 44px !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        padding: 10px 8px !important;
+        gap: 5px !important;
+        justify-content: center !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        border-radius: 12px !important;
         box-sizing: border-box !important;
+        letter-spacing: -0.01em !important;
+      }
+      .hero-cta-primary svg,
+      .hero-cta-secondary svg {
+        width: 15px !important;
+        height: 15px !important;
+        flex-shrink: 0 !important;
+      }
+      #hero-apply-btn svg:last-of-type {
+        display: none !important;
       }
       .hero-meta-row {
+        display: grid !important;
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 6px !important;
+        gap: 8px !important;
+        align-items: stretch !important;
+        margin-top: 16px !important;
       }
       .hero-meta-item {
         min-width: 0 !important;
-        padding: 9px 4px !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        padding: 11px 6px !important;
+        gap: 5px !important;
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04) !important;
+      }
+      .hero-meta-icon {
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        border-radius: 9px !important;
+        margin: 0 auto !important;
+      }
+      .hero-meta-icon svg {
+        width: 16px !important;
+        height: 16px !important;
+      }
+      .hero-meta-text {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 2px !important;
       }
       .hero-meta-val {
-        font-size: 0.88rem !important;
+        font-size: 1.02rem !important;
+        font-weight: 800 !important;
+        line-height: 1.15 !important;
+        color: #0f172a !important;
       }
       .hero-meta-lbl {
         font-size: 0.62rem !important;
+        line-height: 1.22 !important;
+        color: #64748b !important;
         word-break: break-word !important;
       }
       .hero-visual-img {
@@ -2186,18 +2244,315 @@
     }
 
     @media (max-width: 390px) {
-      .hero-meta-row {
+      .hero-cta-primary,
+      .hero-cta-secondary {
+        font-size: 0.72rem !important;
+        padding: 9px 6px !important;
+        gap: 4px !important;
+      }
+      .hero-meta-val {
+        font-size: 0.94rem !important;
+      }
+      .hero-meta-lbl {
+        font-size: 0.58rem !important;
+      }
+    }
+
+    /* Bulletins Dropdown (Desktop & Mobile) */
+    .notices-dd-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .notices-dd-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .notices-dd-label svg {
+      width: 16px;
+      height: 16px;
+      color: #1A659F;
+    }
+    .notices-dd-select-box {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 320px;
+      min-width: 180px;
+    }
+    .notices-filter-select {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      height: 40px;
+      padding: 0 38px 0 14px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .notices-filter-select:hover,
+    .notices-filter-select:focus {
+      background: #ffffff;
+      border-color: #1A659F;
+      box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.14);
+    }
+    .notices-dd-chevron {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: #1A659F;
+      display: inline-flex;
+    }
+    @media (max-width: 640px) {
+      .notices-dd-wrap {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 12px;
+      }
+      .notices-dd-select-box {
+        max-width: none;
+        width: 100%;
+      }
+      .notices-filter-select {
+        height: 44px;
+        font-size: 16px !important;
+      }
+    }
+
+    /* Campus Detail Modal Pinned Footer Buttons */
+    .campus-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 22px;
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+    .campus-modal-btn-close {
+      min-height: 42px;
+      padding: 0 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .campus-modal-btn-close:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+    .campus-modal-btn-apply {
+      min-height: 42px;
+      padding: 0 22px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      border: 1.5px solid #1A659F;
+      background: linear-gradient(135deg, #1A659F 0%, #134e7a 100%);
+      color: #ffffff;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      box-shadow: 0 4px 12px rgba(26, 101, 159, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .campus-modal-btn-apply:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(26, 101, 159, 0.34);
+    }
+    @media (max-width: 640px) {
+      .campus-modal-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        padding: 12px 16px;
+        gap: 8px;
+      }
+      .campus-modal-btn-close,
+      .campus-modal-btn-apply {
+        width: 100%;
+        min-height: 44px;
+        font-size: 0.86rem;
+      }
+      #campus-detail-modal .campus-info-grid {
         grid-template-columns: 1fr !important;
       }
-      .hero-meta-item {
-        flex-direction: row !important;
-        text-align: left !important;
-        justify-content: flex-start !important;
-        padding: 8px 12px !important;
+      #campus-detail-modal .campus-info-grid > [style*="span 2"] {
+        grid-column: span 1 !important;
+      }
+    }
+
+    /* Executive Footer Refinements */
+    .inst-footer {
+      background: linear-gradient(180deg, #0b1628 0%, #07101d 100%) !important;
+      border-top: 3px solid #1A659F !important;
+      padding: 52px 24px 26px !important;
+    }
+    .inst-footer .footer-grid {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 1.05fr 1fr;
+      gap: 36px;
+    }
+    .inst-footer .footer-col h4 {
+      color: #f8fafc !important;
+      font-size: 0.84rem !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.08em !important;
+      font-weight: 800 !important;
+      margin: 0 0 14px 0 !important;
+      padding-bottom: 8px !important;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.22) !important;
+    }
+    .inst-footer .footer-col ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .inst-footer .footer-col ul a {
+      color: #cbd5e1 !important;
+      font-size: 0.85rem !important;
+      text-decoration: none !important;
+      transition: color 0.15s ease, transform 0.15s ease !important;
+      display: inline-block;
+    }
+    .inst-footer .footer-col ul a:hover {
+      color: #7DD3FC !important;
+      transform: translateX(3px);
+    }
+    .inst-footer .footer-portal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+      max-width: 240px;
+    }
+    .inst-footer .btn-inst-admission-footer {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe !important;
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .inst-footer .btn-inst-admission-footer:hover {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #7DD3FC;
+    }
+    .inst-footer .footer-bottom {
+      max-width: 1240px;
+      margin: 34px auto 0 !important;
+      padding-top: 18px !important;
+      border-top: 1px solid rgba(148, 163, 184, 0.18) !important;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8rem !important;
+      color: #94a3b8 !important;
+    }
+    .footer-backtop-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0 !important;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-decoration: none !important;
+      transition: all 0.15s ease;
+    }
+    .footer-backtop-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #7DD3FC;
+      color: #7DD3FC !important;
+    }
+    @media (max-width: 960px) {
+      .inst-footer .footer-grid {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 28px !important;
+      }
+    }
+    @media (max-width: 640px) {
+      .inst-footer {
+        padding: 36px 16px 22px !important;
+      }
+      .inst-footer .footer-grid {
+        grid-template-columns: 1fr !important;
+        gap: 22px !important;
+      }
+      .inst-footer .footer-col {
+        padding-bottom: 16px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      }
+      .inst-footer .footer-col:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      .inst-footer .footer-col ul {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px 12px !important;
+      }
+      .inst-footer .footer-portal-actions {
+        max-width: none !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
         gap: 10px !important;
       }
-      .hero-meta-icon {
-        margin: 0 !important;
+      .inst-footer .footer-bottom {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        margin-top: 22px !important;
       }
     }
   </style>
@@ -2673,12 +3028,21 @@
       </div>
 
       <div class="notices-wrap">
-        <div class="notices-filter-bar" id="notices-filter-bar">
-          <button class="notice-chip active" data-filter="all">All Bulletins</button>
-          <button class="notice-chip" data-filter="Admissions">Admissions</button>
-          <button class="notice-chip" data-filter="Examination">Examination</button>
-          <button class="notice-chip" data-filter="Events">Events &amp; Sports</button>
-          <button class="notice-chip" data-filter="Academic">Academic</button>
+        <div class="notices-dd-wrap" id="notices-filter-bar">
+          <label for="notices-filter-select" class="notices-dd-label">
+            <i data-lucide="list-filter"></i>
+            <span>Filter Bulletins</span>
+          </label>
+          <div class="notices-dd-select-box">
+            <select id="notices-filter-select" class="notices-filter-select" aria-label="Filter bulletins by category">
+              <option value="all">All Bulletins</option>
+              <option value="Admissions">Admissions</option>
+              <option value="Examination">Examination</option>
+              <option value="Events">Events &amp; Sports</option>
+              <option value="Academic">Academic</option>
+            </select>
+            <span class="notices-dd-chevron"><i data-lucide="chevron-down" style="width:16px;height:16px;"></i></span>
+          </div>
         </div>
 
         <div class="notices-list" id="notices-list-container">
@@ -2866,7 +3230,7 @@
           <img src="tps-logo.png" alt="Logo" style="width:42px; height:42px; object-fit:contain;" id="footer-logo">
           <div>
             <div style="font-family:var(--font-display); font-size:1.15rem; font-weight:800; color:#fff;" id="footer-inst-name">THAIBA COLLEGE OF INTEGRATED STUDIES</div>
-            <div style="font-size:0.72rem; color:#E5C158; font-weight:700; text-transform:uppercase;">Run by : Thaiba Heritage, Kolkata</div>
+            <div style="font-size:0.72rem; color:#7DD3FC; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Run by : Thaiba Heritage, Kolkata</div>
           </div>
         </div>
         <p style="font-size:0.85rem; line-height:1.6; color:#94a3b8; margin-bottom:16px;" id="footer-about-text">
@@ -2893,13 +3257,13 @@
 
       <div class="footer-col" id="footer-portals-col">
         <h4>Institutional Portals</h4>
-        <div style="display:flex; flex-direction:column; gap:10px; margin-top:14px; max-width:240px;">
-          <a href="/login" class="btn-inst-login" id="footer-login-btn" style="width:100%; justify-content:center; text-decoration:none; padding:11px 18px; font-weight:700;">
+        <div class="footer-portal-actions">
+          <a href="/login" class="btn-inst-login" id="footer-login-btn" style="width:100%; justify-content:center; text-decoration:none; padding:11px 16px; font-weight:700; border-radius:10px;">
             <i data-lucide="lock" style="width:15px; height:15px;"></i>
             <span>Login</span>
           </a>
           <a href="/admission" class="btn-inst-admission-footer" style="width:100%;">
-            <i data-lucide="pen-tool" style="width:15px; height:15px; color:#E5C158;"></i>
+            <i data-lucide="pen-tool" style="width:15px; height:15px; color:#7DD3FC;"></i>
             <span>Admission Form</span>
           </a>
         </div>
@@ -2917,8 +3281,11 @@
 
     <div class="footer-bottom" id="footer-bottom-row">
       <div id="footer-copyright">© 2026 THAIBA COLLEGE OF INTEGRATED STUDIES. All Rights Reserved. Run by Thaiba Heritage, Kolkata.</div>
-      <div style="display:flex; gap:16px;">
-        <a href="#home" style="color:#94a3b8; text-decoration:none;">Back to Top ↑</a>
+      <div>
+        <a href="#home" class="footer-backtop-btn">
+          <span>Back to Top</span>
+          <i data-lucide="arrow-up" style="width:13px;height:13px;"></i>
+        </a>
       </div>
     </div>
   </footer>
@@ -3064,7 +3431,8 @@
         phoneEl.href = 'tel:' + (meta.phone || '+918653382851').replace(/[^0-9+]/g, '');
       }
       if (hoursEl) hoursEl.innerText = meta.workingHours || 'Mon–Sat: 8:30 AM – 4:00 PM';
-      if (alertText) alertText.innerText = meta.topbarAlert || 'Admissions Open 2026-27';
+      const stripStars = (txt) => String(txt || '').replace(/[★☆⭐✦✧]+/g, '').replace(/\s{2,}/g, ' ').trim();
+      if (alertText) alertText.innerText = stripStars(meta.topbarAlert || 'Admissions Open 2026-27');
       if (alertBadge && meta.topbarAlertLink) alertBadge.href = meta.topbarAlertLink;
 
       // Hero
@@ -3079,7 +3447,7 @@
       const heroStat3Val = document.getElementById('hero-stat3-val');
       const heroStat3Lbl = document.getElementById('hero-stat3-lbl');
 
-      if (heroBadge) heroBadge.innerText = hero.badge || 'ADMISSIONS OPEN FOR 2027';
+      if (heroBadge) heroBadge.innerText = stripStars(hero.badge || 'ADMISSIONS OPEN FOR 2027');
       if (heroTitle && hero.headline) {
         heroTitle.innerHTML = esc(hero.headline).replace(/Character|Excellence|Intellect/gi, (m) => `<span class="highlight-text">${m}</span>`);
       }
@@ -3639,16 +4007,13 @@
         });
       }
 
-      // Notices Filter Bar
-      const filterBar = document.getElementById('notices-filter-bar');
-      if (filterBar) {
-        filterBar.querySelectorAll('.notice-chip').forEach(chip => {
-          chip.addEventListener('click', (e) => {
-            filterBar.querySelectorAll('.notice-chip').forEach(c => c.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-            const cfg = websiteService.getConfig();
-            renderNotices(cfg.notices || [], e.currentTarget.dataset.filter);
-          });
+      // Notices Filter Dropdown
+      const filterSelect = document.getElementById('notices-filter-select');
+      if (filterSelect) {
+        filterSelect.addEventListener('change', (e) => {
+          const cfg = websiteService.getConfig();
+          renderNotices(cfg.notices || [], e.currentTarget.value || 'all');
+          if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
         });
       }
 
@@ -3925,7 +4290,7 @@
           <div id="modal-camp-facilities" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;"></div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <div class="campus-info-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
           <div>
             <div style="font-size:0.72rem; color:#64748b; font-weight:700; text-transform:uppercase;">Principal / Head</div>
             <div id="modal-camp-principal" style="font-size:0.95rem; font-weight:800; color:#0f172a; margin-top:2px;"></div>
@@ -3939,13 +4304,14 @@
             <div id="modal-camp-address" style="font-size:0.85rem; color:#334155; margin-top:2px;"></div>
           </div>
         </div>
+      </div>
 
-        <div style="display:flex; gap:12px; justify-content:flex-end; padding-top:8px; border-top:1px solid #f1f5f9; position:sticky; bottom:0; background:#ffffff; margin-top:auto;">
-          <button class="btn btn-secondary" onclick="document.getElementById('campus-detail-modal').style.display='none'">Close</button>
-          <a href="/admission" id="modal-camp-apply-btn" class="btn btn-primary" style="text-decoration:none; padding:10px 20px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-            <i data-lucide="pen-tool" style="width:16px; height:16px;"></i> Apply for Admission at this Campus
-          </a>
-        </div>
+      <div class="campus-modal-footer">
+        <button type="button" class="campus-modal-btn-close" onclick="document.getElementById('campus-detail-modal').style.display='none'">Close</button>
+        <a href="/admission" id="modal-camp-apply-btn" class="campus-modal-btn-apply">
+          <i data-lucide="pen-tool" style="width:16px; height:16px;"></i>
+          <span>Apply for Admission at this Campus</span>
+        </a>
       </div>
     </div>
   </div>
