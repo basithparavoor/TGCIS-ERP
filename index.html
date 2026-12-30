@@ -2324,7 +2324,7 @@
       <div class="hero-content">
         <div class="hero-badge-pill" id="hero-badge-pill">
           <span class="pulse-dot"></span>
-          <span id="hero-badge-text">★ ADMISSIONS OPEN FOR 2027</span>
+          <span id="hero-badge-text">ADMISSIONS OPEN FOR 2027</span>
         </div>
 
         <h1 class="hero-title" id="hero-title">
@@ -3079,7 +3079,7 @@
       const heroStat3Val = document.getElementById('hero-stat3-val');
       const heroStat3Lbl = document.getElementById('hero-stat3-lbl');
 
-      if (heroBadge) heroBadge.innerText = hero.badge || '★ ADMISSIONS OPEN FOR 2027';
+      if (heroBadge) heroBadge.innerText = hero.badge || 'ADMISSIONS OPEN FOR 2027';
       if (heroTitle && hero.headline) {
         heroTitle.innerHTML = esc(hero.headline).replace(/Character|Excellence|Intellect/gi, (m) => `<span class="highlight-text">${m}</span>`);
       }
@@ -3202,7 +3202,7 @@
         }
         if (mobileHostel) {
           mobileHostel.style.display = 'block';
-          mobileHostel.innerText = '🏠 ' + (h.navButtonText || 'Hostel') + ' & Dormitories';
+          mobileHostel.innerText = (h.navButtonText || 'Hostel') + ' & Dormitories';
         }
         if (footerHostel) footerHostel.style.display = 'block';
         if (hostelSection) hostelSection.style.display = 'block';
@@ -3421,7 +3421,7 @@
         testGrid.innerHTML = cfg.testimonials.map(t => `
           <div class="testimonial-card">
             <div class="testimonial-stars">
-              ${'★'.repeat(t.rating || 5)}${'☆'.repeat(5 - (t.rating || 5))}
+              ${'<svg width="14" height="14" viewBox="0 0 24 24" fill="#f59e0b" style="display:inline-block;vertical-align:-2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'.repeat(t.rating || 5)}${'<svg width="14" height="14" viewBox="0 0 24 24" fill="#cbd5e1" style="display:inline-block;vertical-align:-2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'.repeat(5 - (t.rating || 5))}
             </div>
             <p class="testimonial-text">"${esc(t.content)}"</p>
             <div class="testimonial-author">
@@ -3589,7 +3589,7 @@
                 <span class="notice-date-mon">${mon}</span>
               </div>
               <div class="notice-body">
-                <span class="notice-category-badge">${esc(n.category || 'Bulletin')} ${n.isPinned ? '• 📌 Pinned' : ''}</span>
+                <span class="notice-category-badge">${esc(n.category || 'Bulletin')} ${n.isPinned ? '• <i data-lucide="pin" class="ui-ico" style="width:11px;height:11px;"></i> Pinned' : ''}</span>
                 <h4 class="notice-title">${esc(n.title)}</h4>
                 <p class="notice-excerpt">${esc(n.content)}</p>
               </div>

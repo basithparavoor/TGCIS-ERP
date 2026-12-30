@@ -46,7 +46,7 @@ export const DEFAULT_WEBSITE_CONFIG = {
     email: 'tps@thaibagarden.com',
     workingHours: 'Mon – Sat: 8:30 AM – 4:00 PM',
     campusAddress: 'Baghait, Tapan, Dakshin Dinajpur, West Bengal, PIN 733127',
-    topbarAlert: '📢 Admissions Open for Academic Session 2026-27 • Limited Seats Available for Nursery to Grade 11',
+    topbarAlert: 'Admissions Open for Academic Session 2026-27 • Limited Seats Available for Nursery to Grade 11',
     topbarAlertLink: '/admission',
     loginButtonText: 'Login'
   },
@@ -104,7 +104,7 @@ export const DEFAULT_WEBSITE_CONFIG = {
 
   // 3. Hero Section
   hero: {
-    badge: '★ ADMISSIONS OPEN FOR 2027',
+    badge: 'ADMISSIONS OPEN FOR 2027',
     headline: 'Nurturing Intellect, Inspiring Character, Leading Tomorrow',
     subheadline: 'A premier educational sanctuary in Dakshin Dinajpur where academic distinction blends seamlessly with ethical integrity, modern STEM facilities, and individual student mentorship.',
     primaryCtaText: 'Apply for Admission',

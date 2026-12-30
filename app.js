@@ -481,7 +481,7 @@ if (!window._tgcisPresenceTimer) {
             <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
               <div style="display: flex; align-items: center; gap: 12px;">
                 <div style="width: 40px; height: 40px; border-radius: 10px; background: ${activeId === 'all' ? '#dbeafe' : '#eff6ff'}; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
-                  🏛️
+                  <i data-lucide="landmark" class="ui-ico" style="width:20px;height:20px;"></i>
                 </div>
                 <div>
                   <div style="font-size: 1rem; font-weight: 800;">Central Group HQ — Consolidated Overview</div>

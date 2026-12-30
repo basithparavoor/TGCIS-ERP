@@ -158,7 +158,7 @@ export class TimetableModule {
                     if (p.isBreak) {
                       return `
                         <td style="text-align: center; background: rgba(245, 158, 11, 0.06); color: #d97706; font-size: 0.72rem; font-weight: 600; vertical-align: middle;">
-                          ${p.id === 'BREAK' ? '☕ Recess' : '🕌 Lunch'}
+                          ${p.id === 'BREAK' ? '<i data-lucide="coffee" class="ui-ico" style="width:12px;height:12px;margin-right:3px;"></i>Recess' : '<i data-lucide="utensils" class="ui-ico" style="width:12px;height:12px;margin-right:3px;"></i>Lunch'}
                         </td>
                       `;
                     }

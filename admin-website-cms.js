@@ -443,7 +443,7 @@ export class AdminWebsiteCms {
             key: 'heroBadge',
             label: 'Hero "Admissions Open" Pill Badge',
             target: '#hero-badge-pill',
-            desc: 'Pulse-dot badge pill displaying "★ ADMISSIONS OPEN FOR 2027" above hero headline.',
+            desc: 'Pulse-dot badge pill displaying "ADMISSIONS OPEN FOR 2027" above hero headline.',
             icon: 'sparkles',
             shortcutTab: 'website-hero'
           },
@@ -1249,7 +1249,7 @@ export class AdminWebsiteCms {
           </div>
 
           <div style="margin-top:14px; padding:14px; background:#eef5fa; border:1px solid #F7E8B5; border-radius:10px; font-size:0.82rem; color:#134e7a;">
-            <div style="font-weight:700; margin-bottom:4px;">✨ Color Theme Inheritance</div>
+            <div style="font-weight:700; margin-bottom:4px;"><i data-lucide="sparkles" class="ui-ico"></i> Color Theme Inheritance</div>
             Buttons, glows, badges, navigation highlights, and card accents immediately adapt to this Gold/amber palette.
           </div>
         </div>
@@ -2629,7 +2629,7 @@ export class AdminWebsiteCms {
               <div style="display:flex; flex-direction:column; justify-content:flex-end;">
                 <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:700; cursor:pointer; padding-bottom:10px;">
                   <input type="checkbox" class="not-pin" data-idx="${idx}" ${n.isPinned ? 'checked' : ''}>
-                  <span>Pinned 📌</span>
+                  <span><i data-lucide="pin" class="ui-ico" style="width:12px;height:12px;"></i> Pinned</span>
                 </label>
               </div>
             </div>
@@ -2819,7 +2819,7 @@ export class AdminWebsiteCms {
           <div class="card" style="margin:0; padding:18px; border:1px solid var(--border-color); display:flex; flex-direction:column; justify-content:space-between;">
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-                <span class="badge badge-warning">★ ${t.rating || 5} Stars</span>
+                <span class="badge badge-warning"><svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b" style="display:inline-block;vertical-align:-2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> ${t.rating || 5} Stars</span>
                 <button class="icon-btn btn-del-test" data-idx="${idx}" style="color:#ef4444;" title="Delete">
                   <i data-lucide="trash-2" style="width:15px; height:15px;"></i>
                 </button>

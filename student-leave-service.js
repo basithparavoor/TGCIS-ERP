@@ -403,7 +403,7 @@ export class StudentLeaveService {
             Pending Approval (${pendingLeaves.length})
           </button>
           <button type="button" class="btn btn-sm btn-leave-tab ${activeLeaves.length ? 'active' : ''}" data-pane="active" style="font-weight:700; border-radius:10px; color:#D97706;">
-            ★ Currently ON LEAVE (${activeLeaves.length})
+            <i data-lucide="clock" class="ui-ico" style="width:12px;height:12px;margin-right:3px;"></i>Currently ON LEAVE (${activeLeaves.length})
           </button>
           <button type="button" class="btn btn-sm btn-leave-tab" data-pane="history" style="font-weight:700; border-radius:10px;">
             Closed / History (${closedLeaves.length})

@@ -1048,7 +1048,7 @@ export class AttendanceModule {
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
-                  ⚠️ STUDENT CURRENTLY ON LEAVE: ${esc(student.fullName)}
+                  <i data-lucide="alert-triangle" class="ui-ico"></i> STUDENT CURRENTLY ON LEAVE: ${esc(student.fullName)}
                 </div>
                 <div style="color:#B45309; font-weight:700; font-size:0.8rem; margin-top:2px;">
                   Gate Pass: <span class="font-mono">${esc(activeLeave.gatePassNo || 'GP-ISSUED')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)} (${esc(activeLeave.leaveType || 'Leave')})
@@ -1340,7 +1340,7 @@ export class AttendanceModule {
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
-                  ⚠️ NFC TAP BLOCKED: ${esc(student.fullName)} IS ON LEAVE
+                  <i data-lucide="alert-triangle" class="ui-ico"></i> NFC TAP BLOCKED: ${esc(student.fullName)} IS ON LEAVE
                 </div>
                 <div style="color:#B45309; font-weight:700; font-size:0.8rem; margin-top:2px;">
                   Gate Pass: <span class="font-mono">${esc(activeLeave.gatePassNo || 'GP-ISSUED')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)}
@@ -1612,7 +1612,7 @@ export class AttendanceModule {
               </div>
               <div style="flex:1;">
                 <div style="font-weight:800; font-size:1.05rem; color:#92400E;">
-                  ⚠️ FACE SCAN BLOCKED: ${esc(student.fullName)} IS ON LEAVE
+                  <i data-lucide="alert-triangle" class="ui-ico"></i> FACE SCAN BLOCKED: ${esc(student.fullName)} IS ON LEAVE
                 </div>
                 <div style="color:#B45309; font-weight:700; font-size:0.8rem; margin-top:2px;">
                   Gate Pass: <span class="font-mono">${esc(activeLeave.gatePassNo || 'GP-ISSUED')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)}

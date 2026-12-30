@@ -1580,7 +1580,7 @@ export class AdmissionsEntryModule {
     const cm = this._campusMeta(c);
     const docs = c.documents || {};
     const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
-    const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '☑' : '☐'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
+    const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '<span style="display:inline-flex;width:12px;height:12px;border:1.5px solid #1A659F;background:#1A659F;color:#fff;font-size:9px;align-items:center;justify-content:center;border-radius:2px;vertical-align:-1px;">&#10003;</span>' : '<span style="display:inline-block;width:12px;height:12px;border:1.5px solid #64748b;border-radius:2px;vertical-align:-1px;"></span>'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
     const html = `
       <div style="font-family:Arial, sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:12px;">

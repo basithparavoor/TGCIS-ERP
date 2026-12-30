@@ -175,9 +175,9 @@ export class CalendarModule {
                 <div class="cal-progress-bar-segment segment-weekend" style="width: ${metrics.weekendPercent}%;" title="Weekend Offs: ${metrics.weekendPercent}%"></div>
               </div>
               <div class="cal-progress-labels">
-                <span class="label-working">⚡ ${metrics.workingPercent}% Working Days</span>
-                <span class="label-holiday">🌴 ${metrics.holidayPercent}% Holidays &amp; Recesses</span>
-                <span class="label-weekend">🏖️ ${metrics.weekendPercent}% Weekend Offs</span>
+                <span class="label-working"><i data-lucide="zap" class="ui-ico" style="width:12px;height:12px;"></i> ${metrics.workingPercent}% Working Days</span>
+                <span class="label-holiday"><i data-lucide="sun" class="ui-ico" style="width:12px;height:12px;"></i> ${metrics.holidayPercent}% Holidays &amp; Recesses</span>
+                <span class="label-weekend"><i data-lucide="calendar-off" class="ui-ico" style="width:12px;height:12px;"></i> ${metrics.weekendPercent}% Weekend Offs</span>
               </div>
             </div>
 
@@ -735,7 +735,7 @@ export class CalendarModule {
     let bannerBorder = isHoliday ? '#FDE68A' : isLeave ? '#FECACA' : isWorking ? '#A7F3D0' : '#CBD5E1';
     let bannerColor = isHoliday ? '#D97706' : isLeave ? '#DC2626' : isWorking ? '#059669' : '#475569';
     let statusText = isHoliday ? 'Official Holiday' : isLeave ? 'School / Hostel Break' : isWorking ? (dayInfo.isSpecialWorking ? 'Special Working Day' : 'Standard Working Day') : 'Weekend Off';
-    let statusIcon = isHoliday ? '🌴' : isLeave ? '🚪' : isWorking ? '⚡' : '🏖️';
+    let statusIcon = isHoliday ? '<i data-lucide="sun" class="ui-ico" style="width:18px;height:18px;"></i>' : isLeave ? '<i data-lucide="door-open" class="ui-ico" style="width:18px;height:18px;"></i>' : isWorking ? '<i data-lucide="zap" class="ui-ico" style="width:18px;height:18px;"></i>' : '<i data-lucide="calendar-off" class="ui-ico" style="width:18px;height:18px;"></i>';
 
     const bodyHtml = `
       <div style="display: flex; flex-direction: column; gap: 1rem;">
@@ -784,13 +784,13 @@ export class CalendarModule {
           <!-- Quick Action Buttons -->
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-set-holiday" style="color: #B45309; border-color: #FDE68A; background: #FFFBEB; font-weight: 700;">
-              🌴 Set as Holiday
+              <i data-lucide="sun" class="ui-ico"></i> Set as Holiday
             </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-set-hostel-leave" style="color: #DC2626; border-color: #FECACA; background: #FEF2F2; font-weight: 700;">
-              🚪 Set as Break / Leave
+              <i data-lucide="door-open" class="ui-ico"></i> Set as Break / Leave
             </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-set-working" style="color: #059669; border-color: #A7F3D0; background: #ECFDF5; font-weight: 700;">
-              ⚡ Set as Working Day
+              <i data-lucide="zap" class="ui-ico"></i> Set as Working Day
             </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-reset-default" style="font-weight: 700;">
               ↺ Reset to Default
@@ -1267,15 +1267,15 @@ export class CalendarModule {
 
     let statusHtml;
     if (dayInfo.isHoliday) {
-      statusHtml = `🌴 Official Holiday: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Campus Holiday')}</strong>`;
+      statusHtml = `<i data-lucide="sun" class="ui-ico"></i> Official Holiday: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Campus Holiday')}</strong>`;
     } else if (dayInfo.isHostelLeave) {
-      statusHtml = `🚪 Scheduled Break / Recess: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Campus Recess')}</strong>`;
+      statusHtml = `<i data-lucide="door-open" class="ui-ico"></i> Scheduled Break / Recess: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Campus Recess')}</strong>`;
     } else if (dayInfo.isSpecialWorking) {
-      statusHtml = `⚡ Special Working Session: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Compensatory Class')}</strong>`;
+      statusHtml = `<i data-lucide="zap" class="ui-ico"></i> Special Working Session: <strong>${UIComponents.escapeHtml(dayInfo.title || 'Compensatory Class')}</strong>`;
     } else if (dayInfo.isWorkingDay) {
-      statusHtml = '⚡ Regular Academic Working Session (Classes Active)';
+      statusHtml = '<i data-lucide="zap" class="ui-ico"></i> Regular Academic Working Session (Classes Active)';
     } else {
-      statusHtml = '🏖️ Weekend Holiday Observed';
+      statusHtml = '<i data-lucide="calendar-off" class="ui-ico"></i> Weekend Holiday Observed';
     }
 
     return {

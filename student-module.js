@@ -379,7 +379,7 @@ export class StudentModule {
             <div class="form-group" style="grid-column:1/-1;">
               <label class="form-label">Campus / School Branch <span style="color:#EF4444;">*</span></label>
               <select class="form-select" id="ed-school" style="font-weight:700;">
-                ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(s.school_id === sc.id || s.schoolId === sc.id || (!s.school_id && institutionService.getActiveSchoolId() === sc.id)) ? 'selected' : ''}>🏫 ${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
+                ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(s.school_id === sc.id || s.schoolId === sc.id || (!s.school_id && institutionService.getActiveSchoolId() === sc.id)) ? 'selected' : ''}>${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
               </select>
             </div>
             <div class="form-group">
@@ -922,7 +922,7 @@ export class StudentModule {
               <div class="form-group" style="grid-column:1/-1;">
                   <label class="form-label">Campus / School Branch *</label>
                   <select class="form-select" id="adm-school" style="font-weight:700;">
-                    ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(institutionService.getActiveSchoolId() === sc.id) ? 'selected' : ''}>🏫 ${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
+                    ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(institutionService.getActiveSchoolId() === sc.id) ? 'selected' : ''}>${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group" style="margin-top:10px;">
@@ -1102,22 +1102,22 @@ export class StudentModule {
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Action Type</label>
               <select class="form-select" id="inp-merit-type" style="padding: 6px 10px; font-size: 0.82rem;">
-                <option value="merit">🌟 Merit Badge</option>
-                <option value="demerit">⚠️ Demerit / Notice</option>
+                <option value="merit">Merit Badge</option>
+                <option value="demerit">Demerit / Notice</option>
               </select>
             </div>
             <div>
               <label class="form-label" style="font-size: 0.75rem;">Category / Recognition</label>
               <select class="form-select" id="inp-merit-cat" style="padding: 6px 10px; font-size: 0.82rem;">
-                <option value="Quranic Adab & Sunnah Etiquette|10">🌟 Quranic Adab & Sunnah Etiquette (+10 pts)</option>
-                <option value="Academic Excellence & Olympiad|15">📚 Academic Excellence & Olympiad (+15 pts)</option>
-                <option value="100% Punctuality & Perfect Attendance|10">⏰ 100% Punctuality & Attendance (+10 pts)</option>
-                <option value="Peer Assistance & Campus Service|10">🤝 Peer Assistance & Campus Service (+10 pts)</option>
-                <option value="Co-Curricular, Arts & Speech Contest|10">🎨 Co-Curricular & Speech (+10 pts)</option>
-                <option value="Late Arrival to Morning Assembly|5">⚠️ Late Arrival to Morning Assembly (-5 pts)</option>
-                <option value="Homework Incompletion / Neglect|5">⚠️ Homework Incompletion (-5 pts)</option>
-                <option value="Uniform / Dress Code Infraction|5">⚠️ Uniform / Dress Code Infraction (-5 pts)</option>
-                <option value="Classroom Disruptive Behavior|10">⚠️ Classroom Disruptive Behavior (-10 pts)</option>
+                <option value="Quranic Adab & Sunnah Etiquette|10">Quranic Adab & Sunnah Etiquette (+10 pts)</option>
+                <option value="Academic Excellence & Olympiad|15">Academic Excellence & Olympiad (+15 pts)</option>
+                <option value="100% Punctuality & Perfect Attendance|10">100% Punctuality & Attendance (+10 pts)</option>
+                <option value="Peer Assistance & Campus Service|10">Peer Assistance & Campus Service (+10 pts)</option>
+                <option value="Co-Curricular, Arts & Speech Contest|10">Co-Curricular & Speech (+10 pts)</option>
+                <option value="Late Arrival to Morning Assembly|5">Late Arrival to Morning Assembly (-5 pts)</option>
+                <option value="Homework Incompletion / Neglect|5">Homework Incompletion (-5 pts)</option>
+                <option value="Uniform / Dress Code Infraction|5">Uniform / Dress Code Infraction (-5 pts)</option>
+                <option value="Classroom Disruptive Behavior|10">Classroom Disruptive Behavior (-10 pts)</option>
               </select>
             </div>
             <div>
@@ -1199,7 +1199,7 @@ export class StudentModule {
       catSelect.addEventListener('change', () => {
         const parts = catSelect.value.split('|');
         if (parts[1]) ptsInput.value = parts[1];
-        if (parts[0].startsWith('⚠️')) {
+        if (/^(Late Arrival|Homework Incompletion|Uniform \/ Dress Code|Classroom Disruptive)/.test(parts[0])) {
           typeSelect.value = 'demerit';
         } else {
           typeSelect.value = 'merit';
@@ -1239,7 +1239,7 @@ export class StudentModule {
           points
         });
 
-        UIComponents.showToast(`${type === 'merit' ? '🌟 Merit badge' : '⚠️ Disciplinary note'} saved!`, 'success');
+        UIComponents.showToast(`${type === 'merit' ? 'Merit badge' : 'Disciplinary note'} saved!`, 'success');
         StudentModule.openMeritModal(student, container);
       });
     }
@@ -1690,7 +1690,7 @@ export class StudentModule {
                     <td>${esc(s.grade || '')} - ${esc(s.section || 'A')}</td>
                     <td><span class="badge ${s.bloodGroup || s.blood_group ? 'badge-info' : 'badge-secondary'}">${esc(s.bloodGroup || s.blood_group || '—')}</span></td>
                     <td>
-                      ${s.allergies ? `<span style="color:#dc2626; font-weight:700;">⚠️ ${esc(s.allergies)}</span>` : '<span style="color:#64748b;">None reported</span>'}
+                      ${s.allergies ? `<span style="color:#dc2626; font-weight:700;"><i data-lucide="alert-triangle" class="ui-ico" style="width:12px;height:12px;"></i> ${esc(s.allergies)}</span>` : '<span style="color:#64748b;">None reported</span>'}
                     </td>
                     <td>
                       ${s.medical_conditions ? `<span style="color:#b45309; font-weight:700;">${esc(s.medical_conditions)}</span>` : '<span style="color:#64748b;">None</span>'}
@@ -2454,7 +2454,7 @@ export class StudentModule {
       if (statsBar) {
         statsBar.innerHTML = `
           <span class="badge badge-success" style="font-size:0.82rem; padding:4px 10px;">✓ ${validList.length} Ready to Import</span>
-          ${duplicateCount ? `<span class="badge badge-warning" style="font-size:0.82rem; padding:4px 10px;">⚠ ${duplicateCount} Duplicate Admission Nos</span>` : ''}
+          ${duplicateCount ? `<span class="badge badge-warning" style="font-size:0.82rem; padding:4px 10px;"><i data-lucide="alert-triangle" class="ui-ico" style="width:12px;height:12px;"></i> ${duplicateCount} Duplicate Admission Nos</span>` : ''}
           ${missingCount ? `<span class="badge badge-danger" style="font-size:0.82rem; padding:4px 10px;">✕ ${missingCount} Incomplete Rows (Missing Name or Class)</span>` : ''}
         `;
       }

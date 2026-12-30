@@ -205,10 +205,10 @@ export class BiometricCredentialModal {
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px; background:#F8FAFC; border-radius:12px; border:1px solid #E2E8F0;">
             <span style="font-size:0.78rem; font-weight:700; color:#64748B;">Quick UID Tools:</span>
             <button type="button" class="btn btn-outline btn-xs" id="btn-gen-random-uid" style="border-radius:9999px;">
-              ⚡ Generate Secure Mifare UID
+              <i data-lucide="zap" class="ui-ico"></i> Generate Secure Mifare UID
             </button>
             <button type="button" class="btn btn-outline btn-xs" id="btn-test-nfc-chirp" style="border-radius:9999px;">
-              🔊 Test NFC Sound
+              <i data-lucide="volume-2" class="ui-ico"></i> Test NFC Sound
             </button>
           </div>
         </div>

@@ -37,13 +37,13 @@ const STATUS_BADGE = {
 };
 
 const ROLE_LABELS = {
-  super_admin: '👑 Super Administrator',
-  academic_director: '🎓 Academic Director (Authority of All Schools)',
-  deputy_director: '🏛️ Deputy Director (Group Executive)',
-  chairman: '👑 Chairman (Higher Management - View Only)',
-  md: '💼 Managing Director / MD (Higher Management - View Only)',
-  dmd: '💼 Deputy Managing Director / DMD (Higher Management - View Only)',
-  principal: '🏫 School Principal (Full School Autonomy)',
+  super_admin: 'Super Administrator',
+  academic_director: 'Academic Director (Authority of All Schools)',
+  deputy_director: 'Deputy Director (Group Executive)',
+  chairman: 'Chairman (Higher Management - View Only)',
+  md: 'Managing Director / MD (Higher Management - View Only)',
+  dmd: 'Deputy Managing Director / DMD (Higher Management - View Only)',
+  principal: 'School Principal (Full School Autonomy)',
   admin: 'Administrator',
   coordinator: 'Coordinator',
   teacher: 'Teacher / Faculty',
@@ -546,8 +546,8 @@ export class AdminModule {
       ],
       superadmin: [
         { key: 'schools-management', label: 'Schools & Sub-Managements Directory', icon: 'building-2' },
-        { key: 'system-doctor', label: '🩺 System Doctor (Find & Fix)', icon: 'wrench' },
-        { key: 'developer-tools', label: '⚡ Developer DB Explorer', icon: 'terminal' }
+        { key: 'system-doctor', label: 'System Doctor (Find & Fix)', icon: 'wrench' },
+        { key: 'developer-tools', label: 'Developer DB Explorer', icon: 'terminal' }
       ]
     };
 
@@ -1965,7 +1965,7 @@ export class AdminModule {
       <div style="border:1.5px solid #1A659F; background:#eef5fa; border-radius:6px; padding:10px 14px; margin:14px 0; page-break-inside:avoid;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #F7E8B5; padding-bottom:4px; margin-bottom:6px;">
           <div style="font-size:11px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.5px;">
-            🔐 Parent &amp; Student Portal Login Credentials (Official)
+            <i data-lucide="lock" class="ui-ico"></i> Parent &amp; Student Portal Login Credentials (Official)
           </div>
           <span style="font-size:8.5px; font-weight:700; color:#134e7a; background:#ddebf5; padding:2px 8px; border-radius:10px;">Status: Active</span>
         </div>
@@ -2091,7 +2091,7 @@ export class AdminModule {
       <!-- TEAR-OFF ADMIT CARD SLIP -->
       <div style="border-top:2px dashed #64748b; margin-top:20px; padding-top:14px; position:relative; page-break-inside:avoid;">
         <div style="text-align:center; font-size:9px; font-weight:800; color:#475569; letter-spacing:1.5px; margin-bottom:8px;">
-          ✂ - - - - - - - - - - - TEAR-OFF ADMISSION TEST ADMIT CARD &amp; ACKNOWLEDGEMENT SLIP - - - - - - - - - - - ✂
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> - - - - - - - - - - TEAR-OFF ADMISSION TEST ADMIT CARD &amp; ACKNOWLEDGEMENT SLIP - - - - - - - - - - <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
         </div>
         <div style="border:1.5px solid #0f172a; padding:10px 14px; border-radius:6px; background:#ffffff;">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #0f172a; padding-bottom:6px; margin-bottom:8px;">
@@ -2691,19 +2691,19 @@ export class AdminModule {
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary btn-sm btn-photo-preset" data-label="Candidate Passport Photograph" data-key="candidatePassportPhoto" data-help="Recent colour passport-size photograph (JPG or PNG up to 2 MB). Required for admit card." style="background:#fff; font-size:0.75rem; border-color:#F2D88C; color:#134e7a; font-weight:700;">
-              📸 Candidate Passport Photo
+              <i data-lucide="camera" class="ui-ico"></i> Candidate Passport Photo
             </button>
             <button type="button" class="btn btn-secondary btn-sm btn-photo-preset" data-label="Student Profile Photo" data-key="studentProfilePhoto" data-help="Front-facing portrait profile picture (JPG or PNG up to 2 MB)." style="background:#fff; font-size:0.75rem; border-color:#F2D88C; color:#134e7a; font-weight:700;">
-              👤 Student Profile Photo
+              <i data-lucide="user" class="ui-ico"></i> Student Profile Photo
             </button>
             <button type="button" class="btn btn-secondary btn-sm btn-photo-preset" data-label="Father's Photograph" data-key="fatherPhoto" data-help="Recent passport-size photo of father / male guardian." style="background:#fff; font-size:0.75rem; border-color:#F2D88C; color:#134e7a; font-weight:600;">
-              👨 Father's Photo
+              <i data-lucide="user-round" class="ui-ico"></i> Father's Photo
             </button>
             <button type="button" class="btn btn-secondary btn-sm btn-photo-preset" data-label="Mother's Photograph" data-key="motherPhoto" data-help="Recent passport-size photo of mother / female guardian." style="background:#fff; font-size:0.75rem; border-color:#F2D88C; color:#134e7a; font-weight:600;">
-              👩 Mother's Photo
+              <i data-lucide="user-round" class="ui-ico"></i> Mother's Photo
             </button>
             <button type="button" class="btn btn-secondary btn-sm btn-photo-preset" data-label="Guardian's Photograph" data-key="guardianPhoto" data-help="Recent passport-size photo of legal guardian." style="background:#fff; font-size:0.75rem; border-color:#F2D88C; color:#134e7a; font-weight:600;">
-              👥 Guardian's Photo
+              <i data-lucide="users" class="ui-ico"></i> Guardian's Photo
             </button>
           </div>
         </div>
@@ -2719,16 +2719,16 @@ export class AdminModule {
         <div class="form-group">
           <label class="form-label" style="font-weight:700;">Response Type *</label>
           <select class="form-select" id="fld-type" style="font-weight:600;">
-            <option value="photo" ${(f.fieldType === 'photo' || f.fieldType === 'image') ? 'selected' : ''}>📸 Photo / Passport / Profile Image</option>
-            <option value="file" ${f.fieldType === 'file' ? 'selected' : ''}>📁 Document / PDF Attachment</option>
-            <option value="text" ${(!f.fieldType || f.fieldType === 'text') ? 'selected' : ''}>📝 Single-line Text</option>
-            <option value="textarea" ${f.fieldType === 'textarea' ? 'selected' : ''}>📄 Multi-line Paragraph</option>
-            <option value="select" ${f.fieldType === 'select' ? 'selected' : ''}>🔽 Dropdown Selection</option>
-            <option value="date" ${f.fieldType === 'date' ? 'selected' : ''}>📅 Date Picker</option>
-            <option value="tel" ${f.fieldType === 'tel' ? 'selected' : ''}>📞 Phone Number</option>
-            <option value="email" ${f.fieldType === 'email' ? 'selected' : ''}>✉️ Email Address</option>
-            <option value="number" ${f.fieldType === 'number' ? 'selected' : ''}>🔢 Numeric Value</option>
-            <option value="checkbox" ${f.fieldType === 'checkbox' ? 'selected' : ''}>☑️ Checkbox Confirmation</option>
+            <option value="photo" ${(f.fieldType === 'photo' || f.fieldType === 'image') ? 'selected' : ''}>Photo / Passport / Profile Image</option>
+            <option value="file" ${f.fieldType === 'file' ? 'selected' : ''}>Document / PDF Attachment</option>
+            <option value="text" ${(!f.fieldType || f.fieldType === 'text') ? 'selected' : ''}>Single-line Text</option>
+            <option value="textarea" ${f.fieldType === 'textarea' ? 'selected' : ''}>Multi-line Paragraph</option>
+            <option value="select" ${f.fieldType === 'select' ? 'selected' : ''}>Dropdown Selection</option>
+            <option value="date" ${f.fieldType === 'date' ? 'selected' : ''}>Date Picker</option>
+            <option value="tel" ${f.fieldType === 'tel' ? 'selected' : ''}>Phone Number</option>
+            <option value="email" ${f.fieldType === 'email' ? 'selected' : ''}>Email Address</option>
+            <option value="number" ${f.fieldType === 'number' ? 'selected' : ''}>Numeric Value</option>
+            <option value="checkbox" ${f.fieldType === 'checkbox' ? 'selected' : ''}>Checkbox Confirmation</option>
           </select>
         </div>
         <div class="form-group">
@@ -3254,8 +3254,8 @@ export class AdminModule {
               <label class="form-label" style="font-weight:600;">Video Aspect Ratio / Mobile Presentation</label>
               <select class="form-select" id="set-video-ratio" style="font-size:0.85rem;">
                 <option value="auto" ${(!s.instructionVideoRatio || s.instructionVideoRatio === 'auto') ? 'selected' : ''}>Auto-Adaptive (Smart Phone &amp; Desktop)</option>
-                <option value="9:16" ${s.instructionVideoRatio === '9:16' ? 'selected' : ''}>📱 Mobile / Phone Portrait (9:16 - Best for Screen Recordings)</option>
-                <option value="16:9" ${s.instructionVideoRatio === '16:9' ? 'selected' : ''}>🖥️ Widescreen Landscape (16:9)</option>
+                <option value="9:16" ${s.instructionVideoRatio === '9:16' ? 'selected' : ''}>Mobile / Phone Portrait (9:16 - Best for Screen Recordings)</option>
+                <option value="16:9" ${s.instructionVideoRatio === '16:9' ? 'selected' : ''}>Widescreen Landscape (16:9)</option>
               </select>
               <small style="color:var(--text-muted); font-size:0.75rem; margin-top:4px; display:block;">
                 Select "Mobile / Phone Portrait (9:16)" if your tutorial was recorded on a smartphone.
@@ -3542,10 +3542,10 @@ export class AdminModule {
           <input class="form-input" id="inq-search" placeholder="Search guardian, phone, class, questions…" style="max-width: 280px;">
           <select class="form-select" id="inq-status-filter" style="max-width: 190px;">
             <option value="">All Statuses</option>
-            <option value="new">✨ New (Awaiting Call)</option>
-            <option value="contacted">📞 Contacted</option>
-            <option value="admitted">🎓 Converted / Admitted</option>
-            <option value="closed">📁 Closed / Archived</option>
+            <option value="new">New (Awaiting Call)</option>
+            <option value="contacted">Contacted</option>
+            <option value="admitted">Converted / Admitted</option>
+            <option value="closed">Closed / Archived</option>
           </select>
           <select class="form-select" id="inq-grade-filter" style="max-width: 210px;">
             <option value="">All Grades / Wings</option>
@@ -3672,11 +3672,11 @@ export class AdminModule {
       const waText = encodeURIComponent(`Assalamu Alaikum / Greetings from Thaiba College of Integrated Studies Admissions Desk. We received your admission inquiry for ${inq.grade || 'our academic program'}. How may we assist you with admissions for 2026-27?`);
       const waUrl = `https://api.whatsapp.com/send?phone=${waNumber}&text=${waText}`;
 
-      let statusBadge = '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700; border:1px solid #fde68a;">✨ New</span>';
+      let statusBadge = '<span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700; border:1px solid #fde68a;"><i data-lucide="sparkles" class="ui-ico" style="width:11px;height:11px;"></i> New</span>';
       if (inq.status === 'contacted') {
-        statusBadge = '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700; border:1px solid #bae6fd;">📞 Contacted</span>';
+        statusBadge = '<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700; border:1px solid #bae6fd;"><i data-lucide="phone" class="ui-ico" style="width:11px;height:11px;"></i> Contacted</span>';
       } else if (inq.status === 'admitted') {
-        statusBadge = '<span class="badge" style="background:#ddebf5; color:#134e7a; font-weight:700; border:1px solid #F7E8B5;">🎓 Admitted</span>';
+        statusBadge = '<span class="badge" style="background:#ddebf5; color:#134e7a; font-weight:700; border:1px solid #F7E8B5;"><i data-lucide="graduation-cap" class="ui-ico" style="width:11px;height:11px;"></i> Admitted</span>';
       } else if (inq.status === 'closed') {
         statusBadge = '<span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700; border:1px solid #e2e8f0;">Closed</span>';
       }
@@ -3829,10 +3829,10 @@ export class AdminModule {
             <div class="form-group">
               <label class="form-label" style="font-size:0.8rem; font-weight:700;">Inquiry Status</label>
               <select class="form-select" id="modal-inq-status" style="font-weight:700;">
-                <option value="new" ${inq.status === 'new' ? 'selected' : ''}>✨ New (Awaiting Call)</option>
-                <option value="contacted" ${inq.status === 'contacted' ? 'selected' : ''}>📞 Contacted (Follow-up In Progress)</option>
-                <option value="admitted" ${inq.status === 'admitted' ? 'selected' : ''}>🎓 Converted to Admission / Enrolled</option>
-                <option value="closed" ${inq.status === 'closed' ? 'selected' : ''}>📁 Closed / Not Interested</option>
+                <option value="new" ${inq.status === 'new' ? 'selected' : ''}>New (Awaiting Call)</option>
+                <option value="contacted" ${inq.status === 'contacted' ? 'selected' : ''}>Contacted (Follow-up In Progress)</option>
+                <option value="admitted" ${inq.status === 'admitted' ? 'selected' : ''}>Converted to Admission / Enrolled</option>
+                <option value="closed" ${inq.status === 'closed' ? 'selected' : ''}>Closed / Not Interested</option>
               </select>
             </div>
 
@@ -4341,7 +4341,7 @@ export class AdminModule {
                           <div style="min-width:0;">
                             <div style="font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:6px;">
                               <span class="user-display-name">${esc(p.name || 'TMS User')}</span>
-                              ${isTargetSuper ? '<span class="badge" style="background:#fef3c7; color:#b45309; font-weight:800; font-size:0.65rem; padding:1px 5px;">👑 ROOT</span>' : ''}
+                              ${isTargetSuper ? '<span class="badge" style="background:#fef3c7; color:#b45309; font-weight:800; font-size:0.65rem; padding:1px 5px;"><i data-lucide="crown" class="ui-ico" style="width:11px;height:11px;"></i> ROOT</span>' : ''}
                             </div>
                             <div class="font-mono user-display-email" style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:6px; margin-top:2px;">
                               <span>${esc(p.email || '—')}</span>
@@ -4372,7 +4372,7 @@ export class AdminModule {
                       </td>
 
                       <td>
-                        ${!canModify ? `<span class="badge" style="background:#fef3c7; color:#b45309; font-weight:700;">👑 Super Admin</span>` : `
+                        ${!canModify ? `<span class="badge" style="background:#fef3c7; color:#b45309; font-weight:700;"><i data-lucide="crown" class="ui-ico" style="width:11px;height:11px;"></i> Super Admin</span>` : `
                           <select class="form-select form-select-sm approval-role-select">
                             ${roles.map((r) => `
                               <option value="${esc(r)}" ${(r === currentRole) ? 'selected' : ''}>
@@ -4387,8 +4387,8 @@ export class AdminModule {
                         ${!canModify ? `<span class="badge badge-success">Full Editor</span>` : `
                           <select class="form-select form-select-sm approval-access-mode-select">
                             <option value="default" ${(p.access_mode !== 'view_only' && p.access_mode !== 'full_editor') ? 'selected' : ''}>Role Default</option>
-                            <option value="view_only" ${(p.access_mode === 'view_only') ? 'selected' : ''}>👁️ View Only</option>
-                            <option value="full_editor" ${(p.access_mode === 'full_editor') ? 'selected' : ''}>✏️ Full Editor</option>
+                            <option value="view_only" ${(p.access_mode === 'view_only') ? 'selected' : ''}>View Only</option>
+                            <option value="full_editor" ${(p.access_mode === 'full_editor') ? 'selected' : ''}>Full Editor</option>
                           </select>
                         `}
                       </td>
@@ -4754,7 +4754,7 @@ export class AdminModule {
         ${pendingList.length > 0 ? `
           <div class="users-pending-alert-banner" style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:0.9rem 1.15rem; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:0.75rem;">
-              <span style="font-size:1.35rem;">⚠️</span>
+              <span style="width:36px;height:36px;border-radius:10px;background:#fef3c7;color:#b45309;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="alert-triangle" class="ui-ico" style="width:18px;height:18px;"></i></span>
               <div>
                 <strong style="color:#b45309; font-size:0.92rem;">${pendingList.length} Account(s) Awaiting Approval</strong>
                 <p style="font-size:0.8rem; color:#92400E; margin:2px 0 0 0;">These users have authenticated with Google or submitted registration but are blocked until approved.</p>
@@ -4932,7 +4932,7 @@ export class AdminModule {
                 </div>
               </div>
               <div class="user-card-contact">
-                <div class="user-card-contact-item">📞 ${esc(p.phone || 'No phone recorded')}</div>
+                <div class="user-card-contact-item"><i data-lucide="phone" class="ui-ico" style="width:12px;height:12px;margin-right:4px;"></i>${esc(p.phone || 'No phone recorded')}</div>
                 <div class="user-card-contact-item">Status: <span class="badge badge-warning" style="font-size:0.7rem;">Pending Approval</span></div>
               </div>
               <div class="user-card-actions">
@@ -5191,8 +5191,8 @@ export class AdminModule {
                 </div>
 
                 <div class="user-card-contact">
-                  <div class="user-card-contact-item">✉️ ${esc(p.email || '—')}</div>
-                  ${p.phone ? `<div class="user-card-contact-item">📞 ${esc(p.phone)}</div>` : ''}
+                  <div class="user-card-contact-item"><i data-lucide="mail" class="ui-ico" style="width:12px;height:12px;margin-right:4px;"></i>${esc(p.email || '—')}</div>
+                  ${p.phone ? `<div class="user-card-contact-item"><i data-lucide="phone" class="ui-ico" style="width:12px;height:12px;margin-right:4px;"></i>${esc(p.phone)}</div>` : ''}
                 </div>
 
                 <div class="user-card-actions">
@@ -5567,7 +5567,7 @@ export class AdminModule {
 
         <!-- Description Hint Banner -->
         <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.8rem; color: #1E40AF; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-          <span style="font-size: 1.1rem; flex-shrink: 0;">💡</span>
+          <span style="color:#1A659F;display:inline-flex;flex-shrink:0;"><i data-lucide="lightbulb" class="ui-ico" style="width:18px;height:18px;"></i></span>
           <span>Customize specific window access for <strong>${esc(p.name || p.email)}</strong>. Overrides apply ONLY to this user; other ${roleObj.label} accounts remain untouched.</span>
         </div>
 
@@ -5781,7 +5781,7 @@ export class AdminModule {
               <div style="font-size:0.75rem; color:var(--text-muted);">${esc(p.email || '—')}</div>
             </div>
           </div>
-          ${p.phone ? `<div style="font-size:0.76rem; color:var(--text-muted);">📞 ${esc(p.phone)}</div>` : ''}
+          ${p.phone ? `<div style="font-size:0.76rem; color:var(--text-muted);"><i data-lucide="phone" class="ui-ico" style="width:12px;height:12px;margin-right:4px;"></i>${esc(p.phone)}</div>` : ''}
         </div>
 
         <div class="form-group">
@@ -5801,8 +5801,8 @@ export class AdminModule {
         <div class="form-group">
           <label class="form-label" style="font-weight:700;">Assigned Campus / School</label>
           <select class="form-select" id="role-modal-school">
-            <option value="" ${!currentSchoolId || currentSchoolId === 'all' ? 'selected' : ''}>🌐 Central HQ / Group-Wide (All Schools)</option>
-            ${schools.map((s) => `<option value="${esc(s.id)}" ${currentSchoolId === s.id ? 'selected' : ''}>🏫 ${esc(s.name)} (${esc(s.code || s.shortName || s.id)})</option>`).join('')}
+            <option value="" ${!currentSchoolId || currentSchoolId === 'all' ? 'selected' : ''}>Central HQ / Group-Wide (All Schools)</option>
+            ${schools.map((s) => `<option value="${esc(s.id)}" ${currentSchoolId === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.code || s.shortName || s.id)})</option>`).join('')}
           </select>
           <span style="font-size:0.72rem; color:var(--text-muted);">Branch Principals and teachers can only access their assigned school. Academic Director & Central Leadership oversee all schools.</span>
         </div>
@@ -5811,8 +5811,8 @@ export class AdminModule {
           <label class="form-label" style="font-weight:700;">Access Level Override</label>
           <select class="form-select" id="role-modal-access-mode">
             <option value="role_default" ${currentAccessMode === 'role_default' ? 'selected' : ''}>Role Default (Window Matrix)</option>
-            <option value="view_only" ${currentAccessMode === 'view_only' ? 'selected' : ''}>👁️ View Only (Observer Mode - MD, Chairman, DMD)</option>
-            <option value="full_editor" ${currentAccessMode === 'full_editor' ? 'selected' : ''}>✏️ Full Editor (Super Admin Editor Override)</option>
+            <option value="view_only" ${currentAccessMode === 'view_only' ? 'selected' : ''}>View Only (Observer Mode - MD, Chairman, DMD)</option>
+            <option value="full_editor" ${currentAccessMode === 'full_editor' ? 'selected' : ''}>Full Editor (Super Admin Editor Override)</option>
           </select>
           <span style="font-size:0.72rem; color:var(--text-muted);">Super Admin can grant Full Editor powers to any user or restrict to View Only.</span>
         </div>
@@ -5961,14 +5961,14 @@ export class AdminModule {
           <select class="form-select" id="ue-scope">${scopeList.map((s) => `<option value="${esc(s)}" ${p.scope === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
         <div class="form-group"><label class="form-label">Assigned Campus / School</label>
           <select class="form-select" id="ue-school">
-            <option value="" ${!currentSchoolId || currentSchoolId === 'all' ? 'selected' : ''}>🌐 Central HQ / Group-Wide</option>
-            ${schools.map((s) => `<option value="${esc(s.id)}" ${(currentSchoolId === s.id) ? 'selected' : ''}>🏫 ${esc(s.name)} (${esc(s.code || s.shortName || s.id)})</option>`).join('')}
+            <option value="" ${!currentSchoolId || currentSchoolId === 'all' ? 'selected' : ''}>Central HQ / Group-Wide</option>
+            ${schools.map((s) => `<option value="${esc(s.id)}" ${(currentSchoolId === s.id) ? 'selected' : ''}>${esc(s.name)} (${esc(s.code || s.shortName || s.id)})</option>`).join('')}
           </select></div>
         <div class="form-group"><label class="form-label">Access Level Override</label>
           <select class="form-select" id="ue-access-mode">
             <option value="role_default" ${currentAccessMode === 'role_default' ? 'selected' : ''}>Role Default (Window Matrix)</option>
-            <option value="view_only" ${currentAccessMode === 'view_only' ? 'selected' : ''}>👁️ View Only (Observer Mode - MD, Chairman, DMD)</option>
-            <option value="full_editor" ${currentAccessMode === 'full_editor' ? 'selected' : ''}>✏️ Full Editor (Super Admin Override)</option>
+            <option value="view_only" ${currentAccessMode === 'view_only' ? 'selected' : ''}>View Only (Observer Mode - MD, Chairman, DMD)</option>
+            <option value="full_editor" ${currentAccessMode === 'full_editor' ? 'selected' : ''}>Full Editor (Super Admin Override)</option>
           </select></div>
         <label style="display:flex;gap:8px;align-items:center;grid-column:1/-1;"><input type="checkbox" id="ue-active" ${p.isActive === false ? '' : 'checked'} ${isTargetSuper ? 'disabled' : ''}> Account active</label>
         <div class="form-group" style="grid-column:1/-1; border-top:1px solid var(--border-color); padding-top:12px;">
@@ -6119,7 +6119,7 @@ export class AdminModule {
 
       if (isTargetSuper) {
         status = 'Super Admin Authority';
-        statusBadge = '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700;">👑 Permanent Edit Access</span>';
+        statusBadge = '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700;"><i data-lucide="crown" class="ui-ico" style="width:11px;height:11px;"></i> Permanent Edit Access</span>';
       } else if (meta.firstLoginAt) {
         const firstLoginMs = new Date(meta.firstLoginAt).getTime();
         const windowMs = (Number(config.editWindowDays) || 7) * 24 * 60 * 60 * 1000;
@@ -6760,7 +6760,7 @@ export class AdminModule {
               const isCurrentOperating = activeSchoolId === sch.id;
               return `
                 <button class="btn ${isActiveTab ? 'btn-primary' : 'btn-secondary'} btn-sm school-nav-tab" data-tab="${esc(sch.id)}" style="font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
-                  <span>🏫 ${esc(sch.shortName || sch.code || sch.name)}</span>
+                  <span><i data-lucide="school" class="ui-ico" style="width:12px;height:12px;margin-right:3px;"></i>${esc(sch.shortName || sch.code || sch.name)}</span>
                   ${isCurrentOperating ? '<span style="font-size:0.6rem; background:#10b981; color:#fff; padding:1px 5px; border-radius:999px;">ACTIVE</span>' : ''}
                 </button>
               `;
@@ -8095,11 +8095,11 @@ export class AdminModule {
         <div style="padding:12px 16px; background:var(--bg-subtle, #f8fafc); border-bottom:1px solid var(--border-color); display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;" id="audit-category-pills">
             <button class="btn btn-sm btn-primary audit-cat-btn" data-cat="all">All Events</button>
-            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="AUTH">🔐 Auth &amp; Sessions</button>
-            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="GOVERNANCE">🏛️ Governance</button>
-            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="ADMISSIONS">📝 Admissions</button>
-            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="FINANCE">💳 Finance</button>
-            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="ACADEMIC">🎓 Academic</button>
+            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="AUTH"><i data-lucide="lock" class="ui-ico"></i> Auth &amp; Sessions</button>
+            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="GOVERNANCE"><i data-lucide="landmark" class="ui-ico"></i> Governance</button>
+            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="ADMISSIONS"><i data-lucide="file-text" class="ui-ico"></i> Admissions</button>
+            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="FINANCE"><i data-lucide="credit-card" class="ui-ico"></i> Finance</button>
+            <button class="btn btn-sm btn-secondary audit-cat-btn" data-cat="ACADEMIC"><i data-lucide="graduation-cap" class="ui-ico"></i> Academic</button>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex:1; max-width:320px; min-width:200px;">
             <input type="text" id="audit-search-input" class="form-control form-control-sm" placeholder="Search by operator, action, ref..." style="width:100%;">
@@ -8394,7 +8394,7 @@ export class AdminModule {
                 <div class="font-mono" style="font-size:0.75rem; color:var(--text-muted);">${esc(s.userEmail || '—')}</div>
               </td>
               <td>
-                ${s.userRole === 'super_admin' ? '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700;">👑 Super Admin</span>'
+                ${s.userRole === 'super_admin' ? '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700;"><i data-lucide="crown" class="ui-ico" style="width:11px;height:11px;"></i> Super Admin</span>'
                   : `<span class="badge badge-info">${esc(s.userRole || 'user')}</span>`}
               </td>
               <td style="font-size:0.78rem; white-space:nowrap;">

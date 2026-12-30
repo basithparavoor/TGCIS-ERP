@@ -171,7 +171,7 @@ export class NfcEnrollerModal {
                     </span>
                   ` : `
                     <span class="badge" style="background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1; padding:6px 14px; font-size:0.78rem; font-weight:800; border-radius:9999px;">
-                      ⚠️ NO PHYSICAL CARD ASSIGNED
+                      <i data-lucide="alert-triangle" class="ui-ico"></i> NO PHYSICAL CARD ASSIGNED
                     </span>
                   `}
                 </div>
@@ -189,13 +189,13 @@ export class NfcEnrollerModal {
 
                 <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
                   <button type="button" class="btn btn-outline btn-xs" id="btn-nfc-gen-uid" style="border-radius:8px; font-weight:700;">
-                    ⚡ Auto-Generate UID
+                    <i data-lucide="zap" class="ui-ico"></i> Auto-Generate UID
                   </button>
                   <button type="button" class="btn btn-outline btn-xs" id="btn-nfc-activate-webnfc" style="border-radius:8px; font-weight:700; color:#1A659F; border-color:#93c5fd;">
                     <i data-lucide="radio"></i> Android Web NFC Sensor
                   </button>
                   <button type="button" class="btn btn-outline btn-xs" id="btn-nfc-test-sound" style="border-radius:8px; font-weight:700;">
-                    🔊 Test Chime
+                    <i data-lucide="volume-2" class="ui-ico"></i> Test Chime
                   </button>
                 </div>
 
@@ -293,7 +293,7 @@ export class NfcEnrollerModal {
                           `}
                         </div>
                         <button type="button" class="btn btn-xs ${isTarget ? 'btn-primary' : 'btn-outline'} btn-bulk-select-card" data-student-id="${esc(s.id)}" style="border-radius:8px; font-weight:700; font-size:0.72rem; ${isTarget ? 'background:#1A659F; border-color:#1A659F;' : ''}">
-                          ${isTarget ? '⚡ Tap Reader Now' : 'Tap This Card'}
+                          ${isTarget ? '<i data-lucide="zap" class="ui-ico"></i> Tap Reader Now' : 'Tap This Card'}
                         </button>
                       </div>
                     </div>

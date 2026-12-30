@@ -610,7 +610,7 @@ export class FinanceModule {
               `).join('') : `
                 <tr>
                   <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
-                    🎉 All student fee accounts are fully settled! No outstanding balances recorded.
+                    <i data-lucide="check-circle-2" class="ui-ico" style="color:#059669;margin-right:4px;"></i> All student fee accounts are fully settled! No outstanding balances recorded.
                   </td>
                 </tr>
               `}
@@ -858,15 +858,15 @@ export class FinanceModule {
       ">
         ${bankCopy}
         <div class="challan-tear-strip" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
-          <span>✂</span>
+          <span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
           <span class="challan-tear-label" style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
-          <span>✂</span>
+          <span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
         </div>
         ${schoolCopy}
         <div class="challan-tear-strip" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
-          <span>✂</span>
+          <span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
           <span class="challan-tear-label" style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
-          <span>✂</span>
+          <span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
         </div>
         ${studentCopy}
       </div>

@@ -591,10 +591,10 @@ export class MyWorkModule {
             }, user.id);
 
             UIComponents.openModal({
-              title: '⚠️ Shift Auto-Ended — Out of Campus Geofence',
+              title: 'Shift Auto-Ended — Out of Campus Geofence',
               bodyHtml: `
                 <div style="text-align:center; padding:18px;">
-                  <div style="font-size:3rem; margin-bottom:10px;">🚨</div>
+                  <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:16px;background:#fef2f2;color:#dc2626;display:flex;align-items:center;justify-content:center;border:1.5px solid #fecaca;"><i data-lucide="shield-alert" class="ui-ico" style="width:32px;height:32px;"></i></div>
                   <h3 style="color:#DC2626; margin-bottom:6px;">Attendance Session Logged Out</h3>
                   <p style="color:#475569; font-size:0.92rem; line-height:1.5;">
                     You have been detected outside the authorized campus geofence for <strong>more than 10 minutes</strong>.
@@ -610,7 +610,7 @@ export class MyWorkModule {
 
             if (container) this.render(container);
           } else {
-            UIComponents.showToast(`⚠️ Geofence Alert: You are outside campus premises (${this._outOfBoundsMinutes}m / max 10m). Return to campus to avoid auto logout.`, 'warning');
+            UIComponents.showToast(`Geofence Alert: You are outside campus premises (${this._outOfBoundsMinutes}m / max 10m). Return to campus to avoid auto logout.`, 'warning');
           }
         } else {
           // Within bounds: reset counter

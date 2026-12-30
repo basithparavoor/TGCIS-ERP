@@ -3974,7 +3974,16 @@ a {
     border-radius: 14px;
   }
 
-  /* Public Admission Portal (v51) phone overflow & touch polish */
+  /* Inline Lucide UI icon helper (replaces emoji icons across all pages) */
+.ui-ico {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+/* Public Admission Portal (v51) phone overflow & touch polish */
   body.admission-portal-body {
     padding: 12px 10px 28px !important;
     overflow-x: hidden !important;

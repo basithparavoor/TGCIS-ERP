@@ -5470,6 +5470,15 @@ body.induccion-ui.dark-hall-mode .tms-custom-select-wrapper.is-open .tms-custom-
          Pill Polish, Radar/Finance/Institution/Profile/Workspace Mobile UI
    ========================================================================== */
 
+/* Inline Lucide UI icon helper (replaces emoji icons across all pages) */
+.ui-ico {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
 /* Keep Calendar filter wrapper hidden cleanly when converted to dropdown */
 .cal-filter-rail-wrapper.tms-tab-rail-hidden,
 .tms-tab-bar.tms-tab-rail-hidden,

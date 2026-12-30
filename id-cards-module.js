@@ -508,7 +508,7 @@ export class IdCardsModule {
               <span>Session ${esc(TMS_CONFIG.academic.currentYear)}</span>
             </div>
             <div style="display:flex; align-items:center; gap:5px;">
-              ${this._showHolo ? `<span class="tgcis-holo-seal" title="Authentic Iridescent Security Hologram"><span class="tgcis-holo-inner">★</span></span>` : ''}
+              ${this._showHolo ? `<span class="tgcis-holo-seal" title="Authentic Iridescent Security Hologram"><span class="tgcis-holo-inner"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block;vertical-align:-2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span></span>` : ''}
               <span style="color:${accentTextHex}; text-transform:uppercase; letter-spacing:0.04em; font-size:6.5px;">${isStudent ? 'HOSTELLER PASS' : 'AUTHORIZED STAFF'}</span>
             </div>
           </div>
@@ -526,7 +526,7 @@ export class IdCardsModule {
           <strong style="color:${tmpl.backAccent}; font-size:7.6px; letter-spacing:0.05em; text-transform:uppercase;">
             ${isStudent ? 'CAMPUS SMART PASS' : 'EXECUTIVE STAFF CREDENTIALS'}
           </strong>
-          ${this._showHolo ? `<span class="tgcis-holo-ribbon" title="Security Hologram Foil">${isStudent ? '★ AUTHENTIC • TGCIS ★' : '★ VERIFIED FACULTY ★'}</span>` : ''}
+          ${this._showHolo ? `<span class="tgcis-holo-ribbon" title="Security Hologram Foil">${isStudent ? 'AUTHENTIC • TGCIS' : 'VERIFIED FACULTY'}</span>` : ''}
         </div>
 
         ${isPortrait ? `

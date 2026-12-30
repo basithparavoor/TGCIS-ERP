@@ -138,7 +138,7 @@ export class StaffModule {
                   <td>
                     <strong>${esc(emp.name)}</strong>
                     <div style="font-size: 0.75rem; color: var(--text-muted);">${esc(emp.email)}</div>
-                    ${emp.school_id || emp.schoolId ? `<span class="badge staff-campus-badge" style="font-size:0.65rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; font-weight:700; text-transform:uppercase; margin-top:2px; display:inline-block;">🏫 ${esc(institutionService.getSchool(emp.school_id || emp.schoolId)?.shortName || emp.school_id || emp.schoolId)}</span>` : ''}
+                    ${emp.school_id || emp.schoolId ? `<span class="badge staff-campus-badge" style="font-size:0.65rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; font-weight:700; text-transform:uppercase; margin-top:2px; display:inline-block;"><i data-lucide="school" class="ui-ico" style="width:11px;height:11px;margin-right:3px;"></i>${esc(institutionService.getSchool(emp.school_id || emp.schoolId)?.shortName || emp.school_id || emp.schoolId)}</span>` : ''}
                   </td>
                   <td>${esc(emp.department)}</td>
                   <td><strong>${esc(emp.designation)}</strong></td>
@@ -286,7 +286,7 @@ export class StaffModule {
           <div class="form-group" style="grid-column: 1 / -1;">
             <label class="form-label">Campus / School Branch *</label>
             <select class="form-select" id="stf-school" style="font-weight:700;">
-              ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(e.school_id === sc.id || e.schoolId === sc.id || (!e.school_id && institutionService.getActiveSchoolId() === sc.id)) ? 'selected' : ''}>🏫 ${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
+              ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(e.school_id === sc.id || e.schoolId === sc.id || (!e.school_id && institutionService.getActiveSchoolId() === sc.id)) ? 'selected' : ''}>${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -580,7 +580,7 @@ export class StaffModule {
         <div style="border: 1.5px solid #16a34a; background: #f0fdf4; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px;">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #bbf7d0; padding-bottom: 6px; margin-bottom: 10px;">
             <div style="font-size: 12px; font-weight: 800; color: #166534; text-transform: uppercase;">
-              🔐 Faculty &amp; Staff Authorized Portal Access Slip
+              <i data-lucide="lock" class="ui-ico" style="width:15px;height:15px;margin-right:5px;"></i>Faculty &amp; Staff Authorized Portal Access Slip
             </div>
             <span class="badge badge-success" style="font-size: 9px;">CONFIDENTIAL</span>
           </div>

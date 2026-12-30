@@ -67,7 +67,7 @@ class AuditService {
       }
     }
 
-    console.log(`🛡️ [TMS AUDIT] ${action} by ${user.name} (${user.role}) - ${entry.id}`);
+    console.log(`[TMS AUDIT] ${action} by ${user.name} (${user.role}) - ${entry.id}`);
     return entry;
   }
 
