@@ -6405,3 +6405,45 @@ body.induccion-ui.dark-hall-mode .ind-tt-dd-opt.is-active {
 body.induccion-ui.dark-hall-mode .ind-tt-dd-ck {
   color: #7dd3fc;
 }
+
+/* Exam Hall 2-Row Bench Layout (e.g. Row 1: A-D | Row 2: E-H) */
+.ex-bench-2row-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.ex-bench-row-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ex-bench-row-hdr {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #1A659F;
+  background: #eef5fa;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+body.induccion-ui.dark-hall-mode .ex-bench-row-hdr {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+.ex-bench-row-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .ex-bench-2row-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}

@@ -603,9 +603,27 @@ export class ExamLogisticsModule {
           ${esc(hall.hallName.toUpperCase())} · FRONT / BOARD / INVIGILATOR: ${esc((dayInvig?.name || 'UNASSIGNED').toUpperCase())}
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, ${bpr === 1 ? '460px' : '260px'}), 1fr)); gap:12px;">
-          ${benchCards.join('')}
-        </div>
+        ${(() => {
+          const half = Math.ceil(benchCards.length / 2);
+          const row1 = benchCards.slice(0, half);
+          const row2 = benchCards.slice(half);
+          const r1Range = row1.length ? `A${row1.length > 1 ? `–${benchIndexToCode(half)}` : ''}` : '';
+          const r2Range = row2.length ? `${benchIndexToCode(half + 1)}${row2.length > 1 ? `–${benchIndexToCode(benchCards.length)}` : ''}` : '';
+          return `
+            <div class="ex-bench-2row-layout">
+              <div class="ex-bench-row-col">
+                <div class="ex-bench-row-hdr">Row 1 (${r1Range})</div>
+                <div class="ex-bench-row-stack">${row1.join('')}</div>
+              </div>
+              ${row2.length ? `
+                <div class="ex-bench-row-col">
+                  <div class="ex-bench-row-hdr">Row 2 (${r2Range})</div>
+                  <div class="ex-bench-row-stack">${row2.join('')}</div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })()}
       </div>
     `;
   }
