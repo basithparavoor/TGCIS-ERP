@@ -4786,9 +4786,45 @@ a {
   }
 }
 
+.auth-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.auth-shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  min-width: 0;
+  height: 100%;
+}
+
+.auth-shortcut-card > div:last-child {
+  min-width: 0;
+}
+
 @media (max-width: 480px) {
   .m-actions-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .auth-shortcuts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .auth-shortcut-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 13px 12px;
   }
 
   .m-hero-footer-stats {

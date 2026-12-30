@@ -2100,7 +2100,7 @@ if (!window._tgcisPresenceTimer) {
               <span class="m-section-tag">Essential Workflows</span>
             </div>
 
-            <div class="m-actions-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="m-actions-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch;">
               <!-- Admission Tile -->
               <a href="/admission" target="_blank" class="m-action-tile">
                 <div class="m-action-icon-wrap mint">
@@ -2329,8 +2329,8 @@ if (!window._tgcisPresenceTimer) {
             </h2>
             <span style="font-size:0.8rem; color:var(--text-secondary);">Direct Module Operations</span>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px;">
-            <a href="/admission" target="_blank" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+          <div class="auth-shortcuts-grid">
+            <a href="/admission" target="_blank" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#ecfdf5; color:#1A659F; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="file-plus" style="width:20px; height:20px;"></i>
               </div>
@@ -2340,7 +2340,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/students" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/students" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#eff6ff; color:#3b82f6; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="graduation-cap" style="width:20px; height:20px;"></i>
               </div>
@@ -2350,7 +2350,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/attendance" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/attendance" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#eef5fa; color:#1A659F; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="scan" style="width:20px; height:20px;"></i>
               </div>
@@ -2360,7 +2360,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/finance" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/finance" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#fffbeb; color:#f59e0b; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="receipt" style="width:20px; height:20px;"></i>
               </div>
@@ -2370,7 +2370,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/examinations" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/examinations" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#fef2f2; color:#ef4444; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="award" style="width:20px; height:20px;"></i>
               </div>
@@ -2380,7 +2380,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/id-cards" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/id-cards" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#f5f3ff; color:#8b5cf6; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="contact-2" style="width:20px; height:20px;"></i>
               </div>
@@ -2390,7 +2390,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/homework" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/homework" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="book-check" style="width:20px; height:20px;"></i>
               </div>
@@ -2400,7 +2400,7 @@ if (!window._tgcisPresenceTimer) {
               </div>
             </a>
 
-            <a href="#/administration" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
+            <a href="#/administration" class="card auth-shortcut-card">
               <div style="width:40px; height:40px; border-radius:10px; background:#f8fafc; color:#475569; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="settings" style="width:20px; height:20px;"></i>
               </div>

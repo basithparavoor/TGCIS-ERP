@@ -4522,19 +4522,29 @@ body.induccion-ui #act-search {
   /* Quick Actions 2x2 Tile Bento — Native App Feel on Mobile */
   .m-actions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: 1fr !important;
+    align-items: stretch !important;
     gap: 10px !important;
   }
   .m-action-tile {
     flex-direction: column !important;
     align-items: flex-start !important;
+    justify-content: flex-start !important;
     gap: 9px !important;
     padding: 13px 12px !important;
     min-width: 0 !important;
+    min-height: 100% !important;
+    height: 100% !important;
   }
   .m-action-icon-wrap {
     width: 38px !important;
     height: 38px !important;
     border-radius: 11px !important;
+    flex-shrink: 0 !important;
+  }
+  .m-action-meta {
+    width: 100% !important;
+    min-width: 0 !important;
   }
   .m-action-name {
     font-size: 0.86rem !important;
@@ -4542,6 +4552,32 @@ body.induccion-ui #act-search {
   .m-action-desc {
     font-size: 0.71rem !important;
     line-height: 1.25 !important;
+  }
+
+  /* Authorized Administrative Shortcuts — 2+2 Aligned Grid on Mobile */
+  .auth-shortcuts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: 1fr !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .auth-shortcut-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 9px !important;
+    padding: 13px 12px !important;
+    min-width: 0 !important;
+    height: 100% !important;
+  }
+  .auth-shortcut-card > div:first-child {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 11px !important;
+  }
+  .auth-shortcut-card > div:last-child {
+    width: 100% !important;
+    min-width: 0 !important;
   }
 }
 
