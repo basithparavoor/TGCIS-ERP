@@ -217,6 +217,73 @@ class SupabaseDataService {
     }
   }
 
+  _extractMissingColumn(err) {
+    if (!err) return null;
+    const msg = String(err.message || '');
+    // PostgREST PGRST204: "Could not find the 'active_leave_id' column of 'students' in the schema cache"
+    let m = msg.match(/Could not find the '([^']+)' column/i);
+    if (m) return m[1];
+    // Postgres 42703: column "foo" of relation "students" does not exist
+    m = msg.match(/column "([^"]+)" of relation/i);
+    if (m) return m[1];
+    return null;
+  }
+
+  _stripMissingColumns(collection, dbObj) {
+    if (!this._missingCols) this._missingCols = new Map();
+    const set = this._missingCols.get(collection);
+    if (!set || !set.size) return { ...dbObj };
+    const clean = {};
+    for (const [k, v] of Object.entries(dbObj)) {
+      if (!set.has(k)) clean[k] = v;
+    }
+    return clean;
+  }
+
+  _rememberMissingColumn(collection, col) {
+    if (!this._missingCols) this._missingCols = new Map();
+    if (!this._missingCols.has(collection)) this._missingCols.set(collection, new Set());
+    const set = this._missingCols.get(collection);
+    if (!set.has(col)) {
+      set.add(col);
+      console.info(`[TGCIS DB] Column "${collection}.${col}" not created in Supabase yet — skipping on cloud sync until schema-update-7.sql is run (kept locally).`);
+    }
+  }
+
+  async _upsertWithColFallback(collection, payload, onConflict) {
+    let body = this._stripMissingColumns(collection, rowToDb(payload));
+    for (let attempt = 0; attempt < 20; attempt++) {
+      if (!Object.keys(body).length) return { error: null };
+      const { error } = await this.client.from(collection).upsert(body, { onConflict });
+      if (!error) return { error: null };
+      const badCol = this._extractMissingColumn(error);
+      if (badCol && badCol in body) {
+        this._rememberMissingColumn(collection, badCol);
+        delete body[badCol];
+        continue;
+      }
+      return { error };
+    }
+    return { error: null };
+  }
+
+  async _updateWithColFallback(collection, id, updates) {
+    let body = this._stripMissingColumns(collection, rowToDb(updates));
+    for (let attempt = 0; attempt < 20; attempt++) {
+      if (!Object.keys(body).length) return { error: null };
+      const { error } = await this.client.from(collection).update(body).eq('id', id);
+      if (!error) return { error: null };
+      const badCol = this._extractMissingColumn(error);
+      if (badCol && badCol in body) {
+        this._rememberMissingColumn(collection, badCol);
+        delete body[badCol];
+        continue;
+      }
+      return { error };
+    }
+    return { error: null };
+  }
+
   _isMissingTableError(err) {
     if (!err) return false;
     const msg = String(err.message || '');
@@ -401,9 +468,7 @@ class SupabaseDataService {
     }
     if (this.client && this.isOnline) {
       try {
-        const { error } = await this.client
-          .from(collection)
-          .upsert(rowToDb(enriched), { onConflict });
+        const { error } = await this._upsertWithColFallback(collection, enriched, onConflict);
         if (error) throw error;
       } catch (e) {
         if (this._isMissingTableError(e)) {
@@ -441,7 +506,7 @@ class SupabaseDataService {
     }
     if (this.client && this.isOnline) {
       try {
-        const { error } = await this.client.from(collection).update(rowToDb(updates)).eq('id', id);
+        const { error } = await this._updateWithColFallback(collection, id, updates);
         if (error) throw error;
       } catch (e) {
         if (this._isMissingTableError(e)) {
