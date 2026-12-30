@@ -16,7 +16,7 @@ import { QRCodeGenerator } from './qr-generator.js';
 
 export class FinanceModule {
   static async render(container) {
-    const [invoices, students] = await Promise.all([
+    let [invoices, students] = await Promise.all([
       dbService.select('invoices'),
       dbService.select('students')
     ]);
