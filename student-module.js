@@ -233,8 +233,7 @@ export class StudentModule {
                   <input type="checkbox" id="students-select-all-cb" class="tms-table-checkbox" title="Select All">
                 </th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">STUDENT INFO</th>
-                <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">ID NUMBER</th>
-                <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">LEVEL</th>
+                <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">ID / LEVEL</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">CLASS</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">CATEGORY</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">HOSTEL / BED</th>
@@ -263,11 +262,11 @@ export class StudentModule {
                       </div>
                     </div>
                   </td>
-                  <td style="padding:14px 16px;">
-                    <span class="tms-id-badge">${esc(s.admissionNo || '—')}</span>
-                  </td>
-                  <td style="padding:14px 16px;">
-                    ${s.level ? `<span class="badge badge-info" style="font-weight:700;">${esc(s.level)}</span>` : '<span style="color:var(--text-muted); font-size:0.8rem;">—</span>'}
+                  <td style="padding:14px 16px; white-space:nowrap;">
+                    <div style="display:flex; flex-direction:column; align-items:flex-start; gap:5px;">
+                      <span class="tms-id-badge" style="white-space:nowrap;">${esc(s.admissionNo || '—')}</span>
+                      ${s.level ? `<span class="badge badge-info" style="font-weight:700; font-size:0.71rem; padding:2px 9px; white-space:nowrap;">${esc(s.level)}</span>` : '<span style="color:var(--text-muted); font-size:0.74rem;">No Level</span>'}
+                    </div>
                   </td>
                   <td style="padding:14px 16px;">
                     ${(s.grade || s.class) ? `<span style="font-weight:700; font-size:0.88rem; color:#0F172A;">${esc(s.grade || s.class)}</span>` : '<span style="color:var(--text-muted); font-size:0.78rem; font-style:italic;">Not assigned</span>'}
@@ -309,7 +308,7 @@ export class StudentModule {
                 </tr>
               `).join('') : `
                 <tr>
-                  <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 40px;">No students enrolled yet.</td>
+                  <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 40px;">No students enrolled yet.</td>
                 </tr>
               `}
             </tbody>
