@@ -367,7 +367,18 @@ class AuthService {
       };
       try {
         localStorage.setItem('tms_current_session_id', sessionId);
+        const nowIso = new Date().toISOString();
         dbService.insert('user_sessions', sessionRecord).catch(() => {});
+        dbService.insert('user_session_logs', {
+          userId: profile.id,
+          userName: profile.name,
+          userEmail: profile.email,
+          userRole: profile.role,
+          eventType: 'login',
+          userAgent: navigator.userAgent,
+          createdAt: nowIso
+        }).catch(() => {});
+        dbService.update('profiles', profile.id, { lastLoginAt: nowIso, lastSeenAt: nowIso }).catch(() => {});
       } catch (e) { /* ignore */ }
 
       // Dynamic import to prevent circular dependency
@@ -573,6 +584,19 @@ class AuthService {
 
     if (this.currentUser) {
       const userToLog = { ...this.currentUser };
+      const nowOut = new Date().toISOString();
+      try {
+        dbService.insert('user_session_logs', {
+          userId: userToLog.id,
+          userName: userToLog.name,
+          userEmail: userToLog.email,
+          userRole: userToLog.role,
+          eventType: 'logout',
+          userAgent: navigator.userAgent,
+          createdAt: nowOut
+        }).catch(() => {});
+        dbService.update('profiles', userToLog.id, { lastLogoutAt: nowOut }).catch(() => {});
+      } catch (e) { /* ignore */ }
       import('./audit-service.js').then(({ auditService }) => {
         auditService.log('USER_LOGOUT', 'AUTH', {
           email: userToLog.email,

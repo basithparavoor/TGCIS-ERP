@@ -10,6 +10,7 @@ import { authService } from './auth-service.js';
 import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
+import { ActivityAuditModule } from './activity-audit-module.js';
 import { TMS_LOGO } from './logo.js';
 import { OnboardingService } from './onboarding-service.js';
 import { admissionService, DEFAULT_INSTRUCTIONS, DEFAULT_POPUP_INSTRUCTIONS, getEmbedVideoUrl, renderVideoPlayerHtml } from './admission-service.js';
@@ -279,6 +280,10 @@ export class AdminModule {
               <i data-lucide="user-cog"></i>
               <span>Staff Onboarding</span>
             </button>
+            <button class="tms-tab-pill ${targetTab === 'activity-logs' ? 'active' : ''}" data-tab="activity-logs">
+              <i data-lucide="activity"></i>
+              <span>Activity &amp; Presence</span>
+            </button>
             <button class="tms-tab-pill ${targetTab === 'user-sessions' ? 'active' : ''}" data-tab="user-sessions">
               <i data-lucide="history"></i>
               <span>User Sessions</span>
@@ -313,6 +318,8 @@ export class AdminModule {
           await this.renderGoogleApprovalsTab(contentEl);
         } else if (tabKey === 'staff-onboarding') {
           await this.renderStaffOnboardingTab(contentEl);
+        } else if (tabKey === 'activity-logs') {
+          await ActivityAuditModule.render(contentEl);
         } else if (tabKey === 'user-sessions') {
           await this.renderUserSessionsTab(contentEl);
         } else if (tabKey === 'audit') {
@@ -4620,6 +4627,9 @@ export class AdminModule {
             </p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btn-export-users-csv">
+              <i data-lucide="download"></i> Export CSV
+            </button>
             <button class="btn btn-secondary btn-sm" id="btn-config-cred-share">
               <i data-lucide="message-square"></i> Share Credentials
             </button>
@@ -4707,6 +4717,20 @@ export class AdminModule {
     safeOn('btn-jump-pending', 'click', () => {
       this._usersCurrentTab = 'pending';
       this.renderUsersTab(tabContent);
+    });
+
+    safeOn('btn-export-users-csv', 'click', () => {
+      const rows = (profiles || []).map((p) => [
+        p.fullName || p.name || '',
+        p.email || '',
+        p.role || 'pending',
+        p.campus || p.schoolId || p.school_id || '',
+        p.isActive === false ? 'Suspended' : (p.role === 'pending' ? 'Pending' : 'Active'),
+        p.lastLoginAt || '',
+        p.lastSeenAt || ''
+      ]);
+      downloadCsv(`TGCIS-Users-${new Date().toISOString().slice(0, 10)}.csv`, [['Name', 'Email', 'Role', 'Campus', 'Status', 'Last Login', 'Last Active'], ...rows]);
+      UIComponents.showToast('Users directory exported to CSV.', 'success');
     });
 
     safeOn('btn-refresh-users', 'click', () => {

@@ -297,6 +297,10 @@ export class PermissionEngine {
         return [TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.HR, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.LIBRARIAN].includes(role);
       case 'students':
         return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.LIBRARIAN].includes(role);
+      case 'dormitories':
+        return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.TEACHER].includes(role);
+      case 'sickbay':
+        return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.HR].includes(role);
       case 'staff':
         return [TMS_CONFIG.roles.HR].includes(role);
       case 'academics':

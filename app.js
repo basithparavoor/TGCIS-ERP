@@ -20,6 +20,8 @@ import { InstitutionModule } from './institution-module.js';
 import { MyWorkModule } from './my-work-module.js';
 import { AttendanceModule } from './attendance-module.js?v=7';
 import { StudentModule } from './student-module.js';
+import { DormitoriesModule } from './dormitories-module.js';
+import { SickbayModule } from './sickbay-module.js';
 import { StaffModule } from './staff-module.js';
 import { AcademicModule, syncActiveAcademicSession } from './academic-module.js';
 import { ExaminationModule } from './examination-module.js';
@@ -270,6 +272,19 @@ export class AppController {
     });
     UIComponents.updateThemeButton();
     startAutoTablePagination();
+// Live presence heartbeat for Activity & Online Users monitor (every 2 min)
+if (!window._tgcisPresenceTimer) {
+  const pingPresence = async () => {
+    try {
+      const u = authService.getCurrentUser();
+      if (u && u.id) {
+        await dbService.update('profiles', u.id, { lastSeenAt: new Date().toISOString() });
+      }
+    } catch (_) {}
+  };
+  setTimeout(pingPresence, 4000);
+  window._tgcisPresenceTimer = setInterval(pingPresence, 120000);
+}
 
     // Wire sidebar Quick Command button to Ctrl+K palette
     document.getElementById('sidebar-shortcuts-btn')?.addEventListener('click', () => {
@@ -334,6 +349,8 @@ export class AppController {
         title: 'Students & Attendance',
         items: [
           { id: 'students', label: 'Student Directory', icon: 'graduation-cap', module: 'students' },
+          { id: 'dormitories', label: 'Dormitories & Seats', icon: 'bed-double', module: 'dormitories' },
+          { id: 'sickbay', label: 'Sickbay & Health', icon: 'heart-pulse', module: 'sickbay' },
           { id: 'id-cards', label: 'ID Cards & Badges', icon: 'contact-2', module: 'id-cards' },
           { id: 'attendance', label: 'Attendance & Radar', icon: 'user-check', module: 'attendance' }
         ]
@@ -1461,6 +1478,12 @@ export class AppController {
         break;
       case 'students':
         await StudentModule.render(viewport);
+        break;
+      case 'dormitories':
+        await DormitoriesModule.render(viewport);
+        break;
+      case 'sickbay':
+        await SickbayModule.render(viewport);
         break;
       case 'id-cards':
         await IdCardsModule.render(viewport);
