@@ -1,0 +1,689 @@
+/**
+ * THAIBA COLLEGE OF INTEGRATED STUDIES — Student Leave & Outpass Governance Module
+ * Records campus departures (Home, Town/Purchase, Doctor/Hospital, Family, Emergency),
+ * permission granted by Assigned Level Staff / Principal / Mentor, exact departure &
+ * return timestamps (DD/MM/YYYY hh:mm AM/PM), live & total duration out, and printable
+ * Gate Pass slips. Automatically locks Attendance as ON LEAVE until marked RETURNED.
+ */
+
+import { dbService } from './supabase-client.js';
+import { authService } from './auth-service.js';
+import { institutionService } from './institution-service.js';
+import { UIComponents } from './ui-components.js';
+import { auditService } from './audit-service.js';
+import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { formatDateDDMMYYYY, formatDateTime12h } from './config.js';
+import { StudentLeaveService, LEAVE_TYPES, formatOutDuration } from './student-leave-service.js';
+
+const esc = (v) => UIComponents.escapeHtml(v ?? '');
+
+function toLocalDateTimeInput(dateObj = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+}
+
+export class StudentLeaveModule {
+  static _students = [];
+  static _staff = [];
+  static _leaves = [];
+  static _tab = 'active'; // 'active' | 'pending' | 'returned' | 'all'
+  static _search = '';
+  static _levelFilter = 'all';
+  static _typeFilter = 'all';
+
+  static async render(container) {
+    this._container = container;
+    let rawStudents = [];
+    let rawStaff = [];
+    let rawLeaves = [];
+    try {
+      [rawStudents, rawStaff, rawLeaves] = await Promise.all([
+        dbService.select('students').catch(() => []),
+        dbService.select('staff_directory').catch(() => []),
+        StudentLeaveService.getLeaves().catch(() => [])
+      ]);
+    } catch (e) {
+      console.warn('StudentLeaveModule load error:', e);
+    }
+
+    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+      .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+    this._staff = (rawStaff || []).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    this._leaves = (rawLeaves || []).sort((a, b) => {
+      const ta = new Date(a.outAt || a.createdAt || a.fromDate || 0).getTime();
+      const tb = new Date(b.outAt || b.createdAt || b.fromDate || 0).getTime();
+      return tb - ta;
+    });
+
+    const activeLeaves = this._leaves.filter((l) => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
+    const pendingLeaves = this._leaves.filter((l) => l.status === 'PENDING');
+    const returnedLeaves = this._leaves.filter((l) => l.status === 'RETURNED' || Boolean(l.actualReturn));
+    const todayIso = new Date().toISOString().split('T')[0];
+    const returnedToday = returnedLeaves.filter((l) => {
+      const ref = String(l.returnedAt || l.updatedAt || '');
+      return ref.startsWith(todayIso);
+    });
+
+    const q = this._search.trim().toLowerCase();
+    const lv = this._levelFilter;
+    const tp = this._typeFilter;
+
+    const studentMap = new Map(this._students.map((s) => [s.id, s]));
+    const filterLeave = (l) => {
+      const stu = studentMap.get(l.studentId) || {};
+      const stLevel = l.level || stu.level || '';
+      if (lv !== 'all' && stLevel !== lv) return false;
+      if (tp !== 'all' && (l.leaveType || '').toLowerCase() !== tp.toLowerCase()) return false;
+      if (!q) return true;
+      return [l.studentName, l.admissionNo, l.gatePassNo, l.leaveType, l.reason, l.destination, l.issuedBy, l.returnedMarkedBy, stLevel]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    };
+
+    const listByTab = this._tab === 'active'
+      ? activeLeaves
+      : this._tab === 'pending'
+        ? pendingLeaves
+        : this._tab === 'returned'
+          ? returnedLeaves
+          : this._leaves;
+    const displayed = listByTab.filter(filterLeave);
+
+    const levels = Array.from(new Set(this._students.map((s) => s.level).filter(Boolean))).sort();
+
+    container.innerHTML = `
+      <div class="tms-content-wrapper">
+        ${UIComponents.renderPageHeader({
+          title: 'Student Leave & Outpass',
+          subtitle: 'Record campus departures (Home, Town/Purchase, Doctor), authorized staff/principal/mentor permission, return timestamps & exact time out.',
+          breadcrumbs: [{ label: 'Students & Attendance' }, { label: 'Student Leave & Outpass' }],
+          badge: `${activeLeaves.length} Currently Out`,
+          actionsHtml: `
+            <button type="button" class="btn btn-secondary" id="btn-sl-export"><i data-lucide="download"></i> Export CSV</button>
+            <button type="button" class="btn btn-primary" id="btn-sl-new"><i data-lucide="plus-circle"></i> Record Leave / Outpass</button>
+          `
+        })}
+
+        <!-- KPI Row -->
+        <div class="kpi-grid" style="margin-bottom:20px;">
+          ${UIComponents.renderKpiCard({ title: 'Currently Out / On Leave', value: activeLeaves.length, icon: 'door-open', color: 'amber', subtitle: 'Attendance Locked' })}
+          ${UIComponents.renderKpiCard({ title: 'Returned Today', value: returnedToday.length, icon: 'check-circle-2', color: 'emerald', subtitle: 'Back on Campus' })}
+          ${UIComponents.renderKpiCard({ title: 'Pending Requests', value: pendingLeaves.length, icon: 'clock', color: 'purple', subtitle: 'Awaiting Permission' })}
+          ${UIComponents.renderKpiCard({ title: 'Total Pass Records', value: this._leaves.length, icon: 'file-text', color: 'blue', subtitle: 'All Time History' })}
+        </div>
+
+        <!-- Tabs (auto-enhanced to dropdown by tab-dropdown.js) -->
+        <div class="tms-segmented-tabs" style="margin-bottom:16px;">
+          <button type="button" class="tms-tab-pill ${this._tab === 'active' ? 'active' : ''}" data-sl-tab="active">
+            <i data-lucide="door-open"></i>
+            <span>Currently Out / On Leave</span>
+            <span class="tab-badge">${activeLeaves.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._tab === 'pending' ? 'active' : ''}" data-sl-tab="pending">
+            <i data-lucide="clock"></i>
+            <span>Pending Approvals</span>
+            <span class="tab-badge">${pendingLeaves.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._tab === 'returned' ? 'active' : ''}" data-sl-tab="returned">
+            <i data-lucide="corner-down-left"></i>
+            <span>Returned History</span>
+            <span class="tab-badge">${returnedLeaves.length}</span>
+          </button>
+          <button type="button" class="tms-tab-pill ${this._tab === 'all' ? 'active' : ''}" data-sl-tab="all">
+            <i data-lucide="list"></i>
+            <span>All Records</span>
+            <span class="tab-badge">${this._leaves.length}</span>
+          </button>
+        </div>
+
+        <!-- Search & Filters Card -->
+        <div class="card" style="margin-bottom:16px; padding:14px 16px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <div style="position:relative; flex:1 1 220px; min-width:0;">
+              <input type="text" class="form-input" id="sl-search-input" value="${esc(this._search)}" placeholder="Search student, Reg ID, Gate Pass, staff, reason..." style="padding-left:36px; width:100%;">
+              <i data-lucide="search" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--text-muted); pointer-events:none;"></i>
+            </div>
+            <select class="form-select" id="sl-level-filter" style="width:auto; min-width:140px;">
+              <option value="all">All Levels</option>
+              ${levels.map((lvName) => `<option value="${esc(lvName)}" ${this._levelFilter === lvName ? 'selected' : ''}>${esc(lvName)}</option>`).join('')}
+            </select>
+            <select class="form-select" id="sl-type-filter" style="width:auto; min-width:165px;">
+              <option value="all">All Purposes</option>
+              ${LEAVE_TYPES.map((t) => `<option value="${esc(t.label)}" ${this._typeFilter === t.label ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- Main Ledger Table -->
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 class="card-title">${
+                this._tab === 'active'
+                  ? 'Students Currently Outside Campus'
+                  : this._tab === 'pending'
+                    ? 'Pending Leave Requests'
+                    : this._tab === 'returned'
+                      ? 'Returned Students Log & Duration Out'
+                      : 'All Student Leave & Outpass Records'
+              }</h3>
+              <p class="card-desc">While a student is ON LEAVE, Attendance automatically locks them as <strong>LEAVE</strong> until marked returned.</p>
+            </div>
+            <span class="badge badge-info">${displayed.length} Record(s)</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="tms-table" id="student-leave-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Gate Pass / Type</th>
+                  <th>Reason &amp; Destination</th>
+                  <th>Permission By</th>
+                  <th>Out Date &amp; Time</th>
+                  <th>Return Date &amp; Time</th>
+                  <th>Time Out</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${displayed.length ? displayed.map((l) => {
+                  const isActive = l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn;
+                  const isReturned = l.status === 'RETURNED' || Boolean(l.actualReturn);
+                  const isPending = l.status === 'PENDING';
+                  const stu = studentMap.get(l.studentId) || {};
+                  const outDisplay = l.outAt ? formatDateTime12h(l.outAt) : (l.fromDate ? formatDateDDMMYYYY(l.fromDate) : '—');
+                  const retDisplay = isReturned
+                    ? (l.returnedAt ? formatDateTime12h(l.returnedAt) : esc(l.actualReturn || '—'))
+                    : (l.expectedReturn ? `<span style="color:var(--text-muted); font-size:0.78rem;">Exp: ${esc(l.expectedReturn)}</span>` : '—');
+                  const durationStr = isReturned
+                    ? (l.durationOut || (l.outAt && l.returnedAt ? formatOutDuration(l.outAt, l.returnedAt) : '—'))
+                    : (isActive && l.outAt ? `<span style="color:#d97706; font-weight:700;">${esc(formatOutDuration(l.outAt))} (live)</span>` : `${l.totalDays || 1} day(s)`);
+
+                  const statusBadge = isActive
+                    ? `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-weight:800;">ON LEAVE</span>`
+                    : isReturned
+                      ? `<span class="badge badge-success">RETURNED</span>`
+                      : isPending
+                        ? `<span class="badge badge-warning">PENDING</span>`
+                        : `<span class="badge badge-danger">${esc(l.status || 'REJECTED')}</span>`;
+
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;">${esc(l.studentName || stu.fullName || '—')}</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">${esc(l.admissionNo || stu.admissionNo || '')}${l.level || stu.level ? ` · ${esc(l.level || stu.level)}` : ''}</div>
+                      </td>
+                      <td>
+                        <div class="font-mono" style="font-weight:700; font-size:0.8rem;">${esc(l.gatePassNo || l.id)}</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">${esc(l.leaveType || 'Outpass')}</div>
+                      </td>
+                      <td>
+                        <div style="font-weight:600; font-size:0.82rem;">${esc(l.destination || l.leaveType || '—')}</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted); max-width:190px; white-space:normal;">${esc(l.reason || '')}</div>
+                      </td>
+                      <td>
+                        <div style="font-weight:600; font-size:0.82rem;">${esc(l.issuedBy || '—')}</div>
+                        ${l.issuedByRole ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(l.issuedByRole)}</div>` : ''}
+                      </td>
+                      <td class="font-mono" style="font-size:0.78rem;">${esc(outDisplay)}</td>
+                      <td style="font-size:0.78rem;">
+                        ${isReturned ? `<span class="font-mono" style="color:#059669; font-weight:700;">${retDisplay}</span>` : retDisplay}
+                        ${l.returnedMarkedBy ? `<div style="font-size:0.7rem; color:var(--text-muted);">By: ${esc(l.returnedMarkedBy)}</div>` : ''}
+                      </td>
+                      <td style="font-size:0.8rem; font-weight:700;">${durationStr}</td>
+                      <td>${statusBadge}</td>
+                      <td style="white-space:nowrap; text-align:right;">
+                        <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                          ${isActive ? `
+                            <button type="button" class="btn btn-primary btn-sm btn-sl-return" data-id="${esc(l.id)}" title="Mark Student Returned">
+                              <i data-lucide="corner-down-left"></i> Mark Returned
+                            </button>
+                          ` : ''}
+                          ${isPending ? `
+                            <button type="button" class="btn btn-primary btn-sm btn-sl-approve" data-id="${esc(l.id)}" title="Approve & Issue Outpass">
+                              <i data-lucide="check"></i> Approve
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm btn-sl-reject" data-id="${esc(l.id)}" style="color:#dc2626;" title="Reject">
+                              <i data-lucide="x"></i>
+                            </button>
+                          ` : ''}
+                          <button type="button" class="btn btn-secondary btn-sm btn-sl-print" data-id="${esc(l.id)}" title="Print Gate Pass">
+                            <i data-lucide="printer"></i>
+                          </button>
+                          <button type="button" class="btn btn-secondary btn-sm btn-sl-del" data-id="${esc(l.id)}" style="color:#dc2626;" title="Delete Record">
+                            <i data-lucide="trash-2"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr>
+                    <td colspan="9" style="text-align:center; padding:32px; color:var(--text-muted);">
+                      No leave or outpass records found in this view. Click <strong>Record Leave / Outpass</strong> to log a campus departure.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.bindEvents(container);
+    UIComponents.refreshIcons();
+    UIComponents.enhanceAllSelects();
+  }
+
+  static bindEvents(container) {
+    container.querySelectorAll('[data-sl-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._tab = btn.dataset.slTab;
+        this.render(container);
+      });
+    });
+
+    container.querySelector('#sl-search-input')?.addEventListener('input', (e) => {
+      this._search = e.target.value;
+      const caret = e.target.selectionStart;
+      this.render(container).then(() => {
+        const inp = container.querySelector('#sl-search-input');
+        if (inp) {
+          inp.focus();
+          try { inp.setSelectionRange(caret, caret); } catch (_) {}
+        }
+      });
+    });
+
+    container.querySelector('#sl-level-filter')?.addEventListener('change', (e) => {
+      this._levelFilter = e.target.value;
+      this.render(container);
+    });
+
+    container.querySelector('#sl-type-filter')?.addEventListener('change', (e) => {
+      this._typeFilter = e.target.value;
+      this.render(container);
+    });
+
+    container.querySelector('#btn-sl-new')?.addEventListener('click', () => {
+      this.openIssueOutpassModal(container);
+    });
+
+    container.querySelector('#btn-sl-export')?.addEventListener('click', () => {
+      const headers = ['Gate Pass', 'Student', 'Reg ID', 'Level', 'Purpose', 'Destination', 'Reason', 'Permission By', 'Authority Role', 'Out Date & Time', 'Return Date & Time', 'Time Out', 'Verified Return By', 'Status'];
+      const rows = this._leaves.map((l) => [
+        l.gatePassNo || l.id,
+        l.studentName || '',
+        l.admissionNo || '',
+        l.level || '',
+        l.leaveType || '',
+        l.destination || '',
+        l.reason || '',
+        l.issuedBy || '',
+        l.issuedByRole || '',
+        l.outAt ? formatDateTime12h(l.outAt) : formatDateDDMMYYYY(l.fromDate),
+        l.returnedAt ? formatDateTime12h(l.returnedAt) : (l.actualReturn || ''),
+        l.durationOut || (l.outAt && !l.actualReturn ? formatOutDuration(l.outAt) + ' (live)' : ''),
+        l.returnedMarkedBy || '',
+        l.status || ''
+      ]);
+      downloadCsv(`TGCIS-Student-Leaves-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+    });
+
+    container.querySelectorAll('.btn-sl-return').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (leave) this.openMarkReturnModal(leave, container);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-approve').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (!leave) return;
+        const user = authService.getCurrentUser() || {};
+        const nowIso = new Date().toISOString();
+        const updates = {
+          status: 'APPROVED_ON_LEAVE',
+          issuedBy: user.name || 'Staff Faculty',
+          issuedByRole: user.title || user.role || 'Staff',
+          outAt: leave.outAt || nowIso,
+          issuedAt: formatDateTime12h(nowIso),
+          gatePassNo: leave.gatePassNo || `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+          updatedAt: nowIso
+        };
+        await dbService.update('student_leaves', leave.id, updates);
+        try { await dbService.update('students', leave.studentId, { leaveStatus: 'approved', activeLeaveId: leave.id }); } catch (_) {}
+        UIComponents.showToast(`Approved & Gate Pass issued for ${leave.studentName}. Attendance locked as ON LEAVE.`, 'success');
+        this.render(container);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-reject').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (!leave) return;
+        const user = authService.getCurrentUser() || {};
+        await StudentLeaveService.rejectLeave(leave.id, { rejectedBy: user.name || 'Staff' });
+        UIComponents.showToast(`Leave request for ${leave.studentName} rejected.`, 'info');
+        this.render(container);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-print').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (leave) this.printGatePass(leave);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-del').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (!leave) return;
+        if (!confirm(`Delete leave record ${leave.gatePassNo || leave.id} for ${leave.studentName}?`)) return;
+        await dbService.delete('student_leaves', leave.id);
+        if (leave.status === 'APPROVED_ON_LEAVE' && !leave.actualReturn) {
+          try { await dbService.update('students', leave.studentId, { leaveStatus: null, activeLeaveId: null }); } catch (_) {}
+        }
+        UIComponents.showToast('Leave record deleted.', 'info');
+        this.render(container);
+      });
+    });
+  }
+
+  static openIssueOutpassModal(container) {
+    const user = authService.getCurrentUser() || {};
+    const now = new Date();
+    const defaultOut = toLocalDateTimeInput(now);
+    const defaultExp = toLocalDateTimeInput(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0));
+
+    const staffOptions = this._staff.map((st) => {
+      const label = `${st.name}${st.designation ? ` (${st.designation})` : ''}`;
+      return `<option value="${esc(st.name)}" data-role="${esc(st.designation || st.role || 'Staff')}" ${user.name === st.name ? 'selected' : ''}>${esc(label)}</option>`;
+    }).join('');
+
+    const bodyHtml = `
+      <form id="form-issue-outpass" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Select Student *</label>
+          <select class="form-select" id="sl-f-student" required>
+            <option value="">— Choose Student —</option>
+            ${this._students.map((s) => `
+              <option value="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-grade="${esc(s.grade || '')}" data-level="${esc(s.level || '')}" data-phone="${esc(s.guardianPhone || s.parentPhone || '')}">
+                ${esc(s.fullName)} (${esc(s.admissionNo || 'No ID')}${s.level ? ` · ${esc(s.level)}` : ''})
+              </option>
+            `).join('')}
+          </select>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Purpose / Leave Type *</label>
+            <select class="form-select" id="sl-f-type" required>
+              ${LEAVE_TYPES.map((t) => `<option value="${esc(t.label)}">${esc(t.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Destination / Place *</label>
+            <input type="text" class="form-input" id="sl-f-dest" placeholder="e.g. Home, Tapan Town, Hospital" required>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Reason / Notes</label>
+          <input type="text" class="form-input" id="sl-f-reason" placeholder="e.g. Dental checkup, Purchasing books, Family visit">
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Permission Granted By *</label>
+            <select class="form-select" id="sl-f-staff" required>
+              <option value="${esc(user.name || 'Principal')}" data-role="${esc(user.title || user.role || 'Staff')}" selected>${esc(user.name || 'Current Staff')} (Current User)</option>
+              ${staffOptions}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Authority Role *</label>
+            <select class="form-select" id="sl-f-role" required>
+              <option value="Assigned Level Staff">Assigned Level Staff</option>
+              <option value="Principal">Principal</option>
+              <option value="Mentor">Mentor</option>
+              <option value="Hostel Warden">Hostel Warden</option>
+              <option value="Admin">Administrator</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Out Date &amp; Time *</label>
+            <input type="datetime-local" class="form-input" id="sl-f-out" value="${defaultOut}" required>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Expected Return</label>
+            <input type="datetime-local" class="form-input" id="sl-f-exp" value="${defaultExp}">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Guardian / Contact Phone</label>
+          <input type="tel" class="form-input font-mono" id="sl-f-phone" placeholder="Auto-filled from student record">
+        </div>
+      </form>
+    `;
+
+    UIComponents.openModal({
+      title: 'Record Student Leave / Outpass Permission',
+      bodyHtml,
+      maxWidth: '640px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-sl-save-outpass"><i data-lucide="check-circle-2"></i> Issue Gate Pass &amp; Mark Out</button>
+      `
+    });
+
+    const stuSel = document.getElementById('sl-f-student');
+    const phoneInp = document.getElementById('sl-f-phone');
+    stuSel?.addEventListener('change', () => {
+      const opt = stuSel.selectedOptions[0];
+      if (opt && phoneInp && !phoneInp.value) phoneInp.value = opt.dataset.phone || '';
+    });
+
+    document.getElementById('btn-sl-save-outpass')?.addEventListener('click', async () => {
+      const opt = stuSel?.selectedOptions[0];
+      const studentId = stuSel?.value;
+      const leaveType = document.getElementById('sl-f-type')?.value || 'Home Visit';
+      const destination = document.getElementById('sl-f-dest')?.value?.trim() || leaveType;
+      const reason = document.getElementById('sl-f-reason')?.value?.trim() || destination;
+      const issuedBy = document.getElementById('sl-f-staff')?.value || user.name || 'Staff';
+      const issuedByRole = document.getElementById('sl-f-role')?.value || 'Assigned Level Staff';
+      const outRaw = document.getElementById('sl-f-out')?.value;
+      const expRaw = document.getElementById('sl-f-exp')?.value;
+      const emergencyPhone = phoneInp?.value?.trim() || '';
+
+      if (!studentId || !outRaw) {
+        UIComponents.showToast('Please select a student and departure date/time.', 'warning');
+        return;
+      }
+
+      const outDateObj = new Date(outRaw);
+      const outIso = isNaN(outDateObj.getTime()) ? new Date().toISOString() : outDateObj.toISOString();
+      const fromDate = outIso.split('T')[0];
+      const expIso = expRaw ? new Date(expRaw).toISOString() : null;
+      const toDate = expIso ? expIso.split('T')[0] : fromDate;
+      const passNo = `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+      const schoolId = institutionService.getActiveSchoolId() || 'tgcis';
+
+      const record = {
+        id: `LV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+        school_id: schoolId,
+        schoolId,
+        studentId,
+        studentName: opt?.dataset.name || '',
+        admissionNo: opt?.dataset.adm || '',
+        grade: opt?.dataset.grade || '',
+        level: opt?.dataset.level || '',
+        leaveType,
+        destination,
+        reason,
+        emergencyPhone,
+        fromDate,
+        toDate,
+        totalDays: Math.max(1, Math.round((new Date(toDate) - new Date(fromDate)) / 86400000) + 1),
+        outAt: outIso,
+        issuedBy,
+        issuedByRole,
+        issuedAt: formatDateTime12h(outIso),
+        gatePassNo: passNo,
+        expectedReturn: expIso ? formatDateTime12h(expIso) : '',
+        actualReturn: null,
+        returnedAt: null,
+        returnedMarkedBy: null,
+        durationOut: null,
+        status: 'APPROVED_ON_LEAVE',
+        appliedBy: 'staff',
+        appliedByName: issuedBy,
+        createdAt: new Date().toISOString()
+      };
+
+      await dbService.insert('student_leaves', record);
+      try {
+        await dbService.update('students', studentId, {
+          leaveStatus: 'approved',
+          activeLeaveId: record.id
+        });
+      } catch (_) {}
+      try {
+        auditService.log('STUDENT_LEAVE_ISSUED', `Outpass ${passNo} issued for ${record.studentName} (${leaveType} → ${destination}) by ${issuedBy} (${issuedByRole}).`, record);
+      } catch (_) {}
+
+      UIComponents.closeModal();
+      UIComponents.showToast(`Gate Pass ${passNo} issued! ${record.studentName} is marked ON LEAVE.`, 'success');
+      window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: record }));
+      this._tab = 'active';
+      this.render(container);
+    });
+
+    UIComponents.refreshIcons();
+    UIComponents.enhanceAllSelects();
+  }
+
+  static openMarkReturnModal(leave, container) {
+    const user = authService.getCurrentUser() || {};
+    const defaultRet = toLocalDateTimeInput(new Date());
+    const liveDur = leave.outAt ? formatOutDuration(leave.outAt) : '—';
+
+    const staffOptions = this._staff.map((st) => `
+      <option value="${esc(st.name)}" ${user.name === st.name ? 'selected' : ''}>${esc(st.name)}${st.designation ? ` (${esc(st.designation)})` : ''}</option>
+    `).join('');
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px;">
+          <div style="font-weight:800; font-size:0.95rem; color:#0f3d61;">${esc(leave.studentName)} <span class="font-mono" style="font-weight:600; font-size:0.8rem; color:#1A659F;">(${esc(leave.admissionNo || leave.gatePassNo)})</span></div>
+          <div style="font-size:0.8rem; color:#475569; margin-top:4px;">
+            Out: <strong>${esc(leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate))}</strong> · Purpose: <strong>${esc(leave.leaveType || 'Outpass')}</strong> · Time Out so far: <strong id="sl-ret-dur-preview">${esc(liveDur)}</strong>
+          </div>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Return Date &amp; Time *</label>
+          <input type="datetime-local" class="form-input" id="sl-r-time" value="${defaultRet}" required>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Verified / Marked Returned By *</label>
+          <select class="form-select" id="sl-r-staff" required>
+            <option value="${esc(user.name || 'Assigned Staff')}" selected>${esc(user.name || 'Current Staff')} (Current User)</option>
+            ${staffOptions}
+          </select>
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Mark Returned — ${leave.gatePassNo || leave.id}`,
+      bodyHtml,
+      maxWidth: '480px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-sl-confirm-return"><i data-lucide="corner-down-left"></i> Confirm Return</button>
+      `
+    });
+
+    const retInput = document.getElementById('sl-r-time');
+    const previewEl = document.getElementById('sl-ret-dur-preview');
+    retInput?.addEventListener('change', () => {
+      if (previewEl && leave.outAt && retInput.value) {
+        previewEl.textContent = formatOutDuration(leave.outAt, new Date(retInput.value).toISOString());
+      }
+    });
+
+    document.getElementById('btn-sl-confirm-return')?.addEventListener('click', async () => {
+      const retRaw = retInput?.value;
+      const retIso = retRaw ? new Date(retRaw).toISOString() : new Date().toISOString();
+      const staffName = document.getElementById('sl-r-staff')?.value || user.name || 'Assigned Staff';
+      const durationOut = leave.outAt ? formatOutDuration(leave.outAt, retIso) : '—';
+      const durationMinutes = leave.outAt ? Math.max(0, Math.floor((new Date(retIso) - new Date(leave.outAt)) / 60000)) : 0;
+
+      const updates = {
+        status: 'RETURNED',
+        returnedAt: retIso,
+        actualReturn: formatDateTime12h(retIso),
+        returnedMarkedBy: staffName,
+        durationOut,
+        durationMinutes,
+        updatedAt: new Date().toISOString()
+      };
+
+      await dbService.update('student_leaves', leave.id, updates);
+      try {
+        await dbService.update('students', leave.studentId, { leaveStatus: null, activeLeaveId: null });
+      } catch (_) {}
+      try {
+        auditService.log('STUDENT_LEAVE_RETURNED', `${leave.studentName} returned on ${updates.actualReturn} (Out: ${durationOut}). Verified by ${staffName}.`, updates);
+      } catch (_) {}
+
+      UIComponents.closeModal();
+      UIComponents.showToast(`${leave.studentName} marked RETURNED (${durationOut} out). Attendance unlocked!`, 'success');
+      window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: { id: leave.id, ...updates } }));
+      this.render(container);
+    });
+
+    UIComponents.refreshIcons();
+    UIComponents.enhanceAllSelects();
+  }
+
+  static printGatePass(leave) {
+    const outText = leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate);
+    const retText = leave.returnedAt ? formatDateTime12h(leave.returnedAt) : (leave.actualReturn || 'Not Yet Returned');
+    const html = `
+      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:12px; max-width:560px; margin:0 auto;">
+        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
+          <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
+          <div style="font-size:11px; color:#475569; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin-top:2px;">Official Student Gate Pass / Leave Slip</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <tr><td style="padding:6px 4px; color:#64748b;">Gate Pass No:</td><td style="padding:6px 4px; font-weight:800;">${esc(leave.gatePassNo || leave.id)}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Student Name:</td><td style="padding:6px 4px; font-weight:800;">${esc(leave.studentName)}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Reg ID / Level:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.admissionNo || '—')} ${leave.level ? `· ${esc(leave.level)}` : ''}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Purpose / Place:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.leaveType || '')} — ${esc(leave.destination || '')}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Reason:</td><td style="padding:6px 4px;">${esc(leave.reason || '—')}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Permission By:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.issuedBy || '—')} ${leave.issuedByRole ? `(${esc(leave.issuedByRole)})` : ''}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Out Date &amp; Time:</td><td style="padding:6px 4px; font-weight:700;">${esc(outText)}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Expected Return:</td><td style="padding:6px 4px;">${esc(leave.expectedReturn || '—')}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Actual Return:</td><td style="padding:6px 4px; font-weight:700;">${esc(retText)}</td></tr>
+          <tr><td style="padding:6px 4px; color:#64748b;">Total Time Out:</td><td style="padding:6px 4px; font-weight:800; color:#1A659F;">${esc(leave.durationOut || (leave.outAt && !leave.actualReturn ? formatOutDuration(leave.outAt) + ' (live)' : '—'))}</td></tr>
+        </table>
+        <div style="display:flex; justify-content:space-between; margin-top:42px; font-size:11px; color:#334155;">
+          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:130px; text-align:center;">Student Signature</div>
+          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:140px; text-align:center;">Authority / Principal</div>
+          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:120px; text-align:center;">Gate Security</div>
+        </div>
+      </div>
+    `;
+    exportPdf(formatPdfFilename(`GatePass-${leave.gatePassNo || leave.studentName}`), `Gate Pass — ${leave.studentName}`, html);
+  }
+}

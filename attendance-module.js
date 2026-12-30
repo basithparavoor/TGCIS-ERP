@@ -706,7 +706,7 @@ export class AttendanceModule {
                 <th style="padding:10px 14px; font-weight:800; font-size:0.72rem; color:#475569;">STUDENT</th>
                 <th style="padding:10px 14px; font-weight:800; font-size:0.72rem; color:#475569;">ADMISSION NO</th>
                 <th style="padding:10px 14px; font-weight:800; font-size:0.72rem; color:#475569;">CATEGORY</th>
-                <th style="padding:10px 14px; text-align:center; font-weight:800; font-size:0.72rem; color:#475569;">ROLL CALL (P / A / L / E)</th>
+                <th style="padding:10px 14px; text-align:center; font-weight:800; font-size:0.72rem; color:#475569;">ROLL CALL (P / A)</th>
               </tr>
             </thead>
             <tbody>
@@ -717,12 +717,14 @@ export class AttendanceModule {
                   !l.actualReturn && 
                   this._selectedDate >= l.fromDate
                 );
-                const currentStatus = existingStatusMap.get(s.id) || 'present';
+                const isSick = Boolean(s.isSick);
+                const currentStatus = existingStatusMap.get(s.id) === 'absent' ? 'absent' : 'present';
+                const rowBg = activeLeave ? 'background:rgba(245,158,11,0.09);' : (isSick ? 'background:rgba(239,68,68,0.08);' : '');
                 return `
-                  <tr style="border-bottom:1px solid #F1F5F9;" data-student-id="${esc(s.id)}" class="session-roll-row">
+                  <tr style="border-bottom:1px solid #F1F5F9; ${rowBg}" data-student-id="${esc(s.id)}" class="session-roll-row">
                     <td style="padding:10px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <div class="tms-student-avatar" style="width:34px; height:34px;">
+                        <div class="tms-student-avatar" style="width:34px; height:34px; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : '')}">
                           ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
                         </div>
                         <div>
@@ -736,17 +738,22 @@ export class AttendanceModule {
                     <td style="padding:10px 14px; text-align:center;">
                       ${activeLeave ? `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
-                          <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px;">
-                            <i data-lucide="plane-takeoff" style="width:11px; height:11px;"></i> ON LEAVE
+                          <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px; display:inline-flex; align-items:center; gap:4px;">
+                            <i data-lucide="door-open" style="width:12px; height:12px;"></i> LEAVE
                           </span>
-                          <span style="font-size:0.68rem; color:#B45309; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-weight:600;">${esc(activeLeave.gatePassNo || 'Gate Pass Active')}</span>
+                          <span style="font-size:0.68rem; color:#B45309; font-weight:600;">${esc(activeLeave.gatePassNo || 'Outpass Active')}</span>
+                        </div>
+                      ` : isSick ? `
+                        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
+                          <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1.5px solid #EF4444; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px; display:inline-flex; align-items:center; gap:4px;">
+                            <i data-lucide="heart-pulse" style="width:12px; height:12px;"></i> SICK
+                          </span>
+                          <span style="font-size:0.68rem; color:#B91C1C; font-weight:600;">${esc(s.sickReason || 'In Sickbay')}</span>
                         </div>
                       ` : `
-                        <div style="display:inline-flex; gap:6px;">
+                        <div style="display:inline-flex; gap:8px;">
                           <button type="button" class="att-status-btn btn-p ${currentStatus === 'present' ? 'active' : ''}" data-status="present" title="Present">P</button>
                           <button type="button" class="att-status-btn btn-a ${currentStatus === 'absent' ? 'active' : ''}" data-status="absent" title="Absent">A</button>
-                          <button type="button" class="att-status-btn btn-l ${currentStatus === 'late' ? 'active' : ''}" data-status="late" title="Late">L</button>
-                          <button type="button" class="att-status-btn btn-e ${currentStatus === 'excused' ? 'active' : ''}" data-status="excused" title="Excused">E</button>
                         </div>
                       `}
                     </td>
@@ -838,7 +845,7 @@ export class AttendanceModule {
           !l.actualReturn && 
           this._selectedDate >= l.fromDate
         );
-        if (activeLeave) continue;
+        if (activeLeave || student.isSick) continue;
 
         const activeBtn = row.querySelector('.att-status-btn.active');
         const status = activeBtn ? activeBtn.dataset.status : 'present';
@@ -1863,15 +1870,16 @@ export class AttendanceModule {
                   this._selectedDate >= l.fromDate
                 );
 
+                const isSick = Boolean(s.isSick);
                 const rec = studentStatusMap.get(s.id) || { status: 'present', method: 'MANUAL', time: '' };
-                const st = (rec.status || 'present').toLowerCase();
+                const st = (rec.status || 'present').toLowerCase() === 'absent' ? 'absent' : 'present';
                 const methodBadgeClass = rec.method === 'QR_SCAN' ? 'method-qr' : (rec.method === 'NFC_TAP' ? 'method-nfc' : (rec.method === 'FACE_RECOGNITION' ? 'method-face' : 'method-roll'));
 
                 return `
-                  <tr style="border-bottom:1px solid #F1F5F9; ${activeLeave ? 'background:rgba(254,243,199,0.2);' : ''}" data-student-id="${esc(s.id)}" class="reg-student-row">
+                  <tr style="border-bottom:1px solid #F1F5F9; ${activeLeave ? 'background:rgba(245,158,11,0.09);' : (isSick ? 'background:rgba(239,68,68,0.08);' : '')}" data-student-id="${esc(s.id)}" class="reg-student-row">
                     <td style="padding:12px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? 'border:2px solid #F59E0B;' : ''}">
+                        <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : '')}">
                           ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
                         </div>
                         <div>
@@ -1884,8 +1892,12 @@ export class AttendanceModule {
                     <td style="padding:12px 14px;"><strong>${esc(s.grade)}</strong></td>
                     <td style="padding:12px 14px;">
                       ${activeLeave ? `
-                        <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-size:0.74rem; font-weight:700; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
-                          <i data-lucide="shield-alert" style="width:11px; height:11px;"></i> GATE PASS ISSUED
+                        <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-size:0.74rem; font-weight:700; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
+                          <i data-lucide="door-open" style="width:11px; height:11px;"></i> ON LEAVE
+                        </span>
+                      ` : isSick ? `
+                        <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1px solid #EF4444; font-size:0.74rem; font-weight:700; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
+                          <i data-lucide="heart-pulse" style="width:11px; height:11px;"></i> SICKBAY
                         </span>
                       ` : (rec.method ? `
                         <span class="kiosk-activity-badge ${methodBadgeClass}">
@@ -1906,22 +1918,28 @@ export class AttendanceModule {
                     <td style="padding:12px 14px; text-align:center;">
                       ${activeLeave ? `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
-                          <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #FCD34D; font-weight:800; font-size:0.76rem; padding:4px 12px; border-radius:9999px; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(180,83,9,0.1);">
-                            <i data-lucide="plane-takeoff" style="width:13px; height:13px;"></i> ON LEAVE (${esc(activeLeave.leaveType ? activeLeave.leaveType.split('/')[0].trim() : 'Leave')})
+                          <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.76rem; padding:4px 12px; border-radius:9999px; display:inline-flex; align-items:center; gap:5px;">
+                            <i data-lucide="door-open" style="width:13px; height:13px;"></i> LEAVE (${esc(activeLeave.leaveType ? activeLeave.leaveType.split('/')[0].trim() : 'Outpass')})
                           </span>
                           <div style="font-size:0.7rem; color:#B45309; font-weight:600;">
-                            Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'GP-ACTIVE')}</span> • ${esc(activeLeave.fromDate)} to ${esc(activeLeave.toDate)}
+                            Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'ACTIVE')}</span>
                           </div>
                           <button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return">
                             <i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned
                           </button>
                         </div>
+                      ` : isSick ? `
+                        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
+                          <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1.5px solid #EF4444; font-weight:800; font-size:0.76rem; padding:4px 12px; border-radius:9999px; display:inline-flex; align-items:center; gap:5px;">
+                            <i data-lucide="heart-pulse" style="width:13px; height:13px;"></i> SICK
+                          </span>
+                          <div style="font-size:0.7rem; color:#B91C1C; font-weight:600;">${esc(s.sickReason || 'Resting in Sickbay')}</div>
+                          <a href="#/sickbay" style="font-size:0.7rem; color:#1A659F; font-weight:700; text-decoration:underline;">Open Sickbay</a>
+                        </div>
                       ` : `
-                        <div style="display:inline-flex; gap:6px;">
+                        <div style="display:inline-flex; gap:8px;">
                           <button type="button" class="att-status-btn btn-p ${st === 'present' ? 'active' : ''}" data-status="present" title="Present">P</button>
                           <button type="button" class="att-status-btn btn-a ${st === 'absent' ? 'active' : ''}" data-status="absent" title="Absent">A</button>
-                          <button type="button" class="att-status-btn btn-l ${st === 'late' ? 'active' : ''}" data-status="late" title="Late">L</button>
-                          <button type="button" class="att-status-btn btn-e ${st === 'excused' ? 'active' : ''}" data-status="excused" title="Excused">E</button>
                         </div>
                       `}
                     </td>
@@ -2024,7 +2042,7 @@ export class AttendanceModule {
           !l.actualReturn && 
           this._selectedDate >= l.fromDate
         );
-        if (activeLeave) continue;
+        if (activeLeave || student.isSick) continue;
 
         const activeBtn = row.querySelector('.att-status-btn.active');
         const status = activeBtn ? activeBtn.dataset.status : 'present';
@@ -2213,13 +2231,8 @@ export class AttendanceModule {
     });
 
     container.querySelector('#btn-open-leave-desk')?.addEventListener('click', () => {
-      StudentLeaveService.openManageLeavesModal({
-        staffUser: authService.getCurrentUser(),
-        onComplete: async () => {
-          this._leaves = await StudentLeaveService.getLeaves();
-          this.renderActiveModeView(container);
-        }
-      });
+      window.location.hash = '#/student-leave';
+    });
     });
 
     container.querySelector('#btn-add-new-classroom')?.addEventListener('click', () => {

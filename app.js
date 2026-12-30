@@ -23,6 +23,7 @@ import { AttendanceModule } from './attendance-module.js?v=7';
 import { StudentModule } from './student-module.js';
 import { DormitoriesModule } from './dormitories-module.js';
 import { SickbayModule } from './sickbay-module.js';
+import { StudentLeaveModule } from './student-leave-module.js';
 import { PocketMoneyModule } from './pocket-money-module.js';
 import { StaffModule } from './staff-module.js';
 import { AcademicModule, syncActiveAcademicSession } from './academic-module.js';
@@ -357,6 +358,7 @@ if (!window._tgcisPresenceTimer) {
           { id: 'students', label: 'Student Directory', icon: 'graduation-cap', module: 'students' },
           { id: 'dormitories', label: 'Dormitories & Seats', icon: 'bed-double', module: 'dormitories' },
           { id: 'sickbay', label: 'Sickbay & Health', icon: 'heart-pulse', module: 'sickbay' },
+          { id: 'student-leave', label: 'Student Leave & Outpass', icon: 'door-open', module: 'student-leave' },
           { id: 'pocket-money', label: 'Pocket Money', icon: 'wallet', module: 'pocket-money' },
           { id: 'id-cards', label: 'ID Cards & Badges', icon: 'contact-2', module: 'id-cards' },
           { id: 'attendance', label: 'Attendance & Radar', icon: 'user-check', module: 'attendance' }
@@ -1551,6 +1553,9 @@ if (!window._tgcisPresenceTimer) {
         break;
       case 'sickbay':
         await SickbayModule.render(viewport);
+        break;
+      case 'student-leave':
+        await StudentLeaveModule.render(viewport);
         break;
       case 'id-cards':
         await IdCardsModule.render(viewport);

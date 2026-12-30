@@ -9,15 +9,32 @@
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateTime12h, formatDateDDMMYYYY } from './config.js';
+
+export function formatOutDuration(startIso, endIso = null) {
+  if (!startIso) return '—';
+  const start = new Date(startIso);
+  if (isNaN(start.getTime())) return '—';
+  const end = endIso ? new Date(endIso) : new Date();
+  if (isNaN(end.getTime())) return '—';
+  const diffMs = Math.max(0, end.getTime() - start.getTime());
+  const totalMins = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `${days}d ${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  return `${Math.max(1, mins)}m`;
+}
 
 export const LEAVE_TYPES = [
-  { id: 'medical', label: 'Medical / Health Leave', icon: 'heart-pulse' },
-  { id: 'emergency', label: 'Emergency Family Outpass', icon: 'alert-triangle' },
-  { id: 'family', label: 'Family Occasion / Ceremony', icon: 'users' },
-  { id: 'festival', label: 'Religious / Festival Break', icon: 'moon' },
-  { id: 'home_visit', label: 'Authorized Home Visit (Hostel)', icon: 'home' },
-  { id: 'other', label: 'Other Permitted Absence', icon: 'file-text' }
+  { id: 'home_visit', label: 'Home Visit', icon: 'home' },
+  { id: 'town_purchase', label: 'Town / Purchase', icon: 'shopping-bag' },
+  { id: 'medical', label: 'Doctor / Hospital', icon: 'heart-pulse' },
+  { id: 'family', label: 'Family / Ceremony', icon: 'users' },
+  { id: 'emergency', label: 'Emergency Outpass', icon: 'alert-triangle' },
+  { id: 'festival', label: 'Festival / Holiday Break', icon: 'moon' },
+  { id: 'other', label: 'Other Permitted Outpass', icon: 'file-text' }
 ];
 
 export const INITIAL_STUDENT_LEAVES = [];
@@ -74,6 +91,17 @@ export class StudentLeaveService {
     const from = new Date(fromDate);
     const to = new Date(toDate || fromDate);
     const days = Math.max(1, Math.round((to - from) / (1000 * 60 * 60 * 24)) + 1);
+
+    // 48-hour advance notice policy for student/parent non-emergency leave requests
+    const ltLower = String(leaveType || '').toLowerCase();
+    const isExempt48h = ltLower.includes('emergency') || ltLower.includes('doctor') || ltLower.includes('hospital') || ltLower.includes('medical');
+    if ((appliedBy === 'student' || appliedBy === 'parent') && !isExempt48h) {
+      const targetStart = new Date(`${fromDate}T08:00:00`);
+      const hoursAhead = (targetStart.getTime() - Date.now()) / (1000 * 60 * 60);
+      if (hoursAhead < 48) {
+        throw new Error('48-Hour Notice Required: Family visits and general leave requests must be submitted at least 48 hours before departure (Emergency & Doctor/Medical are exempt).');
+      }
+    }
 
     const currentSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'tps';
 
@@ -227,7 +255,8 @@ export class StudentLeaveService {
   static openApplyModal({ student, appliedBy = 'student', appliedByName = 'Student', onComplete = null }) {
     const esc = (v) => UIComponents.escapeHtml(v);
     const s = student || {};
-    const today = new Date().toISOString().split('T')[0];
+    const minAdvDate = new Date(Date.now() + 48 * 3600 * 1000).toISOString().split('T')[0];
+    const today = (appliedBy === 'student' || appliedBy === 'parent') ? minAdvDate : new Date().toISOString().split('T')[0];
 
     const bodyHtml = `
       <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif); color:#0F172A;">
@@ -288,9 +317,9 @@ export class StudentLeaveService {
             <textarea id="leave-modal-reason" class="form-input" rows="3" placeholder="Provide clear reason for absence / outpass request..." required style="border-radius:10px; resize:vertical;"></textarea>
           </div>
 
-          <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:10px 12px; font-size:0.78rem; color:#92400E; margin-bottom:14px;">
+          <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:10px 12px; font-size:0.78rem; color:#1E40AF; margin-bottom:14px;">
             <i data-lucide="info" style="width:14px; height:14px; vertical-align:middle; margin-right:4px;"></i>
-            <strong>Important Policy:</strong> Once approved, the student will be officially marked <strong>ON LEAVE</strong>. Daily attendance call will be locked until the assigned staff or higher authority marks their campus return.
+            <strong>48-Hour Notice Policy:</strong> Family visits and general leave requests must be submitted at least <strong>48 hours in advance</strong> (Doctor / Hospital and Emergency Outpasses are exempt). Once approved, attendance is locked as <strong>ON LEAVE</strong> until return is verified by staff.
           </div>
         </form>
       </div>
@@ -301,7 +330,7 @@ export class StudentLeaveService {
         <button class="btn btn-secondary" id="btn-leave-modal-cancel" style="border-radius:12px; font-weight:700; padding:10px 20px;">
           Cancel
         </button>
-        <button class="btn btn-primary" id="btn-leave-modal-submit" style="border-radius:12px; font-weight:700; padding:10px 28px; background:#0E623B; border-color:#0E623B;">
+        <button class="btn btn-primary" id="btn-leave-modal-submit" style="border-radius:12px; font-weight:700; padding:10px 28px; background:#1A659F; border-color:#1A659F;">
           <i data-lucide="send"></i> Submit Leave Application
         </button>
       </div>
