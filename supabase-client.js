@@ -213,6 +213,20 @@ class SupabaseDataService {
     }
   }
 
+  _isMissingTableError(err) {
+    if (!err) return false;
+    const msg = String(err.message || '');
+    return err.code === '42P01' || err.code === 'PGRST205' || err.status === 404 || msg.includes('404') || msg.includes('does not exist') || msg.includes('schema cache');
+  }
+
+  _markMissingTable(collection) {
+    if (!this._missingTables) this._missingTables = new Set();
+    if (!this._missingTables.has(collection)) {
+      this._missingTables.add(collection);
+      console.info(`[TGCIS DB] Table "${collection}" not created in Supabase yet — using local storage until schema-update-4.sql is run.`);
+    }
+  }
+
   async select(collection, filterFn = null, forceRefresh = false) {
     if (this._missingTables && this._missingTables.has(collection)) {
       const local = this.getLocal(collection);
@@ -282,11 +296,11 @@ class SupabaseDataService {
           }
         }
       } catch (err) {
-        if (err && (err.code === '42P01' || err.status === 404 || String(err.message || '').includes('404') || String(err.message || '').includes('does not exist'))) {
-          if (!this._missingTables) this._missingTables = new Set();
-          this._missingTables.add(collection);
+        if (this._isMissingTableError(err)) {
+          this._markMissingTable(collection);
+        } else {
+          console.warn(`Supabase select failed for ${collection}, using local cache:`, err.message);
         }
-        console.warn(`Supabase select failed for ${collection}, using local cache:`, err.message);
       }
     }
 
@@ -309,12 +323,19 @@ class SupabaseDataService {
     items.unshift(enriched);
     this.setLocal(collection, items);
 
-    // Sync to Supabase
+    // Sync to Supabase (skip if table already detected missing in this session)
+    if (this._missingTables && this._missingTables.has(collection)) {
+      return enriched;
+    }
     if (this.client && this.isOnline) {
       try {
         const { error } = await this.client.from(collection).insert([rowToDb(enriched)]);
         if (error) throw error;
       } catch (e) {
+        if (this._isMissingTableError(e)) {
+          this._markMissingTable(collection);
+          return enriched;
+        }
         console.error(`Supabase insert FAILED for ${collection}:`, e.message);
         this.addToQueue('insert', collection, enriched);
         return { ...enriched, _syncError: e.message, _queued: true };
@@ -335,6 +356,9 @@ class SupabaseDataService {
     else if (enriched.id) items.unshift(enriched);
     this.setLocal(collection, items);
 
+    if (this._missingTables && this._missingTables.has(collection)) {
+      return enriched;
+    }
     if (this.client && this.isOnline) {
       try {
         const { error } = await this.client
@@ -342,6 +366,10 @@ class SupabaseDataService {
           .upsert(rowToDb(enriched), { onConflict });
         if (error) throw error;
       } catch (e) {
+        if (this._isMissingTableError(e)) {
+          this._markMissingTable(collection);
+          return enriched;
+        }
         const isRlsError = /row-level security|policy|permission denied|42501|403|unauthorized/i.test(e.message || '') || e.code === '42501';
         if (!isRlsError) {
           console.error(`Supabase upsert FAILED for ${collection}:`, e.message);
@@ -368,11 +396,18 @@ class SupabaseDataService {
       this.setLocal(collection, items);
     }
 
+    if (this._missingTables && this._missingTables.has(collection)) {
+      return index !== -1 ? items[index] : { id, ...stamped };
+    }
     if (this.client && this.isOnline) {
       try {
         const { error } = await this.client.from(collection).update(rowToDb(updates)).eq('id', id);
         if (error) throw error;
       } catch (e) {
+        if (this._isMissingTableError(e)) {
+          this._markMissingTable(collection);
+          return index !== -1 ? items[index] : { id, ...stamped };
+        }
         console.error(`Supabase update FAILED for ${collection}:`, e.message);
         this.addToQueue('update', collection, { id, updates: stamped });
         return index !== -1
@@ -394,6 +429,9 @@ class SupabaseDataService {
     items = items.filter(item => !idSet.has(item.id) && !idSet.has(item.appId) && !idSet.has(item.app_id));
     this.setLocal(collection, items);
 
+    if (this._missingTables && this._missingTables.has(collection)) {
+      return true;
+    }
     if (this.client && this.isOnline) {
       try {
         for (const singleId of ids) {
@@ -407,6 +445,10 @@ class SupabaseDataService {
           if (error) throw error;
         }
       } catch (e) {
+        if (this._isMissingTableError(e)) {
+          this._markMissingTable(collection);
+          return true;
+        }
         console.error(`Supabase delete FAILED for ${collection}:`, e.message);
         for (const singleId of ids) {
           this.addToQueue('delete', collection, { id: singleId });
