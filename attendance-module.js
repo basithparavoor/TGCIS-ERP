@@ -2777,13 +2777,16 @@ export class AttendanceModule {
     let savedTemplates = [];
     try {
       const localT = JSON.parse(localStorage.getItem('tgcis_gen_att_templates') || '[]');
-      savedTemplates = Array.isArray(localT) && localT.length ? localT : [];
+      savedTemplates = Array.isArray(localT) && localT.length
+        ? localT.map(t => ({ ...t, name: t.name || t.templateName || 'Session', levelScope: t.levelScope || t.defaultLevel || 'ALL' }))
+        : [];
     } catch (_) {}
     if (!savedTemplates.length) {
       savedTemplates = defaultTemplates;
       dbService.select('general_attendance_templates').then((rows) => {
         if (Array.isArray(rows) && rows.length) {
-          localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(rows));
+          const norm = rows.map(t => ({ ...t, name: t.name || t.templateName || 'Session', levelScope: t.levelScope || t.defaultLevel || 'ALL' }));
+          localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(norm));
         }
       }).catch(() => {});
     }
@@ -3106,12 +3109,13 @@ export class AttendanceModule {
       if (!name) { UIComponents.showToast('Enter a template name.', 'warning'); return; }
       const tpl = {
         id: `tpl-${Date.now()}`,
-        name,
+        templateName: name,
         defaultTime: document.getElementById('tpl-time')?.value || '08:30',
-        levelScope: document.getElementById('tpl-scope')?.value || 'ALL',
+        defaultLevel: document.getElementById('tpl-scope')?.value || 'ALL',
         location: (document.getElementById('tpl-loc')?.value || '').trim()
       };
-      const updated = [...(existingTemplates || []), tpl];
+      const localTpl = { ...tpl, name: tpl.templateName, levelScope: tpl.defaultLevel };
+      const updated = [...(existingTemplates || []), localTpl];
       localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(updated));
       try { await dbService.upsert('general_attendance_templates', tpl); } catch (_) {}
       UIComponents.closeModal();
