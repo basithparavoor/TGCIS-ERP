@@ -2851,6 +2851,12 @@ export class StudentModule {
             <span class="badge" style="background:#eff6ff; color:#1A659F; border:1px solid #bfdbfe; font-weight:800; font-size:0.72rem;" id="pc-sel-badge">${selectedIds.size} Selected</span>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pc-retrieve" style="color:#059669; border-color:#a7f3d0; font-weight:700; height:32px; font-size:0.76rem;" title="Fetch latest issued credentials directly from cloud database">
+              <i data-lucide="cloud-download" style="width:13px;"></i> Retrieve Issued
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pc-copy-all" style="height:32px; font-size:0.76rem;" title="Copy all issued usernames &amp; passwords">
+              <i data-lucide="copy" style="width:13px;"></i> ${selectedIds.size ? `Copy (${selectedIds.size})` : 'Copy All'}
+            </button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-pc-bulk-issue" style="background:#1A659F; border:none; font-weight:700; height:32px; font-size:0.76rem;">
               <i data-lucide="sparkles" style="width:13px;"></i> ${selectedIds.size ? `Issue Selected (${selectedIds.size})` : 'Issue All Missing'}
             </button>
@@ -2946,6 +2952,39 @@ export class StudentModule {
         UIComponents.showToast(`Credentials updated for ${stu.fullName}`, 'success');
         renderBody();
       }));
+
+      // Retrieve latest issued credentials from cloud database
+      wrap.querySelector('#btn-pc-retrieve')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.innerHTML = '<span>Retrieving…</span>';
+        try {
+          dbService.invalidateCache('parent_credentials');
+          creds = await dbService.select('parent_credentials', null, true).catch(() => []);
+          filterStatus = 'ISSUED';
+          UIComponents.showToast(`Retrieved ${creds.length} issued credential(s) from cloud.`, 'success');
+        } catch (err) {
+          UIComponents.showToast(`Retrieve failed: ${err?.message || err}`, 'danger');
+        }
+        renderBody();
+      });
+
+      // Copy all issued (or selected issued) credentials in one click
+      wrap.querySelector('#btn-pc-copy-all')?.addEventListener('click', () => {
+        const pool = selectedIds.size
+          ? students.filter(s => selectedIds.has(s.id) && map.has(s.id))
+          : students.filter(s => map.has(s.id));
+        if (!pool.length) {
+          UIComponents.showToast('No issued credentials found to copy.', 'warning');
+          return;
+        }
+        const lines = pool.map((s) => {
+          const c = map.get(s.id);
+          return `${s.admissionNo || ''} | ${s.fullName} | User: ${c.username} | Pass: ${c.password || '—'}`;
+        });
+        const text = `TGCIS Parent & Student Portal Credentials (${pool.length})\nPortal: ${origin}/login?tab=parent\n\n${lines.join('\n')}`;
+        navigator.clipboard?.writeText(text).then(() => UIComponents.showToast(`Copied ${pool.length} credential(s)!`, 'success'));
+      });
 
       // Bulk issue (selected OR all missing)
       wrap.querySelector('#btn-pc-bulk-issue')?.addEventListener('click', async (e) => {
