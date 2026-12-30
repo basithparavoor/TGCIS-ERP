@@ -3,11 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Parent Portal — THAIBA COLLEGE OF INTEGRATED STUDIES</title>
+  <title>Parent Portal — THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</title>
   <link rel="icon" type="image/png" href="./tps-logo.png">
   <link rel="apple-touch-icon" href="./tps-logo.png">
+  <link rel="preload" href="./fonts/AnekMalayalam-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="induccion-theme.css">
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    body.induccion-ui, body.induccion-ui * { font-family: 'Anek Malayalam', system-ui, sans-serif; }
+    .parent-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-bottom: 20px; }
+    .parent-kpi { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-card, #fff); }
+    .parent-kpi-label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted, #64748b); text-transform: uppercase; letter-spacing: 0.04em; }
+    .parent-kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 3px; color: var(--text-primary, #0f172a); }
+    .parent-kpi-sub { font-size: 0.74rem; color: var(--text-muted, #64748b); margin-top: 2px; }
+    .parent-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-bottom: 20px; }
+    .parent-live-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); color: #059669; font-size: 0.72rem; font-weight: 800; }
+    .parent-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+  </style>
   <script>if(localStorage.getItem('tgcis_dark_mode')==='true'){document.documentElement.classList.add('dark-hall-mode');}</script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -20,13 +38,15 @@
 
   <div style="min-height: 100vh; display: flex; flex-direction: column;">
     <header class="app-topbar">
-      <div class="topbar-left">
-        <span class="brand-badge" style="padding: 6px 12px; font-size: 0.95rem;">TMS</span>
-        <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">
-          Parent &amp; Guardian Portal
+      <div class="topbar-left" style="gap: 10px;">
+        <img src="./tps-logo.png" alt="TGCIS" style="width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px;">
+        <div>
+          <div style="font-weight: 800; font-size: 1rem; line-height: 1.15; color: #0B2239;">TGCIS Parent Portal</div>
+          <div style="font-size: 0.68rem; color: var(--text-muted); font-weight: 600;">Thaiba Garden College of Integrated Studies</div>
         </div>
       </div>
       <div class="topbar-right">
+        <span class="parent-live-pill"><span class="parent-live-dot"></span>Live Feed</span>
         <button class="icon-btn" id="notification-bell" title="Notifications" style="position: relative;">
           <i data-lucide="bell"></i>
           <span id="notification-badge" class="badge badge-danger" style="display: none; position: absolute; top: -4px; right: -4px; font-size: 0.58rem; padding: 1px 5px; line-height: 1.4;">0</span>
@@ -36,8 +56,8 @@
     </header>
 
     <div class="app-viewport">
-      <div style="max-width: 1000px; margin: 0 auto;" id="parent-content">
-        <div class="card"><p style="text-align:center; color:var(--text-muted); padding:40px;">Loading your portal…</p></div>
+      <div style="max-width: 1080px; margin: 0 auto;" id="parent-content">
+        <div class="card"><p style="text-align:center; color:var(--text-muted); padding:40px;">Loading your ward's live feed…</p></div>
       </div>
     </div>
   </div>
@@ -45,16 +65,23 @@
   <script type="module">
     import { authService } from './auth-service.js';
     import { UIComponents } from './ui-components.js';
-    import { TMS_CONFIG } from './config.js';
+    import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h } from './config.js';
     import { admissionService } from './admission-service.js';
     import { notificationService } from './notification-service.js';
     import { NotificationCenter } from './notification-center.js';
     import { brandingService } from './branding-service.js';
     import { dbService } from './supabase-client.js';
     import { StudentLeaveService } from './student-leave-service.js';
+    import { realtimeSync } from './realtime-sync.js';
 
-    const esc = (v) => UIComponents.escapeHtml(v);
-    const fmtDate = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d.getTime()) ? '—' : d.toLocaleString('en-GB'); };
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const fmtDate = (v) => formatDateDDMMYYYY(v) || '—';
+    const fmtDateTime = (v) => {
+      if (!v) return '—';
+      const d = new Date(v);
+      if (isNaN(d.getTime())) return '—';
+      return `${formatDateDDMMYYYY(d)}, ${formatTime12h(d)}`;
+    };
     const fmtMoney = (v) => `₹ ${Number(v || 0).toLocaleString('en-IN')}`;
 
     const STEPS = ['Submitted', 'Under Verification', 'Approved'];
@@ -76,41 +103,36 @@
     function applicationCard(a) {
       const payments = Array.isArray(a.payments) ? a.payments : [];
       const ledger = payments.length
-        ? payments.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.mode)}</td><td>${esc(p.reference || '—')}</td><td style="text-align:right;">${fmtMoney(p.amount)}</td></tr>`).join('')
+        ? payments.map((p) => `<tr><td>${fmtDateTime(p.date)}</td><td>${esc(p.mode)}</td><td>${esc(p.reference || '—')}</td><td style="text-align:right;">${fmtMoney(p.amount)}</td></tr>`).join('')
         : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No payments recorded.</td></tr>';
 
       return `
-        <div class="card" style="margin-bottom: 20px;">
+        <div class="card" style="margin-bottom: 16px;">
           <div class="card-header" style="flex-wrap:wrap; gap:10px;">
             <div>
               <h3 class="card-title">${esc(a.studentName || 'Applicant')}</h3>
-              <p class="card-desc">Form No <span class="font-mono">${esc(a.appId || a.id)}</span> • Applied for ${esc(a.grade || '—')} • ${fmtDate(a.createdAt)}</p>
+              <p class="card-desc">Form No <span class="font-mono">${esc(a.appId || a.id)}</span> • Applied for ${esc(a.grade || '—')} • ${fmtDateTime(a.createdAt)}</p>
             </div>
             <span class="badge ${a.paymentStatus === 'Paid' ? 'badge-success' : (a.paymentStatus === 'Pending' ? 'badge-warning' : 'badge-info')}">
               Payment: ${esc(a.paymentStatus || '—')}
             </span>
           </div>
-
-          <div style="margin: 12px 0 18px;">${stepper(a.status)}</div>
-
-          ${a.remarks ? `<div style="background:var(--bg-subtle); padding:12px; border-radius:8px; font-size:0.86rem; margin-bottom:14px;">
-            <strong>Remarks from the school:</strong> ${esc(a.remarks)}</div>` : ''}
-
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+          <div style="margin: 12px 0 16px;">${stepper(a.status)}</div>
+          ${a.remarks ? `<div style="background:var(--bg-subtle); padding:12px; border-radius:8px; font-size:0.86rem; margin-bottom:14px;"><strong>Remarks from the college:</strong> ${esc(a.remarks)}</div>` : ''}
+          <div class="parent-two-col">
             <div>
-              <h4 style="font-size:0.92rem; margin-bottom:8px; color:#134e7a;">Fee Summary</h4>
-              <table class="tms-table" style="font-size:0.83rem;"><tbody>
+              <h4 style="font-size:0.9rem; margin-bottom:8px; color:#134e7a;">Fee Summary</h4>
+              <table class="tms-table" style="font-size:0.82rem;"><tbody>
                 ${(a.feeItems || []).map((f) => `<tr><th style="text-align:left;">${esc(f.name)}</th><td style="text-align:right;">${fmtMoney(f.amount)}</td></tr>`).join('') || '<tr><td style="color:var(--text-muted);">No fees.</td></tr>'}
                 <tr><th style="text-align:left;">Total</th><td style="text-align:right; font-weight:800;">${fmtMoney(a.feeTotal)}</td></tr>
               </tbody></table>
             </div>
             <div>
-              <h4 style="font-size:0.92rem; margin-bottom:8px; color:#134e7a;">Payment Ledger</h4>
-              <table class="tms-table" style="font-size:0.83rem;">
+              <h4 style="font-size:0.9rem; margin-bottom:8px; color:#134e7a;">Payment Ledger</h4>
+              <table class="tms-table" style="font-size:0.82rem;">
                 <thead><tr><th>Date</th><th>Mode</th><th>Reference</th><th style="text-align:right;">Amount</th></tr></thead>
                 <tbody>${ledger}</tbody>
               </table>
-              ${a.paymentRef ? `<p style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">UPI reference on file: <span class="font-mono">${esc(a.paymentRef)}</span></p>` : ''}
             </div>
           </div>
         </div>`;
@@ -124,14 +146,14 @@
             <span class="badge ${n.priority === 'Urgent' ? 'badge-danger' : (n.priority === 'High' ? 'badge-warning' : 'badge-info')}">${esc(n.priority || 'Normal')}</span>
           </div>
           <p style="font-size:0.84rem; color:var(--text-muted); margin-top:6px; white-space:pre-wrap;">${esc(n.message)}</p>
-          <div style="font-size:0.72rem; color:var(--text-subtle); margin-top:6px;">${fmtDate(n.createdAt)}</div>
+          <div style="font-size:0.72rem; color:var(--text-subtle); margin-top:6px;">${fmtDateTime(n.createdAt)}</div>
         </div>`;
     }
 
     (async () => {
       await authService.init();
       const user = authService.getCurrentUser();
-      const allowed = user && [TMS_CONFIG.roles.PARENT, TMS_CONFIG.roles.ADMIN].includes(user.role);
+      const allowed = user && [TMS_CONFIG.roles.PARENT, TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.SUPER_ADMIN].includes(user.role);
 
       if (!allowed) {
         window.location.href = user ? '/dashboard' : '/login';
@@ -140,210 +162,271 @@
 
       UIComponents.initTheme();
       brandingService.refresh();
-      const logoutBtn = document.getElementById('btn-logout');
-      if (logoutBtn) logoutBtn.addEventListener('click', () => authService.logout());
-
+      document.getElementById('btn-logout')?.addEventListener('click', () => authService.logout());
       await NotificationCenter.init();
+      realtimeSync.start();
 
       const content = document.getElementById('parent-content');
-      let apps = [];
-      let notifications = [];
-      let students = [];
-      let leaves = [];
-      try {
-        [apps, notifications, students, leaves] = await Promise.all([
-          admissionService.listApplicationsForParent(user.id, user.email),
-          notificationService.listForUser(),
-          dbService.select('students'),
-          StudentLeaveService.getLeaves()
-        ]);
-      } catch (e) {
-        console.error(e);
-      }
+      let selectedWardId = null;
 
-      // Link wards: match by parent email/phone/id or fallback to demo student (e.g. Sultana Sarkar or first student)
-      const myWards = students.filter(s => 
-        s.guardianEmail === user.email || 
-        s.guardianPhone === user.phone || 
-        s.parentId === user.id
-      );
-      const activeWard = myWards[0] || students.find(s => s.admissionNo === 'TPS-2026-005') || students[0] || {
-        id: 'std-5',
-        fullName: 'Sultana Sarkar',
-        admissionNo: 'TPS-2026-005',
-        grade: 'STD-III',
-        section: 'A'
-      };
-
-      const myWardLeaves = leaves.filter(l => 
-        l.studentId === activeWard.id || 
-        l.admissionNo === activeWard.admissionNo || 
-        (myWards.some(w => w.id === l.studentId || w.admissionNo === l.admissionNo))
-      );
-
-      const renderLeaveCards = () => {
-        if (!myWardLeaves.length) {
-          return `
-            <div style="text-align: center; color: var(--text-muted); padding: 24px; background: var(--bg-subtle, #F8FAFC); border-radius: 10px;">
-              <i data-lucide="calendar-check" style="width:36px; height:36px; display:block; margin:0 auto 8px; color: #1A659F;"></i>
-              <div style="font-weight: 600;">No Leave Requests on File for ${esc(activeWard.fullName)}</div>
-              <div style="font-size: 0.8rem; margin-top: 2px;">Need to request an authorized absence or campus outpass? Click "Apply Leave for Ward" above.</div>
-            </div>
-          `;
+      async function loadAndRender() {
+        let apps = [], notifications = [], students = [], leaves = [], attRecords = [], sickLogs = [], pocketTx = [], examPayments = [], examMarks = [], examTimetable = [];
+        try {
+          [apps, notifications, students, leaves, attRecords, sickLogs, pocketTx, examPayments, examMarks, examTimetable] = await Promise.all([
+            admissionService.listApplicationsForParent(user.id, user.email).catch(() => []),
+            notificationService.listForUser().catch(() => []),
+            dbService.select('students').catch(() => []),
+            StudentLeaveService.getLeaves().catch(() => []),
+            dbService.select('attendance_records').catch(() => []),
+            dbService.select('student_sick_logs').catch(() => []),
+            dbService.select('pocket_money_transactions').catch(() => []),
+            dbService.select('exam_fee_payments').catch(() => []),
+            dbService.select('exam_marks').catch(() => []),
+            dbService.select('exam_timetable').catch(() => [])
+          ]);
+        } catch (e) {
+          console.error(e);
         }
 
-        return `
-          <div class="table-responsive">
-            <table class="tms-table" style="font-size: 0.85rem; width: 100%;">
-              <thead>
-                <tr style="background: #F8FAFC;">
-                  <th>STUDENT / WARD</th>
-                  <th>LEAVE TYPE &amp; REASON</th>
-                  <th>DURATION &amp; DATES</th>
-                  <th>GATE PASS</th>
-                  <th style="text-align:center;">STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${myWardLeaves.map(l => {
-                  let statusBadge = '';
-                  if (l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn) {
-                    statusBadge = `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #FCD34D; font-weight:800; font-size:0.75rem;"><i data-lucide="plane-takeoff" style="width:12px;height:12px;vertical-align:middle;"></i> ON LEAVE (Pass Active)</span>`;
-                  } else if (l.status === 'PENDING') {
-                    statusBadge = `<span class="badge badge-warning">Awaiting Staff Approval</span>`;
-                  } else if (l.status === 'RETURNED' || l.actualReturn) {
-                    statusBadge = `<span class="badge badge-success">✓ Returned (${esc((l.actualReturn || '').slice(0, 10))})</span>`;
-                  } else if (l.status === 'REJECTED') {
-                    statusBadge = `<span class="badge badge-danger">Declined</span>`;
-                  } else {
-                    statusBadge = `<span class="badge badge-info">${esc(l.status)}</span>`;
-                  }
+        const emailLow = String(user.email || '').trim().toLowerCase();
+        const phoneClean = String(user.phone || '').replace(/\D/g, '');
+        const myWards = (students || []).filter((s) => {
+          if (user.id && s.parentId && s.parentId === user.id) return true;
+          if (emailLow && s.guardianEmail && String(s.guardianEmail).trim().toLowerCase() === emailLow) return true;
+          if (phoneClean && s.guardianPhone && String(s.guardianPhone).replace(/\D/g, '').endsWith(phoneClean.slice(-10))) return true;
+          if (phoneClean && s.phone && String(s.phone).replace(/\D/g, '').endsWith(phoneClean.slice(-10))) return true;
+          return false;
+        });
 
-                  return `
-                    <tr style="border-bottom: 1px solid var(--border-color);">
-                      <td style="padding: 10px 12px;">
-                        <div style="font-weight: 800; color: #0F172A;">${esc(l.studentName)}</div>
-                        <div style="font-size: 0.74rem; color: #64748B;"><span class="tms-id-badge font-mono">${esc(l.admissionNo)}</span> • ${esc(l.grade)}</div>
-                      </td>
-                      <td style="padding: 10px 12px;">
-                        <div style="font-weight: 700; color: #0F172A;">${esc(l.leaveType)}</div>
-                        <div style="font-size: 0.74rem; color: #64748B;">${esc(l.reason)}</div>
-                      </td>
-                      <td style="padding: 10px 12px;">
-                        <div style="font-weight: 700; color: #0F172A;">${esc(l.fromDate)} – ${esc(l.toDate)}</div>
-                        <div style="font-size: 0.74rem; color: #1A659F; font-weight: 700;">${esc(l.totalDays)} Day(s)</div>
-                      </td>
-                      <td style="padding: 10px 12px;">
-                        ${l.gatePassNo ? `
-                          <span class="badge badge-info font-mono" style="font-size: 0.76rem; font-weight: 700;">${esc(l.gatePassNo)}</span>
-                          <div style="font-size: 0.7rem; color: #64748B; margin-top: 2px;">Issued by: ${esc(l.issuedBy || 'Staff')}</div>
-                        ` : '<span style="color: #94A3B8; font-size: 0.76rem;">Pending Approval</span>'}
-                      </td>
-                      <td style="padding: 10px 12px; text-align: center;">${statusBadge}</td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        `;
-      };
+        const activeWard = myWards.find(w => w.id === selectedWardId) || myWards[0] || null;
 
-      content.innerHTML = `
-        <div class="card" style="margin-bottom: 24px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-            <div>
-              <h2 style="font-size: 1.3rem;">Welcome, ${esc(user.name)}</h2>
-              <p style="color: var(--text-muted); font-size: 0.85rem;">
-                Enrolled Ward: <strong>${esc(activeWard.fullName)}</strong> (${esc(activeWard.admissionNo)} • ${esc(activeWard.grade)})
+        if (!activeWard) {
+          content.innerHTML = `
+            <div class="card" style="margin-bottom:20px; border-left:4px solid #1A659F;">
+              <h2 style="font-size:1.3rem; margin:0 0 6px;">Welcome, ${esc(user.name || 'Parent')}</h2>
+              <p style="color:var(--text-muted); font-size:0.88rem; margin:0;">
+                No enrolled student record is linked to <strong>${esc(user.email || user.phone || 'this account')}</strong> yet.
+                Please contact the TGCIS campus office to link your ward's email/mobile number to their student profile.
               </p>
             </div>
-            <div style="display:flex; gap:8px;">
-              <span class="badge badge-info">${apps.length} application(s)</span>
-              <span class="badge ${myWardLeaves.some(l => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn) ? 'badge-warning' : 'badge-success'}">
-                ${myWardLeaves.some(l => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn) ? 'Ward Currently ON LEAVE' : 'Campus In-Session'}
-              </span>
+            <h3 style="font-size:1.05rem; margin-bottom:12px;">My Applications</h3>
+            ${apps.length ? apps.map(applicationCard).join('') : `<div class="card" style="text-align:center; padding:32px; margin-bottom:20px;"><p style="color:var(--text-muted); margin:0;">No applications are linked to your account yet.</p></div>`}
+            <h3 style="font-size:1.05rem; margin:20px 0 12px;">Notifications</h3>
+            ${notifications.length ? notifications.map(notificationCard).join('') : `<div class="card" style="text-align:center; padding:26px;"><p style="color:var(--text-muted); margin:0;">No notifications right now.</p></div>`}
+          `;
+          UIComponents.refreshIcons();
+          return;
+        }
+
+        const isWardMatch = (rec) => rec && (rec.studentId === activeWard.id || rec.student_id === activeWard.id || (activeWard.admissionNo && (rec.admissionNo === activeWard.admissionNo || rec.regNo === activeWard.admissionNo)));
+        const myWardLeaves = (leaves || []).filter(isWardMatch);
+        const activeLeave = myWardLeaves.find(l => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
+
+        // Attendance summary
+        const wardAtt = (attRecords || []).filter(isWardMatch);
+        const presentCnt = wardAtt.filter(r => String(r.status || '').toLowerCase() === 'present').length;
+        const absentCnt = wardAtt.filter(r => String(r.status || '').toLowerCase() === 'absent').length;
+        const attTotal = presentCnt + absentCnt;
+        const attPct = attTotal > 0 ? Math.round((presentCnt / attTotal) * 100) : null;
+
+        // Sickbay notes
+        const wardSick = (sickLogs || []).filter(isWardMatch).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+
+        // Pocket Money Balance (strictly separate from tuition/exam fees!)
+        const wardPocket = (pocketTx || []).filter(isWardMatch);
+        const pocketBalance = wardPocket.length
+          ? wardPocket.reduce((acc, t) => {
+              const amt = Number(t.amount || 0);
+              const kind = String(t.type || t.transactionType || '').toLowerCase();
+              return (kind.includes('deposit') || kind.includes('credit') || kind === 'in') ? acc + amt : acc - amt;
+            }, 0)
+          : Number(activeWard.pocketMoneyBalance || activeWard.pocket_money_balance || 0);
+
+        // Exam Fee Receipt & Hall Ticket Eligibility (never display hall name or seat number!)
+        const wardExamPayments = (examPayments || []).filter(isWardMatch);
+        const examPaid = wardExamPayments.some(p => String(p.status || '').toLowerCase() === 'paid' || Number(p.amount || 0) > 0);
+        const wardTimetable = (examTimetable || []).filter(t => !activeWard.level || !t.level || String(t.level).toLowerCase() === String(activeWard.level).toLowerCase());
+
+        // Published Exam Marks only
+        const wardPublishedMarks = (examMarks || []).filter(m => isWardMatch(m) && (m.published === true || String(m.status || '').toLowerCase() === 'published'));
+
+        content.innerHTML = `
+          <!-- Ward Header Card -->
+          <div class="card" style="margin-bottom: 18px; border-left: 4px solid #1A659F;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+              <div>
+                <h2 style="font-size: 1.25rem; margin:0 0 3px;">Welcome, ${esc(user.name || 'Parent')}</h2>
+                <p style="color: var(--text-muted); font-size: 0.86rem; margin:0;">
+                  Ward: <strong>${esc(activeWard.fullName)}</strong>
+                  <span class="font-mono" style="margin-left:6px; padding:1px 7px; border-radius:6px; background:#eff6ff; color:#1A659F; font-weight:700;">${esc(activeWard.admissionNo || '')}</span>
+                  ${activeWard.level ? ` • ${esc(activeWard.level)}` : ''}
+                  ${activeWard.grade ? ` • ${esc(activeWard.grade)}` : ''}
+                </p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                ${myWards.length > 1 ? `
+                  <select id="parent-ward-switch" class="form-select" style="height:34px; font-size:0.8rem;">
+                    ${myWards.map(w => `<option value="${esc(w.id)}" ${w.id === activeWard.id ? 'selected' : ''}>${esc(w.fullName)} (${esc(w.admissionNo || '')})</option>`).join('')}
+                  </select>` : ''}
+                <span class="badge ${activeLeave ? 'badge-warning' : (activeWard.isSick ? 'badge-danger' : 'badge-success')}">
+                  ${activeLeave ? 'Currently On Leave' : (activeWard.isSick ? 'Sickbay Care' : 'On Campus')}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Ward Leave & Outpass Management Card -->
-        <div class="card" style="margin-bottom: 24px;">
-          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <h3 class="card-title">Ward Leave &amp; Campus Outpass Requests</h3>
-              <p class="card-desc" style="margin: 2px 0 0 0;">
-                Apply for official student leaves, review staff approval, and view security gate passes for ${esc(activeWard.fullName)}.
-              </p>
+          <!-- Live Feed KPI Strip -->
+          <div class="parent-kpi-grid">
+            <div class="parent-kpi" style="border-top:3px solid ${attPct !== null && attPct < 75 ? '#dc2626' : '#059669'};">
+              <div class="parent-kpi-label">Attendance Rate</div>
+              <div class="parent-kpi-val" style="color:${attPct !== null && attPct < 75 ? '#dc2626' : '#059669'};">${attPct !== null ? `${attPct}%` : '—'}</div>
+              <div class="parent-kpi-sub">${presentCnt} Present • ${absentCnt} Absent</div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-parent-apply-leave" style="background:#0E623B; border-color:#0E623B; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px;">
-              <i data-lucide="plus"></i> Apply Leave for Ward
-            </button>
+            <div class="parent-kpi" style="border-top:3px solid #d97706;">
+              <div class="parent-kpi-label">Gate Pass / Leave</div>
+              <div class="parent-kpi-val" style="color:#d97706;">${activeLeave ? 'ACTIVE' : 'None'}</div>
+              <div class="parent-kpi-sub">${activeLeave ? esc(activeLeave.gatePassNo || activeLeave.leaveType) : `${myWardLeaves.length} total request(s)`}</div>
+            </div>
+            <div class="parent-kpi" style="border-top:3px solid #1A659F;">
+              <div class="parent-kpi-label">Pocket Money Balance</div>
+              <div class="parent-kpi-val" style="color:#1A659F;">${fmtMoney(pocketBalance)}</div>
+              <div class="parent-kpi-sub">Personal wallet (separate from fees)</div>
+            </div>
+            <div class="parent-kpi" style="border-top:3px solid ${examPaid ? '#059669' : '#e11d48'};">
+              <div class="parent-kpi-label">Exam Fee &amp; Hall Ticket</div>
+              <div class="parent-kpi-val" style="font-size:1.1rem; color:${examPaid ? '#059669' : '#e11d48'};">${examPaid ? 'PAID • Eligible' : 'Pending'}</div>
+              <div class="parent-kpi-sub">${examPaid ? 'Hall ticket unlocked' : 'Clear fee to unlock ticket'}</div>
+            </div>
           </div>
-          <div id="parent-leaves-container" style="margin-top:14px;">
-            ${renderLeaveCards()}
+
+          <!-- Sickbay & Hall Ticket Row -->
+          <div class="parent-two-col">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title" style="display:flex; align-items:center; gap:7px; font-size:0.98rem;"><i data-lucide="heart-pulse" style="color:#e11d48; width:16px;"></i> Sickbay Notes</h3>
+              </div>
+              ${wardSick.length ? wardSick.slice(0, 4).map(s => `
+                <div style="padding:9px 10px; border:1px solid #fecdd3; background:#fff1f2; border-radius:8px; margin-bottom:8px; font-size:0.82rem;">
+                  <div style="display:flex; justify-content:space-between; font-weight:700; color:#9f1239;">
+                    <span>${esc(s.symptom || s.reason || 'Sickbay Visit')}</span>
+                    <span>${fmtDate(s.date || s.createdAt)}</span>
+                  </div>
+                  <div style="color:#64748b; margin-top:2px;">${esc(s.notes || s.treatment || 'Under hostel mentor observation.')}</div>
+                </div>
+              `).join('') : `<p style="color:var(--text-muted); font-size:0.84rem; margin:0;">No sickbay visits recorded. ${activeWard.isSick ? '<strong style="color:#e11d48;">Currently marked under sick care.</strong>' : 'Ward is healthy and active.'}</p>`}
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title" style="display:flex; align-items:center; gap:7px; font-size:0.98rem;"><i data-lucide="ticket" style="color:#1A659F; width:16px;"></i> Exam Fee Receipt &amp; Schedule</h3>
+              </div>
+              ${wardExamPayments.length ? wardExamPayments.slice(0, 3).map(p => `
+                <div style="padding:8px 10px; border:1px solid #bbf7d0; background:#f0fdf4; border-radius:8px; margin-bottom:8px; font-size:0.8rem; display:flex; justify-content:space-between; align-items:center;">
+                  <div>
+                    <strong style="color:#065f46;">${esc(p.examName || 'Examination Fee')}</strong>
+                    <div style="color:#64748b; font-size:0.72rem;">Receipt: <span class="font-mono">${esc(p.receiptNo || p.id)}</span> • ${fmtDate(p.paidAt || p.date)}</div>
+                  </div>
+                  <strong style="color:#065f46;">${fmtMoney(p.amount)}</strong>
+                </div>
+              `).join('') : `<p style="color:var(--text-muted); font-size:0.82rem; margin:0 0 8px;">No exam fee receipt on file yet.</p>`}
+              ${examPaid && wardTimetable.length ? `
+                <div style="margin-top:8px; font-size:0.78rem; color:#0B2239; font-weight:700;">Upcoming Exam Timetable (Hall Ticket Eligible):</div>
+                <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+                  ${wardTimetable.slice(0, 5).map(t => `<div style="font-size:0.78rem; color:var(--text-muted); display:flex; justify-content:space-between; border-bottom:1px dashed #e2e8f0; padding:3px 0;"><span><strong>${esc(t.subject || '')}</strong></span><span>${fmtDate(t.examDate || t.date)} • ${esc(t.timeSlot || t.time || '')}</span></div>`).join('')}
+                </div>
+              ` : ''}
+            </div>
           </div>
-        </div>
 
-        <h3 style="font-size:1.1rem; margin-bottom:14px;">My Applications</h3>
-        ${apps.length ? apps.map(applicationCard).join('') : `
-          <div class="card" style="text-align:center; padding:40px; margin-bottom:24px;">
-            <i data-lucide="file-search" style="width:44px;height:44px;display:block;margin:0 auto 10px;color:var(--text-subtle);"></i>
-            <p style="color:var(--text-muted);">No applications are linked to your account yet.</p>
-          </div>`}
-
-        <h3 style="font-size:1.1rem; margin:24px 0 14px;">Notifications</h3>
-        ${notifications.length ? notifications.map(notificationCard).join('') : `
-          <div class="card" style="text-align:center; padding:30px;">
-            <p style="color:var(--text-muted);">No notifications right now.</p>
-          </div>`}
-      `;
-
-      // Wire parent leave apply button
-      document.getElementById('btn-parent-apply-leave')?.addEventListener('click', () => {
-        StudentLeaveService.openApplyModal({
-          student: activeWard,
-          appliedBy: 'parent',
-          appliedByName: `${user.name} (Parent/Guardian)`,
-          onComplete: async () => {
-            const freshLeaves = await StudentLeaveService.getLeaves();
-            const freshWardLeaves = freshLeaves.filter(l => l.studentId === activeWard.id || l.admissionNo === activeWard.admissionNo);
-            const container = document.getElementById('parent-leaves-container');
-            if (container) {
-              container.innerHTML = `
-                <div class="table-responsive">
-                  <table class="tms-table" style="font-size: 0.85rem; width: 100%;">
-                    <thead>
-                      <tr style="background: #F8FAFC;">
-                        <th>STUDENT / WARD</th>
-                        <th>LEAVE TYPE &amp; REASON</th>
-                        <th>DURATION &amp; DATES</th>
-                        <th>GATE PASS</th>
-                        <th style="text-align:center;">STATUS</th>
+          <!-- Published Marks Card -->
+          <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header">
+              <h3 class="card-title" style="display:flex; align-items:center; gap:7px; font-size:1rem;"><i data-lucide="award" style="color:#1A659F; width:16px;"></i> Published Exam Marks</h3>
+            </div>
+            ${wardPublishedMarks.length ? `
+              <div class="table-responsive">
+                <table class="tms-table" style="font-size:0.83rem; width:100%;">
+                  <thead><tr><th>Exam / Season</th><th>Subject</th><th style="text-align:center;">Marks</th><th style="text-align:center;">Grade / Result</th></tr></thead>
+                  <tbody>
+                    ${wardPublishedMarks.map(m => `
+                      <tr>
+                        <td><strong>${esc(m.examName || m.season || 'Exam')}</strong></td>
+                        <td>${esc(m.subject || '—')}</td>
+                        <td style="text-align:center; font-weight:700;">${esc(m.marksObtained ?? m.marks ?? '—')} / ${esc(m.maxMarks ?? 100)}</td>
+                        <td style="text-align:center;"><span class="badge badge-info">${esc(m.grade || m.result || 'Published')}</span></td>
                       </tr>
-                    </thead>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `<p style="color:var(--text-muted); font-size:0.84rem; margin:0;">No published marklist entries yet.</p>`}
+          </div>
+
+          <!-- Ward Leave & Outpass Management Card -->
+          <div class="card" style="margin-bottom: 18px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <h3 class="card-title" style="font-size:1rem;">Ward Leave &amp; Campus Outpass Requests</h3>
+                <p class="card-desc" style="margin:2px 0 0;">Apply for leave (family/other leaves require 48 hours advance notice) and track active gate passes.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-parent-apply-leave" style="background:#1A659F; border:none; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px;">
+                <i data-lucide="plus"></i> Apply Leave for Ward
+              </button>
+            </div>
+            <div id="parent-leaves-container" style="margin-top:12px;">
+              ${myWardLeaves.length ? `
+                <div class="table-responsive">
+                  <table class="tms-table" style="font-size:0.83rem; width:100%;">
+                    <thead><tr><th>Leave Type &amp; Reason</th><th>Dates</th><th>Gate Pass</th><th style="text-align:center;">Status</th></tr></thead>
                     <tbody>
-                      ${freshWardLeaves.map(l => `
-                        <tr style="border-bottom: 1px solid var(--border-color);">
-                          <td style="padding: 10px 12px;"><strong>${esc(l.studentName)}</strong></td>
-                          <td style="padding: 10px 12px;">${esc(l.leaveType)}<br><small style="color:#64748B;">${esc(l.reason)}</small></td>
-                          <td style="padding: 10px 12px;">${esc(l.fromDate)} – ${esc(l.toDate)} (${esc(l.totalDays)}d)</td>
-                          <td style="padding: 10px 12px;"><span class="badge badge-info font-mono">${esc(l.gatePassNo || 'Pending')}</span></td>
-                          <td style="padding: 10px 12px; text-align: center;"><span class="badge badge-warning">Awaiting Staff Approval</span></td>
+                      ${myWardLeaves.map(l => `
+                        <tr>
+                          <td><strong>${esc(l.leaveType)}</strong><div style="font-size:0.74rem; color:#64748B;">${esc(l.reason)}</div></td>
+                          <td>${fmtDate(l.fromDate)} – ${fmtDate(l.toDate)} <small style="color:#1A659F; font-weight:700;">(${esc(l.totalDays)}d)</small></td>
+                          <td>${l.gatePassNo ? `<span class="badge badge-info font-mono">${esc(l.gatePassNo)}</span>` : '<span style="color:#94A3B8; font-size:0.76rem;">Pending</span>'}</td>
+                          <td style="text-align:center;">${l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn ? '<span class="badge badge-warning">ON LEAVE</span>' : (l.status === 'RETURNED' || l.actualReturn ? `<span class="badge badge-success">Returned ${fmtDate(l.actualReturn)}</span>` : `<span class="badge badge-info">${esc(l.status)}</span>`)}</td>
                         </tr>
                       `).join('')}
                     </tbody>
                   </table>
                 </div>
-              `;
-              UIComponents.refreshIcons();
-            }
-            UIComponents.showToast('Leave request submitted to school administration.', 'success');
-          }
-        });
-      });
+              ` : `<p style="color:var(--text-muted); font-size:0.84rem; margin:0;">No leave requests on file for ${esc(activeWard.fullName)}.</p>`}
+            </div>
+          </div>
 
-      UIComponents.refreshIcons();
+          <h3 style="font-size:1.05rem; margin-bottom:12px;">My Applications</h3>
+          ${apps.length ? apps.map(applicationCard).join('') : `<div class="card" style="text-align:center; padding:28px; margin-bottom:18px;"><p style="color:var(--text-muted); margin:0;">No admission applications linked to your account.</p></div>`}
+
+          <h3 style="font-size:1.05rem; margin:18px 0 12px;">Notifications</h3>
+          ${notifications.length ? notifications.map(notificationCard).join('') : `<div class="card" style="text-align:center; padding:26px;"><p style="color:var(--text-muted); margin:0;">No notifications right now.</p></div>`}
+        `;
+
+        document.getElementById('parent-ward-switch')?.addEventListener('change', (e) => {
+          selectedWardId = e.target.value;
+          loadAndRender();
+        });
+
+        document.getElementById('btn-parent-apply-leave')?.addEventListener('click', () => {
+          StudentLeaveService.openApplyModal({
+            student: activeWard,
+            appliedBy: 'parent',
+            appliedByName: `${user.name} (Parent/Guardian)`,
+            onComplete: async () => {
+              UIComponents.showToast('Leave request submitted to college administration.', 'success');
+              await loadAndRender();
+            }
+          });
+        });
+
+        UIComponents.refreshIcons();
+      }
+
+      await loadAndRender();
+      window.addEventListener('tgcis_realtime_update', (ev) => {
+        if (['attendance_records', 'student_leaves', 'student_sick_logs', 'exam_marks', 'students'].includes(ev?.detail?.table)) {
+          loadAndRender();
+        }
+      });
     })();
   </script>
 </body>

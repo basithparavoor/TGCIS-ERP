@@ -6,6 +6,7 @@
 
 import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h, formatDateTime12h } from './config.js';
 import { TMS_LOGO } from './logo.js';
+import { dbService } from './supabase-client.js';
 
 const attrEsc = (v) => String(v == null ? '' : v)
   .replace(/&/g, '&amp;')
@@ -52,9 +53,45 @@ export function resolveDocCategory(explicitCode, ...hints) {
 }
 
 /**
+ * Sync local document serial counters with shared Supabase `document_serials` table.
+ * Called silently on app boot & exportPdf so phones and PCs share one global sequence.
+ */
+export async function syncCloudDocumentSerials(categoryCode = null, year = null) {
+  const client = dbService.getClient?.();
+  if (!client || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+  const yr = String(year || TMS_CONFIG?.academic?.currentYear || new Date().getFullYear());
+  try {
+    if (categoryCode) {
+      const { data: seq, error } = await client.rpc('next_document_serial', { p_category: categoryCode, p_year: yr });
+      if (!error && typeof seq === 'number' && seq > 0) {
+        const storageKey = `tgcis_doc_serials_${yr}`;
+        let counters = {};
+        try { counters = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (_) {}
+        counters[categoryCode] = Math.max(seq, Number(counters[categoryCode] || 0));
+        localStorage.setItem(storageKey, JSON.stringify(counters));
+        return seq;
+      }
+    }
+    const { data, error } = await client.from('document_serials').select('category_code,last_seq').eq('year', yr);
+    if (!error && Array.isArray(data)) {
+      const storageKey = `tgcis_doc_serials_${yr}`;
+      let counters = {};
+      try { counters = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (_) {}
+      data.forEach((r) => {
+        const c = String(r.category_code || '').toUpperCase();
+        if (c) counters[c] = Math.max(Number(r.last_seq || 0), Number(counters[c] || 0));
+      });
+      localStorage.setItem(storageKey, JSON.stringify(counters));
+      return counters;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
  * Allocate the next sequential document serial number for a given category & year.
  * Format: TGCIS-<CAT>-<YYYY>-<0001>
- * Stored separately per category per year in localStorage (`tgcis_doc_serials_<YYYY>`).
+ * Stored in `tgcis_doc_serials_<YYYY>` and synced to Supabase `document_serials` RPC.
  */
 export function nextDocumentSerial(categoryOrHint = 'DOC', options = {}) {
   const cat = resolveDocCategory(categoryOrHint, categoryOrHint);
@@ -67,12 +104,14 @@ export function nextDocumentSerial(categoryOrHint = 'DOC', options = {}) {
     counters = {};
   }
   const current = Math.max(0, parseInt(counters[cat.code] || 0, 10) || 0);
-  const next = options.peek ? current + 1 : current + 1;
+  const next = current + 1;
   if (!options.peek) {
     counters[cat.code] = next;
     try {
       localStorage.setItem(storageKey, JSON.stringify(counters));
     } catch (_) { /* storage unavailable */ }
+    // Fire-and-forget cloud global counter increment so next PDFs stay synchronized across devices
+    syncCloudDocumentSerials(cat.code, year).catch(() => {});
   }
   const seq = String(next).padStart(4, '0');
   return {
@@ -1265,5 +1304,6 @@ export default {
   DOC_CATEGORIES,
   resolveDocCategory,
   nextDocumentSerial,
+  syncCloudDocumentSerials,
   getDocumentSerialSummary
 };

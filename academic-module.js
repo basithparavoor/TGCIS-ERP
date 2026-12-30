@@ -343,7 +343,7 @@ export class AcademicModule {
     const restoreHandler = async () => {
       const ok = await UIComponents.confirm({
         title: 'Restore Standard Classes',
-        message: 'This will restore the standard curriculum classes (Nursery to Grade 12). Continue?',
+        message: 'This will restore the standard curriculum classes (Class 5–12 & Degree 1–3). Continue?',
         confirmText: 'Restore Classes',
         type: 'primary',
         icon: 'rotate-ccw'

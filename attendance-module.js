@@ -253,6 +253,9 @@ export class AttendanceModule {
               <button type="button" class="btn btn-secondary" id="btn-open-enrollment-kiosk">
                 <i data-lucide="radio"></i> Smart Biometrics &amp; NFC
               </button>
+              <button type="button" class="btn btn-secondary" id="btn-open-att-heatmap" style="color:#1A659F; border-color:rgba(26,101,159,0.35);">
+                <i data-lucide="calendar-range"></i> Monthly Heatmap
+              </button>
               <button type="button" class="btn btn-secondary" id="btn-open-att-report">
                 <i data-lucide="clipboard-check"></i> Attendance Report
               </button>
@@ -2479,6 +2482,10 @@ export class AttendanceModule {
       });
     });
 
+    container.querySelector('#btn-open-att-heatmap')?.addEventListener('click', () => {
+      this.openMonthlyHeatmapModal();
+    });
+
     container.querySelector('#btn-open-att-report')?.addEventListener('click', () => {
       this.openAttendanceReportModal();
     });
@@ -2486,7 +2493,7 @@ export class AttendanceModule {
     container.querySelector('#btn-export-att-csv')?.addEventListener('click', () => {
       const header = ['Classroom', 'Section', 'Teacher', 'Start Time', 'End Time', 'Days', 'Room', 'Capacity'];
       const data = this._classrooms.map(c => [c.name, c.section, c.teacher, c.startTime, c.endTime, (c.days || []).join('; '), c.room, c.capacity]);
-      downloadCsv(`TMS-Classrooms-Schedule-${this._selectedDate}.csv`, [header, ...data]);
+      downloadCsv(`TGCIS_Classrooms_Schedule_${this._selectedDate}.csv`, [header, ...data]);
       UIComponents.showToast('Schedule exported to CSV.', 'success');
     });
   }
@@ -2571,6 +2578,29 @@ export class AttendanceModule {
       window.addEventListener('focus', runBg);
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) runBg();
+      });
+      // Instant Supabase Realtime live sync (no wait for 20s poll)
+      window.addEventListener('tgcis_realtime_update', async (ev) => {
+        const tbl = ev?.detail?.table;
+        if (!['general_attendance_sessions', 'attendance_records', 'student_leaves', 'student_sick_logs', 'students'].includes(tbl)) return;
+        if (!this._container || !this._container.isConnected || isModalOpen()) return;
+        try {
+          if (tbl === 'general_attendance_sessions') {
+            this._generalSessions = await dbService.select('general_attendance_sessions', null, true).catch(() => this._generalSessions || []);
+            this._lastAutoSyncAt = new Date().toISOString();
+            const vp = this._container.querySelector('#att-mode-viewport');
+            if (vp && this._activeMode === 'general') { this.renderGeneralAttendanceMode(vp); UIComponents.refreshIcons(); }
+          } else if (tbl === 'attendance_records') {
+            this._records = await dbService.select('attendance_records', null, true).catch(() => this._records || []);
+            if (this._activeMode === 'register' || this._activeMode === 'timetable') {
+              this.renderActiveModeView(this._container);
+            }
+          } else if (tbl === 'students') {
+            this._students = await dbService.select('students', null, true).catch(() => this._students || []);
+          } else if (tbl === 'student_leaves') {
+            this._leaves = await StudentLeaveService.getLeaves().catch(() => this._leaves || []);
+          }
+        } catch (_) {}
       });
     }
   }
@@ -2738,6 +2768,26 @@ export class AttendanceModule {
     const totalPresentToday = todaySessions.reduce((acc, s) => acc + Number(s.counts?.present || 0), 0);
     const avgRate = totalMarkedToday ? `${Math.round((totalPresentToday / totalMarkedToday) * 100)}%` : '—';
 
+    const defaultTemplates = [
+      { id: 'tpl-fajr', name: 'Fajr Prayer', defaultTime: '05:15', levelScope: 'ALL', location: 'Masjid / Prayer Hall' },
+      { id: 'tpl-assembly', name: 'Morning Assembly', defaultTime: '08:30', levelScope: 'ALL', location: 'Main Courtyard' },
+      { id: 'tpl-study', name: 'Study Hour', defaultTime: '19:30', levelScope: 'ALL', location: 'Study Hall' },
+      { id: 'tpl-night', name: 'Hostel Night Roll Call', defaultTime: '21:30', levelScope: 'ALL', location: 'Hostel Block' }
+    ];
+    let savedTemplates = [];
+    try {
+      const localT = JSON.parse(localStorage.getItem('tgcis_gen_att_templates') || '[]');
+      savedTemplates = Array.isArray(localT) && localT.length ? localT : [];
+    } catch (_) {}
+    if (!savedTemplates.length) {
+      savedTemplates = defaultTemplates;
+      dbService.select('general_attendance_templates').then((rows) => {
+        if (Array.isArray(rows) && rows.length) {
+          localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(rows));
+        }
+      }).catch(() => {});
+    }
+
     viewport.innerHTML = `
       <div class="gen-att-shell" style="display:flex; flex-direction:column; gap:16px;">
         <!-- Hero Control Bar -->
@@ -2789,6 +2839,30 @@ export class AttendanceModule {
           <div class="card" style="padding:14px 16px;">
             <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today Rate</div>
             <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${avgRate}</div>
+          </div>
+        </div>
+
+        <!-- Recurring Daily Attendance Templates (1-Tap Launch) -->
+        <div class="card" style="padding:14px 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <i data-lucide="repeat" style="width:15px; height:15px; color:#1A659F;"></i>
+              <strong style="font-size:0.86rem; color:var(--text-primary,#0F172A);">Recurring Daily Templates</strong>
+              <span style="font-size:0.74rem; color:var(--text-muted,#64748B);">Tap once to open today's pre-filled session</span>
+            </div>
+            ${canCreate ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-gen-add-tpl" style="border-radius:999px; font-size:0.74rem; font-weight:700;"><i data-lucide="plus" style="width:12px; height:12px;"></i> Add Template</button>` : ''}
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            ${savedTemplates.map(t => `
+              <div style="display:inline-flex; align-items:center; border:1px solid #BFDBFE; background:#EFF6FF; border-radius:999px; overflow:hidden;">
+                <button type="button" class="btn-gen-tpl-launch" data-tpl-id="${esc(t.id)}" ${canCreate ? '' : 'disabled'} style="border:none; background:transparent; padding:6px 12px; font-size:0.78rem; font-weight:700; color:#134e7a; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                  <i data-lucide="zap" style="width:12px; height:12px; color:#1A659F;"></i>
+                  <span>${esc(t.name)}</span>
+                  <span style="font-size:0.68rem; color:#1A659F; opacity:0.85;">${esc(t.defaultTime ? formatTime12h(t.defaultTime) : '')}</span>
+                </button>
+                ${canCreate ? `<button type="button" class="btn-gen-tpl-del" data-tpl-id="${esc(t.id)}" title="Remove template" style="border:none; border-left:1px solid #BFDBFE; background:transparent; padding:6px 8px; color:#94A3B8; cursor:pointer; font-size:0.7rem;">×</button>` : ''}
+              </div>
+            `).join('')}
           </div>
         </div>
 
@@ -2914,6 +2988,20 @@ export class AttendanceModule {
     });
     viewport.querySelector('#btn-gen-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
     viewport.querySelector('#btn-gen-empty-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
+    viewport.querySelectorAll('.btn-gen-tpl-launch').forEach(btn => btn.addEventListener('click', () => {
+      const tpl = savedTemplates.find(t => t.id === btn.dataset.tplId);
+      if (tpl) this.openGeneralAttendanceModal(null, tpl);
+    }));
+    viewport.querySelectorAll('.btn-gen-tpl-del').forEach(btn => btn.addEventListener('click', async () => {
+      const nextList = savedTemplates.filter(t => t.id !== btn.dataset.tplId);
+      localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(nextList));
+      try { await dbService.delete('general_attendance_templates', btn.dataset.tplId); } catch (_) {}
+      this.renderGeneralAttendanceMode(viewport);
+      UIComponents.refreshIcons();
+    }));
+    viewport.querySelector('#btn-gen-add-tpl')?.addEventListener('click', () => {
+      this.openAddTemplateModal(savedTemplates, viewport);
+    });
     viewport.querySelector('#gen-filter-search')?.addEventListener('input', (e) => {
       this._genSearch = e.target.value;
       clearTimeout(this._genSearchTimer);
@@ -2980,7 +3068,59 @@ export class AttendanceModule {
     UIComponents.refreshIcons();
   }
 
-  static openGeneralAttendanceModal(existing = null) {
+  static openAddTemplateModal(existingTemplates, viewport) {
+    const access = this._getGeneralAttendanceAccess();
+    const allLevels = this._getGeneralLevelsList();
+    const scopes = access.canTakeAll ? ['ALL', ...allLevels] : [...access.assignedLevels];
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    UIComponents.openModal({
+      title: 'Add Recurring Attendance Template',
+      bodyHtml: `
+        <div style="display:grid; gap:12px;">
+          <div>
+            <label class="form-label" style="font-weight:700;">Template Name *</label>
+            <input type="text" id="tpl-name" class="form-input" placeholder="e.g. Maghrib Prayer, Evening Games...">
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label class="form-label" style="font-weight:700;">Default Time</label>
+              <input type="time" id="tpl-time" class="form-input" value="08:30">
+            </div>
+            <div>
+              <label class="form-label" style="font-weight:700;">Level Scope</label>
+              <select id="tpl-scope" class="form-select">
+                ${scopes.map(s => `<option value="${esc(s)}">${s === 'ALL' ? 'All Students' : esc(s)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" style="font-weight:700;">Location (Optional)</label>
+            <input type="text" id="tpl-loc" class="form-input" placeholder="e.g. Prayer Hall / Study Hall">
+          </div>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="button" class="btn btn-primary" id="btn-save-tpl">Save Template</button>`
+    });
+    document.getElementById('btn-save-tpl')?.addEventListener('click', async () => {
+      const name = (document.getElementById('tpl-name')?.value || '').trim();
+      if (!name) { UIComponents.showToast('Enter a template name.', 'warning'); return; }
+      const tpl = {
+        id: `tpl-${Date.now()}`,
+        name,
+        defaultTime: document.getElementById('tpl-time')?.value || '08:30',
+        levelScope: document.getElementById('tpl-scope')?.value || 'ALL',
+        location: (document.getElementById('tpl-loc')?.value || '').trim()
+      };
+      const updated = [...(existingTemplates || []), tpl];
+      localStorage.setItem('tgcis_gen_att_templates', JSON.stringify(updated));
+      try { await dbService.upsert('general_attendance_templates', tpl); } catch (_) {}
+      UIComponents.closeModal();
+      UIComponents.showToast(`Template "${name}" saved.`, 'success');
+      if (viewport) this.renderGeneralAttendanceMode(viewport);
+    });
+  }
+
+  static openGeneralAttendanceModal(existing = null, templatePreset = null) {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const access = this._getGeneralAttendanceAccess();
     const isEdit = Boolean(existing?.id);
@@ -2993,11 +3133,12 @@ export class AttendanceModule {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const defaultDate = existing?.date || this._selectedDate || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    const defaultTime = existing?.time || `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const defaultTime = existing?.time || templatePreset?.defaultTime || `${pad(now.getHours())}:${pad(now.getMinutes())}`;
     const allLevels = this._getGeneralLevelsList();
     const allowedScopes = access.canTakeAll ? ['ALL', ...allLevels] : [...access.assignedLevels];
-    const initialScope = existing?.levelScope && allowedScopes.includes(existing.levelScope)
-      ? existing.levelScope
+    const desiredScope = existing?.levelScope || templatePreset?.levelScope;
+    const initialScope = desiredScope && allowedScopes.includes(desiredScope)
+      ? desiredScope
       : allowedScopes[0];
 
     const presetNames = ['Morning Assembly', 'Fajr Prayer', 'Hostel Night Roll Call', 'Study Hour', 'Masjid Attendance', 'Dining Hall', 'Sports Practice'];
@@ -3027,7 +3168,7 @@ export class AttendanceModule {
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:10px;">
           <div class="form-group" style="margin:0; grid-column:1 / -1;">
             <label class="form-label" style="font-weight:700;">Session Name *</label>
-            <input type="text" id="ga-name" class="form-input" value="${esc(existing?.sessionName || '')}" placeholder="e.g. Morning Assembly, Night Roll Call, Fajr Prayer...">
+            <input type="text" id="ga-name" class="form-input" value="${esc(existing?.sessionName || templatePreset?.name || '')}" placeholder="e.g. Morning Assembly, Night Roll Call, Fajr Prayer...">
             <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:7px;">
               ${presetNames.map(p => `<button type="button" class="ga-preset-chip" data-name="${esc(p)}" style="padding:3px 9px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid #BFDBFE; background:#EFF6FF; color:#1A659F; cursor:pointer;">${esc(p)}</button>`).join('')}
             </div>
@@ -3049,7 +3190,7 @@ export class AttendanceModule {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-weight:700;">Location (Optional)</label>
-            <input type="text" id="ga-location" class="form-input" value="${esc(existing?.location || '')}" placeholder="e.g. Prayer Hall / Courtyard">
+            <input type="text" id="ga-location" class="form-input" value="${esc(existing?.location || templatePreset?.location || '')}" placeholder="e.g. Prayer Hall / Courtyard">
           </div>
           <div class="form-group" style="margin:0; grid-column:1 / -1;">
             <label class="form-label" style="font-weight:700;">Notes (Optional)</label>
@@ -3581,8 +3722,208 @@ export class AttendanceModule {
     `;
     exportPdf(`${sess.sessionName || 'General Attendance'}`, html, {
       filename: `GeneralAttendance-${(sess.sessionName || 'Session').replace(/[^a-zA-Z0-9]+/g, '_')}-${sess.date}`,
+      category: 'ATT',
       showHeader: false,
       showFooter: false
+    });
+  }
+
+  static openMonthlyHeatmapModal() {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const now = new Date();
+    let selMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let selLevel = 'ALL';
+    const levels = this._getGeneralLevelsList();
+
+    const buildStats = (ym, lv) => {
+      const [yStr, mStr] = ym.split('-');
+      const year = parseInt(yStr, 10) || now.getFullYear();
+      const monthIdx = (parseInt(mStr, 10) || 1) - 1;
+      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+      const students = (this._students || []).filter(s => lv === 'ALL' || String(s.level || '').trim() === lv)
+        .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
+
+      const map = new Map(); // studentId -> { day -> 'P'|'A'|'L'|'S' }
+      (this._records || []).forEach(r => {
+        const dt = String(r.date || '').slice(0, 10);
+        if (!dt.startsWith(ym)) return;
+        const dNum = parseInt(dt.slice(8, 10), 10);
+        if (!dNum || !r.studentId) return;
+        const st = String(r.status || '').toLowerCase();
+        const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : (st === 'leave' || st === 'excused') ? 'L' : st === 'sick' ? 'S' : '';
+        if (!code) return;
+        if (!map.has(r.studentId)) map.set(r.studentId, {});
+        map.get(r.studentId)[dNum] = code;
+      });
+      // Merge general attendance sessions
+      (this._generalSessions || []).forEach(sess => {
+        const dt = String(sess.date || '').slice(0, 10);
+        if (!dt.startsWith(ym)) return;
+        const dNum = parseInt(dt.slice(8, 10), 10);
+        (sess.entries || []).forEach(e => {
+          if (!e.studentId) return;
+          const st = String(e.status || '').toLowerCase();
+          const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'sick' ? 'S' : '';
+          if (!code) return;
+          if (!map.has(e.studentId)) map.set(e.studentId, {});
+          if (!map.get(e.studentId)[dNum]) map.get(e.studentId)[dNum] = code;
+        });
+      });
+
+      const rows = students.map(s => {
+        const dayMap = map.get(s.id) || {};
+        let p = 0, a = 0, l = 0, sk = 0;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dtStr = `${ym}-${String(d).padStart(2, '0')}`;
+          if (!dayMap[d] && this._getActiveLeaveForStudent(s, dtStr)) dayMap[d] = 'L';
+          if (dayMap[d] === 'P') p++;
+          else if (dayMap[d] === 'A') a++;
+          else if (dayMap[d] === 'L') l++;
+          else if (dayMap[d] === 'S') sk++;
+        }
+        const denom = p + a;
+        const pct = denom > 0 ? Math.round((p / denom) * 100) : 100;
+        return { student: s, dayMap, p, a, l, sk, denom, pct, shortage: denom > 0 && pct < 75 };
+      });
+      return { year, monthIdx, daysInMonth, rows, shortages: rows.filter(r => r.shortage) };
+    };
+
+    const colorOf = (c) => c === 'P' ? '#DCFCE7;color:#065F46' : c === 'A' ? '#FEE2E2;color:#991B1B' : c === 'L' ? '#FEF3C7;color:#92400E' : c === 'S' ? '#FFE4E6;color:#9F1239' : '#F8FAFC;color:#CBD5E1';
+
+    UIComponents.openModal({
+      title: 'Monthly Attendance Heatmap & Shortage Alerts',
+      size: 'xl',
+      bodyHtml: `<div id="hm-body-wrap" style="font-family:'Anek Malayalam',sans-serif;"></div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button><button type="button" class="btn btn-primary" id="btn-hm-print"><i data-lucide="printer"></i> Print A4 Report</button>`
+    });
+
+    const renderHm = () => {
+      const wrap = document.getElementById('hm-body-wrap');
+      if (!wrap) return;
+      const { daysInMonth, rows, shortages } = buildStats(selMonth, selLevel);
+      wrap.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px;">
+          <div>
+            <label class="form-label" style="font-size:0.74rem; font-weight:700;">Month</label>
+            <input type="month" id="hm-month" class="form-input" value="${esc(selMonth)}" style="height:36px;">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.74rem; font-weight:700;">Level</label>
+            <select id="hm-level" class="form-select" style="height:36px;">
+              <option value="ALL" ${selLevel === 'ALL' ? 'selected' : ''}>All Levels</option>
+              ${levels.map(lv => `<option value="${esc(lv)}" ${selLevel === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; font-size:0.72rem; font-weight:700;">
+            <span style="padding:4px 8px; border-radius:6px; background:#DCFCE7; color:#065F46;">P = Present</span>
+            <span style="padding:4px 8px; border-radius:6px; background:#FEE2E2; color:#991B1B;">A = Absent</span>
+            <span style="padding:4px 8px; border-radius:6px; background:#FEF3C7; color:#92400E;">L = Leave</span>
+            <span style="padding:4px 8px; border-radius:6px; background:#FFE4E6; color:#9F1239;">S = Sick</span>
+          </div>
+        </div>
+
+        ${shortages.length ? `
+          <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:0.82rem;">
+            <strong>Shortage Alert (&lt; 75% Attendance): ${shortages.length} student(s)</strong> —
+            ${shortages.slice(0, 6).map(r => `${esc(r.student.fullName)} (${r.pct}%)`).join(', ')}${shortages.length > 6 ? ` +${shortages.length - 6} more` : ''}
+          </div>
+        ` : `<div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:0.82rem;"><strong>All students are at or above 75% attendance</strong> for the selected month.</div>`}
+
+        <div style="overflow-x:auto; border:1px solid var(--border-color,#E2E8F0); border-radius:10px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.72rem; min-width:720px;">
+            <thead>
+              <tr style="background:#EFF6FF; color:#0B2239;">
+                <th style="padding:6px 8px; text-align:left; position:sticky; left:0; background:#EFF6FF; z-index:2; min-width:155px;">STUDENT</th>
+                ${Array.from({ length: daysInMonth }, (_, i) => `<th style="padding:4px 2px; text-align:center; width:22px;">${i + 1}</th>`).join('')}
+                <th style="padding:6px 6px; text-align:center;">P</th>
+                <th style="padding:6px 6px; text-align:center;">A</th>
+                <th style="padding:6px 6px; text-align:center;">L</th>
+                <th style="padding:6px 6px; text-align:center;">S</th>
+                <th style="padding:6px 8px; text-align:center;">%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr style="border-top:1px solid #E2E8F0; ${r.shortage ? 'background:#FFF7F7;' : ''}">
+                  <td style="padding:5px 8px; font-weight:700; position:sticky; left:0; background:${r.shortage ? '#FFF7F7' : '#fff'}; z-index:1;">
+                    ${esc(r.student.fullName)}
+                    <div style="font-size:0.64rem; color:#64748B; font-weight:500;">${esc(r.student.admissionNo || '')} • ${esc(r.student.level || '')}</div>
+                  </td>
+                  ${Array.from({ length: daysInMonth }, (_, i) => {
+                    const code = r.dayMap[i + 1] || '';
+                    return `<td style="padding:2px; text-align:center;"><div style="width:18px; height:18px; line-height:18px; margin:auto; border-radius:4px; font-weight:800; font-size:0.62rem; background:${colorOf(code)};">${code || '·'}</div></td>`;
+                  }).join('')}
+                  <td style="text-align:center; font-weight:700; color:#059669;">${r.p}</td>
+                  <td style="text-align:center; font-weight:700; color:#DC2626;">${r.a}</td>
+                  <td style="text-align:center; font-weight:700; color:#D97706;">${r.l}</td>
+                  <td style="text-align:center; font-weight:700; color:#BE123C;">${r.sk}</td>
+                  <td style="text-align:center; font-weight:800; color:${r.shortage ? '#DC2626' : '#059669'};">${r.denom > 0 ? `${r.pct}%` : '—'}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="${daysInMonth + 6}" style="text-align:center; padding:24px; color:#64748B;">No students found in this scope.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById('hm-month')?.addEventListener('change', (e) => { selMonth = e.target.value || selMonth; renderHm(); });
+      document.getElementById('hm-level')?.addEventListener('change', (e) => { selLevel = e.target.value || 'ALL'; renderHm(); });
+      UIComponents.refreshIcons();
+    };
+    renderHm();
+
+    document.getElementById('btn-hm-print')?.addEventListener('click', () => {
+      const { rows, shortages } = buildStats(selMonth, selLevel);
+      const html = `
+        <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:8px;">
+          ${renderPdfWatermarkImg()}
+          ${renderPdfBrandHeader({
+            badge: 'Monthly Attendance Report',
+            refNo: `HM-${selMonth}-${selLevel}`,
+            date: formatDateDDMMYYYY(new Date()),
+            docTitle: `Monthly Attendance & Shortage Report (${selMonth})`,
+            docSubtitle: `Scope: ${selLevel === 'ALL' ? 'All Levels' : selLevel} • ${rows.length} Students • ${shortages.length} Shortage Alert(s) (<75%)`
+          })}
+          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.5px;">
+            <thead>
+              <tr style="background:#eef5fa;">
+                <th style="border:1px solid #334155; padding:5px;">#</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Reg ID</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Student Name</th>
+                <th style="border:1px solid #334155; padding:5px;">Level</th>
+                <th style="border:1px solid #334155; padding:5px;">Present</th>
+                <th style="border:1px solid #334155; padding:5px;">Absent</th>
+                <th style="border:1px solid #334155; padding:5px;">Leave</th>
+                <th style="border:1px solid #334155; padding:5px;">Sick</th>
+                <th style="border:1px solid #334155; padding:5px;">%</th>
+                <th style="border:1px solid #334155; padding:5px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => `
+                <tr style="${r.shortage ? 'background:#fef2f2;' : ''}">
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${i + 1}</td>
+                  <td style="border:1px solid #64748b; padding:4px; font-weight:700;">${esc(r.student.admissionNo || '—')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; font-weight:600;">${esc(r.student.fullName || '')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${esc(r.student.level || '—')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.p}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.a}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.l}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.sk}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:800; color:${r.shortage ? '#dc2626' : '#059669'};">${r.denom > 0 ? `${r.pct}%` : '—'}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:700;">${r.shortage ? 'SHORTAGE' : 'OK'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          ${renderPdfMiniFooter({ refNo: `HM-${selMonth}`, note: 'Attendance Shortage Threshold: 75% • TGCIS Parent Report', marginTop: '14px' })}
+        </div>
+      `;
+      exportPdf(`Monthly Attendance Heatmap (${selMonth})`, html, {
+        filename: `Attendance_Heatmap_${selMonth}_${selLevel}`,
+        category: 'ATT',
+        showHeader: false,
+        showFooter: false
+      });
     });
   }
 }

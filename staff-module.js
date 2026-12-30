@@ -10,13 +10,13 @@ import { institutionService } from './institution-service.js';
  *   - delete a staff member together with their login.
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
 import { staffService } from './staff-service.js';
-import { exportPdf, downloadCsv } from './export-utils.js';
+import { exportPdf, downloadCsv, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 
 const ROLE_OPTIONS = [
   { value: 'teacher', label: 'Teaching Faculty' },
@@ -81,6 +81,7 @@ export class StaffModule {
           breadcrumbs: [{ label: 'Staff & HR' }],
           badge: `${staff.length} Employees`,
           actionsHtml: `
+            <button class="btn btn-secondary" id="btn-staff-payroll-summary" style="color:#1A659F; border-color:rgba(26,101,159,0.35);"><i data-lucide="receipt"></i> Monthly Payroll</button>
             <button class="btn btn-secondary" id="btn-export-staff"><i data-lucide="file-spreadsheet"></i> Export CSV</button>
             ${canManage ? '<button class="btn btn-primary" id="btn-add-staff"><i data-lucide="user-plus"></i> Appoint New Staff</button>' : ''}
           `
@@ -153,11 +154,12 @@ export class StaffModule {
                   </td>
                   <td style="white-space:nowrap;">
                     ${canManage ? `
+                      <button class="btn btn-secondary btn-sm btn-payroll-staff" data-id="${esc(emp.id)}" title="Attendance &amp; Salary Slip PDF" style="color:#1A659F;"><i data-lucide="receipt"></i></button>
                       <button class="btn btn-secondary btn-sm btn-edit-staff" data-id="${esc(emp.id)}" title="Edit details"><i data-lucide="pencil"></i></button>
                       <button class="btn btn-secondary btn-sm btn-login-staff" data-id="${esc(emp.id)}" title="Login credentials"><i data-lucide="key-round"></i></button>
                       <button class="btn btn-secondary btn-sm btn-del-staff" data-id="${esc(emp.id)}" title="Delete staff" style="color:#ef4444;"><i data-lucide="trash-2"></i></button>
                     ` : `
-                      <button class="btn btn-secondary btn-sm" onclick="alert('Viewing service file for ${esc(emp.name)}')"><i data-lucide="file-text"></i></button>
+                      <button class="btn btn-secondary btn-sm btn-payroll-staff" data-id="${esc(emp.id)}" title="View Salary Slip"><i data-lucide="receipt"></i></button>
                     `}
                   </td>
                 </tr>`;
@@ -182,6 +184,16 @@ export class StaffModule {
 
     const addBtn = container.querySelector('#btn-add-staff');
     if (addBtn) addBtn.addEventListener('click', () => this.openStaffModal(null, container));
+
+    container.querySelector('#btn-staff-payroll-summary')?.addEventListener('click', () => {
+      this.openPayrollModal(null);
+    });
+
+    container.querySelectorAll('.btn-payroll-staff').forEach((b) =>
+      b.addEventListener('click', () => {
+        const emp = staff.find((s) => s.id === b.dataset.id);
+        if (emp) this.openPayrollModal(emp);
+      }));
 
     container.querySelectorAll('.btn-edit-staff').forEach((b) =>
       b.addEventListener('click', () => {
@@ -831,8 +843,197 @@ export class StaffModule {
         s.phone, s.joiningDate, s.status, cred ? cred.username : ''
       ];
     });
-    downloadCsv(`TMS-Staff-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...data]);
+    downloadCsv(`TGCIS_Staff_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...data]);
     UIComponents.showToast('Staff CSV exported.', 'success');
+  }
+
+  static async openPayrollModal(singleEmp = null) {
+    const now = new Date();
+    let selMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const staffList = singleEmp ? [singleEmp] : (this._staff || []);
+    let staffAtt = [];
+    try {
+      staffAtt = await dbService.select('staff_attendance').catch(() => []);
+    } catch (_) { staffAtt = []; }
+
+    const computeRow = (emp, ym, workingDays = 26) => {
+      const basic = Number(emp.basicPay || 0);
+      const recs = (staffAtt || []).filter((r) => {
+        const dt = String(r.date || r.checkInAt || r.createdAt || '').slice(0, 10);
+        if (!dt.startsWith(ym)) return false;
+        return r.staffId === emp.id || r.staff_id === emp.id || (emp.empId && r.empId === emp.empId) || (emp.email && String(r.email || '').toLowerCase() === String(emp.email).toLowerCase());
+      });
+      const checkIns = recs.filter((r) => !String(r.status || '').toLowerCase().includes('leave') && !String(r.status || '').toLowerCase().includes('absent')).length;
+      const leaves = recs.filter((r) => String(r.status || '').toLowerCase().includes('leave')).length;
+      const effectiveDays = recs.length ? Math.min(workingDays, checkIns + leaves) : workingDays;
+      const absentDays = Math.max(0, workingDays - effectiveDays);
+      const perDay = workingDays > 0 ? basic / workingDays : 0;
+      const deduction = Math.round(absentDays * perDay);
+      const net = Math.max(0, Math.round(basic - deduction));
+      const verifiedGeo = recs.filter((r) => r.geofenceVerified || r.wifiVerified || String(r.mode || '').match(/geo|wifi/i)).length;
+      return { emp, basic, workingDays, checkIns: recs.length ? checkIns : workingDays, leaves, absentDays, deduction, net, hasRecords: recs.length > 0, verifiedGeo };
+    };
+
+    UIComponents.openModal({
+      title: singleEmp ? `Salary Slip & Attendance — ${singleEmp.name}` : 'Monthly Staff Attendance & Payroll Summary',
+      size: singleEmp ? 'lg' : 'xl',
+      bodyHtml: `<div id="pay-modal-wrap" style="font-family:'Anek Malayalam',sans-serif;"></div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button><button type="button" class="btn btn-primary" id="btn-pay-print"><i data-lucide="printer"></i> Print ${singleEmp ? 'Salary Slip' : 'Payroll'} PDF</button>`
+    });
+
+    const renderPay = () => {
+      const wrap = document.getElementById('pay-modal-wrap');
+      if (!wrap) return;
+      const wdInput = Number(document.getElementById('pay-wd')?.value || 26);
+      const workingDays = Math.max(1, Math.min(31, wdInput || 26));
+      const rows = staffList.map((e) => computeRow(e, selMonth, workingDays));
+      const totalNet = rows.reduce((a, r) => a + r.net, 0);
+
+      wrap.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px;">
+          <div>
+            <label class="form-label" style="font-size:0.75rem; font-weight:700;">Payroll Month</label>
+            <input type="month" id="pay-month" class="form-input" value="${esc(selMonth)}" style="height:36px;">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.75rem; font-weight:700;">Working Days</label>
+            <input type="number" id="pay-wd" class="form-input" value="${workingDays}" min="1" max="31" style="height:36px; width:100px;">
+          </div>
+          <div style="margin-left:auto; text-align:right;">
+            <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Net Payable</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#1A659F;">₹ ${totalNet.toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+        <div style="overflow-x:auto; border:1px solid var(--border-color,#e2e8f0); border-radius:10px;">
+          <table class="tms-table" style="width:100%; font-size:0.82rem;">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th style="text-align:right;">Basic Pay</th>
+                <th style="text-align:center;">Check-ins</th>
+                <th style="text-align:center;">Leaves</th>
+                <th style="text-align:center;">Absent</th>
+                <th style="text-align:right;">Deduction</th>
+                <th style="text-align:right;">Net Payable</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td><strong>${esc(r.emp.name)}</strong><div style="font-size:0.72rem; color:#64748B;">${esc(r.emp.empId || '')} • ${esc(r.emp.designation || r.emp.role || '')}${r.hasRecords ? ` • ${r.verifiedGeo} Geo/Wi-Fi` : ' • Full (no absent log)'}</div></td>
+                  <td style="text-align:right;">₹ ${r.basic.toLocaleString('en-IN')}</td>
+                  <td style="text-align:center; color:#059669; font-weight:700;">${r.checkIns}</td>
+                  <td style="text-align:center; color:#D97706; font-weight:700;">${r.leaves}</td>
+                  <td style="text-align:center; color:${r.absentDays ? '#DC2626' : '#64748B'}; font-weight:700;">${r.absentDays}</td>
+                  <td style="text-align:right; color:#DC2626;">₹ ${r.deduction.toLocaleString('en-IN')}</td>
+                  <td style="text-align:right; font-weight:800; color:#1A659F;">₹ ${r.net.toLocaleString('en-IN')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="font-size:0.74rem; color:var(--text-muted); margin-top:8px;">
+          Connected to <code>staff_attendance</code> geofence &amp; Wi-Fi check-ins and approved leaves. Exported PDFs are numbered under category <strong>STF</strong> (<code>TGCIS_STF_...</code>).
+        </div>
+      `;
+      document.getElementById('pay-month')?.addEventListener('change', (e) => { selMonth = e.target.value || selMonth; renderPay(); });
+      document.getElementById('pay-wd')?.addEventListener('change', () => renderPay());
+    };
+    renderPay();
+
+    document.getElementById('btn-pay-print')?.addEventListener('click', () => {
+      const workingDays = Math.max(1, Math.min(31, Number(document.getElementById('pay-wd')?.value || 26)));
+      const rows = staffList.map((e) => computeRow(e, selMonth, workingDays));
+      const dateStr = formatDateDDMMYYYY(new Date());
+
+      let html = '';
+      if (singleEmp) {
+        const r = rows[0];
+        html = `
+          <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:12px;">
+            ${renderPdfWatermarkImg()}
+            ${renderPdfBrandHeader({
+              badge: 'Official Salary Slip',
+              refNo: `PAY-${selMonth}-${r.emp.empId || r.emp.id}`,
+              date: dateStr,
+              docTitle: `Salary Slip — ${selMonth}`,
+              docSubtitle: `${r.emp.name} (${r.emp.empId || '—'}) • ${r.emp.designation || r.emp.role || ''} • ${r.emp.department || ''}`
+            })}
+            <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;">
+              <tr><th style="border:1px solid #cbd5e1; background:#f8fafc; padding:8px; text-align:left; width:35%;">Employee Name</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:700;">${esc(r.emp.name)}</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; background:#f8fafc; padding:8px; text-align:left;">Employee ID / Role</th><td style="border:1px solid #cbd5e1; padding:8px;">${esc(r.emp.empId || '—')} • ${esc(ROLE_LABELS[r.emp.role] || r.emp.role || '—')}</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; background:#f8fafc; padding:8px; text-align:left;">Pay Period &amp; Working Days</th><td style="border:1px solid #cbd5e1; padding:8px;">${esc(selMonth)} (${r.workingDays} working days)</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; background:#f8fafc; padding:8px; text-align:left;">Attendance (Geo/Wi-Fi + Leaves)</th><td style="border:1px solid #cbd5e1; padding:8px;">Check-ins: <strong>${r.checkIns}</strong> • Approved Leaves: <strong>${r.leaves}</strong> • Absent: <strong>${r.absentDays}</strong></td></tr>
+            </table>
+            <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12.5px;">
+              <thead><tr style="background:#eef5fa;"><th style="border:1px solid #334155; padding:8px; text-align:left;">Earnings / Deductions</th><th style="border:1px solid #334155; padding:8px; text-align:right; width:160px;">Amount (₹)</th></tr></thead>
+              <tbody>
+                <tr><td style="border:1px solid #64748b; padding:8px;">Basic Monthly Salary</td><td style="border:1px solid #64748b; padding:8px; text-align:right;">₹ ${r.basic.toLocaleString('en-IN')}</td></tr>
+                <tr><td style="border:1px solid #64748b; padding:8px; color:#dc2626;">Absence Deduction (${r.absentDays} day(s) pro-rata)</td><td style="border:1px solid #64748b; padding:8px; text-align:right; color:#dc2626;">- ₹ ${r.deduction.toLocaleString('en-IN')}</td></tr>
+                <tr style="background:#f0fdf4;"><td style="border:1px solid #334155; padding:10px; font-weight:800;">Net Payable Salary</td><td style="border:1px solid #334155; padding:10px; text-align:right; font-weight:800; font-size:15px; color:#065f46;">₹ ${r.net.toLocaleString('en-IN')}</td></tr>
+              </tbody>
+            </table>
+            <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:46px; font-size:11px; text-align:center;">
+              <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Employee Signature</strong><div>${esc(r.emp.name)}</div></div>
+              <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Sign</strong></div>
+            </div>
+            ${renderPdfMiniFooter({ refNo: `PAY-${selMonth}-${r.emp.empId || ''}`, note: `Generated ${formatDateDDMMYYYY(new Date())} at ${formatTime12h(new Date())}`, marginTop: '18px' })}
+          </div>
+        `;
+      } else {
+        const totalNet = rows.reduce((a, r) => a + r.net, 0);
+        html = `
+          <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:10px;">
+            ${renderPdfWatermarkImg()}
+            ${renderPdfBrandHeader({
+              badge: 'Monthly Payroll Statement',
+              refNo: `PAYROLL-${selMonth}`,
+              date: dateStr,
+              docTitle: `Staff Attendance & Payroll Summary — ${selMonth}`,
+              docSubtitle: `${rows.length} Staff • ${workingDays} Working Days • Total Net Payable: ₹ ${totalNet.toLocaleString('en-IN')}`
+            })}
+            <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.5px;">
+              <thead><tr style="background:#eef5fa;">
+                <th style="border:1px solid #334155; padding:5px;">Emp ID</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Name &amp; Role</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:right;">Basic</th>
+                <th style="border:1px solid #334155; padding:5px;">In</th>
+                <th style="border:1px solid #334155; padding:5px;">Lv</th>
+                <th style="border:1px solid #334155; padding:5px;">Abs</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:right;">Ded.</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:right;">Net (₹)</th>
+              </tr></thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td style="border:1px solid #64748b; padding:5px; font-weight:700;">${esc(r.emp.empId || '—')}</td>
+                    <td style="border:1px solid #64748b; padding:5px;"><strong>${esc(r.emp.name)}</strong><br><small>${esc(r.emp.designation || r.emp.role || '')}</small></td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:right;">${r.basic.toLocaleString('en-IN')}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:center;">${r.checkIns}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:center;">${r.leaves}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:center;">${r.absentDays}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:right;">${r.deduction.toLocaleString('en-IN')}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:right; font-weight:800;">${r.net.toLocaleString('en-IN')}</td>
+                  </tr>
+                `).join('')}
+                <tr style="background:#eef5fa; font-weight:800;">
+                  <td colspan="7" style="border:1px solid #334155; padding:6px; text-align:right;">TOTAL NET PAYABLE</td>
+                  <td style="border:1px solid #334155; padding:6px; text-align:right;">₹ ${totalNet.toLocaleString('en-IN')}</td>
+                </tr>
+              </tbody>
+            </table>
+            ${renderPdfMiniFooter({ refNo: `PAYROLL-${selMonth}`, note: 'Attendance-linked Staff Payroll Statement', marginTop: '14px' })}
+          </div>
+        `;
+      }
+
+      exportPdf(singleEmp ? `Salary Slip - ${singleEmp.name} (${selMonth})` : `Monthly Payroll (${selMonth})`, html, {
+        filename: singleEmp ? `Salary_Slip_${singleEmp.empId || singleEmp.name}_${selMonth}` : `Payroll_Summary_${selMonth}`,
+        category: 'STF',
+        showHeader: false,
+        showFooter: false
+      });
+    });
   }
 }
 

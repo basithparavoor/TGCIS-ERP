@@ -18,7 +18,8 @@ import { notificationService } from './notification-service.js';
 import { brandingService } from './branding-service.js';
 import { institutionService } from './institution-service.js';
 import { WhatsAppService } from './whatsapp-service.js';
-import { downloadCsv, exportPdf, formatPdfFilename, kvTable } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, kvTable, getDocumentSerialSummary, syncCloudDocumentSerials } from './export-utils.js';
+import { downloadBackupJson, exportBackupSummaryCsv, restoreBackupFromText, BACKUP_TABLES } from './backup-service.js';
 import { AdminWebsiteCms } from './admin-website-cms.js';
 import { websiteService } from './website-service.js';
 import { WindowPermissionsService, WINDOW_ROLES, ROLE_THEMES, WINDOW_CATEGORIES, DEFAULT_RBAC_MATRIX } from './window-permissions.js';
@@ -7219,7 +7220,7 @@ export class AdminModule {
                       <p style="font-size:0.8rem; color:#64748b; margin-bottom:16px;">Offered academic board curriculum and subjects for this campus.</p>
                       <div class="card" style="padding:16px; border:1px solid #e2e8f0; background:#f8fafc;">
                         <div style="font-weight:700; color:#0f172a; margin-bottom:6px;">Affiliated Board: ${esc(sch.board || 'State / Central Affiliated')}</div>
-                        <p style="font-size:0.82rem; color:#475569; margin:0 0 10px 0;">Offered Grade Range: <strong>${esc(sch.gradesOffered || sch.grades_offered || 'Nursery to Grade 12')}</strong></p>
+                        <p style="font-size:0.82rem; color:#475569; margin:0 0 10px 0;">Offered Grade Range: <strong>${esc(sch.gradesOffered || sch.grades_offered || 'Level 1–8 • Class 5–12 & Degree 1–3')}</strong></p>
                         <div style="font-size:0.8rem; color:#64748b;">Under the academic authority of the <strong>Academic Director</strong>, this campus follows standard Thaiba Garden College of Integrated Studies curriculum guidelines with integrated moral &amp; value education.</div>
                       </div>
                     </div>
@@ -7457,7 +7458,7 @@ export class AdminModule {
             </div>
             <div class="form-group">
               <label class="form-label">Grades / Classes Offered</label>
-              <input class="form-input" id="sch-grades" value="${esc(s.gradesOffered || s.grades_offered || 'Nursery to Grade 12')}" placeholder="e.g. Nursery to Grade 12 (Science / Arts / Commerce)">
+              <input class="form-input" id="sch-grades" value="${esc(s.gradesOffered || s.grades_offered || 'Level 1–8 • Class 5–12 & Degree 1–3')}" placeholder="e.g. Level 1–8, Class 5–12, Degree 1–3">
             </div>
           </div>
           <div class="form-group">
@@ -9127,6 +9128,11 @@ const safeOn = (id, event, fn) => {
       { name: 'Issued Certificates (TC & Merit)', count: certs.length, icon: 'file-check', color: 'rose' }
     ];
 
+    let lastMeta = null;
+    try { lastMeta = JSON.parse(localStorage.getItem('tgcis_last_backup_meta') || 'null'); } catch (_) {}
+    await syncCloudDocumentSerials().catch(() => {});
+    const serialRows = getDocumentSerialSummary();
+
     tabContent.innerHTML = `
       <div class="card" style="border-left: 4px solid #1A659F; margin-bottom: 24px;">
         <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
@@ -9136,12 +9142,18 @@ const safeOn = (id, event, fn) => {
               Institutional Data Snapshot &amp; Disaster Recovery
             </h2>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
-              One-click consolidated JSON and CSV data exports ensuring data permanence, offline backups, and zero data loss.
+              Full ${BACKUP_TABLES.length}-table campus snapshots with optional AES-256-GCM password encryption, cloud backup log, and safe restore.
             </p>
+            ${lastMeta ? `<div style="margin-top:6px; font-size:0.78rem; color:#059669; font-weight:700;">Last Snapshot: ${esc(new Date(lastMeta.exportedAt).toLocaleString('en-GB'))} • ${lastMeta.totalRecords} records${lastMeta.encrypted ? ' • Encrypted' : ''}</div>` : `<div style="margin-top:6px; font-size:0.78rem; color:#b45309; font-weight:600;">No snapshot recorded on this device yet.</div>`}
           </div>
-          <button class="btn btn-primary" id="btn-download-full-json">
-            <i data-lucide="download"></i> Download Full JSON Backup
-          </button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="btn-download-full-json">
+              <i data-lucide="download"></i> Plain JSON Snapshot
+            </button>
+            <button class="btn btn-secondary" id="btn-download-enc-json" style="color:#1A659F; border-color:rgba(26,101,159,0.35);">
+              <i data-lucide="shield-lock"></i> Encrypted JSON
+            </button>
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0;">
@@ -9158,7 +9170,28 @@ const safeOn = (id, event, fn) => {
           `).join('')}
         </div>
 
+        <!-- Encrypted Backup Passphrase & Restore -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:14px; margin:16px 0; padding:14px; background:var(--bg-subtle,#f8fafc); border:1px solid var(--border-color); border-radius:12px;">
+          <div>
+            <label class="form-label" style="font-weight:700; font-size:0.8rem;">Encryption / Restore Passphrase (min 6 chars)</label>
+            <input type="password" id="bkp-passphrase" class="form-input" placeholder="Enter passphrase for encrypted backup or restore...">
+            <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">Used locally with PBKDF2-SHA256 (100k rounds) + AES-256-GCM. Never sent to server.</div>
+          </div>
+          <div style="display:flex; flex-direction:column; justify-content:center; gap:8px;">
+            <label class="form-label" style="font-weight:700; font-size:0.8rem; margin:0;">Restore from Snapshot JSON</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="bkp-restore-file" accept=".json,application/json" style="font-size:0.8rem; max-width:220px;">
+              <button class="btn btn-secondary btn-sm" id="btn-restore-json" style="color:#b45309; border-color:#fcd34d; font-weight:700;">
+                <i data-lucide="upload"></i> Restore Snapshot
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div style="border-top: 1px solid var(--border-color); padding-top: 18px; margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn btn-secondary" id="btn-export-summary-csv">
+            <i data-lucide="file-spreadsheet"></i> Snapshot Summary (CSV)
+          </button>
           <button class="btn btn-secondary" id="btn-export-students-csv">
             <i data-lucide="file-spreadsheet"></i> Export Students Directory (CSV)
           </button>
@@ -9170,48 +9203,98 @@ const safeOn = (id, event, fn) => {
           </button>
         </div>
       </div>
+
+      <!-- Cloud Document Serial Counters -->
+      <div class="card" style="margin-bottom:24px;">
+        <div class="card-header" style="flex-wrap:wrap; gap:10px;">
+          <div>
+            <h3 class="card-title" style="display:flex; align-items:center; gap:8px;"><i data-lucide="hash" style="color:#1A659F;"></i> Global Cloud Document Serial Counters</h3>
+            <p class="card-desc" style="margin:2px 0 0;">Shared sequential PDF reference numbers synchronized across all devices via Supabase <code>document_serials</code>.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-sync-serials"><i data-lucide="refresh-cw"></i> Sync Now</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap:10px; margin-top:12px;">
+          ${serialRows.map((r) => `
+            <div style="border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; background:var(--bg-subtle,#f8fafc);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="badge badge-info font-mono" style="font-size:0.7rem;">${esc(r.code)}</span>
+                <strong style="color:#1A659F; font-size:0.95rem;">${r.count}</strong>
+              </div>
+              <div style="font-size:0.78rem; font-weight:700; margin-top:4px;">${esc(r.label)}</div>
+              <div class="font-mono" style="font-size:0.68rem; color:var(--text-muted); margin-top:2px;">${esc(r.lastSerial || 'None issued yet')}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
     `;
 
-    // Download full JSON backup
+    // Download full plain JSON backup (via backup-service.js across 22 tables)
     safeOn('btn-download-full-json', 'click', async () => {
-      const backupPayload = {
-        metadata: {
-          institution: TMS_CONFIG.institution.name,
-          campus: TMS_CONFIG.institution.address.campus,
-          academicYear: TMS_CONFIG.academic.currentYear,
-          timestamp: new Date().toISOString(),
-          version: '2.0.0-PROD'
-        },
-        data: {
-          students,
-          staffDirectory: staff,
-          invoices,
-          admissionsApplications: apps,
-          examAssessments: exams,
-          attendanceRecords: att,
-          timetables,
-          certificates: certs,
-          admissionSettings: settings
-        }
-      };
+      try {
+        UIComponents.showToast('Building full 22-table campus snapshot…', 'info');
+        const meta = await downloadBackupJson('');
+        await auditService.log('DISASTER_RECOVERY_BACKUP_DOWNLOADED', 'GOVERNANCE', meta);
+        UIComponents.showToast(`Snapshot downloaded (${meta.totalRecords} records)!`, 'success');
+        this.renderBackupTab(tabContent);
+      } catch (err) {
+        UIComponents.showToast(`Backup failed: ${err?.message || err}`, 'danger');
+      }
+    });
 
-      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `TPS_ERP_FULL_BACKUP_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+    // Download AES-256-GCM encrypted JSON backup
+    safeOn('btn-download-enc-json', 'click', async () => {
+      const pass = (document.getElementById('bkp-passphrase')?.value || '').trim();
+      if (pass.length < 6) {
+        UIComponents.showToast('Enter a passphrase of at least 6 characters first.', 'warning');
+        return;
+      }
+      try {
+        UIComponents.showToast('Encrypting full campus snapshot (AES-256-GCM)…', 'info');
+        const meta = await downloadBackupJson(pass);
+        await auditService.log('DISASTER_RECOVERY_ENCRYPTED_BACKUP', 'GOVERNANCE', meta);
+        UIComponents.showToast(`Encrypted snapshot downloaded (${meta.totalRecords} records)!`, 'success');
+        this.renderBackupTab(tabContent);
+      } catch (err) {
+        UIComponents.showToast(`Encrypted backup failed: ${err?.message || err}`, 'danger');
+      }
+    });
 
-      await auditService.log('DISASTER_RECOVERY_BACKUP_DOWNLOADED', 'GOVERNANCE', {
-        timestamp: new Date().toISOString(),
-        totalStudents: students.length,
-        totalInvoices: invoices.length
+    // Restore snapshot JSON
+    safeOn('btn-restore-json', 'click', async () => {
+      const fileInput = document.getElementById('bkp-restore-file');
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        UIComponents.showToast('Choose a TGCIS backup .json file first.', 'warning');
+        return;
+      }
+      const pass = (document.getElementById('bkp-passphrase')?.value || '').trim();
+      const ok = await UIComponents.confirm({
+        title: 'Restore Campus Snapshot?',
+        message: `This will merge records from "${file.name}" into local cache and Supabase cloud tables. Continue?`,
+        confirmText: 'Restore Now',
+        icon: 'upload'
       });
+      if (!ok) return;
+      try {
+        const text = await file.text();
+        const restored = await restoreBackupFromText(text, pass);
+        await auditService.log('DISASTER_RECOVERY_RESTORE', 'GOVERNANCE', { file: file.name, restored });
+        UIComponents.showToast(`Restored ${restored} record(s) successfully!`, 'success');
+        this.renderBackupTab(tabContent);
+      } catch (err) {
+        UIComponents.showToast(`Restore failed: ${err?.message || err}`, 'danger');
+      }
+    });
 
-      UIComponents.showToast('Full institutional JSON backup downloaded successfully!', 'success');
+    safeOn('btn-export-summary-csv', 'click', async () => {
+      const count = await exportBackupSummaryCsv();
+      UIComponents.showToast(`Backup summary CSV exported (${count} total records).`, 'success');
+    });
+
+    safeOn('btn-sync-serials', 'click', async () => {
+      await syncCloudDocumentSerials();
+      UIComponents.showToast('Document serial counters synchronized with cloud.', 'success');
+      this.renderBackupTab(tabContent);
     });
 
     // Students CSV
@@ -9228,7 +9311,7 @@ const safeOn = (id, event, fn) => {
         s.phone || '',
         s.address || s.village || ''
       ]);
-      downloadCsv(`TMS_Students_Directory_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
+      downloadCsv(`TGCIS_Students_Directory_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
       UIComponents.showToast('Students directory exported to CSV.', 'success');
     });
 
@@ -9246,12 +9329,12 @@ const safeOn = (id, event, fn) => {
         i.status || '',
         i.dueDate || ''
       ]);
-      downloadCsv(`TMS_Finance_Invoices_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
+      downloadCsv(`TGCIS_Finance_Invoices_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
       UIComponents.showToast('Invoices ledger exported to CSV.', 'success');
     });
 
     // Exams CSV
-    document.getElementById('btn-export-exams-csv').addEventListener('click', () => {
+    document.getElementById('btn-export-exams-csv')?.addEventListener('click', () => {
       const header = ['Admission No', 'Student Name', 'Grade', 'Term', 'Total Scored', 'Max Total', 'Percentage', 'Overall Grade'];
       const rows = exams.map(e => [
         e.admissionNo || '',
@@ -9263,7 +9346,7 @@ const safeOn = (id, event, fn) => {
         e.percentage || 0,
         e.overallGrade || ''
       ]);
-      downloadCsv(`TMS_Exam_Assessments_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
+      downloadCsv(`TGCIS_Exam_Assessments_${new Date().toISOString().slice(0, 10)}`, [header, ...rows]);
       UIComponents.showToast('Exam assessments exported to CSV.', 'success');
     });
 

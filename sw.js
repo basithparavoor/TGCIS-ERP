@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v95';
+const CACHE_NAME = 'tgcis-erp-cache-v96';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -37,7 +37,9 @@ const PRECACHE_URLS = [
   './tps-logo.png',
   './appointment-letter-modal.js',
   './nfc-enroller-modal.js',
-  './staff-geofence-service.js'
+  './staff-geofence-service.js',
+  './realtime-sync.js',
+  './backup-service.js'
 ];
 
 self.addEventListener('install', (event) => {

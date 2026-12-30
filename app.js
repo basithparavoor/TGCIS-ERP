@@ -13,7 +13,8 @@ import { startAutoTableTools } from './table-tools.js?v=70';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
 import { dbService } from './supabase-client.js';
 import { TMS_LOGO } from './logo.js';
-import { exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, syncCloudDocumentSerials } from './export-utils.js';
+import { realtimeSync } from './realtime-sync.js';
 
 // Import Functional Modules
 import { UsersModule } from './users-module.js';
@@ -95,6 +96,10 @@ export class AppController {
 
     // Warn clearly if the add-on migration has not been applied yet.
     checkMigration();
+
+    // Sync shared cloud document serial counters & start Supabase Realtime live sync.
+    syncCloudDocumentSerials().catch(() => {});
+    realtimeSync.start();
 
     this.renderShell();
     this.bindGlobalEvents();
