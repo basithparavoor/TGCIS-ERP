@@ -113,17 +113,7 @@ export class AppController {
 
     const isStaff = user && ![TMS_CONFIG.roles.PARENT, TMS_CONFIG.roles.STUDENT, 'parent', 'student'].includes((user.role || '').toLowerCase());
     if (user && user.id && isStaff) {
-      OnboardingService.recordFirstLogin(user).then(() => {
-        OnboardingService.getStaffMeta(user.id).then((meta) => {
-          if (!meta.onboardingCompleted) {
-            setTimeout(() => {
-              if (!window.location.hash || window.location.hash.includes('dashboard')) {
-                this.openMyProfile({ isFirstLogin: true });
-              }
-            }, 800);
-          }
-        });
-      }).catch(e => console.warn('First login onboarding check error:', e));
+      OnboardingService.recordFirstLogin(user).catch(e => console.warn('First login record error:', e));
     }
 
     this.initRouter();
