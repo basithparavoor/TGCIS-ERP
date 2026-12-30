@@ -37,16 +37,16 @@
       background:
         radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.14), transparent 36%),
         radial-gradient(circle at 88% 82%, rgba(26, 101, 159, 0.12), transparent 40%),
-        #f1f5f9;
+        #eff4f9;
       color: #0f172a;
       display: flex;
       align-items: stretch;
     }
     html.dark-hall-mode body.tgcis-login-body {
       background:
-        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 38%),
-        radial-gradient(circle at 85% 85%, rgba(26, 101, 159, 0.22), transparent 42%),
-        #061320;
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.1), transparent 38%),
+        radial-gradient(circle at 85% 85%, rgba(26, 101, 159, 0.2), transparent 42%),
+        #071320;
       color: #f1f5f9;
     }
 
@@ -57,20 +57,40 @@
       grid-template-columns: minmax(420px, 1.08fr) minmax(380px, 0.92fr);
     }
 
+    @media (min-width: 961px) {
+      html, body.tgcis-login-body {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+      .tgcis-login-shell {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+    }
+
     /* LEFT HERO PANEL */
     .tgcis-login-hero {
       position: relative;
       overflow: hidden;
-      padding: clamp(28px, 4vw, 56px);
+      padding: clamp(20px, 3vh, 40px) clamp(26px, 3.6vw, 52px);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 32px;
-      color: #ffffff;
+      gap: 20px;
+      color: #ffffff !important;
       background:
-        radial-gradient(600px circle at 15% 12%, rgba(56, 189, 248, 0.28), transparent 55%),
-        radial-gradient(520px circle at 92% 88%, rgba(14, 165, 233, 0.2), transparent 58%),
-        linear-gradient(155deg, #07192b 0%, #0b2239 42%, #134e7a 78%, #1a659f 100%);
+        radial-gradient(620px circle at 15% 12%, rgba(56, 189, 248, 0.28), transparent 55%),
+        radial-gradient(520px circle at 92% 88%, rgba(14, 165, 233, 0.22), transparent 58%),
+        linear-gradient(155deg, #071b2f 0%, #0b2946 42%, #134e7a 78%, #1a659f 100%);
+    }
+    html.dark-hall-mode .tgcis-login-hero {
+      background:
+        radial-gradient(620px circle at 15% 12%, rgba(56, 189, 248, 0.22), transparent 55%),
+        radial-gradient(520px circle at 92% 88%, rgba(14, 165, 233, 0.16), transparent 58%),
+        linear-gradient(155deg, #051322 0%, #092038 46%, #0f3f66 82%, #165587 100%);
+      border-right: 1px solid rgba(148, 163, 184, 0.14);
     }
     .tgcis-login-hero::before {
       content: '';
@@ -168,31 +188,32 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 13px;
+      padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(186, 230, 253, 0.3);
-      color: #bae6fd;
-      font-size: 0.72rem;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(186, 230, 253, 0.34);
+      color: #e0f2fe !important;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.09em;
-      margin-bottom: 18px;
+      margin-bottom: clamp(10px, 2vh, 18px);
       backdrop-filter: blur(6px);
     }
-    .tgcis-hero-title {
-      font-size: clamp(1.95rem, 3.2vw, 2.75rem);
+    body.tgcis-login-body .tgcis-login-hero h1.tgcis-hero-title {
+      font-size: clamp(1.75rem, 3.0vw, 2.55rem);
       font-weight: 800;
       line-height: 1.12;
       letter-spacing: -0.025em;
-      margin: 0 0 14px;
-      color: #ffffff;
+      margin: 0 0 12px;
+      color: #ffffff !important;
+      text-shadow: 0 2px 18px rgba(7, 25, 43, 0.35);
     }
-    .tgcis-hero-sub {
-      font-size: 0.96rem;
-      line-height: 1.6;
-      color: rgba(241, 245, 249, 0.82);
-      margin: 0 0 26px;
+    body.tgcis-login-body .tgcis-login-hero p.tgcis-hero-sub {
+      font-size: clamp(0.88rem, 1.35vh + 0.45rem, 0.96rem);
+      line-height: 1.55;
+      color: rgba(241, 245, 249, 0.9) !important;
+      margin: 0 0 clamp(16px, 2.8vh, 26px);
       max-width: 510px;
     }
     .tgcis-feature-grid {
@@ -273,7 +294,7 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: clamp(24px, 4vw, 48px) clamp(18px, 3vw, 44px);
+      padding: clamp(54px, 5.5vh, 64px) clamp(18px, 3vw, 44px) clamp(16px, 2.5vh, 28px);
     }
     .tgcis-topbar-tools {
       position: absolute;
@@ -317,17 +338,17 @@
 
     .tgcis-auth-card {
       width: 100%;
-      max-width: 440px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
+      max-width: 432px;
+      background: #ffffff !important;
+      border: 1px solid #dbe4ee !important;
       border-radius: 22px;
-      padding: 30px 28px 24px;
-      box-shadow: 0 22px 50px -20px rgba(11, 34, 57, 0.16), 0 4px 14px rgba(15, 23, 42, 0.04);
+      padding: clamp(18px, 2.8vh, 26px) 26px clamp(16px, 2.2vh, 22px);
+      box-shadow: 0 22px 50px -22px rgba(11, 34, 57, 0.18), 0 4px 14px rgba(15, 23, 42, 0.04);
     }
-    html.dark-hall-mode .tgcis-auth-card {
-      background: rgba(12, 31, 51, 0.94);
-      border-color: rgba(148, 163, 184, 0.2);
-      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.45);
+    html.dark-hall-mode body.tgcis-login-body .tgcis-auth-card {
+      background: #0d2136 !important;
+      border-color: rgba(148, 163, 184, 0.22) !important;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.5);
     }
 
     /* Segmented Portal Switcher */
@@ -338,20 +359,20 @@
       padding: 4px;
       background: #f1f5f9;
       border: 1px solid #e2e8f0;
-      border-radius: 13px;
-      margin-bottom: 22px;
+      border-radius: 12px;
+      margin-bottom: clamp(12px, 2vh, 18px);
     }
-    html.dark-hall-mode .tgcis-mode-tabs {
-      background: rgba(6, 19, 32, 0.7);
-      border-color: rgba(148, 163, 184, 0.18);
+    html.dark-hall-mode body.tgcis-login-body .tgcis-mode-tabs {
+      background: #071626 !important;
+      border-color: rgba(148, 163, 184, 0.2) !important;
     }
     .tgcis-mode-tab {
       border: none;
       background: transparent;
       color: #475569;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       font-weight: 700;
-      padding: 10px 10px;
+      padding: 8px 10px;
       border-radius: 9px;
       cursor: pointer;
       display: inline-flex;
@@ -362,39 +383,39 @@
     }
     .tgcis-mode-tab i { width: 15px; height: 15px; }
     .tgcis-mode-tab.active {
-      background: linear-gradient(135deg, #1a659f 0%, #134e7a 100%);
-      color: #ffffff;
+      background: linear-gradient(135deg, #1a659f 0%, #134e7a 100%) !important;
+      color: #ffffff !important;
       box-shadow: 0 6px 16px -6px rgba(26, 101, 159, 0.65);
     }
-    html.dark-hall-mode .tgcis-mode-tab:not(.active) { color: #94a3b8; }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-mode-tab:not(.active) { color: #cbd5e1 !important; }
 
     .tgcis-kicker {
-      font-size: 0.71rem;
+      font-size: 0.69rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: #1a659f;
-      margin-bottom: 4px;
+      color: #1a659f !important;
+      margin-bottom: 2px;
     }
-    html.dark-hall-mode .tgcis-kicker { color: #38bdf8; }
-    .tgcis-heading {
-      font-size: 1.55rem;
+    html.dark-hall-mode body.tgcis-login-body .tgcis-kicker { color: #38bdf8 !important; }
+    body.tgcis-login-body h2.tgcis-heading {
+      font-size: clamp(1.32rem, 2.2vh + 0.4rem, 1.5rem);
       font-weight: 800;
-      color: #0b2239;
-      margin: 0 0 5px;
+      color: #0b2239 !important;
+      margin: 0 0 3px;
       letter-spacing: -0.02em;
       line-height: 1.2;
     }
-    html.dark-hall-mode .tgcis-heading { color: #ffffff; }
-    .tgcis-subtitle {
-      font-size: 0.86rem;
-      color: #64748b;
-      margin: 0 0 22px;
-      line-height: 1.48;
+    html.dark-hall-mode body.tgcis-login-body h2.tgcis-heading { color: #ffffff !important; }
+    body.tgcis-login-body p.tgcis-subtitle {
+      font-size: 0.83rem;
+      color: #64748b !important;
+      margin: 0 0 clamp(12px, 2vh, 18px);
+      line-height: 1.42;
     }
-    html.dark-hall-mode .tgcis-subtitle { color: #94a3b8; }
+    html.dark-hall-mode body.tgcis-login-body p.tgcis-subtitle { color: #94a3b8 !important; }
 
-    .tgcis-field { margin-bottom: 16px; }
+    .tgcis-field { margin-bottom: clamp(10px, 1.6vh, 14px); }
     .tgcis-label-row {
       display: flex;
       justify-content: space-between;
@@ -430,35 +451,45 @@
       color: #94a3b8;
       pointer-events: none;
     }
-    .tgcis-input {
+    body.tgcis-login-body .tgcis-input {
       width: 100%;
-      height: 46px;
-      border-radius: 12px;
-      border: 1.5px solid #cbd5e1;
-      background: #f8fafc;
-      color: #0f172a;
-      font-size: 0.92rem;
+      height: 43px;
+      border-radius: 11px;
+      border: 1.5px solid #cbd5e1 !important;
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      font-size: 0.9rem;
       font-weight: 500;
-      padding: 0 14px 0 42px;
+      padding: 0 14px 0 42px !important;
       transition: all 0.18s ease;
       outline: none;
     }
-    .tgcis-input.has-right-btn { padding-right: 44px; }
-    .tgcis-input:focus {
-      background: #ffffff;
-      border-color: #1a659f;
-      box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.14);
+    body.tgcis-login-body .tgcis-input::placeholder { color: #94a3b8 !important; }
+    body.tgcis-login-body .tgcis-input.has-right-btn { padding-right: 44px !important; }
+    body.tgcis-login-body .tgcis-input:focus {
+      background: #ffffff !important;
+      border-color: #1a659f !important;
+      box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.14) !important;
     }
-    html.dark-hall-mode .tgcis-input {
-      background: rgba(6, 19, 32, 0.75);
-      border-color: rgba(148, 163, 184, 0.25);
-      color: #f8fafc;
+    html.dark-hall-mode body.tgcis-login-body .tgcis-input {
+      background: #071626 !important;
+      border-color: rgba(148, 163, 184, 0.3) !important;
+      color: #f8fafc !important;
+      color-scheme: dark;
     }
-    html.dark-hall-mode .tgcis-input:focus {
-      background: rgba(6, 19, 32, 0.95);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18);
+    html.dark-hall-mode body.tgcis-login-body .tgcis-input::placeholder { color: #64748b !important; }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-input:focus {
+      background: #091d32 !important;
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2) !important;
     }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-input:-webkit-autofill {
+      -webkit-box-shadow: 0 0 0 1000px #071626 inset !important;
+      -webkit-text-fill-color: #f8fafc !important;
+    }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-input-icon { color: #64748b !important; }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-pw-btn { color: #94a3b8 !important; }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-pw-btn:hover { color: #38bdf8 !important; }
 
     .tgcis-pw-btn {
       position: absolute;
@@ -518,19 +549,19 @@
 
     .tgcis-submit-btn {
       width: 100%;
-      height: 48px;
+      height: 44px;
       border: none;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #1a659f 0%, #0e4a79 100%);
-      color: #ffffff;
-      font-size: 0.94rem;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #1a659f 0%, #0e4a79 100%) !important;
+      color: #ffffff !important;
+      font-size: 0.92rem;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
       cursor: pointer;
-      box-shadow: 0 12px 24px -10px rgba(26, 101, 159, 0.7);
+      box-shadow: 0 10px 22px -10px rgba(26, 101, 159, 0.7);
       transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     }
     .tgcis-submit-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px -10px rgba(26, 101, 159, 0.82); }
@@ -541,8 +572,8 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin: 18px 0;
-      font-size: 0.73rem;
+      margin: clamp(10px, 1.8vh, 15px) 0;
+      font-size: 0.71rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -560,12 +591,12 @@
 
     .tgcis-google-btn {
       width: 100%;
-      height: 46px;
-      border-radius: 12px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 0.89rem;
+      height: 43px;
+      border-radius: 11px;
+      border: 1.5px solid #cbd5e1 !important;
+      background: #ffffff !important;
+      color: #0f172a !important;
+      font-size: 0.87rem;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
@@ -574,30 +605,30 @@
       cursor: pointer;
       transition: all 0.18s ease;
     }
-    .tgcis-google-btn:hover { background: #f8fafc; border-color: #94a3b8; transform: translateY(-1px); }
+    .tgcis-google-btn:hover { background: #f8fafc !important; border-color: #94a3b8 !important; transform: translateY(-1px); }
     .tgcis-google-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
-    html.dark-hall-mode .tgcis-google-btn {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: rgba(148, 163, 184, 0.3);
-      color: #f8fafc;
+    html.dark-hall-mode body.tgcis-login-body .tgcis-google-btn {
+      background: rgba(255, 255, 255, 0.07) !important;
+      border-color: rgba(148, 163, 184, 0.32) !important;
+      color: #f8fafc !important;
     }
-    html.dark-hall-mode .tgcis-google-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    html.dark-hall-mode body.tgcis-login-body .tgcis-google-btn:hover { background: rgba(255, 255, 255, 0.13) !important; }
 
     .tgcis-card-footer {
-      margin-top: 20px;
-      padding-top: 14px;
+      margin-top: clamp(12px, 2vh, 16px);
+      padding-top: 10px;
       border-top: 1px solid #e2e8f0;
-      font-size: 0.73rem;
-      color: #64748b;
-      line-height: 1.5;
+      font-size: 0.71rem;
+      color: #64748b !important;
+      line-height: 1.45;
       text-align: center;
     }
-    html.dark-hall-mode .tgcis-card-footer {
+    html.dark-hall-mode body.tgcis-login-body .tgcis-card-footer {
       border-top-color: rgba(148, 163, 184, 0.18);
-      color: #94a3b8;
+      color: #94a3b8 !important;
     }
     .tgcis-quick-links {
-      margin-top: 14px;
+      margin-top: 10px;
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
