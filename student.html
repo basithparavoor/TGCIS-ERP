@@ -3,14 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Student Learner Portal — THAIBA COLLEGE OF INTEGRATED STUDIES</title>
+  <title>Student Portal — Thaiba Garden College of Integrated Studies (TGCIS)</title>
   <link rel="icon" type="image/png" href="./tps-logo.png">
   <link rel="apple-touch-icon" href="./tps-logo.png">
+  <link rel="preload" href="./fonts/AnekMalayalam-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="induccion-theme.css">
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    body.induccion-ui, body.induccion-ui * { font-family: 'Anek Malayalam', system-ui, sans-serif; box-sizing: border-box; }
+    .stu-wrap { max-width: 1100px; margin: 0 auto; padding-bottom: 32px; }
+    .stu-hero {
+      background: linear-gradient(135deg, #0b2239 0%, #134e7a 60%, #1a659f 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .stu-hero h2 { margin: 0 0 3px; font-size: 1.3rem; font-weight: 800; color: #fff !important; }
+    .stu-hero p { margin: 0; font-size: 0.85rem; color: rgba(241,245,249,0.86) !important; }
+    .stu-grid { display: grid; grid-template-columns: 1.75fr 1fr; gap: 18px; }
+    @media (max-width: 860px) { .stu-grid { grid-template-columns: 1fr; } }
+    .stu-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stu-kpi { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-card, #fff); }
+    .stu-kpi-lbl { font-size: 0.7rem; font-weight: 800; color: var(--text-muted, #64748b); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stu-kpi-val { font-size: 1.3rem; font-weight: 800; margin-top: 3px; }
+  </style>
   <script>if(localStorage.getItem('tgcis_dark_mode')==='true'){document.documentElement.classList.add('dark-hall-mode');}</script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./vendor/qrcode.min.js"></script>
 </head>
 <body class="induccion-ui">
   <div class="ambient-mesh">
@@ -20,128 +52,22 @@
 
   <div style="min-height: 100vh; display: flex; flex-direction: column;">
     <header class="app-topbar">
-      <div class="topbar-left">
-        <span class="brand-badge" style="padding: 6px 12px; font-size: 0.95rem;">TMS</span>
-        <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">
-          Student Learner Portal
+      <div class="topbar-left" style="gap: 10px;">
+        <img src="./tps-logo.png" alt="TGCIS" style="width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px;">
+        <div>
+          <div style="font-weight: 800; font-size: 1rem; line-height: 1.15;">TGCIS Student Portal</div>
+          <div style="font-size: 0.68rem; color: var(--text-muted); font-weight: 600;">Thaiba Garden College of Integrated Studies</div>
         </div>
       </div>
-      <div class="topbar-right">
+      <div class="topbar-right" style="gap: 8px;">
         <span class="badge badge-info" id="portal-topbar-badge">—</span>
         <button class="icon-btn" id="btn-logout" title="Sign Out"><i data-lucide="log-out"></i></button>
       </div>
     </header>
 
     <div class="app-viewport">
-      <div style="max-width: 1100px; margin: 0 auto;">
-        <!-- Welcome Card -->
-        <div class="card" style="margin-bottom: 24px;">
-          <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
-            <div style="width: 72px; height: 72px; border-radius: 50%; border: 3px solid #3b82f6; background: #eff6ff; display: flex; align-items: center; justify-content: center;">
-              <i data-lucide="user" style="width: 36px; height: 36px; color: #2563eb;"></i>
-            </div>
-            <div>
-              <h2 style="font-size: 1.4rem;" id="portal-student-name">—</h2>
-              <p style="color: var(--text-muted); font-size: 0.88rem;" id="portal-student-meta">
-                Admission No: <span class="font-mono" style="font-weight: 600;">—</span>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-icon kpi-Gold"><i data-lucide="check-circle-2"></i></div>
-            <div class="kpi-meta"><h3 id="portal-attendance">—</h3><p>Attendance Record</p></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-icon kpi-blue"><i data-lucide="award"></i></div>
-            <div class="kpi-meta"><h3 id="portal-aggregate">—</h3><p>Academic Standing</p></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-icon kpi-amber"><i data-lucide="book-open"></i></div>
-            <div class="kpi-meta"><h3 id="portal-homework-count">0</h3><p>Active Homework</p></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-icon kpi-rose"><i data-lucide="receipt"></i></div>
-            <div class="kpi-meta"><h3 id="portal-fee">—</h3><p>Fee Status</p></div>
-          </div>
-        </div>
-
-        <!-- Student Tabs Grid -->
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
-          <div>
-            <div class="card" style="margin-bottom: 24px;">
-              <div class="card-header">
-                <h3 class="card-title">My Academic Timetable</h3>
-                <span class="badge badge-info" id="portal-timetable-status">Class Schedule</span>
-              </div>
-              <table class="tms-table font-mono" style="font-size: 0.85rem;">
-                <thead>
-                  <tr><th>Period</th><th>Subject</th><th>Teacher</th><th>Room</th></tr>
-                </thead>
-                <tbody id="portal-timetable-rows">
-                  <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">Loading schedule...</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="card" style="margin-bottom: 24px;">
-              <div class="card-header">
-                <h3 class="card-title">Term Assessment Reports</h3>
-                <span class="badge badge-info" id="portal-exam-status">Evaluation</span>
-              </div>
-              <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 12px;">Official verified grades released by Examination Office.</p>
-              <div id="portal-exam-rows" style="text-align: center; color: var(--text-muted); padding: 20px;">
-                <i data-lucide="inbox" style="width:40px;height:40px;display:block;margin:0 auto 10px;"></i>
-                No exam records published for this session yet.
-              </div>
-            </div>
-
-            <!-- Student Leave Governance Card -->
-            <div class="card">
-              <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <div>
-                  <h3 class="card-title">Leave Applications &amp; Gate Passes</h3>
-                  <p style="font-size: 0.82rem; color: var(--text-muted); margin: 2px 0 0 0;">
-                    Official leave requests, warden approvals &amp; issued security outpasses.
-                  </p>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-portal-apply-leave" style="background:#0E623B; border-color:#0E623B; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:6px;">
-                  <i data-lucide="plus"></i> Apply for Leave
-                </button>
-              </div>
-              <div id="portal-leave-rows" style="margin-top: 14px;">
-                <div style="text-align: center; color: var(--text-muted); padding: 20px;">
-                  <i data-lucide="inbox" style="width:36px; height:36px; display:block; margin:0 auto 10px; color: var(--text-subtle);"></i>
-                  Loading your leave applications...
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div class="card" style="margin-bottom: 24px;">
-              <h3 class="card-title" style="margin-bottom: 14px;">Digital ID &amp; QR Card</h3>
-              <div style="text-align: center;">
-                <div id="portal-qr-container" style="width: 120px; height: 120px; background: #ffffff; border: 1.5px solid var(--border-color); margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; border-radius: 10px; padding: 6px; box-shadow: var(--shadow-xs);">
-                  <div id="portal-qr"></div>
-                </div>
-                <div style="font-size: 0.78rem; color: var(--text-muted);">Scan at Campus Gate &amp; Attendance Terminal</div>
-              </div>
-            </div>
-
-            <div class="card">
-              <h3 class="card-title" style="margin-bottom: 12px;">Pending Homework &amp; Diary</h3>
-              <div id="portal-homework-rows" style="font-size: 0.85rem;">
-                <div style="text-align: center; color: var(--text-muted); padding: 24px;">
-                  <i data-lucide="inbox" style="width:36px;height:36px;display:block;margin:0 auto 10px; color: var(--text-subtle);"></i>
-                  No pending homework tasks assigned.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="stu-wrap" id="student-root">
+        <div class="card"><p style="text-align:center; color:var(--text-muted); padding:40px;">Loading your student portal…</p></div>
       </div>
     </div>
   </div>
@@ -150,257 +76,226 @@
     import { authService } from './auth-service.js';
     import { dbService } from './supabase-client.js';
     import { UIComponents } from './ui-components.js';
-    import { TMS_CONFIG } from './config.js';
+    import { TMS_CONFIG, formatDateDDMMYYYY } from './config.js';
     import { brandingService } from './branding-service.js';
     import { QRCodeGenerator } from './qr-generator.js';
     import { StudentLeaveService } from './student-leave-service.js';
+    import { realtimeSync } from './realtime-sync.js';
+
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const fmtDate = (v) => (v ? (formatDateDDMMYYYY(v) || '—') : '—');
+    const fmtMoney = (v) => `₹ ${Number(v || 0).toLocaleString('en-IN')}`;
 
     (async () => {
       brandingService.refresh();
       await authService.init();
       const user = authService.getCurrentUser();
-      const allowed = user && [TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.ADMIN].includes(user.role);
+      const allowed = user && [TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.SUPER_ADMIN, TMS_CONFIG.roles.PRINCIPAL].includes(user.role);
 
       if (!allowed) {
-        window.location.href = user ? '/dashboard' : '/login';
+        window.location.href = user ? '/dashboard' : '/login?tab=parent';
         return;
       }
 
       UIComponents.initTheme();
-      UIComponents.refreshIcons();
+      realtimeSync.start();
+      document.getElementById('btn-logout')?.addEventListener('click', () => authService.logout());
 
-      const logoutBtn = document.getElementById('btn-logout');
-      if (logoutBtn) logoutBtn.addEventListener('click', () => authService.logout());
+      const root = document.getElementById('student-root');
+      const isAdminViewer = [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.SUPER_ADMIN, TMS_CONFIG.roles.PRINCIPAL].includes(user.role);
+      const urlParam = new URLSearchParams(window.location.search).get('student');
+      let selectedId = urlParam || null;
 
-      const esc = (v) => UIComponents.escapeHtml(v);
-      const setText = (id, value) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = value;
-      };
+      async function loadAndRender() {
+        let students = [], attendance = [], leaves = [], pocketTx = [], examMarks = [], examTimetable = [], examPayments = [], invoices = [], timetables = [], homeworks = [], parentCreds = [];
+        try {
+          [students, attendance, leaves, pocketTx, examMarks, examTimetable, examPayments, invoices, timetables, homeworks, parentCreds] = await Promise.all([
+            dbService.select('students').catch(() => []),
+            dbService.select('attendance_records').catch(() => []),
+            StudentLeaveService.getLeaves().catch(() => []),
+            dbService.select('pocket_money_transactions').catch(() => []),
+            dbService.select('exam_marks').catch(() => []),
+            dbService.select('exam_timetable').catch(() => []),
+            dbService.select('exam_fee_payments').catch(() => []),
+            dbService.select('invoices').catch(() => []),
+            dbService.select('timetables').catch(() => []),
+            dbService.select('assignments').catch(() => []),
+            dbService.select('parent_credentials').catch(() => [])
+          ]);
+        } catch (e) { console.error(e); }
 
-      try {
-        let students = await dbService.select('students');
-        if (!students || !students.length) {
-          const { SAMPLE_STUDENTS } = await import('./student-module.js');
-          students = SAMPLE_STUDENTS;
+        const emailLow = String(user.email || '').trim().toLowerCase();
+        const credIds = new Set(
+          (parentCreds || [])
+            .filter(c => (emailLow && String(c.email || '').toLowerCase() === emailLow) || (user.id && c.userId === user.id))
+            .map(c => c.studentId || c.student_id)
+            .filter(Boolean)
+        );
+
+        let student = (students || []).find(s =>
+          credIds.has(s.id) ||
+          s.userId === user.id || s.id === user.id ||
+          (emailLow && s.email && String(s.email).toLowerCase() === emailLow) ||
+          (user.admissionNo && s.admissionNo === user.admissionNo)
+        ) || null;
+
+        if (!student && isAdminViewer) {
+          student = (students || []).find(s => s.id === selectedId || s.admissionNo === selectedId) || (students || [])[0] || null;
         }
-        const student = students.find(s => s.userId === user.id || s.id === user.id || s.email === user.email || s.admissionNo === user.admissionNo) || students[0] || null;
 
         if (!student) {
-          setText('portal-student-name', 'No Student Record Linked');
-          UIComponents.refreshIcons();
+          root.innerHTML = `
+            <div class="card" style="text-align:center; padding:40px; border-left:4px solid #1A659F;">
+              <h2 style="margin:0 0 8px;">No Student Profile Linked</h2>
+              <p style="color:var(--text-muted); margin:0;">Please contact the TGCIS campus office to link your student account (${esc(user.email || '')}).</p>
+            </div>
+          `;
           return;
         }
 
-        setText('portal-student-name', student.fullName || '—');
-        setText('portal-topbar-badge', `${student.grade || '—'} - Section ${student.section || '—'} (Roll #${student.rollNo || '—'})`);
+        const badge = document.getElementById('portal-topbar-badge');
+        if (badge) badge.textContent = `${student.admissionNo || '—'} • ${student.level || student.grade || ''}`;
 
-        const metaEl = document.getElementById('portal-student-meta');
-        if (metaEl) {
-          metaEl.innerHTML = `Admission No: <span class="font-mono" style="font-weight: 600;">${esc(student.admissionNo)}</span> • Class: <strong>${esc(student.grade)} (${esc(student.section || 'A')})</strong>`;
-        }
+        const matchStu = (r) => r && (
+          r.studentId === student.id || r.student_id === student.id ||
+          (student.admissionNo && (r.admissionNo === student.admissionNo || r.studentAdmissionNo === student.admissionNo || r.regNo === student.admissionNo))
+        );
 
-        // Render QR Code
+        const punches = (attendance || []).filter(matchStu);
+        const present = punches.filter(a => String(a.status || '').toLowerCase() === 'present').length;
+        const absent = punches.filter(a => String(a.status || '').toLowerCase() === 'absent').length;
+        const attPct = (present + absent) > 0 ? Math.round((present / (present + absent)) * 100) : null;
+
+        const myLeaves = (leaves || []).filter(matchStu);
+        const activeLeave = myLeaves.find(l => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
+
+        const myPocket = (pocketTx || []).filter(matchStu);
+        const pocketBal = myPocket.length
+          ? myPocket.reduce((acc, t) => {
+              const amt = Number(t.amount || 0);
+              const k = String(t.type || t.transactionType || '').toLowerCase();
+              return (k.includes('deposit') || k.includes('credit') || k === 'in') ? acc + amt : acc - amt;
+            }, 0)
+          : Number(student.pocketBalance || student.pocketMoneyBalance || 0);
+
+        const myMarks = (examMarks || []).filter(m => matchStu(m) && (m.published === true || String(m.status || '').toLowerCase() === 'published'));
+        const myExamPaid = (examPayments || []).some(matchStu);
+        const myExamTT = (examTimetable || []).filter(t => !student.level || !t.level || String(t.level).toLowerCase() === String(student.level).toLowerCase());
+        const feeDue = (invoices || []).filter(matchStu).reduce((s, i) => s + Number(i.balance ?? Math.max(0, Number(i.amount || 0) - Number(i.paid || 0))), 0);
+        const myHW = (homeworks || []).filter(h => !h.grade || !student.grade || h.grade === student.grade);
+
+        root.innerHTML = `
+          <div class="stu-hero">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div style="width:62px; height:62px; border-radius:16px; border:2.5px solid rgba(186,230,253,0.7); background:#0f2d4d; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                ${student.photo ? `<img src="${esc(student.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:28px;height:28px;color:#bae6fd;"></i>'}
+              </div>
+              <div>
+                <h2>${esc(student.fullName)}</h2>
+                <p>Reg ID: <strong style="color:#bae6fd;">${esc(student.admissionNo || '—')}</strong> • ${esc(student.level || '—')} ${student.grade ? `• ${esc(student.grade)}` : ''} • Boys Hostel</p>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              ${isAdminViewer && (students || []).length > 1 ? `
+                <select id="stu-admin-switch" class="form-select" style="height:34px; font-size:0.78rem; background:#fff; color:#0f172a;">
+                  ${students.map(s => `<option value="${esc(s.id)}" ${s.id === student.id ? 'selected' : ''}>${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('')}
+                </select>` : ''}
+              <span class="badge ${activeLeave ? 'badge-warning' : (student.isSick ? 'badge-danger' : 'badge-success')}">${activeLeave ? 'ON LEAVE' : (student.isSick ? 'Sickbay Care' : 'On Campus')}</span>
+            </div>
+          </div>
+
+          <div class="stu-kpi-grid">
+            <div class="stu-kpi" style="border-top:3px solid ${attPct !== null && attPct < 75 ? '#dc2626' : '#059669'};"><div class="stu-kpi-lbl">Attendance</div><div class="stu-kpi-val" style="color:${attPct !== null && attPct < 75 ? '#dc2626' : '#059669'};">${attPct !== null ? `${attPct}%` : '—'}</div><div style="font-size:0.72rem; color:var(--text-muted);">${present} P • ${absent} A</div></div>
+            <div class="stu-kpi" style="border-top:3px solid #1A659F;"><div class="stu-kpi-lbl">Pocket Money</div><div class="stu-kpi-val" style="color:#1A659F;">${fmtMoney(pocketBal)}</div><div style="font-size:0.72rem; color:var(--text-muted);">Personal wallet</div></div>
+            <div class="stu-kpi" style="border-top:3px solid ${myExamPaid ? '#059669' : '#e11d48'};"><div class="stu-kpi-lbl">Exam Hall Ticket</div><div class="stu-kpi-val" style="font-size:1.05rem; color:${myExamPaid ? '#059669' : '#e11d48'};">${myExamPaid ? 'Eligible' : 'Fee Pending'}</div><div style="font-size:0.72rem; color:var(--text-muted);">${myMarks.length} published mark(s)</div></div>
+            <div class="stu-kpi" style="border-top:3px solid ${feeDue > 0 ? '#dc2626' : '#059669'};"><div class="stu-kpi-lbl">Fee Status</div><div class="stu-kpi-val" style="font-size:1.05rem; color:${feeDue > 0 ? '#dc2626' : '#059669'};">${feeDue > 0 ? `${fmtMoney(feeDue)} Due` : 'All Cleared'}</div><div style="font-size:0.72rem; color:var(--text-muted);">Hostel &amp; Academic</div></div>
+          </div>
+
+          <div class="stu-grid">
+            <div>
+              <div class="card" style="margin-bottom:18px;">
+                <div class="card-header"><h3 class="card-title" style="font-size:1rem;">Published Exam Marks</h3></div>
+                ${myMarks.length ? `
+                  <div class="table-responsive"><table class="tms-table" style="font-size:0.83rem; width:100%;">
+                    <thead><tr><th>Exam</th><th>Subject</th><th style="text-align:center;">Marks</th><th style="text-align:center;">Grade</th></tr></thead>
+                    <tbody>${myMarks.map(m => `<tr><td><strong>${esc(m.examName || 'Exam')}</strong></td><td>${esc(m.subject || '—')}</td><td style="text-align:center; font-weight:700;">${esc(m.marksObtained ?? m.marks ?? '—')} / ${esc(m.maxMarks ?? 100)}</td><td style="text-align:center;"><span class="badge badge-info">${esc(m.grade || m.result || 'Published')}</span></td></tr>`).join('')}</tbody>
+                  </table></div>
+                ` : `<p style="color:var(--text-muted); font-size:0.84rem; margin:0;">No published marks yet.</p>`}
+              </div>
+
+              ${myExamTT.length ? `
+                <div class="card" style="margin-bottom:18px;">
+                  <div class="card-header"><h3 class="card-title" style="font-size:1rem;">Exam Timetable (No Hall / Seat Shown)</h3></div>
+                  <div class="table-responsive"><table class="tms-table" style="font-size:0.82rem; width:100%;">
+                    <thead><tr><th>Date</th><th>Subject</th><th>Time</th></tr></thead>
+                    <tbody>${myExamTT.map(t => `<tr><td>${fmtDate(t.examDate || t.date)}</td><td><strong>${esc(t.subject || '')}</strong></td><td>${esc(t.timeSlot || t.time || '')}</td></tr>`).join('')}</tbody>
+                  </table></div>
+                </div>
+              ` : ''}
+
+              <div class="card">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div><h3 class="card-title" style="font-size:1rem;">Leave Applications &amp; Gate Passes</h3><p style="font-size:0.78rem; color:var(--text-muted); margin:2px 0 0;">Apply 48 hours ahead for family/other leaves.</p></div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-portal-apply-leave" style="background:#1A659F; border:none; font-weight:700; border-radius:8px;"><i data-lucide="plus"></i> Apply for Leave</button>
+                </div>
+                ${myLeaves.length ? `
+                  <div class="table-responsive"><table class="tms-table" style="font-size:0.82rem; width:100%;">
+                    <thead><tr><th>Type &amp; Reason</th><th>Dates</th><th>Gate Pass</th><th style="text-align:center;">Status</th></tr></thead>
+                    <tbody>${myLeaves.map(l => `<tr><td><strong>${esc(l.leaveType)}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${esc(l.reason)}</div></td><td>${fmtDate(l.fromDate)} – ${fmtDate(l.toDate)}</td><td>${l.gatePassNo ? `<span class="badge badge-info font-mono">${esc(l.gatePassNo)}</span>` : '—'}</td><td style="text-align:center;"><span class="badge ${l.status === 'APPROVED_ON_LEAVE' ? 'badge-warning' : (l.status === 'RETURNED' ? 'badge-success' : 'badge-info')}">${esc(l.status)}</span></td></tr>`).join('')}</tbody>
+                  </table></div>
+                ` : `<p style="color:var(--text-muted); font-size:0.84rem; margin:0;">No leave applications on record.</p>`}
+              </div>
+            </div>
+
+            <div>
+              <div class="card" style="margin-bottom:18px; text-align:center;">
+                <h3 class="card-title" style="font-size:1rem; margin-bottom:12px;">Digital ID &amp; QR Code</h3>
+                <div style="width:136px; height:136px; background:#fff; border:1.5px solid #cbd5e1; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; border-radius:12px; padding:8px;">
+                  <div id="portal-qr"></div>
+                </div>
+                <div class="font-mono" style="font-weight:800; color:#1A659F; font-size:0.9rem;">${esc(student.admissionNo || '—')}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Scan at Gate &amp; Attendance Kiosk</div>
+              </div>
+
+              <div class="card" style="margin-bottom:18px;">
+                <h3 class="card-title" style="font-size:0.96rem; margin-bottom:8px;">Hostel &amp; Profile</h3>
+                <div style="font-size:0.82rem; line-height:1.8; color:var(--text-muted);">
+                  <div>Block: <strong style="color:var(--text-main);">${esc(student.hostelBlock || 'Boys Hostel')}</strong></div>
+                  <div>Room / Bed: <strong style="color:var(--text-main);">${esc(student.hostelRoom || '—')} ${student.dormSeatNo ? `(${esc(student.dormSeatNo)})` : ''}</strong></div>
+                  <div>Guardian: <strong style="color:var(--text-main);">${esc(student.guardianName || '—')}</strong></div>
+                  <div>Phone: <strong style="color:var(--text-main);" class="font-mono">${esc(student.guardianPhone || '—')}</strong></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3 class="card-title" style="font-size:0.96rem; margin-bottom:8px;">Assignments &amp; Diary</h3>
+                ${myHW.length ? myHW.slice(0, 5).map(h => `<div style="padding:8px; border-bottom:1px solid var(--border-color); font-size:0.8rem;"><strong>${esc(h.title || h.subject || 'Task')}</strong><div style="color:var(--text-muted); font-size:0.72rem;">Due: ${fmtDate(h.dueDate)}</div></div>`).join('') : `<p style="color:var(--text-muted); font-size:0.82rem; margin:0;">No pending assignments.</p>`}
+              </div>
+            </div>
+          </div>
+        `;
+
         const qrEl = document.getElementById('portal-qr');
         if (qrEl) {
-          QRCodeGenerator.render(qrEl, student.admissionNo || 'TMS-STUDENT', {
-            width: 108,
-            height: 108,
-            colorDark: '#0f172a',
-            colorLight: '#ffffff'
-          });
+          QRCodeGenerator.render(qrEl, student.admissionNo || student.id, { width: 118, height: 118, colorDark: '#0f172a', colorLight: '#ffffff' });
         }
 
-        // 6. Student Leaves & Gate Passes
-        const renderStudentLeaves = async () => {
-          const leaveRows = document.getElementById('portal-leave-rows');
-          if (!leaveRows) return;
-          try {
-            const leaves = await StudentLeaveService.getLeaves();
-            const myLeaves = leaves.filter(l => l.studentId === student.id || l.admissionNo === student.admissionNo);
-
-            if (!myLeaves.length) {
-              leaveRows.innerHTML = `
-                <div style="text-align: center; color: var(--text-muted); padding: 24px; background: var(--bg-subtle, #F8FAFC); border-radius: 10px;">
-                  <i data-lucide="calendar-check" style="width:36px; height:36px; display:block; margin:0 auto 8px; color: #1A659F;"></i>
-                  <div style="font-weight: 600;">No Leave Applications on Record</div>
-                  <div style="font-size: 0.8rem; margin-top: 2px;">Need time off? Click "Apply for Leave" above.</div>
-                </div>
-              `;
-              UIComponents.refreshIcons();
-              return;
-            }
-
-            leaveRows.innerHTML = `
-              <div class="table-responsive">
-                <table class="tms-table" style="font-size: 0.84rem; width: 100%;">
-                  <thead>
-                    <tr style="background: #F8FAFC;">
-                      <th>LEAVE TYPE &amp; DURATION</th>
-                      <th>DATES</th>
-                      <th>GATE PASS</th>
-                      <th style="text-align:center;">STATUS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${myLeaves.map(l => {
-                      let statusBadge = '';
-                      if (l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn) {
-                        statusBadge = `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-weight:800;"><i data-lucide="plane-takeoff" style="width:12px;height:12px;vertical-align:middle;"></i> ON LEAVE</span>`;
-                      } else if (l.status === 'PENDING') {
-                        statusBadge = `<span class="badge badge-warning">Awaiting Approval</span>`;
-                      } else if (l.status === 'RETURNED' || l.actualReturn) {
-                        statusBadge = `<span class="badge badge-success">✓ Returned (${esc((l.actualReturn || '').slice(0, 10))})</span>`;
-                      } else if (l.status === 'REJECTED') {
-                        statusBadge = `<span class="badge badge-danger">Declined</span>`;
-                      } else {
-                        statusBadge = `<span class="badge badge-info">${esc(l.status)}</span>`;
-                      }
-
-                      return `
-                        <tr style="border-bottom: 1px solid var(--border-color);">
-                          <td>
-                            <div style="font-weight: 700; color: var(--text-main);">${esc(l.leaveType || 'General')}</div>
-                            <div style="font-size: 0.74rem; color: var(--text-muted);">${esc(l.reason || '—')}</div>
-                          </td>
-                          <td>
-                            <div style="font-weight: 600;">${esc(l.fromDate)} – ${esc(l.toDate)}</div>
-                            <div style="font-size: 0.74rem; color: #1A659F; font-weight: 700;">${esc(l.totalDays)} Day(s)</div>
-                          </td>
-                          <td>
-                            ${l.gatePassNo ? `
-                              <span class="badge badge-info font-mono" style="font-size: 0.76rem;">${esc(l.gatePassNo)}</span>
-                              <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 2px;">Issued: ${esc((l.issuedAt || '').slice(0, 10))}</div>
-                            ` : '<span style="color: var(--text-subtle); font-size: 0.76rem;">Pending Pass</span>'}
-                          </td>
-                          <td style="text-align: center;">${statusBadge}</td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `;
-            UIComponents.refreshIcons();
-          } catch (err) {
-            console.error('Failed rendering leaves:', err);
-          }
-        };
-
-        // Wire apply leave button
+        document.getElementById('stu-admin-switch')?.addEventListener('change', (e) => { selectedId = e.target.value; loadAndRender(); });
         document.getElementById('btn-portal-apply-leave')?.addEventListener('click', () => {
           StudentLeaveService.openApplyModal({
             student,
             appliedBy: 'student',
             appliedByName: student.fullName,
-            onComplete: () => {
-              renderStudentLeaves();
-              UIComponents.showToast('Leave application submitted to Class Faculty & Warden.', 'success');
-            }
+            onComplete: () => { loadAndRender(); UIComponents.showToast('Leave application submitted.', 'success'); }
           });
         });
-
-        // Trigger leaves render immediately
-        renderStudentLeaves();
-
-        // 1. Fee Balance
-        try {
-          const invoices = await dbService.select('invoices');
-          const due = (invoices || [])
-            .filter(inv => inv.studentId === student.id || inv.studentName === student.fullName)
-            .reduce((sum, inv) => sum + (parseFloat(inv.balance) || 0), 0);
-          setText('portal-fee', due > 0 ? `₹ ${due.toLocaleString()} Due` : 'All Cleared');
-        } catch (e) {}
-
-        // 2. Attendance Summary
-        const attendance = await dbService.select('attendance_records');
-        const studentPunches = attendance.filter(a => a.studentId === student.id || a.studentAdmissionNo === student.admissionNo);
-        if (studentPunches.length) {
-          const present = studentPunches.filter(a => a.status === 'present').length;
-          const pct = Math.round((present / studentPunches.length) * 100);
-          setText('portal-attendance', `${pct}% Present`);
-        } else {
-          setText('portal-attendance', '100% Present');
-        }
-
-        // 3. Timetable
-        const timetables = await dbService.select('timetables');
-        const classSlots = timetables.filter(t => t.grade === student.grade);
-        const tbRows = document.getElementById('portal-timetable-rows');
-        if (tbRows) {
-          if (classSlots.length) {
-            tbRows.innerHTML = classSlots.slice(0, 7).map((slot, i) => `
-              <tr>
-                <td><strong>Period ${slot.period || (i + 1)}</strong></td>
-                <td style="color: #1A659F; font-weight: 700;">${esc(slot.subject || 'General')}</td>
-                <td>${esc(slot.teacherName || 'Faculty')}</td>
-                <td>${esc(slot.room || 'Room ' + (slot.section || 'A'))}</td>
-              </tr>
-            `).join('');
-          } else {
-            tbRows.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">No class timetable schedule published for ${esc(student.grade)}.</td></tr>`;
-          }
-        }
-
-        // 4. Homework / Assignments
-        const assignments = await dbService.select('assignments');
-        const myHomework = assignments.filter(a => a.grade === student.grade);
-        setText('portal-homework-count', String(myHomework.length));
-        const hwEl = document.getElementById('portal-homework-rows');
-        if (hwEl) {
-          if (myHomework.length) {
-            hwEl.innerHTML = myHomework.slice(0, 5).map(hw => `
-              <div style="padding: 10px 12px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <div>
-                  <div style="font-weight: 700; color: var(--text-main);">${esc(hw.title || hw.subject)}</div>
-                  <div style="font-size: 0.76rem; color: var(--text-muted);">Due: ${esc(hw.dueDate || 'Tomorrow')} • ${esc(hw.subject || 'Academics')}</div>
-                </div>
-                <span class="badge badge-info" style="font-size: 0.72rem;">Pending</span>
-              </div>
-            `).join('');
-          } else {
-            hwEl.innerHTML = `
-              <div style="text-align: center; color: var(--text-muted); padding: 24px;">
-                <i data-lucide="check-circle" style="width:36px;height:36px;display:block;margin:0 auto 10px; color: #1A659F;"></i>
-                All assignments completed!
-              </div>
-            `;
-          }
-        }
-
-        // 5. Exam Assessments
-        const assessments = await dbService.select('exam_assessments');
-        const myGrades = assessments.filter(e => e.studentId === student.id || e.admissionNo === student.admissionNo);
-        const examEl = document.getElementById('portal-exam-rows');
-        if (examEl) {
-          if (myGrades.length) {
-            examEl.innerHTML = `
-              <table class="tms-table" style="font-size: 0.85rem; text-align: left;">
-                <thead><tr><th>Subject</th><th>Marks</th><th>Max</th><th>Grade</th></tr></thead>
-                <tbody>
-                  ${myGrades.map(g => `
-                    <tr>
-                      <td><strong>${esc(g.subject)}</strong></td>
-                      <td>${esc(g.marksObtained)}</td>
-                      <td>${esc(g.maxMarks || 100)}</td>
-                      <td><span class="badge badge-success">${esc(g.grade || 'A')}</span></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            `;
-            setText('portal-aggregate', 'Grade A');
-          } else {
-            setText('portal-aggregate', 'In Progress');
-          }
-        }
-
-      } catch (e) {
-        console.error('Student portal hydration failed:', e);
-        window.__hydrationError = (e && e.stack) || String(e);
+        UIComponents.refreshIcons();
       }
 
-      UIComponents.refreshIcons();
+      await loadAndRender();
+      window.addEventListener('tgcis_realtime_update', (ev) => {
+        if (['attendance_records', 'student_leaves', 'exam_marks', 'students'].includes(ev?.detail?.table)) loadAndRender();
+      });
     })();
   </script>
 </body>

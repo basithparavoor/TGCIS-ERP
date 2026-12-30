@@ -11,7 +11,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
-import { downloadCsv, formatPdfFilename } from './export-utils.js';
+import { downloadCsv, formatPdfFilename, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { TMS_LOGO } from './logo.js';
 import { admissionService } from './admission-service.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
@@ -75,6 +75,7 @@ export class StudentModule {
           badge: `${students.length} Enrolled`,
           actionsHtml: `
             <button class="btn btn-secondary" id="btn-infirmary-roster"><i data-lucide="cross"></i> Medical Roster</button>
+            <button class="btn btn-secondary" id="btn-students-portal-creds" style="color:#0b2239; border-color:#cbd5e1; font-weight:700;"><i data-lucide="key-round"></i> Portals &amp; Credentials</button>
             <button class="btn btn-secondary" id="btn-students-collect-biometrics" style="color:#1A659F; border-color:#BAE6FD; background:#EFF6FF; font-weight:700;"><i data-lucide="scan-face"></i> Collect Biometrics &amp; Face</button>
             <button class="btn btn-secondary" id="btn-bulk-print-id-cards"><i data-lucide="printer"></i> Bulk Print PVC ID</button>
             <a href="/admission" target="_blank" class="btn btn-secondary"><i data-lucide="file-text"></i> Admission Form (A4)</a>
@@ -954,10 +955,13 @@ export class StudentModule {
         if (!rows.length) { UIComponents.showToast('Select at least one student.', 'warning'); return; }
         const header = ['Admission No', 'Roll', 'Name', 'Gender', 'DOB', 'Level', 'School Class', 'Section', 'Guardian', 'Phone', 'Blood', 'Status'];
         const data = rows.map((s) => [s.admissionNo, s.rollNo, s.fullName, s.gender, s.dob, s.level || '', s.grade || '', s.section, s.guardianName, s.guardianPhone, s.bloodGroup, s.status]);
-        downloadCsv(`TMS-Students-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...data]);
+        downloadCsv(`TGCIS_Students_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...data]);
         UIComponents.showToast('Selected students exported.', 'success');
       });
     }
+    container.querySelector('#btn-students-portal-creds')?.addEventListener('click', () => {
+      this.openPortalCredentialsHub(students);
+    });
     container.querySelector('#btn-students-collect-biometrics')?.addEventListener('click', () => {
       this.openBiometricsCollectionHub(container);
     });
@@ -2689,6 +2693,221 @@ export class StudentModule {
     });
 
     UIComponents.refreshIcons();
+  }
+
+  /* ================================================================== */
+  /* Parent & Student Portals + Login Credentials Hub                   */
+  /* ================================================================== */
+  static async openPortalCredentialsHub(students = []) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const origin = window.location.origin;
+    const makePass = () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = 'TG';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    };
+    const makeUser = (stu) => `par.${String(stu.admissionNo || stu.id || 'stu').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    const makeEmail = (username) => `${username}@${TMS_CONFIG.parentEmailDomain || 'parent.tgcis.edu.in'}`;
+
+    let creds = [];
+    try { creds = await dbService.select('parent_credentials', null, true).catch(() => []); } catch (_) { creds = []; }
+    const credByStu = () => {
+      const map = new Map();
+      (creds || []).forEach(c => {
+        const sid = c.studentId || c.student_id;
+        if (sid) map.set(sid, c);
+      });
+      return map;
+    };
+
+    const renderBody = (query = '') => {
+      const wrap = document.getElementById('pc-hub-body');
+      if (!wrap) return;
+      const map = credByStu();
+      const q = query.trim().toLowerCase();
+      const list = (students || []).filter(s => !q || `${s.fullName || ''} ${s.admissionNo || ''} ${s.level || ''} ${s.guardianPhone || ''}`.toLowerCase().includes(q));
+      const issuedCount = (students || []).filter(s => map.has(s.id)).length;
+
+      wrap.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap:10px; margin-bottom:14px;">
+          <a href="/parent" target="_blank" style="text-decoration:none; padding:12px 14px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; display:flex; align-items:center; justify-content:space-between; color:#0b2239;">
+            <div><div style="font-size:0.7rem; font-weight:800; color:#1a659f; text-transform:uppercase;">Parent Portal</div><div style="font-weight:800; font-size:0.9rem;">/parent</div></div>
+            <i data-lucide="external-link" style="width:16px; color:#1a659f;"></i>
+          </a>
+          <a href="/student" target="_blank" style="text-decoration:none; padding:12px 14px; border-radius:12px; background:#ecfdf5; border:1px solid #a7f3d0; display:flex; align-items:center; justify-content:space-between; color:#065f46;">
+            <div><div style="font-size:0.7rem; font-weight:800; color:#059669; text-transform:uppercase;">Student Portal</div><div style="font-weight:800; font-size:0.9rem;">/student</div></div>
+            <i data-lucide="external-link" style="width:16px; color:#059669;"></i>
+          </a>
+          <a href="/login?tab=parent" target="_blank" style="text-decoration:none; padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; display:flex; align-items:center; justify-content:space-between; color:#0f172a;">
+            <div><div style="font-size:0.7rem; font-weight:800; color:#64748b; text-transform:uppercase;">Sign-In Link</div><div style="font-weight:800; font-size:0.9rem;">/login?tab=parent</div></div>
+            <i data-lucide="log-in" style="width:16px; color:#475569;"></i>
+          </a>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <input type="search" id="pc-search" class="form-input" value="${esc(query)}" placeholder="Search student name, Reg ID, level, phone..." style="max-width:300px; height:36px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="badge badge-info" style="padding:6px 10px;">${issuedCount} / ${students.length} Issued</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-pc-bulk-issue" style="background:#1A659F; border:none; font-weight:700;"><i data-lucide="sparkles"></i> Issue All Missing</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pc-export-csv"><i data-lucide="download"></i> CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pc-print-pdf" style="color:#1A659F;"><i data-lucide="printer"></i> Print Slips PDF</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; max-height:420px; border:1px solid var(--border-color,#e2e8f0); border-radius:12px;">
+          <table class="tms-table" style="width:100%; font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th>Student / Reg ID</th>
+                <th>Username</th>
+                <th>Password</th>
+                <th style="text-align:center;">Portals</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(s => {
+                const c = map.get(s.id);
+                return `
+                  <tr>
+                    <td><strong>${esc(s.fullName)}</strong><div style="font-size:0.7rem; color:#64748B;">${esc(s.admissionNo || '—')} • ${esc(s.level || '')} ${s.guardianPhone ? `• ${esc(s.guardianPhone)}` : ''}</div></td>
+                    <td class="font-mono" style="font-weight:700; color:#1A659F;">${c ? esc(c.username) : '<span style="color:#94a3b8;">Not issued</span>'}</td>
+                    <td class="font-mono" style="font-weight:700;">${c ? esc(c.password || '—') : '—'}</td>
+                    <td style="text-align:center; white-space:nowrap;">
+                      <a href="/parent?student=${encodeURIComponent(s.admissionNo || s.id)}" target="_blank" class="btn btn-secondary btn-xs" title="Preview Parent Portal">Parent</a>
+                      <a href="/student?student=${encodeURIComponent(s.admissionNo || s.id)}" target="_blank" class="btn btn-secondary btn-xs" title="Preview Student Portal">Student</a>
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      ${c ? `
+                        <button type="button" class="btn btn-secondary btn-xs btn-pc-copy" data-id="${esc(s.id)}" title="Copy login"><i data-lucide="copy" style="width:12px;"></i></button>
+                        <button type="button" class="btn btn-secondary btn-xs btn-pc-wa" data-id="${esc(s.id)}" title="Send on WhatsApp" style="color:#059669;"><i data-lucide="message-circle" style="width:12px;"></i></button>
+                      ` : `
+                        <button type="button" class="btn btn-primary btn-xs btn-pc-issue" data-id="${esc(s.id)}" style="background:#1A659F; border:none;">Issue</button>
+                      `}
+                    </td>
+                  </tr>
+                `;
+              }).join('') || `<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">No students match.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const issueOne = async (stu) => {
+        const username = makeUser(stu);
+        const email = makeEmail(username);
+        const password = makePass();
+        const row = {
+          id: `pcred-${stu.id}`,
+          studentId: stu.id,
+          username,
+          email,
+          password,
+          status: 'Active'
+        };
+        await dbService.upsert('parent_credentials', row);
+        try {
+          await dbService.upsert('login_aliases', { id: `alias-${username}`, username, email, role: 'parent' });
+        } catch (_) {}
+        creds = creds.filter(x => (x.studentId || x.student_id) !== stu.id);
+        creds.push(row);
+        return row;
+      };
+
+      wrap.querySelector('#pc-search')?.addEventListener('input', (e) => {
+        const val = e.target.value;
+        clearTimeout(this._pcSearchT);
+        this._pcSearchT = setTimeout(() => { renderBody(val); const el = document.getElementById('pc-search'); if (el) { el.focus(); el.setSelectionRange(val.length, val.length); } }, 180);
+      });
+
+      wrap.querySelectorAll('.btn-pc-issue').forEach(btn => btn.addEventListener('click', async () => {
+        const stu = students.find(x => x.id === btn.dataset.id);
+        if (!stu) return;
+        btn.disabled = true;
+        await issueOne(stu);
+        UIComponents.showToast(`Credentials issued for ${stu.fullName}`, 'success');
+        renderBody(document.getElementById('pc-search')?.value || '');
+      }));
+
+      wrap.querySelector('#btn-pc-bulk-issue')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const missing = students.filter(s => !map.has(s.id));
+        if (!missing.length) { UIComponents.showToast('All students already have credentials issued.', 'info'); return; }
+        btn.disabled = true;
+        btn.textContent = `Issuing ${missing.length}…`;
+        for (const s of missing) {
+          // eslint-disable-next-line no-await-in-loop
+          await issueOne(s);
+        }
+        UIComponents.showToast(`Issued credentials for ${missing.length} student(s)!`, 'success');
+        renderBody(document.getElementById('pc-search')?.value || '');
+      });
+
+      wrap.querySelectorAll('.btn-pc-copy').forEach(btn => btn.addEventListener('click', () => {
+        const stu = students.find(x => x.id === btn.dataset.id);
+        const c = map.get(btn.dataset.id);
+        if (!stu || !c) return;
+        const txt = `TGCIS Parent & Student Portal\nStudent: ${stu.fullName} (${stu.admissionNo || ''})\nPortal: ${origin}/login?tab=parent\nUsername: ${c.username}\nPassword: ${c.password || '—'}`;
+        navigator.clipboard?.writeText(txt).then(() => UIComponents.showToast('Login details copied!', 'success'));
+      }));
+
+      wrap.querySelectorAll('.btn-pc-wa').forEach(btn => btn.addEventListener('click', () => {
+        const stu = students.find(x => x.id === btn.dataset.id);
+        const c = map.get(btn.dataset.id);
+        if (!stu || !c) return;
+        const phone = String(stu.guardianPhone || stu.phone || '').replace(/\D/g, '');
+        const waPhone = phone.length === 10 ? `91${phone}` : phone;
+        const msg = `Assalamu Alaikum,\n\n*TGCIS Parent & Student Portal Login*\nStudent: *${stu.fullName}* (${stu.admissionNo || ''})\nPortal Link: ${origin}/login?tab=parent\nUsername: *${c.username}*\nPassword: *${c.password || ''}*\n\nView attendance, fees, receipts, gate passes & marks.\n— Thaiba Garden College of Integrated Studies`;
+        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      }));
+
+      wrap.querySelector('#btn-pc-export-csv')?.addEventListener('click', () => {
+        const rows = students.map(s => {
+          const c = map.get(s.id);
+          return [s.admissionNo || '', s.fullName || '', s.level || '', s.guardianName || '', s.guardianPhone || '', c?.username || '', c?.password || '', `${origin}/login?tab=parent`];
+        });
+        downloadCsv(`TGCIS_Portal_Credentials_${new Date().toISOString().slice(0, 10)}.csv`, [['Reg ID', 'Student Name', 'Level', 'Guardian', 'Phone', 'Username', 'Password', 'Portal URL'], ...rows]);
+        UIComponents.showToast('Credentials CSV exported.', 'success');
+      });
+
+      wrap.querySelector('#btn-pc-print-pdf')?.addEventListener('click', () => {
+        const issued = students.filter(s => map.has(s.id));
+        if (!issued.length) { UIComponents.showToast('Issue credentials first before printing slips.', 'warning'); return; }
+        const html = `
+          <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; padding:10px;">
+            ${renderPdfWatermarkImg()}
+            ${renderPdfBrandHeader({ badge: 'Portal Login Slips', refNo: `CREDS-${new Date().toISOString().slice(0, 10)}`, date: formatDateDDMMYYYY(new Date()), docTitle: 'Parent & Student Portal Credentials', docSubtitle: `${issued.length} Student Login Slip(s) • Portal: ${origin}/login?tab=parent` })}
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; position:relative; z-index:1;">
+              ${issued.map(s => {
+                const c = map.get(s.id);
+                return `
+                  <div style="border:1.5px dashed #1A659F; border-radius:10px; padding:10px 12px; background:#f8fafc; break-inside:avoid; font-size:11px;">
+                    <div style="font-weight:800; color:#0b2239; font-size:12px;">${esc(s.fullName)}</div>
+                    <div style="color:#64748b; margin-bottom:6px;">${esc(s.admissionNo || '')} • ${esc(s.level || '')}</div>
+                    <div><strong>Portal:</strong> ${esc(origin)}/login?tab=parent</div>
+                    <div><strong>Username:</strong> <span style="font-family:monospace; font-weight:800; color:#1A659F;">${esc(c.username)}</span></div>
+                    <div><strong>Password:</strong> <span style="font-family:monospace; font-weight:800;">${esc(c.password || '—')}</span></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            ${renderPdfMiniFooter({ refNo: 'TGCIS-CREDS', note: 'Keep login credentials confidential • TGCIS', marginTop: '14px' })}
+          </div>
+        `;
+        exportPdf('Parent & Student Portal Credentials', html, { filename: `Portal_Credentials_${new Date().toISOString().slice(0, 10)}`, category: 'RPT', showHeader: false, showFooter: false });
+      });
+
+      UIComponents.refreshIcons();
+    };
+
+    UIComponents.openModal({
+      title: 'Parent & Student Portals & Login Credentials',
+      size: 'xl',
+      bodyHtml: `<div id="pc-hub-body" style="font-family:'Anek Malayalam',sans-serif;">Loading…</div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`
+    });
+    renderBody('');
   }
 }
 
