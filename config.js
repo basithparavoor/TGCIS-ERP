@@ -191,7 +191,8 @@ export const TMS_CONFIG = {
   },
 
   academic: {
-    currentYear: "2026-2027",
+    currentYear: String(new Date().getFullYear()),
+    cycle: "Jan 01 – Dec 31",
     levels: [
       "Level 1", "Level 2", "Level 3", "Level 4",
       "Level 5", "Level 6", "Level 7", "Level 8"

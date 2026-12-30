@@ -1856,7 +1856,7 @@ export class AdminModule {
             <h2 style="font-size:18px; margin:0; text-transform:uppercase;">${esc(TMS_CONFIG.institution.name)}</h2>
             <div style="font-size:11px; font-weight:600;">${esc(TMS_CONFIG.institution.tagline)}</div>
             <h3 style="font-size:14px; margin:8px 0 2px; text-decoration:underline;">OFFICIAL ADMISSION ENTRANCE MERIT LIST</h3>
-            <div style="font-size:10.5px;">Academic Session: 2027 - 2028 &nbsp;•&nbsp; Class: ${esc(selected.toUpperCase())}</div>
+            <div style="font-size:10.5px;">Academic Session: ${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))} &nbsp;•&nbsp; Class: ${esc(selected.toUpperCase())}</div>
           </div>
           <table style="width:100%; border-collapse:collapse; font-size:10px;">
             <thead>
@@ -1885,7 +1885,7 @@ export class AdminModule {
         exportPdf(meritFilename, meritDocHtml, {
           filename: meritFilename,
           title: `Official Entrance Merit List — Class ${selected.toUpperCase()}`,
-          subtitle: `Academic Session: ${TMS_CONFIG.academic?.currentYear || '2027 - 2028'}`,
+          subtitle: `Academic Session: ${TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear())}`,
           badge: 'Merit Verified',
           showHeader: true,
           showFooter: true,
@@ -2012,7 +2012,7 @@ export class AdminModule {
         </div>
         <div style="width: 105px; text-align: right; flex-shrink: 0;">
           <div style="display: inline-block; padding: 3px 8px; background: #eef5fa; border: 1.5px solid #1A659F; color: #134e7a; border-radius: 4px; font-size: 8.5px; font-weight: 800; text-transform: uppercase;">ADMISSION FORM</div>
-          <div style="font-size: 8.5px; color: #475569; margin-top: 3px;">Session: <strong>${esc(TMS_CONFIG.academic?.currentYear || '2027 - 2028')}</strong></div>
+          <div style="font-size: 8.5px; color: #475569; margin-top: 3px;">Session: <strong>${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</strong></div>
         </div>
       </div>
 
@@ -2103,7 +2103,7 @@ export class AdminModule {
               </div>
             </div>
             <div style="text-align:right;">
-              <span class="badge badge-success" style="font-size:9px; font-weight:800;">SESSION ${esc(TMS_CONFIG.academic?.currentYear || '2027 - 2028')}</span>
+              <span class="badge badge-success" style="font-size:9px; font-weight:800;">SESSION ${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</span>
             </div>
           </div>
 
@@ -2238,7 +2238,7 @@ export class AdminModule {
     exportPdf(filename, body, {
       filename,
       title: 'Admissions Applications Master Register',
-      subtitle: `Total Candidate Applications: ${rows.length} • Session ${TMS_CONFIG.academic?.currentYear || '2027 - 2028'}`,
+      subtitle: `Total Candidate Applications: ${rows.length} • Session ${TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear())}`,
       badge: 'Official Register',
       showHeader: true,
       showFooter: true,
@@ -3122,7 +3122,7 @@ export class AdminModule {
 
           <div class="form-group" style="margin-bottom:12px;">
             <label class="form-label">Academic Session</label>
-            <input class="form-input" id="set-session" value="${esc(s.session || '2027 - 2028')}" placeholder="e.g. 2027 - 2028">
+            <input class="form-input" id="set-session" value="${esc(s.session || String(new Date().getFullYear() + 1))}" placeholder="e.g. 2027 (Jan 01 – Dec 31)">
           </div>
 
           <div style="border-top:1px solid var(--border-color); padding-top:14px; margin-top:14px;">
@@ -8634,7 +8634,7 @@ export class AdminModule {
                 const patch = {};
                 if (!b.appId) patch.appId = `TMS-APP-${Date.now().toString(36).toUpperCase()}`;
                 if (!b.status) patch.status = 'Submitted';
-                if (!b.session) patch.session = TMS_CONFIG.academic?.currentYear || '2027 - 2028';
+                if (!b.session) patch.session = TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear());
                 await dbService.update('admissions_applications', b.id, patch);
               }
             }

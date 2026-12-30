@@ -1386,7 +1386,7 @@ export class StudentModule {
 
           <!-- Footer -->
           <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.15); padding-top:4px; font-size:7px; color:#94a3b8;">
-            <div>Session 2027 - 2028 • Smart Campus Pass</div>
+            <div>Session ${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))} • Smart Campus Pass</div>
             <div id="${qrContainerId}" class="qr-target" data-value="TMS-VERIFY:${esc(s.admissionNo)}:${esc(s.fullName)}" style="width:28px; height:28px; background:#fff; padding:1px; border-radius:3px; display:inline-block;"></div>
           </div>
         </div>

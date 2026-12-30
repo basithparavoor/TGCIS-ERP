@@ -1401,7 +1401,7 @@ export class ExaminationModule {
           exportPdf(filename, reportArea.outerHTML, {
             filename,
             title: `CBSE Cumulative Progress Report — ${student.fullName}`,
-            subtitle: `Class: ${student.grade} • Roll: ${student.rollNo || '—'} • Session: ${TMS_CONFIG.academic?.currentYear || '2027 - 2028'}`,
+            subtitle: `Class: ${student.grade} • Roll: ${student.rollNo || '—'} • Session: ${TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear())}`,
             showHeader: false,
             showFooter: false
           });

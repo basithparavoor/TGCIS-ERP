@@ -3,7 +3,7 @@
  */
 export async function syncActiveAcademicSession() {
   const local = localStorage.getItem('tms_active_session');
-  if (local) {
+  if (local && !/^\d{4}\s*[-–]\s*\d{4}$/.test(local.trim())) {
     TMS_CONFIG.academic.currentYear = local;
   }
   try {
@@ -60,7 +60,7 @@ const DEFAULT_PERIODS = [
 ];
 
 const DEFAULT_SESSIONS = [
-  { id: 'sess-active', sessionName: TMS_CONFIG.academic.currentYear, startDate: `${TMS_CONFIG.academic.currentYear.split('-')[0]}-04-01`, endDate: `${TMS_CONFIG.academic.currentYear.split('-')[1] || '2026'}-03-31`, isCurrent: true, terms: 'Term 1, Term 2, Term 3', status: 'Active' }
+  { id: 'sess-active', sessionName: TMS_CONFIG.academic.currentYear, startDate: `${String(TMS_CONFIG.academic.currentYear).slice(0, 4)}-01-01`, endDate: `${String(TMS_CONFIG.academic.currentYear).slice(0, 4)}-12-31`, isCurrent: true, terms: 'Term 1, Term 2, Term 3', status: 'Active' }
 ];
 
 const DEFAULT_SYLLABUS = [];
@@ -897,21 +897,22 @@ export class AcademicModule {
      ========================================================================= */
   static openAddSessionModal(initialData = null) {
     const isEdit = !!initialData;
+    const defaultYear = String(new Date().getFullYear());
     const bodyHtml = `
       <form id="form-manage-session" style="display:flex; flex-direction:column; gap:12px;">
         <div class="form-group">
-          <label class="form-label">Academic Session Name *</label>
-          <input class="form-input font-mono" id="sess-name" required value="${esc(initialData?.sessionName || '2026-2027')}" placeholder="e.g. 2026-2027">
+          <label class="form-label">Academic Session Name * (Jan 01 – Dec 31)</label>
+          <input class="form-input font-mono" id="sess-name" required value="${esc(initialData?.sessionName || defaultYear)}" placeholder="e.g. 2027">
         </div>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
           <div class="form-group">
             <label class="form-label">Start Date *</label>
-            <input type="date" class="form-input font-mono" id="sess-start" required value="${esc(initialData?.startDate || '2026-04-01')}">
+            <input type="date" class="form-input font-mono" id="sess-start" required value="${esc(initialData?.startDate || `${defaultYear}-01-01`)}">
           </div>
           <div class="form-group">
             <label class="form-label">End Date *</label>
-            <input type="date" class="form-input font-mono" id="sess-end" required value="${esc(initialData?.endDate || '2027-03-31')}">
+            <input type="date" class="form-input font-mono" id="sess-end" required value="${esc(initialData?.endDate || `${defaultYear}-12-31`)}">
           </div>
         </div>
 

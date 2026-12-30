@@ -104,7 +104,7 @@ export const DEFAULT_WEBSITE_CONFIG = {
 
   // 3. Hero Section
   hero: {
-    badge: '★ ADMISSIONS OPEN FOR 2026–2027',
+    badge: '★ ADMISSIONS OPEN FOR 2027',
     headline: 'Nurturing Intellect, Inspiring Character, Leading Tomorrow',
     subheadline: 'A premier educational sanctuary in Dakshin Dinajpur where academic distinction blends seamlessly with ethical integrity, modern STEM facilities, and individual student mentorship.',
     primaryCtaText: 'Apply for Admission',

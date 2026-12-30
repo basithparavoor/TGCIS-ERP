@@ -136,7 +136,7 @@ export function renderDocumentHeader(opts = {}) {
             <h2 class="tms-doc-heading">${attrEsc(title)}</h2>
             ${subtitle ? `<div class="tms-doc-meta">${attrEsc(subtitle)}</div>` : ''}
           </div>
-          <div class="tms-doc-session">Academic Session: <strong>${attrEsc(TMS_CONFIG?.academic?.currentYear || '2027 - 2028')}</strong></div>
+          <div class="tms-doc-session">Academic Session: <strong>${attrEsc(TMS_CONFIG?.academic?.currentYear || String(new Date().getFullYear()))}</strong></div>
         </div>
       ` : ''}
     </header>

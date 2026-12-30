@@ -443,7 +443,7 @@ export class AdminWebsiteCms {
             key: 'heroBadge',
             label: 'Hero "Admissions Open" Pill Badge',
             target: '#hero-badge-pill',
-            desc: 'Pulse-dot badge pill displaying "★ ADMISSIONS OPEN FOR 2026–2027" above hero headline.',
+            desc: 'Pulse-dot badge pill displaying "★ ADMISSIONS OPEN FOR 2027" above hero headline.',
             icon: 'sparkles',
             shortcutTab: 'website-hero'
           },

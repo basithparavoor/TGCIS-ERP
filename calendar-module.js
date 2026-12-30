@@ -77,7 +77,7 @@ export class CalendarModule {
               <div class="cal-header-title-row">
                 <h1 class="cal-header-title">Academic Calendar</h1>
                 <span class="cal-badge-pill">Academic Operations</span>
-                <span class="cal-badge-session">Session ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || '2026-2027')}</span>
+                <span class="cal-badge-session">Session ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</span>
               </div>
               <p class="cal-header-subtitle">
                 Institutional schedule, weekly working days, official holidays, assessment cycles &amp; hostel leaves
@@ -1246,7 +1246,7 @@ export class CalendarModule {
     });
 
     document.getElementById('btn-restore-default-calendar')?.addEventListener('click', async () => {
-      if (!confirm('Reset academic calendar to verified institutional default events for session 2026-2027?')) return;
+      if (!confirm(`Reset academic calendar to verified institutional default events for session ${TMS_CONFIG.academic?.currentYear || new Date().getFullYear()}?`)) return;
       this._calendarStore = JSON.parse(JSON.stringify(DEFAULT_CALENDAR_STORE));
       await this._saveCalendar();
       UIComponents.closeModal();
@@ -1566,7 +1566,7 @@ export class CalendarModule {
     if (this._rangeStart) {
       return `Selected Start Date: ${this._rangeStart} (Click another date to complete range)`;
     }
-    return `Session ${this._calendarStore.academic_year || '2026-2027'} • Standard academic timetable in effect`;
+    return `Session ${this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || new Date().getFullYear()} • Standard academic timetable in effect`;
   }
 
   /**
@@ -1753,7 +1753,7 @@ export class CalendarModule {
     const blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `TMS_Academic_Calendar_${(this._calendarStore.academic_year || '2026-2027').replace(/\s+/g, '_')}.ics`;
+    link.download = `TMS_Academic_Calendar_${(this._calendarStore.academic_year || String(TMS_CONFIG.academic?.currentYear || new Date().getFullYear())).replace(/\s+/g, '_')}.ics`;
     link.click();
     URL.revokeObjectURL(link.href);
 
@@ -1783,7 +1783,7 @@ export class CalendarModule {
           <div style="display:flex; justify-content:center; margin-bottom:4px;">${emblem}</div>
           <h2 style="font-size:1.35rem; font-weight:800; color:#134e7a; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG?.institution?.name || 'Thaiba College of Integrated Studies')}</h2>
           <div style="font-size:0.8rem; font-weight:600; color:#134e7a;">Run by : Thaiba Heritage, Kolkata</div>
-          <div style="font-size:0.75rem; color:#64748b;">ANNUAL INSTITUTIONAL ACADEMIC &amp; EVENT CALENDAR • SESSION ${esc(this._calendarStore.academic_year || '2026-2027')}</div>
+          <div style="font-size:0.75rem; color:#64748b;">ANNUAL INSTITUTIONAL ACADEMIC &amp; EVENT CALENDAR • SESSION ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</div>
         </div>
 
         <table style="width:100%; border-collapse:collapse; font-size:0.75rem; border:1px solid #cbd5e1;">
