@@ -29,8 +29,8 @@ export class AppointmentLetterModal {
 
     if (!allStaff.length) {
       allStaff = [
-        { id: 'st-1', name: 'muhammad mubashir', designation: 'Assistant Professor of Islamic Studies', department: 'Islamic Studies & Arabic', phone: '+91 8653382851', email: 'mubashir@tgcis.clubad.space', salary: 35000, campus: 'TGCIS-TAPAN' },
-        { id: 'st-2', name: 'Hafiz Tariq', designation: 'Senior Faculty & Hifz Coordinator', department: 'Hifz Wing', phone: '+91 8167782851', email: 'tariq@tgcis.clubad.space', salary: 32000, campus: 'TGCIS-TAPAN' },
+        { id: 'st-1', name: 'muhammad mubashir', designation: 'Assistant Professor of Islamic Studies', department: 'Islamic Studies & Arabic', phone: '+91 8653382851', email: 'mubashir@tgcis.clubad.space', salary: 35000, campus: 'TGCIS-MAJHIKHANDA' },
+        { id: 'st-2', name: 'Hafiz Tariq', designation: 'Senior Faculty & Hifz Coordinator', department: 'Hifz Wing', phone: '+91 8167782851', email: 'tariq@tgcis.clubad.space', salary: 32000, campus: 'TGCIS-MAJHIKHANDA' },
         { id: 'st-3', name: 'Dr. Z. A. Rahman', designation: 'Campus Principal', department: 'Institutional Administration', phone: '+91 8653382850', email: 'principal@thaibamodel.school', salary: 55000, campus: 'TMS-TAPAN' }
       ];
     }
@@ -50,7 +50,7 @@ export class AppointmentLetterModal {
         candidateAddress: st?.address || 'Baghait, Tapan, Dakshin Dinajpur, West Bengal - 733127',
         designation: st?.designation || 'Lecturer & Faculty Member',
         department: st?.department || 'Academics & Student Mentorship',
-        campus: st?.campus || 'THAIBA COLLEGE OF INTEGRATED STUDIES (TGCIS-TAPAN)',
+        campus: st?.campus || 'THAIBA COLLEGE OF INTEGRATED STUDIES (TGCIS-MAJHIKHANDA)',
         employmentType: 'Full-Time Regular (Probation 1 Year)',
         reportingAuthority: 'Director C. M. Basith & Central Academic Council',
         joiningDate: st?.joiningDate || new Date().toISOString().split('T')[0],

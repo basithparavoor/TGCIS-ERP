@@ -24,7 +24,7 @@ const ACTIVE_SCHOOL_KEY = 'tms_active_school_id';
 
 const DEFAULT_PROFILE = {
   name: 'THAIBA COLLEGE OF INTEGRATED STUDIES',
-  code: 'TGCIS-TAPAN',
+  code: 'TGCIS-MAJHIKHANDA',
   tagline: 'Run by : Thaiba Heritage, Kolkata',
   trust: 'Thaiba Heritage, Kolkata',
   regNo: 'Regd. No. IV 01894/2011',
@@ -118,7 +118,7 @@ class InstitutionService {
       : [
           {
             id: 'tgcis',
-            code: 'TGCIS-TAPAN',
+            code: 'TGCIS-MAJHIKHANDA',
             name: 'THAIBA COLLEGE OF INTEGRATED STUDIES',
             shortName: 'TGCIS (Main)',
             tagline: 'Higher Secondary & Integrated Studies',
@@ -507,7 +507,7 @@ class InstitutionService {
     const inst = TMS_CONFIG.institution;
 
     inst.name = active.name || 'THAIBA COLLEGE OF INTEGRATED STUDIES';
-    inst.code = active.code || 'TGCIS-TAPAN';
+    inst.code = active.code || 'TGCIS-MAJHIKHANDA';
     inst.tagline = active.tagline || 'Run by : Thaiba Heritage, Kolkata';
     inst.trust = active.trust || this.groupProfile.trust;
     inst.regNo = active.regNo || this.groupProfile.regNo;

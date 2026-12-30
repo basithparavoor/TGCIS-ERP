@@ -87,8 +87,8 @@ export class StaffGeofenceService {
     const baseRadius = TMS_CONFIG.institution?.gpsGeofence?.radiusMeters || 300;
 
     const defaultZones = [
-      { id: 'geo-1', name: 'Main Academic Campus Zone', latitude: baseLat, longitude: baseLng, radiusMeters: baseRadius, campus: 'TGCIS-TAPAN', isPrimary: true },
-      { id: 'geo-2', name: 'Hostel Moral & Hifz Wing', latitude: 25.2898, longitude: 88.5841, radiusMeters: 150, campus: 'TGCIS-TAPAN', isPrimary: false },
+      { id: 'geo-1', name: 'Main Academic Campus Zone', latitude: baseLat, longitude: baseLng, radiusMeters: baseRadius, campus: 'TGCIS-MAJHIKHANDA', isPrimary: true },
+      { id: 'geo-2', name: 'Hostel Moral & Hifz Wing', latitude: 25.2898, longitude: 88.5841, radiusMeters: 150, campus: 'TGCIS-MAJHIKHANDA', isPrimary: false },
       { id: 'geo-3', name: 'Thaiba Model School Wing', latitude: 25.2910, longitude: 88.5850, radiusMeters: 250, campus: 'TMS-TAPAN', isPrimary: false }
     ];
     localStorage.setItem(STORAGE_KEY_GEOFENCE, JSON.stringify(defaultZones));
@@ -389,7 +389,7 @@ export class StaffGeofenceService {
           latitude: lat,
           longitude: lng,
           radiusMeters: rad,
-          campus: 'TGCIS-TAPAN',
+          campus: 'TGCIS-MAJHIKHANDA',
           isPrimary: idx === 0
         });
       });

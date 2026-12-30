@@ -25,7 +25,7 @@ export const TMS_CONFIG = {
     schools: [
       {
         id: "tgcis",
-        code: "TGCIS-TAPAN",
+        code: "TGCIS-MAJHIKHANDA",
         name: "THAIBA COLLEGE OF INTEGRATED STUDIES",
         shortName: "TGCIS (Main)",
         tagline: "Higher Secondary & Integrated Studies",
@@ -101,7 +101,7 @@ export const TMS_CONFIG = {
   institution: {
     name: "THAIBA COLLEGE OF INTEGRATED STUDIES",
     tagline: "Run by : Thaiba Heritage, Kolkata",
-    code: "TGCIS-TAPAN",
+    code: "TGCIS-MAJHIKHANDA",
     trust: "Thaiba Heritage, Kolkata",
     regNo: "IV 01894/2011",
     founded: "2011",

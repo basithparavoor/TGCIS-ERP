@@ -7239,7 +7239,7 @@ export class AdminModule {
             </div>
             <div class="form-group">
               <label class="form-label">Short Code <span class="req-star">*</span></label>
-              <input class="form-input font-mono" id="sch-code" required ${isEdit ? 'readonly' : ''} value="${esc(s.code || '')}" placeholder="e.g. TGCIS-TAPAN">
+              <input class="form-input font-mono" id="sch-code" required ${isEdit ? 'readonly' : ''} value="${esc(s.code || '')}" placeholder="e.g. TGCIS-MAJHIKHANDA">
             </div>
           </div>
 
