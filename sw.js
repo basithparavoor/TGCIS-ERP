@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v34';
+const CACHE_NAME = 'tgcis-erp-cache-v35';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const PRECACHE_URLS = [
   './induccion-theme.css',
   './table-pagination.js',
   './dropdown-enhancer.js',
+  './tab-dropdown.js',
   './dormitories-module.js',
   './sickbay-module.js',
   './activity-audit-module.js',

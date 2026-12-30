@@ -3,6 +3,7 @@
  */
 
 import { enhanceSelect, enhanceAllSelects, startGlobalSelectObserver } from './dropdown-enhancer.js?v=34';
+import { enhanceTabRailsAsDropdowns } from './tab-dropdown.js?v=35';
 import { enhanceDatePicker, enhanceAllDatePickers, startGlobalDatePickerObserver } from './datepicker-enhancer.js';
 
 export class UIComponents {
@@ -128,103 +129,8 @@ export class UIComponents {
    */
   static initTabRails(root = document) {
     if (!root) return;
-    const rails = root.querySelectorAll('.tms-segmented-tabs, .tms-subtab-rail, .user-sub-tabs-bar, .cal-filters-row, .tms-tab-scroll-rail, [data-tms-scroll-rail]');
-    rails.forEach((rail) => {
-      let wrapper = rail.closest('.tms-tab-scroll-wrapper, .tms-subtab-container-wrap, .tms-tab-rail-wrapper');
-      
-      if (!wrapper) {
-        wrapper = document.createElement('div');
-        wrapper.className = 'tms-tab-scroll-wrapper';
-        rail.parentNode.insertBefore(wrapper, rail);
-        wrapper.appendChild(rail);
-      } else {
-        wrapper.classList.add('tms-tab-scroll-wrapper');
-      }
-
-      let prevBtn = wrapper.querySelector('.tms-tab-nav-prev, .tms-subtab-nav-prev');
-      let nextBtn = wrapper.querySelector('.tms-tab-nav-next, .tms-subtab-nav-next');
-      let createdIcons = false;
-
-      if (!prevBtn) {
-        prevBtn = document.createElement('button');
-        prevBtn.type = 'button';
-        prevBtn.className = 'tms-tab-nav-btn tms-tab-nav-prev';
-        prevBtn.setAttribute('aria-label', 'Scroll left');
-        prevBtn.setAttribute('title', 'Scroll tabs left');
-        prevBtn.innerHTML = '<i data-lucide="chevron-left"></i>';
-        wrapper.insertBefore(prevBtn, rail);
-        createdIcons = true;
-      }
-
-      if (!nextBtn) {
-        nextBtn = document.createElement('button');
-        nextBtn.type = 'button';
-        nextBtn.className = 'tms-tab-nav-btn tms-tab-nav-next';
-        nextBtn.setAttribute('aria-label', 'Scroll right');
-        nextBtn.setAttribute('title', 'Scroll tabs right');
-        nextBtn.innerHTML = '<i data-lucide="chevron-right"></i>';
-        wrapper.appendChild(nextBtn);
-        createdIcons = true;
-      }
-
-      if (createdIcons && window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons({ root: wrapper }); } catch (e) {}
-      }
-
-      const updateNavButtons = () => {
-        const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
-        if (maxScroll <= 4) {
-          prevBtn.style.opacity = '0.35';
-          prevBtn.style.pointerEvents = 'none';
-          nextBtn.style.opacity = '0.35';
-          nextBtn.style.pointerEvents = 'none';
-          return;
-        }
-        const canLeft = rail.scrollLeft > 6;
-        const canRight = rail.scrollLeft < maxScroll - 6;
-        prevBtn.style.pointerEvents = canLeft ? 'auto' : 'none';
-        prevBtn.style.opacity = canLeft ? '1' : '0.35';
-        nextBtn.style.pointerEvents = canRight ? 'auto' : 'none';
-        nextBtn.style.opacity = canRight ? '1' : '0.35';
-      };
-
-      if (!rail._tmsTabBound) {
-        rail._tmsTabBound = true;
-        rail.addEventListener('scroll', updateNavButtons, { passive: true });
-        window.addEventListener('resize', updateNavButtons, { passive: true });
-
-        rail.addEventListener('wheel', (e) => {
-          if (e.deltaY !== 0 && rail.scrollWidth > rail.clientWidth) {
-            e.preventDefault();
-            rail.scrollLeft += (e.deltaY * 0.9);
-            updateNavButtons();
-          }
-        }, { passive: false });
-
-        prevBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          rail.scrollBy({ left: -260, behavior: 'smooth' });
-          setTimeout(updateNavButtons, 300);
-        });
-
-        nextBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          rail.scrollBy({ left: 260, behavior: 'smooth' });
-          setTimeout(updateNavButtons, 300);
-        });
-
-        rail.addEventListener('click', (e) => {
-          const pill = e.target.closest('.tms-tab-pill, .tms-subtab-pill, .staff-tab, .acad-tab, .hostel-sub-pill, .ops-tab, button');
-          if (pill && rail.contains(pill)) {
-            pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            setTimeout(updateNavButtons, 250);
-          }
-        });
-      }
-
-      setTimeout(updateNavButtons, 60);
-      setTimeout(updateNavButtons, 250);
-    });
+    enhanceTabRailsAsDropdowns(root);
+    return;
   }
 
   static refreshIcons() {
@@ -232,8 +138,8 @@ export class UIComponents {
       if (this._iconRaf) cancelAnimationFrame(this._iconRaf);
       this._iconRaf = requestAnimationFrame(() => {
         try { 
-          this.initTabRails();
           window.lucide.createIcons(); 
+          this.initTabRails();
         } catch (e) { /* ignore */ }
       });
     }
