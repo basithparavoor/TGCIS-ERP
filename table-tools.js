@@ -286,7 +286,10 @@ export function enhanceTableWithTools(table) {
     clearBtn.textContent = 'Clear All';
     clearBtn.addEventListener('click', () => {
       Object.keys(activeFilters).forEach((k) => delete activeFilters[k]);
-      wrap.querySelectorAll('select').forEach((s) => { s.value = '__all__'; });
+      wrap.querySelectorAll('.ind-tt-dd-val').forEach((v) => { v.textContent = v.dataset.allLabel; });
+      wrap.querySelectorAll('.ind-tt-dd-opt').forEach((o) => {
+        o.classList.toggle('is-active', o.dataset.val === '__all__');
+      });
       applySortAndFilters();
     });
     head.appendChild(clearBtn);
@@ -303,27 +306,66 @@ export function enhanceTableWithTools(table) {
         fg.className = 'ind-tt-filter-row';
         const lbl = document.createElement('label');
         lbl.textContent = fm.label;
-        const sel = document.createElement('select');
-        sel.className = 'ind-tt-native-select no-custom-select';
-        sel.dataset.noEnhance = 'true';
-        const allOpt = document.createElement('option');
-        allOpt.value = '__all__';
-        allOpt.textContent = `All ${fm.label}`;
-        sel.appendChild(allOpt);
-        fm.values.forEach((val) => {
-          const opt = document.createElement('option');
-          opt.value = val;
-          opt.textContent = val;
-          if (activeFilters[fm.idx] === val) opt.selected = true;
-          sel.appendChild(opt);
+
+        const allLabel = `All ${fm.label}`;
+        const ddWrap = document.createElement('div');
+        ddWrap.className = 'ind-tt-dd';
+
+        const trig = document.createElement('button');
+        trig.type = 'button';
+        trig.className = 'ind-tt-dd-trigger';
+        const valSpan = document.createElement('span');
+        valSpan.className = 'ind-tt-dd-val';
+        valSpan.dataset.allLabel = allLabel;
+        valSpan.textContent = activeFilters[fm.idx] || allLabel;
+        const chev = document.createElement('span');
+        chev.className = 'ind-tt-dd-chev';
+        chev.innerHTML = CHEV_SVG;
+        trig.appendChild(valSpan);
+        trig.appendChild(chev);
+
+        const list = document.createElement('div');
+        list.className = 'ind-tt-dd-list';
+
+        const addOpt = (val, text) => {
+          const opt = document.createElement('button');
+          opt.type = 'button';
+          opt.dataset.val = val;
+          const isAct = (val === '__all__' && !activeFilters[fm.idx]) || activeFilters[fm.idx] === val;
+          opt.className = 'ind-tt-dd-opt' + (isAct ? ' is-active' : '');
+          const txt = document.createElement('span');
+          txt.textContent = text;
+          const ck = document.createElement('span');
+          ck.className = 'ind-tt-dd-ck';
+          ck.innerHTML = CHECK_SVG;
+          opt.appendChild(txt);
+          opt.appendChild(ck);
+          opt.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (val === '__all__') delete activeFilters[fm.idx];
+            else activeFilters[fm.idx] = val;
+            valSpan.textContent = text;
+            list.querySelectorAll('.ind-tt-dd-opt').forEach((o) => o.classList.toggle('is-active', o === opt));
+            ddWrap.classList.remove('is-open');
+            applySortAndFilters();
+          });
+          list.appendChild(opt);
+        };
+
+        addOpt('__all__', allLabel);
+        fm.values.forEach((val) => addOpt(val, val));
+
+        trig.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const opening = !ddWrap.classList.contains('is-open');
+          wrap.querySelectorAll('.ind-tt-dd.is-open').forEach((d) => d.classList.remove('is-open'));
+          if (opening) ddWrap.classList.add('is-open');
         });
-        sel.addEventListener('change', () => {
-          if (sel.value === '__all__') delete activeFilters[fm.idx];
-          else activeFilters[fm.idx] = sel.value;
-          applySortAndFilters();
-        });
+
+        ddWrap.appendChild(trig);
+        ddWrap.appendChild(list);
         fg.appendChild(lbl);
-        fg.appendChild(sel);
+        fg.appendChild(ddWrap);
         wrap.appendChild(fg);
       });
     }
