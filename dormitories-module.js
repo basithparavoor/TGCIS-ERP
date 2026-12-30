@@ -192,12 +192,12 @@ export class DormitoriesModule {
                 <p class="card-desc" style="margin-top:2px;">Search, filter, assign, or transfer dormitory beds across all enrolled students.</p>
               </div>
               <div class="ind-roster-controls">
-                <select class="form-select no-custom-select" id="dorm-filter-room" data-no-enhance="true" style="height:38px; min-width:136px; border-radius:12px;">
+                <select class="form-select" id="dorm-filter-room" style="height:38px; min-width:136px; border-radius:12px;">
                   <option value="all" ${filter.dorm === 'all' ? 'selected' : ''}>All Rooms</option>
                   <option value="__missing__" ${filter.dorm === '__missing__' ? 'selected' : ''}>Missing Bed (${unassignedCount})</option>
                   ${this._dorms.map((d) => `<option value="${esc(d.id)}" ${filter.dorm === d.id ? 'selected' : ''}>${esc(d.roomName)}</option>`).join('')}
                 </select>
-                <select class="form-select no-custom-select" id="dorm-filter-state" data-no-enhance="true" style="height:38px; min-width:128px; border-radius:12px;">
+                <select class="form-select" id="dorm-filter-state" style="height:38px; min-width:128px; border-radius:12px;">
                   <option value="all" ${filter.state === 'all' ? 'selected' : ''}>All Status</option>
                   <option value="assigned" ${filter.state === 'assigned' ? 'selected' : ''}>Assigned (${occupiedCount})</option>
                   <option value="unassigned" ${filter.state === 'unassigned' ? 'selected' : ''}>Unassigned (${unassignedCount})</option>

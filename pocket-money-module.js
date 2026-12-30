@@ -235,12 +235,12 @@ export class PocketMoneyModule {
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;">
-              <select class="form-select no-custom-select" id="pm-filter-level" data-no-enhance="true" style="height:36px; width:auto; min-width:128px; border-radius:10px;">
+              <select class="form-select" id="pm-filter-level" style="height:36px; width:auto; min-width:128px; border-radius:10px;">
                 <option value="all">All Levels</option>
                 ${levels.map((l) => `<option value="${esc(l)}" ${this._levelFilter === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
               </select>
               ${this._tab === 'accounts' ? `
-                <select class="form-select no-custom-select" id="pm-filter-bal" data-no-enhance="true" style="height:36px; width:auto; min-width:136px; border-radius:10px;">
+                <select class="form-select" id="pm-filter-bal" style="height:36px; width:auto; min-width:136px; border-radius:10px;">
                   <option value="all" ${this._balFilter === 'all' ? 'selected' : ''}>All Balances</option>
                   <option value="positive" ${this._balFilter === 'positive' ? 'selected' : ''}>Positive (+)</option>
                   <option value="zero" ${this._balFilter === 'zero' ? 'selected' : ''}>Zero (₹0)</option>
@@ -249,22 +249,22 @@ export class PocketMoneyModule {
               ` : `
                 <input type="date" class="form-input" id="pm-date-from" value="${esc(this._dateFrom)}" style="height:36px; width:auto; border-radius:10px;">
                 <input type="date" class="form-input" id="pm-date-to" value="${esc(this._dateTo)}" style="height:36px; width:auto; border-radius:10px;">
-                <select class="form-select no-custom-select" id="pm-filter-type" data-no-enhance="true" style="height:36px; width:auto; min-width:118px; border-radius:10px;">
+                <select class="form-select" id="pm-filter-type" style="height:36px; width:auto; min-width:118px; border-radius:10px;">
                   <option value="all" ${this._typeFilter === 'all' ? 'selected' : ''}>All Types</option>
                   <option value="credit" ${this._typeFilter === 'credit' ? 'selected' : ''}>Credit (+)</option>
                   <option value="debit" ${this._typeFilter === 'debit' ? 'selected' : ''}>Debit (-)</option>
                 </select>
-                <select class="form-select no-custom-select" id="pm-filter-holder" data-no-enhance="true" style="height:36px; width:auto; min-width:134px; border-radius:10px;">
+                <select class="form-select" id="pm-filter-holder" style="height:36px; width:auto; min-width:134px; border-radius:10px;">
                   <option value="all" ${this._holderFilter === 'all' ? 'selected' : ''}>All Wallets</option>
                   <option value="staff" ${this._holderFilter === 'staff' ? 'selected' : ''}>Staff Wallets</option>
                   <option value="treasury" ${this._holderFilter === 'treasury' ? 'selected' : ''}>Treasury Safe</option>
                 </select>
-                <select class="form-select no-custom-select" id="pm-filter-mode" data-no-enhance="true" style="height:36px; width:auto; min-width:120px; border-radius:10px;">
+                <select class="form-select" id="pm-filter-mode" style="height:36px; width:auto; min-width:120px; border-radius:10px;">
                   <option value="all" ${this._modeFilter === 'all' ? 'selected' : ''}>All Modes</option>
                   ${PAYMENT_MODES.map((m) => `<option value="${esc(m)}" ${this._modeFilter === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
                 </select>
                 ${this._tab === 'ledger' ? `
-                  <select class="form-select no-custom-select" id="pm-filter-status" data-no-enhance="true" style="height:36px; width:auto; min-width:120px; border-radius:10px;">
+                  <select class="form-select" id="pm-filter-status" style="height:36px; width:auto; min-width:120px; border-radius:10px;">
                     <option value="all" ${this._statusFilter === 'all' ? 'selected' : ''}>All Status</option>
                     <option value="verified" ${this._statusFilter === 'verified' ? 'selected' : ''}>Verified</option>
                     <option value="pending" ${this._statusFilter === 'pending' ? 'selected' : ''}>Pending</option>

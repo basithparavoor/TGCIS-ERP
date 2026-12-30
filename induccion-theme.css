@@ -4198,3 +4198,164 @@ body.induccion-ui.dark-hall-mode .ind-picker-row:hover {
     padding: 7px 8px;
   }
 }
+
+
+/* ==========================================================================
+   GLOBAL ZERO-CLIP SELECT DROPDOWNS & COMPACT INPUTS (Light + Dark Mode)
+   Fixes Anek Malayalam descender clipping inside 36px/38px selects everywhere.
+   ========================================================================== */
+body.induccion-ui select,
+body.induccion-ui .form-select,
+body.induccion-ui select.form-select {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 34px 0 12px !important;
+  line-height: 1.25 !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--ind-border-input, #CBD5E1) !important;
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  vertical-align: middle !important;
+  cursor: pointer;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 14px 14px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+body.induccion-ui select:hover,
+body.induccion-ui .form-select:hover {
+  border-color: var(--ind-brand, #1A659F) !important;
+  background-color: #F8FAFC !important;
+}
+
+body.induccion-ui select:focus,
+body.induccion-ui .form-select:focus {
+  border-color: var(--ind-brand, #1A659F) !important;
+  box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.16) !important;
+  outline: none !important;
+}
+
+/* Keep native hidden selects inside custom dropdown wrapper truly invisible */
+body.induccion-ui select.tms-custom-select-native-hidden {
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: 1px !important;
+  width: 1px !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Rows per page pagination select */
+body.induccion-ui select.ind-pg-select {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 28px 0 10px !important;
+  min-width: 66px !important;
+  font-size: 12px !important;
+  border-radius: 10px !important;
+  background-position: right 8px center !important;
+  background-size: 12px 12px !important;
+}
+
+/* Dark Hall Mode native selects with sky chevron */
+body.induccion-ui.dark-hall-mode select,
+body.induccion-ui.dark-hall-mode .form-select,
+body.induccion-ui.dark-hall-mode select.form-select {
+  background-color: #0D131C !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237DD3FC' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+  box-shadow: none !important;
+}
+body.induccion-ui.dark-hall-mode select:hover,
+body.induccion-ui.dark-hall-mode .form-select:hover {
+  background-color: #141E2C !important;
+  border-color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode select:focus,
+body.induccion-ui.dark-hall-mode .form-select:focus {
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
+}
+
+/* Compact inputs (36px/38px) never clip text vertically either */
+body.induccion-ui input.form-input[style*="height:36px" i],
+body.induccion-ui input.form-input[style*="height: 36px" i],
+body.induccion-ui input.form-input[style*="height:38px" i],
+body.induccion-ui input.form-input[style*="height: 38px" i],
+body.induccion-ui input.ind-roster-search {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 12px !important;
+  line-height: 1.25 !important;
+  vertical-align: middle !important;
+}
+
+/* Ensure custom dropdown trigger text also never clips vertically */
+body.induccion-ui .tms-custom-select-trigger {
+  min-height: 38px !important;
+  line-height: 1.25 !important;
+  padding: 0 14px !important;
+  align-items: center !important;
+}
+body.induccion-ui .tms-custom-select-trigger span {
+  line-height: 1.3 !important;
+}
+
+/* Prevent horizontal clipping of search input inside flex filter bars */
+body.induccion-ui #pm-search,
+body.induccion-ui #act-search {
+  flex: 1 1 200px;
+  min-width: 150px;
+  max-width: 300px;
+}
+
+/* Mobile: keep comfortable tap height & readable text without clipping */
+@media (max-width: 768px) {
+  body.induccion-ui select,
+  body.induccion-ui .form-select,
+  body.induccion-ui select.form-select {
+    height: 42px !important;
+    min-height: 42px !important;
+    font-size: 15px !important;
+    padding: 0 34px 0 12px !important;
+  }
+  body.induccion-ui select.ind-pg-select {
+    height: 34px !important;
+    min-height: 34px !important;
+    font-size: 12px !important;
+    padding: 0 26px 0 10px !important;
+  }
+}
+
+/* COMPACT CUSTOM DROPDOWNS IN FLEX FILTER BARS */
+@media (min-width: 769px) {
+  body.induccion-ui [style*="display:flex"] > .tms-custom-select-wrapper,
+  body.induccion-ui [style*="display: flex"] > .tms-custom-select-wrapper {
+    width: auto !important;
+    min-width: 132px;
+    max-width: 240px;
+    flex: 0 0 auto !important;
+  }
+  body.induccion-ui [style*="display:flex"] > .tms-custom-select-wrapper .tms-custom-select-trigger,
+  body.induccion-ui [style*="display: flex"] > .tms-custom-select-wrapper .tms-custom-select-trigger {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 0.82rem !important;
+    border-radius: 12px !important;
+    white-space: nowrap !important;
+    gap: 10px !important;
+  }
+}

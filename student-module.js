@@ -93,7 +93,7 @@ export class StudentModule {
                   <i data-lucide="table"></i> Table
                 </button>
               </div>
-              <select class="form-select no-custom-select" id="filter-student-level" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:132px; width:auto;">
+              <select class="form-select" id="filter-student-level" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:132px; width:auto;">
                 <option value="all">All Levels (${students.length})</option>
                 ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => {
                   const cnt = students.filter(x => (x.level || '') === lv).length;
@@ -101,7 +101,7 @@ export class StudentModule {
                 }).join('')}
                 <option value="__unassigned__">No Level (${students.filter(x => !x.level).length})</option>
               </select>
-              <select class="form-select no-custom-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:138px; width:auto;">
+              <select class="form-select" id="filter-student-class" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:138px; width:auto;">
                 <option value="all">All Classes (${students.length})</option>
                 ${Array.from(new Set(students.map(x => x.grade || x.class || '').filter(Boolean))).sort().map(g => `
                   <option value="${esc(g)}">${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>

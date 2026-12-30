@@ -167,18 +167,18 @@ export class ActivityAuditModule {
         <!-- Filters -->
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;">
           ${this._tab === 'online' ? `
-            <select class="form-select no-custom-select" id="act-online-filter" data-no-enhance="true" style="height:36px; width:auto; min-width:130px; border-radius:10px;">
+            <select class="form-select" id="act-online-filter" style="height:36px; width:auto; min-width:130px; border-radius:10px;">
               <option value="all" ${this._onlineFilter === 'all' ? 'selected' : ''}>All Users</option>
               <option value="online" ${this._onlineFilter === 'online' ? 'selected' : ''}>● Online Only</option>
               <option value="offline" ${this._onlineFilter === 'offline' ? 'selected' : ''}>Offline</option>
             </select>
           ` : ''}
           ${this._tab === 'audit' ? `
-            <select class="form-select no-custom-select" id="act-module-filter" data-no-enhance="true" style="height:36px; width:auto; min-width:140px; border-radius:10px;">
+            <select class="form-select" id="act-module-filter" style="height:36px; width:auto; min-width:140px; border-radius:10px;">
               <option value="all" ${this._moduleFilter === 'all' ? 'selected' : ''}>All Modules</option>
               ${modules.map((m) => `<option value="${esc(m)}" ${this._moduleFilter === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
             </select>
-            <select class="form-select no-custom-select" id="act-action-filter" data-no-enhance="true" style="height:36px; width:auto; min-width:140px; border-radius:10px;">
+            <select class="form-select" id="act-action-filter" style="height:36px; width:auto; min-width:140px; border-radius:10px;">
               <option value="all" ${this._actionFilter === 'all' ? 'selected' : ''}>All Actions</option>
               ${actions.map((ac) => `<option value="${esc(ac)}" ${this._actionFilter === ac ? 'selected' : ''}>${esc(ac)}</option>`).join('')}
             </select>

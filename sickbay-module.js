@@ -142,7 +142,7 @@ export class SickbayModule {
               </div>
               <div class="ind-roster-controls">
                 ${this._tab !== 'history' ? `
-                  <select class="form-select no-custom-select" id="sick-filter-level" data-no-enhance="true" style="height:38px; min-width:128px; border-radius:12px;">
+                  <select class="form-select" id="sick-filter-level" style="height:38px; min-width:128px; border-radius:12px;">
                     <option value="all" ${lv === 'all' ? 'selected' : ''}>All Levels</option>
                     ${levels.map((l) => `<option value="${esc(l)}" ${lv === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
                   </select>

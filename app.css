@@ -1103,9 +1103,24 @@ a {
   margin-bottom: 6px;
 }
 
-.form-input, .form-select, .form-textarea {
+.form-input, .form-textarea {
   width: 100%;
   padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  transition: all var(--transition-fast);
+  outline: none;
+  box-shadow: var(--shadow-xs);
+}
+.form-select {
+  width: 100%;
+  padding: 0 32px 0 12px;
+  min-height: 40px;
+  line-height: 1.25;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: #ffffff;

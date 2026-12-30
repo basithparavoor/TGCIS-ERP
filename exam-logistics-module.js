@@ -187,7 +187,7 @@ export class ExamLogisticsModule {
               <p class="card-desc" style="margin-top:2px;">Schedule subjects, dates, timings, halls, and assigned invigilators for each term.</p>
             </div>
             <div class="ind-roster-controls">
-              <select class="form-select no-custom-select" id="tt-filter-term" data-no-enhance="true" style="height:38px; min-width:130px; border-radius:12px;">
+              <select class="form-select" id="tt-filter-term" style="height:38px; min-width:130px; border-radius:12px;">
                 <option value="all" ${this._termFilter === 'all' ? 'selected' : ''}>All Terms</option>
                 ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
@@ -300,7 +300,7 @@ export class ExamLogisticsModule {
               <p class="card-desc" style="margin-top:2px;">${hallStudents.length} / ${benches * spb} seats assigned · Click any seat to assign, transfer, or remove a student.</p>
             </div>
             <div class="ind-roster-controls">
-              <select class="form-select no-custom-select" id="seating-hall-select" data-no-enhance="true" style="height:38px; min-width:150px; border-radius:12px;">
+              <select class="form-select" id="seating-hall-select" style="height:38px; min-width:150px; border-radius:12px;">
                 ${this._halls.map((h) => `<option value="${esc(h.id)}" ${h.id === hall.id ? 'selected' : ''}>${esc(h.hallCode)} — ${esc(h.hallName)}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-auto"><i data-lucide="wand-2"></i> Auto-Arrange</button>
