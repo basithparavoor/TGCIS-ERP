@@ -2233,7 +2233,6 @@ export class AttendanceModule {
     container.querySelector('#btn-open-leave-desk')?.addEventListener('click', () => {
       window.location.hash = '#/student-leave';
     });
-    });
 
     container.querySelector('#btn-add-new-classroom')?.addEventListener('click', () => {
       ClassroomModal.open({
