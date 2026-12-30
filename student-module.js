@@ -6,7 +6,7 @@ export const SAMPLE_STUDENTS = [];
  * THAIBA COLLEGE OF INTEGRATED STUDIES — Student Lifecycle, Admissions & Identity Module
  */
 
-import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -108,6 +108,11 @@ export class StudentModule {
                 `).join('')}
                 <option value="__unassigned__">Not Assigned (${students.filter(x => !(x.grade || x.class)).length})</option>
               </select>
+              <select class="form-select" id="filter-student-orphan" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:136px; width:auto;">
+                <option value="all">All Students (${students.length})</option>
+                <option value="orphan">Orphans Only (${students.filter(x => Boolean(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
+                <option value="non-orphan">Non-Orphans (${students.filter(x => !(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
+              </select>
               <input type="text" class="form-input ind-roster-search" id="search-student-input" placeholder="Search name, ID, guardian...">
             </div>
           </div>
@@ -147,7 +152,7 @@ export class StudentModule {
         <!-- Cards View (Default on Mobile, zero side scroll) -->
         <div id="students-cards-view-container" class="tms-cards-grid">
           ${students.length ? students.map(s => `
-            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}">
+            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" data-orphan="${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '1' : '0'}">
               <div class="tms-data-card-header">
                 <div style="display: flex; gap: 10px; align-items: center;">
                   ${canManage ? `<input type="checkbox" class="student-row-check" value="${esc(s.id)}">` : ''}
@@ -224,7 +229,7 @@ export class StudentModule {
             </thead>
             <tbody>
               ${students.length ? students.map(s => `
-                <tr data-student-row="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
+                <tr data-student-row="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" data-orphan="${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '1' : '0'}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
                   <td style="text-align:center; padding:14px;">
                     <input type="checkbox" class="student-row-check tms-table-checkbox" value="${esc(s.id)}">
                   </td>
@@ -236,7 +241,7 @@ export class StudentModule {
                       <div>
                         <div style="font-weight:800; font-size:0.92rem; color:#0F172A;">${esc(s.fullName)}</div>
                         <div style="font-size:0.78rem; color:#64748B; margin-top:2px;">
-                          ${esc(s.gender || 'Student')} • DOB: ${esc((s.dob || '').slice(0, 10) || '—')}
+                          ${esc(s.gender || 'Student')} • DOB: ${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}
                         </div>
                       </div>
                     </div>
@@ -252,6 +257,7 @@ export class StudentModule {
                   </td>
                   <td style="padding:14px 16px;">
                     <span class="tms-category-badge">${esc(s.category || 'GENERAL')}</span>
+                    ${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? `<div style="margin-top:4px;"><span class="badge badge-danger" style="font-size:0.65rem; padding:2px 7px; font-weight:800;">ORPHAN</span></div>` : ''}
                   </td>
                   <td style="padding:14px 16px;">
                     <div style="font-weight:700; font-size:0.84rem; color:#1E293B;">${esc(s.hostelBlock || s.residentialStatus || s.residential_status || 'Hosteller')}</div>
@@ -293,14 +299,14 @@ export class StudentModule {
         <!-- INDUCCION-Style Mobile Card List (auto-shown on <= 768px in Table mode) -->
         <div id="students-mobile-list" class="ind-mobile-list">
           ${students.length ? students.map(s => `
-            <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}">
+            <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" data-orphan="${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '1' : '0'}">
               <div class="ind-mobile-row-top">
                 <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
                   ${canManage ? `<input type="checkbox" class="student-row-check-mobile tms-table-checkbox" value="${esc(s.id)}" style="margin-top:3px;">` : ''}
                   <div style="min-width:0;">
                     <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
                     <div class="ind-mobile-row-sub">
-                      ${s.level ? esc(s.level) : 'No Level'} · ${(s.grade || s.class) ? 'Class: ' + esc(s.grade || s.class) : 'Class: Not assigned'} · ${esc(s.residentialStatus || s.residential_status || 'Student')}${s.dob ? ' · DOB ' + esc(String(s.dob).slice(0, 10)) : ''}
+                      ${s.level ? esc(s.level) : 'No Level'} · ${(s.grade || s.class) ? 'Class: ' + esc(s.grade || s.class) : 'Class: Not assigned'} · ${esc(s.residentialStatus || s.residential_status || 'Hosteller')}${s.dob ? ' · DOB ' + esc(formatDateDDMMYYYY(s.dob)) : ''}${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? ' · <strong style="color:#dc2626;">ORPHAN</strong>' : ''}
                     </div>
                   </div>
                 </div>
@@ -418,7 +424,14 @@ export class StudentModule {
 
             <div class="form-group">
               <label class="form-label">Category <span style="color:#EF4444;">*</span></label>
-              <input class="form-input" id="ed-category" value="${esc(s.category || 'ORPHAN')}" style="border-radius:9999px; text-transform:uppercase;">
+              <input class="form-input" id="ed-category" value="${esc(s.category || 'GENERAL')}" style="border-radius:9999px; text-transform:uppercase;">
+            </div>
+
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <label style="display:flex; align-items:center; gap:9px; width:100%; height:42px; padding:0 14px; border-radius:12px; border:1.5px solid ${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '#fca5a5' : '#E2E8F0'}; background:${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '#fef2f2' : '#F8FAFC'}; font-weight:700; font-size:0.86rem; color:#0F172A; cursor:pointer; user-select:none;">
+                <input type="checkbox" id="ed-is-orphan" ${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? 'checked' : ''} style="width:16px; height:16px; accent-color:#dc2626;">
+                <span>Mark as Orphan Student</span>
+              </label>
             </div>
 
             <div class="form-group" style="grid-column:1/-1;">
@@ -510,6 +523,7 @@ export class StudentModule {
         level: document.getElementById('ed-level')?.value || null,
         grade: document.getElementById('ed-grade').value || null,
         category: (document.getElementById('ed-category')?.value || 'GENERAL').trim().toUpperCase(),
+        isOrphan: Boolean(document.getElementById('ed-is-orphan')?.checked),
         guardianName: document.getElementById('ed-guardian').value.trim(),
         guardianPhone: document.getElementById('ed-phone').value.trim(),
         status: document.getElementById('ed-status').value,
@@ -591,6 +605,7 @@ export class StudentModule {
     const searchInput = container.querySelector('#search-student-input');
     const levelFilter = container.querySelector('#filter-student-level');
     const classFilter = container.querySelector('#filter-student-class');
+    const orphanFilter = container.querySelector('#filter-student-orphan');
     const pgMount = container.querySelector('#students-pagination');
     let pgPage = 1;
     let pgSize = Number(localStorage.getItem('tgcis_student_page_size')) || 10;
@@ -599,6 +614,7 @@ export class StudentModule {
       const query = (searchInput?.value || '').toLowerCase().trim();
       const levelVal = levelFilter?.value || 'all';
       const gradeVal = classFilter?.value || 'all';
+      const orphanVal = orphanFilter?.value || 'all';
       const rows = Array.from(container.querySelectorAll('#students-table tbody tr[data-student-row]'));
       const mobRows = Array.from(container.querySelectorAll('#students-mobile-list .student-mobile-row'));
       const cards = Array.from(container.querySelectorAll('#students-cards-view-container .student-card'));
@@ -606,10 +622,13 @@ export class StudentModule {
       const matches = (el) => {
         const elLevel = el.dataset.level || '';
         const elGrade = el.dataset.grade || '';
+        const isOrph = el.dataset.orphan === '1';
         const lOk = levelVal === 'all' || (levelVal === '__unassigned__' ? !elLevel : elLevel === levelVal);
         if (!lOk) return false;
         const gOk = gradeVal === 'all' || (gradeVal === '__unassigned__' ? !elGrade : elGrade === gradeVal);
         if (!gOk) return false;
+        if (orphanVal === 'orphan' && !isOrph) return false;
+        if (orphanVal === 'non-orphan' && isOrph) return false;
         if (!query) return true;
         return (el.innerText || '').toLowerCase().includes(query);
       };
@@ -665,6 +684,9 @@ export class StudentModule {
     }
     if (classFilter) {
       classFilter.addEventListener('change', () => { pgPage = 1; applyStudentViewPagination(); });
+    }
+    if (orphanFilter) {
+      orphanFilter.addEventListener('change', () => { pgPage = 1; applyStudentViewPagination(); });
     }
     applyStudentViewPagination();
 
@@ -1246,7 +1268,7 @@ export class StudentModule {
               <span class="tms-id-badge" style="font-size:0.75rem; padding:3px 12px;">${esc(s.admissionNo || 'TPS-2026-001')}</span>
             </div>
             <div style="font-size:0.86rem; color:#64748B; margin-bottom:4px;">
-              Gender: <strong style="color:#0F172A;">${esc(s.gender || '—')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob || '—')}</strong> • Level: <strong style="color:#1A659F;">${esc(s.level || 'Not set')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'Not assigned')}</strong>
+              Gender: <strong style="color:#0F172A;">${esc(s.gender || '—')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</strong> • Level: <strong style="color:#1A659F;">${esc(s.level || 'Not set')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'Not assigned')}</strong>${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? ' • <span class="badge badge-danger" style="font-size:0.68rem;">ORPHAN</span>' : ''}
             </div>
             <div style="font-size:0.86rem; color:#64748B;">
               Hostel: <strong style="color:#0F172A;">${esc(s.hostelBlock || (s.gender === 'Girl' || s.gender === 'Female' ? 'Thaiba Girls Hostel Campus' : 'Thaiba Boys Hostel Block A'))}</strong> • Room: <strong style="color:#0F172A;">${esc(s.hostelRoom || 'Room 101')}</strong> • Bed: <strong style="color:#0F172A;">${esc(s.hostelBed || 'Bed 1')}</strong>
@@ -1384,7 +1406,7 @@ export class StudentModule {
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #E2E8F0; padding-top:2px;">
                   <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Blood / DOB</span>
-                  <span><strong style="background:#FEE2E2; color:#B91C1C; padding:0 4px; border-radius:3px; font-size:7px;">${esc(s.bloodGroup || '—')}</strong> <span style="font-weight:600;">${esc((s.dob || '—').slice(0, 10))}</span></span>
+                  <span><strong style="background:#FEE2E2; color:#B91C1C; padding:0 4px; border-radius:3px; font-size:7px;">${esc(s.bloodGroup || '—')}</strong> <span style="font-weight:600;">${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</span></span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #E2E8F0; padding-top:2px;">
                   <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Emergency</span>

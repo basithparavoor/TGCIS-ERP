@@ -12,7 +12,7 @@ import { dbService } from './supabase-client.js';
 import { admissionService } from './admission-service.js';
 import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
-import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY, formatDateTime12h } from './config.js';
 import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 import { mediaService } from './media-service.js';
@@ -31,7 +31,7 @@ const DEFAULT_AFFIDAVIT_TEXT = `I, the undersigned Parent / Guardian and Student
 function getAffidavitText() {
   try { return localStorage.getItem(AFFIDAVIT_STORAGE_KEY) || DEFAULT_AFFIDAVIT_TEXT; } catch (_) { return DEFAULT_AFFIDAVIT_TEXT; }
 }
-const fmtDate = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('en-GB'); };
+const fmtDate = (v) => formatDateDDMMYYYY(v);
 const fmtInr = (n) => `₹ ${Number(n || 0).toLocaleString('en-IN')}`;
 
 const DOC_SLOTS = [
@@ -630,7 +630,7 @@ export class AdmissionsEntryModule {
               ${row('School Class / Grade', extra.schoolClass || c.classGrade)}
               ${row('Division / Zone', [c.division, c.zone].filter(Boolean).join(' · '))}
               ${row('Gender / Blood', [c.gender, extra.bloodGroup].filter(Boolean).join(' · '))}
-              ${row('Date of Birth', (extra.dob || c.dob || '').slice(0, 10))}
+              ${row('Date of Birth', (extra.dob || c.dob) ? formatDateDDMMYYYY(extra.dob || c.dob) : '')}
               ${row('Residential Status', extra.residentialStatus || 'Hosteller')}
               ${row('Guardian Name', extra.parentName || c.parentName)}
               ${row('Guardian Phone', extra.parentPhone || c.parentPhone)}
@@ -677,9 +677,9 @@ export class AdmissionsEntryModule {
 
           <div style="font-size:0.78rem; color:var(--text-muted); padding:10px 12px; border:1px dashed var(--border-color); border-radius:10px; line-height:1.6;">
             <strong>Workflow Log:</strong>
-            Desk 1: ${esc(c.desk1By || 'Pending')} ${c.desk1At ? `(${fmtDate(c.desk1At)})` : ''} &nbsp;|&nbsp;
-            Desk 2: ${esc(c.desk2By || 'Pending')} ${c.desk2At ? `(${fmtDate(c.desk2At)})` : ''} &nbsp;|&nbsp;
-            Principal: ${esc(c.principalApprovedBy || 'Pending')} ${c.principalApprovedAt ? `(${fmtDate(c.principalApprovedAt)})` : ''}
+            Desk 1: ${esc(c.desk1By || 'Pending')} ${c.desk1At ? `(${formatDateTime12h(c.desk1At)})` : ''} &nbsp;|&nbsp;
+            Desk 2: ${esc(c.desk2By || 'Pending')} ${c.desk2At ? `(${formatDateTime12h(c.desk2At)})` : ''} &nbsp;|&nbsp;
+            Principal: ${esc(c.principalApprovedBy || 'Pending')} ${c.principalApprovedAt ? `(${formatDateTime12h(c.principalApprovedAt)})` : ''}
             ${c.principalRemarks ? `<div style="color:#dc2626; margin-top:4px;"><strong>Principal Remarks:</strong> ${esc(c.principalRemarks)}</div>` : ''}
             ${c.eligibilityRemarks ? `<div style="margin-top:4px;"><strong>Eligibility Remarks:</strong> ${esc(c.eligibilityRemarks)}</div>` : ''}
           </div>
@@ -1354,7 +1354,7 @@ export class AdmissionsEntryModule {
           <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; CAMPUS DETAILS</th></tr>
           <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No / ID</strong></td><td>${esc(c.registrationNo)}${c.admissionNo ? ` / ${esc(c.admissionNo)}` : ''}</td></tr>
           <tr><td><strong>Selected Campus</strong></td><td><strong>${esc(cm.label)}</strong></td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
-          <tr><td><strong>DOB</strong></td><td>${esc((extra.dob || c.dob || '—').slice(0, 10))}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
+          <tr><td><strong>DOB</strong></td><td>${esc((extra.dob || c.dob) ? formatDateDDMMYYYY(extra.dob || c.dob) : '—')}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
           <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
           <tr><td><strong>Aadhaar</strong></td><td>${esc(extra.aadhaar || '—')}</td><td><strong>Residential</strong></td><td>${esc(extra.residentialStatus || 'Hosteller')}</td></tr>
           <tr><td><strong>Address</strong></td><td colspan="3">${esc(extra.address || c.address || '—')}</td></tr>

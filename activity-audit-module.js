@@ -4,6 +4,7 @@
  */
 
 import { dbService } from './supabase-client.js';
+import { formatDateTime12h } from './config.js';
 import { UIComponents } from './ui-components.js';
 import { downloadCsv } from './export-utils.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
@@ -11,13 +12,7 @@ import { renderTablePagination, bindPaginationEvents } from './table-pagination.
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 
 function fmtTs(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hour12: true
-  });
+  return formatDateTime12h(iso);
 }
 
 function isOnlineNow(lastSeen) {

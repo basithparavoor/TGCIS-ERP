@@ -24,11 +24,9 @@ const SICK_REASON_PRESETS = [
   'Resting in Dorm / Sick Bay'
 ];
 
+import { formatDateTime12h } from './config.js';
 function fmtTs(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
+  return formatDateTime12h(iso);
 }
 
 export class SickbayModule {

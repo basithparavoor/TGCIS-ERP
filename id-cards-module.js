@@ -10,7 +10,7 @@
  * 7. Batch A4 Print Sheets with Exact PVC Cutting Guides
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_LOGO } from './logo.js';
@@ -410,7 +410,7 @@ export class IdCardsModule {
       ? [item.level || null, item.grade ? `Class ${item.grade}` : null, item.section ? `Sec ${item.section}` : null].filter(Boolean).join(' • ') || 'Hosteller'
       : (item.designation || 'Faculty');
     const blood = item.bloodGroup || item.blood_group || '—';
-    const dob = item.dob ? String(item.dob).slice(0, 10) : '—';
+    const dob = item.dob ? formatDateDDMMYYYY(item.dob) : '—';
     const emergencyPhone = isStudent ? (item.guardianPhone || item.parentPhone || item.phone || TMS_CONFIG.institution.contact.phone) : (item.phone || TMS_CONFIG.institution.contact.phone);
 
     // Executive Pro styling automatically differentiates Faculty/Staff from Students

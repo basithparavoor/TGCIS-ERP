@@ -287,4 +287,48 @@ export function generateNextStudentRegNo(existingStudents = [], year = new Date(
   return `CIS${yy}${String(maxSeq + 1).padStart(4, '0')}`;
 }
 
+/** Format any date string / Date as DD/MM/YYYY (timezone-safe for YYYY-MM-DD). */
+export function formatDateDDMMYYYY(v) {
+  if (!v) return '—';
+  const str = String(v).trim();
+  const isoDate = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDate) return `${isoDate[3]}/${isoDate[2]}/${isoDate[1]}`;
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return str;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+/** Format any timestamp / time string as 12-hour hh:mm AM/PM. */
+export function formatTime12h(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) {
+    const hm = String(v).match(/^(\d{1,2}):(\d{2})/);
+    if (!hm) return String(v);
+    let h = parseInt(hm[1], 10);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, '0')}:${hm[2]} ${ampm}`;
+  }
+  let h = d.getHours();
+  const min = String(d.getMinutes()).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${min} ${ampm}`;
+}
+
+/** Format any timestamp as DD/MM/YYYY, hh:mm AM/PM. */
+export function formatDateTime12h(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return formatDateDDMMYYYY(v);
+  return `${formatDateDDMMYYYY(d)}, ${formatTime12h(d)}`;
+}
+
+if (typeof window !== 'undefined') {
+  window.TGCISFormat = { formatDateDDMMYYYY, formatTime12h, formatDateTime12h };
+}
+
 export default TMS_CONFIG;
