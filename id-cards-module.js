@@ -15,7 +15,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_LOGO } from './logo.js';
 import { QRCodeGenerator } from './qr-generator.js';
-import { exportPdf, formatPdfFilename } from './export-utils.js';
+import { exportPdf, formatPdfFilename, nextDocumentSerial } from './export-utils.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 
 export const CARD_TEMPLATES = {
@@ -132,7 +132,7 @@ export class IdCardsModule {
               <i data-lucide="sparkles"></i> 3D Preview
             </button>
             <button class="btn btn-primary" id="btn-batch-print-id-cards">
-              <i data-lucide="printer"></i> Print Batch A4
+              <i data-lucide="printer"></i> Batch A4 PDF
             </button>
           `
         })}
@@ -178,14 +178,27 @@ export class IdCardsModule {
           </div>
         </div>
 
-        <!-- Search & Filter Bar -->
-        <div class="card" style="margin-bottom:18px; padding:12px 16px;">
+        <!-- Search, Filter & Batch Selection Bar -->
+        <div class="card" style="margin-bottom:18px; padding:12px 16px; display:flex; flex-direction:column; gap:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; flex:1 1 280px;">
               <input type="text" id="id-search-input" class="form-input" placeholder="Search name, Reg ID (CIS26...), phone..." value="${esc(this._searchQuery)}" style="flex:1 1 220px; min-width:180px; max-width:340px; height:38px;">
               <div id="id-filter-container" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
             </div>
             <div style="font-size:0.82rem; font-weight:700; color:var(--text-muted, #64748B);" id="lbl-id-card-count"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px dashed var(--border-color, #E2E8F0);">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-id-sel-all"><i data-lucide="check-square" style="width:13px;"></i> Select All</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-id-sel-clear">Clear</button>
+              <span class="badge badge-info" id="lbl-id-sel-count" style="font-size:0.72rem; font-weight:800;">0 Selected</span>
+              <span style="font-size:0.72rem; color:var(--text-muted, #64748B); font-weight:600;">Exact ISO CR-80: ${this._cardOrientation === 'portrait' ? '53.98 × 85.6 mm' : '85.6 × 53.98 mm'}</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-xs" id="btn-id-batch-selected-pdf" style="background:#1A659F; border:none; font-weight:700; padding:6px 12px; border-radius:8px;">
+                <i data-lucide="file-down" style="width:13px;"></i> Export Batch A4 PDF
+              </button>
+            </div>
           </div>
         </div>
 
@@ -315,6 +328,39 @@ export class IdCardsModule {
       });
     }
 
+    this._visibleList = list;
+    if (!this._selectedCardIds) this._selectedCardIds = new Set();
+    const syncSelBadge = () => {
+      const el = container.querySelector('#lbl-id-sel-count');
+      if (el) el.textContent = `${this._selectedCardIds.size} Selected`;
+      const btn = container.querySelector('#btn-id-batch-selected-pdf');
+      if (btn) btn.innerHTML = `<i data-lucide="file-down" style="width:13px;"></i> ${this._selectedCardIds.size ? `Export Selected (${this._selectedCardIds.size})` : 'Export Batch A4 PDF'}`;
+      UIComponents.refreshIcons();
+    };
+    syncSelBadge();
+
+    grid.querySelectorAll('.id-card-sel-chk').forEach(chk => {
+      chk.addEventListener('change', () => {
+        if (chk.checked) this._selectedCardIds.add(chk.dataset.id);
+        else this._selectedCardIds.delete(chk.dataset.id);
+        syncSelBadge();
+      });
+    });
+
+    grid.querySelectorAll('.btn-dl-single-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        const targetList = this._activeTab === 'students' ? this._students : this._staff;
+        const person = targetList.find(p => (p.id === id || p.admissionNo === id || p.staffId === id));
+        if (person) {
+          this.openExactCr80PrintWindow([person], {
+            mode: 'single',
+            isStudent: this._activeTab === 'students'
+          });
+        }
+      });
+    });
+
     // Bind Per-Card Actions
     grid.querySelectorAll('.btn-enroll-biometrics').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -362,17 +408,22 @@ export class IdCardsModule {
     const frontSide = this.renderCardSideHtml(item, idx, isStudent, 'front');
     const backSide = this.renderCardSideHtml(item, idx, isStudent, 'back');
 
+    const isChecked = this._selectedCardIds && this._selectedCardIds.has(idKey);
     return `
       <div class="id-card-item-box" style="page-break-inside:avoid;">
         <!-- Card Top Action Bar -->
         <div class="id-card-item-head">
           <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0;">
+            <input type="checkbox" class="id-card-sel-chk" data-id="${esc(idKey)}" ${isChecked ? 'checked' : ''} title="Select for batch PDF" style="width:15px; height:15px; accent-color:#1A659F; cursor:pointer; flex-shrink:0;">
             <span class="id-card-item-name">${esc(name)}</span>
             <span class="tms-id-badge" style="font-size:0.7rem; padding:1px 8px;">${esc(idKey)}</span>
             ${hasNfc ? '<span class="badge badge-info" style="font-size:0.65rem; padding:2px 6px;">NFC</span>' : ''}
             ${hasFace ? '<span class="badge badge-success" style="font-size:0.65rem; padding:2px 6px;">FACE ID</span>' : ''}
           </div>
-          <div style="display:flex; gap:6px; flex-shrink:0;">
+          <div style="display:flex; gap:5px; flex-wrap:wrap; flex-shrink:0;">
+            <button type="button" class="btn btn-secondary btn-xs btn-dl-single-card" data-id="${esc(idKey)}" title="Download Exact CR-80 Single Card PDF (Lossless)" style="color:#1A659F; border-color:#bfdbfe; font-weight:700;">
+              <i data-lucide="file-down"></i> PDF
+            </button>
             <button type="button" class="btn btn-secondary btn-xs btn-preview-flip" data-id="${esc(idKey)}" title="Interactive 3D Flip Card">
               <i data-lucide="refresh-cw"></i> 3D Flip
             </button>
@@ -651,12 +702,7 @@ export class IdCardsModule {
     });
 
     document.querySelector('#btn-print-single-card')?.addEventListener('click', () => {
-      exportPdf(`TGCIS-PVC-Card-${p.admissionNo || p.staffId || 'ID'}`, `
-        <div style="display:flex; gap:20px; justify-content:center; padding:40px;">
-          ${frontHtml}
-          ${backHtml}
-        </div>
-      `, { orientation: 'landscape', category: 'IDC' });
+      this.openExactCr80PrintWindow([p], { mode: 'single', isStudent });
     });
 
     // Render Large, Ultra-Scannable QR in 3D modal
@@ -752,10 +798,37 @@ export class IdCardsModule {
       }
     });
 
-    // Top action: Print Batch A4 Sheets
-    container.querySelector('#btn-batch-print-id-cards')?.addEventListener('click', () => {
-      window.print();
+    // Batch select helpers
+    container.querySelector('#btn-id-sel-all')?.addEventListener('click', () => {
+      if (!this._selectedCardIds) this._selectedCardIds = new Set();
+      (this._visibleList || []).forEach(item => {
+        const idKey = this._activeTab === 'students' ? (item.admissionNo || item.id) : (item.staffId || item.id);
+        this._selectedCardIds.add(idKey);
+      });
+      this.renderCardsGrid(container);
     });
+    container.querySelector('#btn-id-sel-clear')?.addEventListener('click', () => {
+      this._selectedCardIds?.clear();
+      this.renderCardsGrid(container);
+    });
+
+    const launchBatchPdf = () => {
+      const fullList = this._visibleList || (this._activeTab === 'students' ? this._students : this._staff);
+      const sel = this._selectedCardIds || new Set();
+      const target = sel.size
+        ? fullList.filter(item => sel.has(this._activeTab === 'students' ? (item.admissionNo || item.id) : (item.staffId || item.id)))
+        : fullList;
+      if (!target.length) {
+        UIComponents.showToast('No ID cards available to print.', 'warning');
+        return;
+      }
+      this.openExactCr80PrintWindow(target, { mode: 'batch', isStudent: this._activeTab === 'students' });
+    };
+
+    container.querySelector('#btn-id-batch-selected-pdf')?.addEventListener('click', launchBatchPdf);
+
+    // Top action: Print Batch A4 Sheets (Dedicated exact CR-80 print window)
+    container.querySelector('#btn-batch-print-id-cards')?.addEventListener('click', launchBatchPdf);
 
     // Listen to biometric update events
     window.addEventListener('tms_student_biometrics_updated', (e) => {
@@ -766,6 +839,199 @@ export class IdCardsModule {
         this.renderCardsGrid(container);
       }
     });
+  }
+  /* ------------------------------------------------------------------ */
+  /* Lossless Exact-Scale CR-80 PVC Single & Batch A4 PDF Print Engine  */
+  /* Landscape: 85.6mm × 53.98mm | Portrait: 53.98mm × 85.6mm           */
+  /* ------------------------------------------------------------------ */
+  static openExactCr80PrintWindow(items = [], { mode = 'batch', isStudent = true } = {}) {
+    if (!items.length) return;
+    const isPortrait = this._cardOrientation === 'portrait';
+    const sides = this._cardSides || 'double';
+    const includeFront = sides === 'double' || sides === 'front';
+    const includeBack = sides === 'double' || sides === 'back';
+
+    // Physical ISO/IEC 7810 ID-1 (CR-80) size in mm & exact scale factor from design px
+    const mmW = isPortrait ? 53.98 : 85.6;
+    const mmH = isPortrait ? 85.6 : 53.98;
+    const pxW = isPortrait ? 220 : 336;
+    const pxH = isPortrait ? 348 : 212;
+    const scaleX = (mmW * 3.7795275) / pxW;
+    const scaleY = (mmH * 3.7795275) / pxH;
+    const scale = Number(Math.min(scaleX, scaleY).toFixed(5));
+
+    const firstId = isStudent ? (items[0].admissionNo || items[0].id) : (items[0].staffId || items[0].id);
+    const serial = nextDocumentSerial('IDC');
+    const docName = formatPdfFilename(
+      mode === 'single' ? `ID_Card_${firstId}` : `ID_Cards_Batch_${items.length}`,
+      '',
+      new Date().toISOString().slice(0, 10),
+      { category: 'IDC', serialNo: serial.serialNo }
+    );
+
+    const qrEntries = [];
+    const renderScaledCard = (html, idxTag) => `
+      <div class="cr80-slot">
+        <div class="cr80-scaler" style="width:${pxW}px; height:${pxH}px; transform:scale(${scale}); transform-origin:top left;">
+          ${html.replace(/id="qr-badge-\d+"/g, `id="print-qr-${idxTag}"`)}
+        </div>
+      </div>
+    `;
+
+    // Build pages HTML
+    let pagesHtml = '';
+    if (mode === 'single') {
+      const item = items[0];
+      const fHtml = includeFront ? this.renderCardSideHtml(item, 0, isStudent, 'front') : '';
+      const bHtml = includeBack ? this.renderCardSideHtml(item, 0, isStudent, 'back') : '';
+      if (includeBack) qrEntries.push({ elId: 'print-qr-0b', payload: `TGCIS:${firstId}`, size: isPortrait ? 98 : 80 });
+      if (includeFront) pagesHtml += `<div class="cr80-exact-page">${renderScaledCard(fHtml, '0f')}</div>`;
+      if (includeBack) pagesHtml += `<div class="cr80-exact-page">${renderScaledCard(bHtml, '0b')}</div>`;
+    } else {
+      // Batch A4 sheets with exact CR-80 cutting guides
+      const cardsPerPage = includeFront && includeBack ? (isPortrait ? 3 : 4) : (isPortrait ? 6 : 8);
+      for (let pIdx = 0; pIdx < items.length; pIdx += cardsPerPage) {
+        const chunk = items.slice(pIdx, pIdx + cardsPerPage);
+        const cells = chunk.map((item, j) => {
+          const i = pIdx + j;
+          const idVal = isStudent ? (item.admissionNo || item.id) : (item.staffId || item.id);
+          const fHtml = includeFront ? this.renderCardSideHtml(item, i, isStudent, 'front') : '';
+          const bHtml = includeBack ? this.renderCardSideHtml(item, i, isStudent, 'back') : '';
+          if (includeBack) qrEntries.push({ elId: `print-qr-${i}b`, payload: `TGCIS:${idVal}`, size: isPortrait ? 98 : 80 });
+          return `
+            <div class="cr80-pair-box">
+              ${includeFront ? renderScaledCard(fHtml, `${i}f`) : ''}
+              ${includeBack ? renderScaledCard(bHtml, `${i}b`) : ''}
+            </div>
+          `;
+        }).join('');
+        pagesHtml += `
+          <div class="a4-sheet">
+            <div class="a4-meta">
+              <span><strong>${docName}</strong> &bull; Sheet ${Math.floor(pIdx / cardsPerPage) + 1} / ${Math.ceil(items.length / cardsPerPage)}</span>
+              <span>Exact ISO CR-80 (${mmW} × ${mmH} mm) &bull; Print at 100% Scale (No Fit-to-Page)</span>
+            </div>
+            <div class="a4-grid ${isPortrait ? 'is-portrait' : 'is-landscape'} ${includeFront && includeBack ? 'is-duplex' : 'is-single'}">
+              ${cells}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    const origin = window.location.origin;
+    const win = window.open('', '_blank', 'width=980,height=780');
+    if (!win) {
+      UIComponents.showToast('Pop-up blocked. Please allow pop-ups to export the ID card PDF.', 'warning');
+      return;
+    }
+
+    const pageCss = mode === 'single'
+      ? `@page { size: ${mmW}mm ${mmH}mm; margin: 0; }`
+      : `@page { size: A4 portrait; margin: 0; }`;
+
+    const docHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${docName}</title>
+  <link rel="preload" href="${origin}/fonts/AnekMalayalam-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="${origin}/app.css">
+  <link rel="stylesheet" href="${origin}/induccion-theme.css">
+  <script src="${origin}/vendor/qrcode.min.js"><\/script>
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('${origin}/fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; background: #e2e8f0; font-family: 'Anek Malayalam', system-ui, sans-serif; color: #0f172a; }
+    .print-toolbar {
+      position: sticky; top: 0; z-index: 9999; background: #0b2239; color: #fff;
+      padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+    }
+    .print-toolbar .meta { font-size: 0.82rem; color: #bae6fd; font-weight: 600; }
+    .print-toolbar button {
+      border: none; border-radius: 9px; padding: 9px 16px; font-weight: 800; font-size: 0.84rem;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn-do-print { background: linear-gradient(135deg, #1a659f, #38bdf8); color: #fff; }
+    .btn-close-win { background: rgba(255,255,255,0.14); color: #fff; }
+    .cr80-slot {
+      width: ${mmW}mm; height: ${mmH}mm; position: relative; overflow: hidden;
+      border-radius: 3.18mm; background: #fff; flex-shrink: 0;
+    }
+    .cr80-scaler .pvc-card-side { box-shadow: none !important; margin: 0 !important; border-radius: 12px !important; }
+    .cr80-exact-page {
+      width: ${mmW}mm; height: ${mmH}mm; margin: 18px auto; background: #fff;
+      box-shadow: 0 12px 32px rgba(15,23,42,0.22); page-break-after: always; overflow: hidden;
+      border-radius: 3.18mm;
+    }
+    .cr80-exact-page:last-child { page-break-after: auto; }
+    .a4-sheet {
+      width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff;
+      padding: 8mm 8mm 8mm 8mm; box-shadow: 0 12px 32px rgba(15,23,42,0.18);
+      page-break-after: always; display: flex; flex-direction: column;
+    }
+    .a4-sheet:last-child { page-break-after: auto; }
+    .a4-meta {
+      display: flex; justify-content: space-between; font-size: 7.5pt; color: #475569;
+      border-bottom: 0.5pt solid #cbd5e1; padding-bottom: 2.5mm; margin-bottom: 5mm;
+    }
+    .a4-grid { display: flex; flex-wrap: wrap; gap: 6mm; justify-content: center; align-content: flex-start; }
+    .cr80-pair-box {
+      display: inline-flex; gap: 3mm; padding: 2mm;
+      border: 0.35mm dashed #64748b; border-radius: 4mm; background: #ffffff;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    .tgcis-holo-seal::after, .tgcis-holo-ribbon { animation: none !important; }
+    ${pageCss}
+    @media print {
+      body { background: #fff !important; }
+      .print-toolbar { display: none !important; }
+      .cr80-exact-page { margin: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+      .a4-sheet { margin: 0 !important; box-shadow: none !important; min-height: 297mm; width: 210mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <div>
+      <div style="font-weight:800; font-size:0.96rem;">${mode === 'single' ? `Exact CR-80 Single ID Card (${mmW} × ${mmH} mm)` : `Batch A4 ID Cards Sheet (${items.length} cards)`}</div>
+      <div class="meta">Save as PDF with <strong>Scale: 100% / Default</strong> &amp; <strong>Background graphics: ON</strong> (zero quality loss, exact PVC size).</div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-close-win" onclick="window.close()">Close</button>
+      <button class="btn-do-print" onclick="window.print()">Download / Print PDF</button>
+    </div>
+  </div>
+  ${pagesHtml}
+  <script>
+    window.addEventListener('load', function () {
+      var list = ${JSON.stringify(qrEntries)};
+      if (window.QRCode) {
+        list.forEach(function (q) {
+          var el = document.getElementById(q.elId);
+          if (el) {
+            el.innerHTML = '';
+            new window.QRCode(el, { text: q.payload, width: q.size, height: q.size, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.H });
+          }
+        });
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { setTimeout(function () { window.focus(); }, 200); });
+      }
+    });
+  <\/script>
+</body>
+</html>`;
+
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
   }
 }
 
