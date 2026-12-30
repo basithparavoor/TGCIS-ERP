@@ -9,6 +9,7 @@ import { authService } from './auth-service.js';
 import { PermissionEngine } from './permission-engine.js';
 import { UIComponents } from './ui-components.js';
 import { startAutoTablePagination } from './table-pagination.js';
+import { startAutoTableTools } from './table-tools.js?v=45';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
 import { dbService } from './supabase-client.js';
 import { TMS_LOGO } from './logo.js';
@@ -276,6 +277,7 @@ export class AppController {
     });
     UIComponents.updateThemeButton();
     startAutoTablePagination();
+    startAutoTableTools();
 // Live presence heartbeat for Activity & Online Users monitor (every 2 min)
 if (!window._tgcisPresenceTimer) {
   const pingPresence = async () => {
