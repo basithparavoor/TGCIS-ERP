@@ -54,7 +54,6 @@ const ROLE_LABELS = {
   operations: 'Operations',
   office_boy: 'Office Boy (Data Entry)',
   boys_mentor: 'Boys Hostel Mentor',
-  girls_mentor: 'Girls Hostel Mentor',
   mentor: 'Hostel Mentor',
   hostel_leader: 'Hostel Leader',
   student: 'Student',
@@ -2742,7 +2741,7 @@ export class AdminModule {
         </div>
         <div class="form-group" style="grid-column:1/-1;">
           <label class="form-label">Options (comma separated — for dropdown select)</label>
-          <input class="form-input" id="fld-options" value="${esc((f.options || []).join(', '))}" placeholder="e.g. Male, Female, Other">
+          <input class="form-input" id="fld-options" value="${esc((f.options || []).join(', '))}" placeholder="e.g. Male">
         </div>
         <div class="form-group" style="grid-column:1/-1;">
           <label class="form-label">Placeholder / Help Text</label>
@@ -9617,9 +9616,9 @@ const safeOn = (id, event, fn) => {
             <div>
               <label class="form-label" style="font-size:0.75rem;">Gender</label>
               <select class="form-select form-select-sm" id="ea-gender">
-                <option value="Male" ${getVal('gender', app.gender) === 'Male' ? 'selected' : ''}>Male</option>
-                <option value="Female" ${getVal('gender', app.gender) === 'Female' ? 'selected' : ''}>Female</option>
-                <option value="Other" ${getVal('gender', app.gender) === 'Other' ? 'selected' : ''}>Other</option>
+                <option value="Male" selected>Male</option>
+
+
               </select>
             </div>
             <div>

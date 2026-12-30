@@ -231,9 +231,9 @@ export class ClassroomModal {
               Gender <span style="color: #EF4444;">*</span>
             </label>
             <select class="form-select" id="cls-modal-gender" required>
-              <option value="Boys" ${currentGender === 'Boys' ? 'selected' : ''}>Boys</option>
-              <option value="Girls" ${currentGender === 'Girls' ? 'selected' : ''}>Girls</option>
-              <option value="Mixed / Co-Ed" ${currentGender === 'Mixed / Co-Ed' || currentGender === 'Mixed' ? 'selected' : ''}>Mixed / Co-Ed</option>
+              <option value="Boys" selected>Boys</option>
+
+
             </select>
           </div>
 

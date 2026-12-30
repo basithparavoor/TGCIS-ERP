@@ -2918,8 +2918,8 @@
           <div class="hostel-ribbon-lbl">Total Boarding Capacity</div>
         </div>
         <div class="hostel-ribbon-card" style="border-top:3.5px solid #2563eb;">
-          <div class="hostel-ribbon-num" style="color:#1d4ed8;">2 Separate Wings</div>
-          <div class="hostel-ribbon-lbl">Boys &amp; Girls Dormitories</div>
+          <div class="hostel-ribbon-num" style="color:#1d4ed8;">Boys Residential</div>
+          <div class="hostel-ribbon-lbl">Dedicated Boys Dormitories</div>
         </div>
         <div class="hostel-ribbon-card" style="border-top:3.5px solid #d97706;">
           <div class="hostel-ribbon-num" style="color:#b45309;">3-Hour Study Hall</div>
@@ -3636,12 +3636,9 @@
         // Render Wings
         const wingsGrid = document.getElementById('hostel-wings-grid');
         if (wingsGrid && Array.isArray(h.wings)) {
-          wingsGrid.innerHTML = h.wings.map(w => {
-            const isGirls = (w.gender || '').toLowerCase().includes('girl');
-            const wingBadgeStyle = isGirls
-              ? 'background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8;'
-              : 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;'
-            const wingIcon = isGirls ? 'heart-handshake' : 'shield';
+          wingsGrid.innerHTML = h.wings.filter(w => !(w.gender || '').toLowerCase().includes('girl')).map(w => {
+            const wingBadgeStyle = 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;';
+            const wingIcon = 'shield';
 
             return `
               <div class="card hostel-wing-card" style="margin:0; border:1.5px solid #e2e8f0; border-radius:18px; padding:26px; background:#ffffff; box-shadow:0 4px 20px rgba(15, 23, 42, 0.04); position:relative; overflow:hidden; transition:all 0.25s ease;">

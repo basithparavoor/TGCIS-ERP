@@ -259,11 +259,11 @@ export const DEFAULT_WEBSITE_CONFIG = {
     badge: 'RESIDENTIAL CAMPUS & BOARDING',
     title: 'Student Hostel & Residential Dormitories',
     subtitle: 'A secure, disciplined and nurturing home away from home with round-the-clock pastoral care, guided evening study, and nutritious dining.',
-    overview: 'Thaiba College of Integrated Studies provides comfortable, safe, and hygienic hostel accommodations with separate wings for boys and girls. Students enjoy an enriching residential environment combining structured daily routines, mentored study halls, ethical character guidance, nutritious wholesome meals, and supervised recreational sports.',
-    eligibility: 'Available for Boys & Girls (Grades 3 to 12)',
-    totalCapacity: 150,
-    occupiedBeds: 126,
-    availableBeds: 24,
+    overview: 'Thaiba Garden College of Integrated Studies provides comfortable, safe, and hygienic boys-only residential hostel accommodations. Students enjoy an enriching residential environment combining structured daily routines, mentored study halls, ethical character guidance, nutritious wholesome meals, and supervised recreational sports.',
+    eligibility: 'Available for Boys (Level 1–8 • Class 5–12 & Degree 1–3)',
+    totalCapacity: 90,
+    occupiedBeds: 74,
+    availableBeds: 16,
     wings: [
       {
         id: 'boys-wing',
@@ -275,17 +275,6 @@ export const DEFAULT_WEBSITE_CONFIG = {
         supervisor: 'Janab Maulana Hafizullah (Superintendent)',
         contact: '+91 8653382851',
         description: 'Well-ventilated dorm rooms with individual study desks, secure wardrobes, ceiling fans, and RO pure water points.'
-      },
-      {
-        id: 'girls-wing',
-        name: 'Fatima-tuz-Zahra Girls Wing',
-        gender: 'Girls',
-        rooms: '15 Dedicated Dorm Rooms',
-        capacity: 60,
-        occupied: 52,
-        supervisor: 'Sister Rabia Khatun (Resident Matron)',
-        contact: '+91 8167782851',
-        description: 'Complete security enclosure, 24/7 lady wardens, dedicated indoor activity hall, and personal counseling support.'
       }
     ],
     features: [

@@ -1821,10 +1821,8 @@ export class AdminWebsiteCms {
       if (stored) allocations = JSON.parse(stored);
       if (!Array.isArray(allocations) || allocations.length === 0) {
         allocations = [
-          { id: 'ha-1', studentName: 'Rehan Ahmed', rollNo: 'TMS-2601', classGrade: 'Grade 9 - A', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 102', bedNo: 'Bed B-1', guardianPhone: '+91 9832101122', status: 'Active' },
-          { id: 'ha-2', studentName: 'Tariq Mahmood', rollNo: 'TMS-2608', classGrade: 'Grade 10 - B', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 104', bedNo: 'Bed B-2', guardianPhone: '+91 9832145566', status: 'Active' },
-          { id: 'ha-3', studentName: 'Fatima Siddiqua', rollNo: 'TMS-2615', classGrade: 'Grade 8 - A', wing: 'Fatima-tuz-Zahra Girls Wing', roomNo: 'Room 201', bedNo: 'Bed G-1', guardianPhone: '+91 9732112233', status: 'Active' },
-          { id: 'ha-4', studentName: 'Zainab Parveen', rollNo: 'TMS-2622', classGrade: 'Grade 11 - Science', wing: 'Fatima-tuz-Zahra Girls Wing', roomNo: 'Room 205', bedNo: 'Bed G-3', guardianPhone: '+91 9434098877', status: 'On Leave' }
+          { id: 'ha-1', studentName: 'Rehan Ahmed', rollNo: 'CIS260001', classGrade: 'Level 1', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 102', bedNo: 'Bed B-1', guardianPhone: '+91 9832101122', status: 'Active' },
+          { id: 'ha-2', studentName: 'Tariq Mahmood', rollNo: 'CIS260002', classGrade: 'Level 2', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 104', bedNo: 'Bed B-2', guardianPhone: '+91 9832145566', status: 'Active' }
         ];
         localStorage.setItem('tms_hostel_allocations', JSON.stringify(allocations));
       }
@@ -1915,7 +1913,7 @@ export class AdminWebsiteCms {
             </div>
             <div class="form-group">
               <label class="form-label">Eligible Students / Classes</label>
-              <input type="text" class="form-input" id="hostel-eligibility-input" value="${esc(h.eligibility || 'Available for Boys & Girls (Grades 3 to 12)')}">
+              <input type="text" class="form-input" id="hostel-eligibility-input" value="${esc(h.eligibility || 'Available for Boys (Level 1–8 • Class 5–12 & Degree 1–3)')}">
             </div>
             <div class="form-group">
               <label class="form-label">Navbar Button Text</label>
@@ -1970,7 +1968,7 @@ export class AdminWebsiteCms {
             <h4 style="font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin: 0;">
               Residential Dormitories &amp; Campus Blocks
             </h4>
-            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 2px 0 0;">Configure separate wings for boys, girls, junior scholars and residential supervisors.</p>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 2px 0 0;">Configure boys residential wings, junior scholars blocks, and residential supervisors.</p>
           </div>
           <button class="btn btn-primary btn-sm" id="btn-add-hostel-wing">
             <i data-lucide="plus"></i> Add Dormitory Wing
@@ -1982,8 +1980,8 @@ export class AdminWebsiteCms {
             <div class="card" style="margin: 0; border: 1px solid var(--border-color); padding: 18px; border-radius: 12px; position: relative;">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                  <span class="badge ${w.gender === 'Girls' ? 'badge-warning' : 'badge-info'}" style="font-weight: 700;">
-                    ${esc(w.gender || 'Wing')}
+                  <span class="badge badge-info" style="font-weight: 700;">
+                    ${esc(w.gender || 'Boys')}
                   </span>
                   <strong style="font-size: 0.95rem; color: var(--text-main);">${esc(w.name || 'Dormitory Wing')}</strong>
                 </div>
@@ -2000,8 +1998,7 @@ export class AdminWebsiteCms {
                 <div class="form-group">
                   <label class="form-label" style="font-size: 0.75rem;">Gender / Section</label>
                   <select class="form-input form-input-sm wing-input" data-idx="${idx}" data-field="gender">
-                    <option value="Boys" ${w.gender === 'Boys' ? 'selected' : ''}>Boys Wing</option>
-                    <option value="Girls" ${w.gender === 'Girls' ? 'selected' : ''}>Girls Wing</option>
+                    <option value="Boys" ${w.gender !== 'Junior' ? 'selected' : ''}>Boys Wing</option>
                     <option value="Junior" ${w.gender === 'Junior' ? 'selected' : ''}>Junior Scholars</option>
                   </select>
                 </div>
@@ -2534,7 +2531,7 @@ export class AdminWebsiteCms {
         if (!name) return;
         const roll = prompt('Enter Roll Number (e.g. TMS-2650):', 'TMS-' + Math.floor(1000 + Math.random() * 9000));
         const cls = prompt('Enter Class & Section (e.g. Grade 9 - A):', 'Grade 9 - A');
-        const wing = prompt('Enter Wing (Hazrat Bilal Boys Wing / Fatima-tuz-Zahra Girls Wing):', 'Hazrat Bilal Boys Wing');
+        const wing = prompt('Enter Wing:', 'Hazrat Bilal Boys Wing');
         const room = prompt('Enter Room Number (e.g. Room 105):', 'Room 105');
         const bed = prompt('Enter Bed Number (e.g. Bed B-3):', 'Bed B-3');
         const phone = prompt('Enter Guardian Mobile Number:', '+91 9832000000');

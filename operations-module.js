@@ -149,10 +149,8 @@ export class OperationsModule {
         if (stored) allocations = JSON.parse(stored);
         if (!Array.isArray(allocations) || allocations.length === 0) {
           allocations = [
-            { id: 'ha-1', studentName: 'Rehan Ahmed', rollNo: 'TMS-2601', classGrade: 'Grade 9 - A', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 102', bedNo: 'Bed B-1', guardianPhone: '+91 9832101122', status: 'Active' },
-            { id: 'ha-2', studentName: 'Tariq Mahmood', rollNo: 'TMS-2608', classGrade: 'Grade 10 - B', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 104', bedNo: 'Bed B-2', guardianPhone: '+91 9832145566', status: 'Active' },
-            { id: 'ha-3', studentName: 'Fatima Siddiqua', rollNo: 'TMS-2615', classGrade: 'Grade 8 - A', wing: 'Fatima-tuz-Zahra Girls Wing', roomNo: 'Room 201', bedNo: 'Bed G-1', guardianPhone: '+91 9732112233', status: 'Active' },
-            { id: 'ha-4', studentName: 'Zainab Parveen', rollNo: 'TMS-2622', classGrade: 'Grade 11 - Science', wing: 'Fatima-tuz-Zahra Girls Wing', roomNo: 'Room 205', bedNo: 'Bed G-3', guardianPhone: '+91 9434098877', status: 'On Leave' }
+            { id: 'ha-1', studentName: 'Rehan Ahmed', rollNo: 'CIS260001', classGrade: 'Level 1', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 102', bedNo: 'Bed B-1', guardianPhone: '+91 9832101122', status: 'Active' },
+            { id: 'ha-2', studentName: 'Tariq Mahmood', rollNo: 'CIS260002', classGrade: 'Level 2', wing: 'Hazrat Bilal Boys Wing', roomNo: 'Room 104', bedNo: 'Bed B-2', guardianPhone: '+91 9832145566', status: 'Active' }
           ];
           localStorage.setItem('tms_hostel_allocations', JSON.stringify(allocations));
         }
@@ -183,7 +181,7 @@ export class OperationsModule {
             ${wings.map(w => `
               <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <span class="badge ${w.gender === 'Girls' ? 'badge-warning' : 'badge-info'}" style="font-weight:700;">${w.gender || 'Wing'}</span>
+                  <span class="badge badge-info" style="font-weight:700;">${w.gender || 'Boys'}</span>
                   <span style="font-size:0.8rem; font-weight:800; color:#1A659F;">${w.occupied || 0} / ${w.capacity || 0} Beds Occupied</span>
                 </div>
                 <h4 style="font-size:1rem; font-weight:800; margin:0 0 4px; color:var(--text-main);">${w.name}</h4>
@@ -242,7 +240,7 @@ export class OperationsModule {
           if (!name) return;
           const roll = prompt('Enter Roll Number (e.g. TMS-2655):', 'TMS-' + Math.floor(1000 + Math.random() * 9000));
           const cls = prompt('Enter Class & Section (e.g. Grade 9 - A):', 'Grade 9 - A');
-          const wing = prompt('Enter Wing (Hazrat Bilal Boys Wing / Fatima-tuz-Zahra Girls Wing):', 'Hazrat Bilal Boys Wing');
+          const wing = prompt('Enter Wing:', 'Hazrat Bilal Boys Wing');
           const room = prompt('Enter Room Number (e.g. Room 106):', 'Room 106');
           const bed = prompt('Enter Bed Number (e.g. Bed B-2):', 'Bed B-2');
           const phone = prompt('Enter Guardian Mobile Number:', '+91 9832000000');

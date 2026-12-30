@@ -898,8 +898,7 @@ export class AdmissionsEntryModule {
           </div>
           <div class="form-group"><label class="form-label">Gender</label>
             <select class="form-select" id="ec-gender">
-              <option value="MALE" ${(item.gender || 'MALE').toUpperCase() === 'MALE' ? 'selected' : ''}>MALE</option>
-              <option value="FEMALE" ${(item.gender || '').toUpperCase() === 'FEMALE' ? 'selected' : ''}>FEMALE</option>
+              <option value="MALE" selected>MALE</option>
             </select>
           </div>
           <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" class="form-input" id="ec-dob" value="${esc((extra.dob || item.dob || '').slice(0, 10))}"></div>
@@ -1428,7 +1427,7 @@ export class AdmissionsEntryModule {
         const newStu = await dbService.insert('students', {
           admissionNo: assignedAdmissionNo,
           fullName: c.fullName,
-          gender: c.gender === 'FEMALE' ? 'Female' : 'Male',
+          gender: 'Male',
           dob: extra.dob || c.dob || null,
           level: extra.level || null,
           grade: extra.schoolClass || c.classGrade || null,

@@ -26,7 +26,7 @@ export const STUDENT_IMPORT_FIELDS = [
   { key: 'level', label: 'Level (1-8)', default: true, required: false, sample1: 'Level 1', sample2: 'Level 3', keywords: ['level', 'lvl', 'student level'] },
   { key: 'grade', label: 'School Class / Grade', default: true, required: false, sample1: 'Grade 4', sample2: 'Grade 2', keywords: ['grade', 'class', 'standard', 'school class'] },
   { key: 'section', label: 'Section', default: true, required: false, sample1: 'A', sample2: 'B', keywords: ['section', 'sec'] },
-  { key: 'gender', label: 'Gender', default: true, required: false, sample1: 'Male', sample2: 'Female', keywords: ['gender', 'sex'] },
+  { key: 'gender', label: 'Gender', default: true, required: false, sample1: 'Male', sample2: 'Male', keywords: ['gender', 'sex'] },
   { key: 'dob', label: 'Date of Birth (YYYY-MM-DD)', default: true, required: false, sample1: '2015-04-12', sample2: '2017-08-23', keywords: ['dob', 'date of birth', 'birth'] },
   { key: 'guardianName', label: 'Guardian / Father Name', default: true, required: false, sample1: 'Tariq Khan', sample2: 'Irfan Zahra', keywords: ['guardian name', 'parent name', 'father', 'guardian'] },
   { key: 'guardianPhone', label: 'Guardian Phone', default: true, required: false, sample1: '+91 98311 00001', sample2: '+91 98311 00002', keywords: ['guardian phone', 'phone', 'contact', 'mobile'] },
@@ -569,9 +569,7 @@ export class StudentModule {
             <div class="form-group">
               <label class="form-label">Gender <span style="color:#EF4444;">*</span></label>
               <select class="form-select" id="ed-gender">
-                <option value="Male" ${s.gender === 'Male' || s.gender === 'Boy' ? 'selected' : ''}>Male</option>
-                <option value="Female" ${s.gender === 'Female' || s.gender === 'Girl' ? 'selected' : ''}>Female</option>
-                <option value="Other" ${s.gender === 'Other' ? 'selected' : ''}>Other</option>
+                <option value="Male" selected>Male</option>
               </select>
             </div>
 
@@ -607,7 +605,7 @@ export class StudentModule {
               <label class="form-label">Hostel &amp; Bed Allocation</label>
               <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:12px 16px;">
                 <div style="font-weight:700; color:#1E293B; font-size:0.9rem;">
-                  ${esc(s.hostelBlock || (s.gender === 'Girl' || s.gender === 'Female' ? 'Thaiba Girls Hostel Campus' : 'Thaiba Boys Hostel Block A'))}: <strong>${esc(s.hostelRoom || 'Room 101')} • ${esc(s.hostelBed || 'Bed 1')}</strong>
+                  ${esc(s.hostelBlock || 'Thaiba Boys Hostel Block A')}: <strong>${esc(s.hostelRoom || 'Room 101')} • ${esc(s.hostelBed || 'Bed 1')}</strong>
                 </div>
                 <div style="font-size:0.75rem; color:#64748B; margin-top:3px;">
                   Bed space is allocated exclusively in the <strong>Hostels &amp; Beds</strong> console.
@@ -1050,9 +1048,7 @@ export class StudentModule {
                 <div class="form-group">
                   <label class="form-label">Gender</label>
                   <select class="form-select" id="adm-gender">
-                    <option>Male</option>
-                    <option>Female</option>
-                    <option>Other</option>
+                    <option value="Male" selected>Male</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -1444,7 +1440,7 @@ export class StudentModule {
               Gender: <strong style="color:#0F172A;">${esc(s.gender || '—')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</strong> • Level: <strong style="color:#1A659F;">${esc(s.level || 'Not set')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'Not assigned')}</strong>${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? ' • <span class="badge badge-danger" style="font-size:0.68rem;">ORPHAN</span>' : ''}
             </div>
             <div style="font-size:0.86rem; color:#64748B;">
-              Hostel: <strong style="color:#0F172A;">${esc(s.hostelBlock || (s.gender === 'Girl' || s.gender === 'Female' ? 'Thaiba Girls Hostel Campus' : 'Thaiba Boys Hostel Block A'))}</strong> • Room: <strong style="color:#0F172A;">${esc(s.hostelRoom || 'Room 101')}</strong> • Bed: <strong style="color:#0F172A;">${esc(s.hostelBed || 'Bed 1')}</strong>
+              Hostel: <strong style="color:#0F172A;">${esc(s.hostelBlock || 'Thaiba Boys Hostel Block A')}</strong> • Room: <strong style="color:#0F172A;">${esc(s.hostelRoom || 'Room 101')}</strong> • Bed: <strong style="color:#0F172A;">${esc(s.hostelBed || 'Bed 1')}</strong>
             </div>
           </div>
         </div>
@@ -1994,8 +1990,6 @@ export class StudentModule {
           </label>
           <select class="form-select form-select-sm" id="bulk-fld-gender" disabled style="width:100%;">
             <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
           </select>
         </div>
 

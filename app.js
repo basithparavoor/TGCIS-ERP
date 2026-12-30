@@ -1684,9 +1684,8 @@ if (!window._tgcisPresenceTimer) {
       { name: 'Senior (G11-G12)', count: seniorCount, pct: totalStudentCount ? Math.round((seniorCount / totalStudentCount) * 100) : 0 }
     ];
 
-    // Live Campus Metrics (Strict Real Data)
-    const boysCount = students.filter(s => (s.gender || '').toLowerCase() === 'male' || (s.gender || '').toLowerCase() === 'boys').length;
-    const girlsCount = students.filter(s => (s.gender || '').toLowerCase() === 'female' || (s.gender || '').toLowerCase() === 'girls').length;
+    // Live Campus Metrics (Strict Real Data — Boys-Only Institution)
+    const boysCount = students.length;
     const pendingAdmissions = (applications || []).filter(a => (a.status || '').toLowerCase() === 'pending').length;
 
     // Attendance breakdown for Arc Radar Gauge
@@ -2003,7 +2002,7 @@ if (!window._tgcisPresenceTimer) {
               <span class="m-hero-unit">Active Students</span>
             </div>
             <div class="m-hero-trend-badge">
-              <span>Boys: ${boysCount} • Girls: ${girlsCount}</span>
+              <span>Boys: ${boysCount} (Hostellers)</span>
               <span class="m-hero-trend-sep">•</span>
               <span>Primary, Middle & Senior Wings</span>
             </div>

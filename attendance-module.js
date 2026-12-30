@@ -2105,7 +2105,7 @@ export class AttendanceModule {
                     <td style="padding:12px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
                         <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : '')}">
-                          ${s.photo ? `<img src="${esc(s.photo)}">` : (s.gender === 'Girl' ? '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>' : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>')}
+                          ${s.photo ? `<img src="${esc(s.photo)}">` : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>'}
                         </div>
                         <div>
                           <div style="font-weight:700; color:#0F172A; font-size:0.88rem;">${esc(s.fullName)}</div>

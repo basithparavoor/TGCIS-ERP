@@ -77,8 +77,7 @@ export class DormitoriesModule {
       if (filter.state === 'unassigned' && s.dormitoryId) return false;
       if (filter.gender !== 'all') {
         const g = String(s.gender || '').toUpperCase();
-        if (filter.gender === 'MALE' && !['MALE', 'BOY', 'M'].includes(g)) return false;
-        if (filter.gender === 'FEMALE' && !['FEMALE', 'GIRL', 'F'].includes(g)) return false;
+        if (filter.gender === 'MALE' && !['MALE', 'BOY', 'M', ''].includes(g)) return false;
       }
       if (!q) return true;
       const dName = s.dormitoryId ? (dormMap.get(s.dormitoryId)?.roomName || '') : '';
@@ -119,11 +118,7 @@ export class DormitoriesModule {
             const max = Math.max(1, Number(d.maxSeats || 1));
             const used = occ.size;
             const pct = Math.min(100, Math.round((used / max) * 100));
-            const scopeBadge = d.genderScope === 'FEMALE'
-              ? '<span class="badge badge-danger">Girls</span>'
-              : d.genderScope === 'MALE'
-              ? '<span class="badge badge-info">Boys</span>'
-              : '<span class="badge badge-secondary">All</span>';
+            const scopeBadge = '<span class="badge badge-info">Boys</span>';
             const seatTiles = [];
             for (let i = 1; i <= max; i++) {
               const st = occ.get(i);
@@ -401,9 +396,7 @@ export class DormitoriesModule {
           <div class="form-group">
             <label class="form-label">Gender Scope</label>
             <select class="form-select" id="dm-gender">
-              <option value="ALL" ${(dorm?.genderScope || 'ALL') === 'ALL' ? 'selected' : ''}>All Students</option>
-              <option value="MALE" ${dorm?.genderScope === 'MALE' ? 'selected' : ''}>Boys Only</option>
-              <option value="FEMALE" ${dorm?.genderScope === 'FEMALE' ? 'selected' : ''}>Girls Only</option>
+              <option value="MALE" selected>Boys Only</option>
             </select>
           </div>
           <div class="form-group">
@@ -677,12 +670,8 @@ export class DormitoriesModule {
 
     let placed = 0;
     for (const s of pending) {
-      const g = String(s.gender || '').toUpperCase();
-      const isFemale = ['FEMALE', 'GIRL', 'F'].includes(g);
       let target = null;
       for (const d of this._dorms) {
-        if (d.genderScope === 'FEMALE' && !isFemale) continue;
-        if (d.genderScope === 'MALE' && isFemale) continue;
         const used = occupied.get(d.id) || new Set();
         for (let i = 1; i <= Number(d.maxSeats || 1); i++) {
           if (!used.has(i)) {
