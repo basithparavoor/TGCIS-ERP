@@ -55,7 +55,7 @@ export class ExaminationModule {
     this._selectedGrade = this._selectedGrade || (TMS_CONFIG.academic.classes[0] || 'Grade 1');
     this._selectedSection = this._selectedSection || 'all';
     this._selectedTerm = this._selectedTerm || 'Term 1 Exam';
-    this._examViewTab = this._examViewTab || 'ledger'; // 'ledger' | 'warning'
+    this._examViewTab = this._examViewTab || 'logistics'; // 'logistics' | 'ledger' | 'warning' | 'admit'
 
     // Filter students
     let filteredStudents = this._students.filter(s => {
