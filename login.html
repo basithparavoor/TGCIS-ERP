@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — THAIBA COLLEGE OF INTEGRATED STUDIES</title>
+  <title>Sign In — Thaiba Garden College of Integrated Studies (TGCIS)</title>
   <link rel="icon" type="image/png" href="./tps-logo.png">
   <link rel="apple-touch-icon" href="./tps-logo.png">
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#1A659F">
+  <meta name="theme-color" content="#0B2239">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TGCIS ERP">
@@ -17,125 +17,782 @@
   <script>if(localStorage.getItem('tgcis_dark_mode')==='true'){document.documentElement.classList.add('dark-hall-mode');}</script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
-<body class="tps-login-viewport induccion-ui">
-  <div class="ambient-mesh">
-    <div class="mesh-glow-1"></div>
-    <div class="mesh-glow-2"></div>
-  </div>
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
 
-  <div class="tps-login-card">
-    <!-- Left Institutional Brand Showcase (INDUCCION Split Layout, TGCIS Royal Blue) -->
-    <aside class="tps-login-hero">
-      <div style="position: relative; z-index: 2;">
+    body.tgcis-login-body,
+    body.tgcis-login-body * {
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+      box-sizing: border-box;
+    }
+
+    body.tgcis-login-body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 82%, rgba(26, 101, 159, 0.12), transparent 40%),
+        #f1f5f9;
+      color: #0f172a;
+      display: flex;
+      align-items: stretch;
+    }
+    html.dark-hall-mode body.tgcis-login-body {
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 38%),
+        radial-gradient(circle at 85% 85%, rgba(26, 101, 159, 0.22), transparent 42%),
+        #061320;
+      color: #f1f5f9;
+    }
+
+    .tgcis-login-shell {
+      width: 100%;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(420px, 1.08fr) minmax(380px, 0.92fr);
+    }
+
+    /* LEFT HERO PANEL */
+    .tgcis-login-hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 4vw, 56px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 32px;
+      color: #ffffff;
+      background:
+        radial-gradient(600px circle at 15% 12%, rgba(56, 189, 248, 0.28), transparent 55%),
+        radial-gradient(520px circle at 92% 88%, rgba(14, 165, 233, 0.2), transparent 58%),
+        linear-gradient(155deg, #07192b 0%, #0b2239 42%, #134e7a 78%, #1a659f 100%);
+    }
+    .tgcis-login-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(186, 230, 253, 0.14) 1px, transparent 1px);
+      background-size: 26px 26px;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    .tgcis-login-hero::after {
+      content: '';
+      position: absolute;
+      right: -120px;
+      top: 50%;
+      width: 440px;
+      height: 440px;
+      transform: translateY(-50%);
+      border-radius: 50%;
+      border: 1px solid rgba(186, 230, 253, 0.12);
+      box-shadow:
+        0 0 0 46px rgba(186, 230, 253, 0.03),
+        0 0 0 96px rgba(186, 230, 253, 0.02);
+      pointer-events: none;
+    }
+
+    .tgcis-hero-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .tgcis-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .tgcis-logo-tile {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+      border: 1px solid rgba(186, 230, 253, 0.45);
+      flex-shrink: 0;
+      padding: 5px;
+    }
+    .tgcis-brand-kicker {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #bae6fd;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+    }
+    .tgcis-brand-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+    }
+    .tgcis-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(110, 231, 183, 0.4);
+      color: #d1fae5;
+      font-size: 0.72rem;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+    .tgcis-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.22);
+    }
+
+    .tgcis-hero-center {
+      position: relative;
+      z-index: 2;
+      max-width: 560px;
+    }
+    .tgcis-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(186, 230, 253, 0.3);
+      color: #bae6fd;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      margin-bottom: 18px;
+      backdrop-filter: blur(6px);
+    }
+    .tgcis-hero-title {
+      font-size: clamp(1.95rem, 3.2vw, 2.75rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      margin: 0 0 14px;
+      color: #ffffff;
+    }
+    .tgcis-hero-sub {
+      font-size: 0.96rem;
+      line-height: 1.6;
+      color: rgba(241, 245, 249, 0.82);
+      margin: 0 0 26px;
+      max-width: 510px;
+    }
+    .tgcis-feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .tgcis-feature-card {
+      background: rgba(255, 255, 255, 0.075);
+      border: 1px solid rgba(186, 230, 253, 0.18);
+      border-radius: 15px;
+      padding: 15px 14px;
+      backdrop-filter: blur(10px);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .tgcis-feature-card:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(186, 230, 253, 0.36);
+    }
+    .tgcis-feature-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(186, 230, 253, 0.28);
+      color: #bae6fd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .tgcis-feature-icon i { width: 17px; height: 17px; }
+    .tgcis-feature-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 2px;
+    }
+    .tgcis-feature-desc {
+      font-size: 0.72rem;
+      color: rgba(226, 232, 240, 0.75);
+      line-height: 1.35;
+    }
+
+    .tgcis-hero-footer {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 18px;
+      font-size: 0.76rem;
+      color: rgba(226, 232, 240, 0.76);
+    }
+    .tgcis-hero-links {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .tgcis-hero-links a {
+      color: #bae6fd;
+      text-decoration: none;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tgcis-hero-links a:hover { color: #ffffff; text-decoration: underline; }
+
+    /* RIGHT FORM PANEL */
+    .tgcis-login-main {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(24px, 4vw, 48px) clamp(18px, 3vw, 44px);
+    }
+    .tgcis-topbar-tools {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 5;
+    }
+    .tgcis-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.9);
+      color: #0b2239;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.18s ease;
+    }
+    .tgcis-tool-btn:hover { border-color: #1a659f; color: #1a659f; background: #ffffff; }
+    .tgcis-tool-icon { width: 36px; padding: 0; justify-content: center; }
+    html.dark-hall-mode .tgcis-tool-btn {
+      background: rgba(15, 39, 64, 0.85);
+      border-color: rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+    }
+
+    .tgcis-mobile-brand {
+      display: none;
+      text-align: center;
+      margin-bottom: 18px;
+      max-width: 420px;
+    }
+
+    .tgcis-auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 22px;
+      padding: 30px 28px 24px;
+      box-shadow: 0 22px 50px -20px rgba(11, 34, 57, 0.16), 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    html.dark-hall-mode .tgcis-auth-card {
+      background: rgba(12, 31, 51, 0.94);
+      border-color: rgba(148, 163, 184, 0.2);
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Segmented Portal Switcher */
+    .tgcis-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      margin-bottom: 22px;
+    }
+    html.dark-hall-mode .tgcis-mode-tabs {
+      background: rgba(6, 19, 32, 0.7);
+      border-color: rgba(148, 163, 184, 0.18);
+    }
+    .tgcis-mode-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 10px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+    }
+    .tgcis-mode-tab i { width: 15px; height: 15px; }
+    .tgcis-mode-tab.active {
+      background: linear-gradient(135deg, #1a659f 0%, #134e7a 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -6px rgba(26, 101, 159, 0.65);
+    }
+    html.dark-hall-mode .tgcis-mode-tab:not(.active) { color: #94a3b8; }
+
+    .tgcis-kicker {
+      font-size: 0.71rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #1a659f;
+      margin-bottom: 4px;
+    }
+    html.dark-hall-mode .tgcis-kicker { color: #38bdf8; }
+    .tgcis-heading {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0b2239;
+      margin: 0 0 5px;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    html.dark-hall-mode .tgcis-heading { color: #ffffff; }
+    .tgcis-subtitle {
+      font-size: 0.86rem;
+      color: #64748b;
+      margin: 0 0 22px;
+      line-height: 1.48;
+    }
+    html.dark-hall-mode .tgcis-subtitle { color: #94a3b8; }
+
+    .tgcis-field { margin-bottom: 16px; }
+    .tgcis-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .tgcis-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      letter-spacing: 0.01em;
+    }
+    html.dark-hall-mode .tgcis-label { color: #cbd5e1; }
+    .tgcis-forgot-link {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #1a659f;
+      text-decoration: none;
+    }
+    .tgcis-forgot-link:hover { text-decoration: underline; }
+    html.dark-hall-mode .tgcis-forgot-link { color: #38bdf8; }
+
+    .tgcis-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .tgcis-input-icon {
+      position: absolute;
+      left: 13px;
+      width: 17px;
+      height: 17px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    .tgcis-input {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.92rem;
+      font-weight: 500;
+      padding: 0 14px 0 42px;
+      transition: all 0.18s ease;
+      outline: none;
+    }
+    .tgcis-input.has-right-btn { padding-right: 44px; }
+    .tgcis-input:focus {
+      background: #ffffff;
+      border-color: #1a659f;
+      box-shadow: 0 0 0 4px rgba(26, 101, 159, 0.14);
+    }
+    html.dark-hall-mode .tgcis-input {
+      background: rgba(6, 19, 32, 0.75);
+      border-color: rgba(148, 163, 184, 0.25);
+      color: #f8fafc;
+    }
+    html.dark-hall-mode .tgcis-input:focus {
+      background: rgba(6, 19, 32, 0.95);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18);
+    }
+
+    .tgcis-pw-btn {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .tgcis-pw-btn:hover { background: rgba(148, 163, 184, 0.15); color: #1a659f; }
+
+    .tgcis-hint {
+      font-size: 0.74rem;
+      color: #64748b;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.35;
+    }
+    html.dark-hall-mode .tgcis-hint { color: #94a3b8; }
+
+    .tgcis-caps-warn {
+      display: none;
+      margin-top: 5px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #b45309;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tgcis-err-box {
+      display: none;
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 3.5px solid #dc2626;
+      color: #991b1b;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    html.dark-hall-mode .tgcis-err-box {
+      background: rgba(220, 38, 38, 0.14);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    .tgcis-submit-btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1a659f 0%, #0e4a79 100%);
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 12px 24px -10px rgba(26, 101, 159, 0.7);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .tgcis-submit-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px -10px rgba(26, 101, 159, 0.82); }
+    .tgcis-submit-btn:active { transform: translateY(0); }
+    .tgcis-submit-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+    .tgcis-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+    }
+    .tgcis-divider::before,
+    .tgcis-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #e2e8f0;
+    }
+    html.dark-hall-mode .tgcis-divider::before,
+    html.dark-hall-mode .tgcis-divider::after { background: rgba(148, 163, 184, 0.2); }
+
+    .tgcis-google-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.89rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tgcis-google-btn:hover { background: #f8fafc; border-color: #94a3b8; transform: translateY(-1px); }
+    .tgcis-google-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+    html.dark-hall-mode .tgcis-google-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+    }
+    html.dark-hall-mode .tgcis-google-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+    .tgcis-card-footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.73rem;
+      color: #64748b;
+      line-height: 1.5;
+      text-align: center;
+    }
+    html.dark-hall-mode .tgcis-card-footer {
+      border-top-color: rgba(148, 163, 184, 0.18);
+      color: #94a3b8;
+    }
+    .tgcis-quick-links {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .tgcis-quick-links a {
+      color: #475569;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tgcis-quick-links a:hover { color: #1a659f; }
+    html.dark-hall-mode .tgcis-quick-links a { color: #94a3b8; }
+    html.dark-hall-mode .tgcis-quick-links a:hover { color: #38bdf8; }
+
+    @media (max-width: 960px) {
+      .tgcis-login-shell {
+        grid-template-columns: 1fr;
+      }
+      .tgcis-login-hero { display: none; }
+      .tgcis-login-main {
+        padding: 68px 16px 32px;
+        justify-content: flex-start;
+      }
+      .tgcis-mobile-brand { display: block; }
+      .tgcis-auth-card {
+        padding: 24px 20px 20px;
+        border-radius: 18px;
+      }
+      .tgcis-topbar-tools {
+        top: 14px;
+        right: 14px;
+        left: 14px;
+        justify-content: space-between;
+      }
+    }
+    @media (max-width: 420px) {
+      .tgcis-mode-tab { font-size: 0.76rem; padding: 9px 6px; gap: 5px; }
+      .tgcis-heading { font-size: 1.38rem; }
+    }
+  </style>
+</head>
+<body class="tgcis-login-body induccion-ui">
+  <div class="tgcis-login-shell">
+    <!-- Left Institutional Showcase -->
+    <aside class="tgcis-login-hero">
+      <div class="tgcis-hero-top">
         <div id="login-brand-desktop"></div>
+        <div class="tgcis-live-badge">
+          <span class="tgcis-live-dot"></span>
+          <span>Cloud Live Sync</span>
+        </div>
       </div>
 
-      <div style="position: relative; z-index: 2; max-width: 580px;">
-        <div class="ind-login-eyebrow" id="login-hero-eyebrow">
+      <div class="tgcis-hero-center">
+        <div class="tgcis-eyebrow" id="login-hero-eyebrow">
           <i data-lucide="calendar-days" style="width:13px;height:13px;"></i>
-          <span>Academic Session 2026 · Official Campus Portal</span>
+          <span>Academic Session 2026 &bull; Official Campus Portal</span>
         </div>
-        <h1 class="tps-login-headline" id="login-hero-headline">
+        <h1 class="tgcis-hero-title" id="login-hero-headline">
           Precision campus operations, built for every team.
         </h1>
-        <p class="tps-login-subtext" id="login-hero-subtext">
-          Coordinate student registries, QR &amp; NFC attendance, timetables,
-          examinations, staff duties, hostels, and accounts from one unified command centre.
+        <p class="tgcis-hero-sub" id="login-hero-subtext">
+          Coordinate student registries, QR, NFC &amp; AI Face attendance, examinations,
+          hostel life, gate passes, staff duties, and accounts from one unified ERP.
         </p>
 
-        <div class="ind-login-feature-grid" id="login-hero-features">
-          <div class="ind-login-feature-card">
-            <i data-lucide="users"></i>
-            <div class="ind-login-feature-title">Student Registry</div>
-            <div class="ind-login-feature-desc">TGCIS IDs &amp; guardian logs</div>
+        <div class="tgcis-feature-grid" id="login-hero-features">
+          <div class="tgcis-feature-card">
+            <div class="tgcis-feature-icon"><i data-lucide="users"></i></div>
+            <div class="tgcis-feature-title">Student Registry</div>
+            <div class="tgcis-feature-desc">CIS IDs, hostel &amp; leave records</div>
           </div>
-          <div class="ind-login-feature-card">
-            <i data-lucide="qr-code"></i>
-            <div class="ind-login-feature-title">Smart Attendance</div>
-            <div class="ind-login-feature-desc">QR, NFC &amp; Face Vision</div>
+          <div class="tgcis-feature-card">
+            <div class="tgcis-feature-icon"><i data-lucide="scan-face"></i></div>
+            <div class="tgcis-feature-title">Smart Attendance</div>
+            <div class="tgcis-feature-desc">QR, NFC &amp; 128-D Face Verify</div>
           </div>
-          <div class="ind-login-feature-card">
-            <i data-lucide="lock"></i>
-            <div class="ind-login-feature-title">Role Security</div>
-            <div class="ind-login-feature-desc">RBAC-protected access</div>
+          <div class="tgcis-feature-card">
+            <div class="tgcis-feature-icon"><i data-lucide="shield-check"></i></div>
+            <div class="tgcis-feature-title">Role Security</div>
+            <div class="tgcis-feature-desc">RBAC &amp; encrypted backups</div>
           </div>
         </div>
       </div>
 
-      <div style="position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 20px; font-size: 12px; color: rgba(255,255,255,0.6);">
-        <span>TGCIS ERP Portal · Thaiba Heritage, Kolkata</span>
-        <span id="login-hero-footer-tag">Authorised Staff Access Only</span>
+      <div class="tgcis-hero-footer">
+        <span>Run by Thaiba Heritage, Kolkata &bull; Regd. No. IV 01894/2011</span>
+        <div class="tgcis-hero-links">
+          <span id="login-hero-footer-tag" style="opacity:0.8;">Authorised Staff Access Only</span>
+          <a href="/"><i data-lucide="globe" style="width:13px;height:13px;"></i> Website</a>
+        </div>
       </div>
     </aside>
 
-    <!-- Right Sign-In Panel (INDUCCION Elevated Card) -->
-    <main class="tps-login-form-panel">
-      <div class="tps-mobile-brand-center" id="login-brand-container" style="margin-bottom: 20px;"></div>
+    <!-- Right Sign-In Panel -->
+    <main class="tgcis-login-main">
+      <div class="tgcis-topbar-tools">
+        <a href="/" class="tgcis-tool-btn" title="Back to TGCIS Website">
+          <i data-lucide="arrow-left" style="width:14px;height:14px;"></i>
+          <span>Website</span>
+        </a>
+        <button type="button" class="tgcis-tool-btn tgcis-tool-icon" id="btn-login-theme" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <i data-lucide="moon" id="login-theme-icon" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
 
-      <div class="ind-login-box">
-        <!-- INDUCCION Portal Mode Switcher -->
-        <div class="ind-login-mode-tabs" role="tablist">
-          <button type="button" class="ind-login-mode-tab active" data-mode="staff">Staff &amp; Admin</button>
-          <button type="button" class="ind-login-mode-tab" data-mode="parent">Parent &amp; Student</button>
+      <div class="tgcis-mobile-brand" id="login-brand-container"></div>
+
+      <div class="tgcis-auth-card">
+        <!-- Mode Switcher -->
+        <div class="tgcis-mode-tabs" role="tablist">
+          <button type="button" class="tgcis-mode-tab active" data-mode="staff" role="tab" aria-selected="true">
+            <i data-lucide="briefcase"></i>
+            <span>Staff &amp; Admin</span>
+          </button>
+          <button type="button" class="tgcis-mode-tab" data-mode="parent" role="tab" aria-selected="false">
+            <i data-lucide="graduation-cap"></i>
+            <span>Parent &amp; Student</span>
+          </button>
         </div>
 
-        <div class="ind-login-kicker" id="login-form-kicker">Staff Sign In</div>
-        <h2 class="tps-form-title" id="login-form-heading">Welcome back</h2>
-        <p class="tps-form-desc" id="login-form-subtitle">Sign in with your authorised TGCIS credentials to continue.</p>
+        <div class="tgcis-kicker" id="login-form-kicker">Staff Sign In</div>
+        <h2 class="tgcis-heading" id="login-form-heading">Welcome back</h2>
+        <p class="tgcis-subtitle" id="login-form-subtitle">Sign in with your authorised TGCIS credentials to continue.</p>
 
-        <!-- Login Form Area (Swapped dynamically if account is pending approval) -->
+        <!-- Login Form Area -->
         <div id="login-form-area">
           <form id="tms-login-form">
-            <div class="tps-form-group">
-              <label class="tps-form-label" for="login-email" id="login-email-label">Email or Username</label>
-              <input type="text" class="tps-form-input" id="login-email" required placeholder="name@institution.org" autofocus autocomplete="username">
-              <div id="login-email-hint" style="font-size: 0.74rem; color: #64748B; margin-top: 6px; display: flex; align-items: center; gap: 5px;">
-                <i data-lucide="info" style="width: 13px; height: 13px; color: #1A659F; flex-shrink: 0;"></i>
-                <span>Parents: switch to <strong>Parent &amp; Student</strong> or enter your admission username.</span>
+            <div class="tgcis-field">
+              <div class="tgcis-label-row">
+                <label class="tgcis-label" for="login-email" id="login-email-label">Email or Username</label>
+              </div>
+              <div class="tgcis-input-wrap">
+                <i data-lucide="user" class="tgcis-input-icon" id="login-email-icon"></i>
+                <input type="text" class="tgcis-input" id="login-email" required placeholder="name@gmail.com or username" autofocus autocomplete="username">
+              </div>
+              <div id="login-email-hint" class="tgcis-hint">
+                <i data-lucide="info" style="width:13px;height:13px;color:#1A659F;flex-shrink:0;"></i>
+                <span>Staff with registered emails can sign in instantly with Google below.</span>
               </div>
             </div>
 
-            <div class="tps-form-group">
-              <div class="tps-form-label" style="display:flex; justify-content:space-between; align-items:center;">
-                <span>Password</span>
-                <a href="javascript:void(0)" id="btn-forgot-password" style="font-size: 0.74rem; color: #1A659F; text-decoration: none; font-weight: 700; text-transform:none; letter-spacing:0;">Forgot Password?</a>
+            <div class="tgcis-field">
+              <div class="tgcis-label-row">
+                <label class="tgcis-label" for="login-password">Password</label>
+                <a href="javascript:void(0)" id="btn-forgot-password" class="tgcis-forgot-link">Forgot Password?</a>
               </div>
-              <div class="tps-pw-wrap">
-                <input type="password" class="tps-form-input" id="login-password" required placeholder="Enter your password" autocomplete="current-password">
-                <button type="button" class="tps-pw-toggle" id="btn-toggle-login-pass" title="Toggle password visibility" aria-label="Toggle password visibility">
-                  <i data-lucide="eye" id="login-pass-toggle-icon" style="width: 18px; height: 18px;"></i>
+              <div class="tgcis-input-wrap">
+                <i data-lucide="lock" class="tgcis-input-icon"></i>
+                <input type="password" class="tgcis-input has-right-btn" id="login-password" required placeholder="Enter your password" autocomplete="current-password">
+                <button type="button" class="tgcis-pw-btn" id="btn-toggle-login-pass" title="Toggle password visibility" aria-label="Toggle password visibility">
+                  <i data-lucide="eye" id="login-pass-toggle-icon" style="width:17px;height:17px;"></i>
                 </button>
               </div>
+              <div id="login-caps-warn" class="tgcis-caps-warn">
+                <i data-lucide="alert-triangle" style="width:13px;height:13px;"></i>
+                <span>Caps Lock is ON</span>
+              </div>
             </div>
 
-            <div id="login-error-msg" style="display: none; margin-bottom: 1rem;"></div>
+            <div id="login-error-msg" class="tgcis-err-box" role="alert"></div>
 
-            <button type="submit" class="tps-btn-login" id="btn-login-submit">
+            <button type="submit" class="tgcis-submit-btn" id="btn-login-submit">
               <span>Sign in to workspace</span>
-              <i data-lucide="arrow-right" style="width: 17px; height: 17px;"></i>
+              <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
             </button>
 
-            <div class="tps-login-sep">
-              <span>- Or sign in with -</span>
-            </div>
+            <div class="tgcis-divider"><span>Or continue with</span></div>
 
-            <button type="button" class="tps-btn-google-oauth" id="btn-google-login">
-              <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;">
+            <button type="button" class="tgcis-google-btn" id="btn-google-login">
+              <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink:0;">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
               </svg>
-              <span>Sign In with Google</span>
+              <span id="login-google-label">Sign In with Google</span>
             </button>
           </form>
         </div>
 
-        <div style="margin-top: 22px; border-top: 1px solid #ECF2F7; padding-top: 14px; font-size: 0.74rem; line-height: 1.5; color: #64748B;">
-          <strong>THAIBA COLLEGE OF INTEGRATED STUDIES</strong> · Run by Thaiba Heritage, Kolkata<br>
-          Baghait, Tapan, Dakshin Dinajpur · Regd. No. : IV 01894/2011
+        <div class="tgcis-card-footer">
+          <strong>THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</strong><br>
+          Baghait, Tapan, Dakshin Dinajpur &bull; Regd. No.: IV 01894/2011
         </div>
+      </div>
+
+      <div class="tgcis-quick-links">
+        <a href="/"><i data-lucide="home" style="width:13px;height:13px;"></i> Home</a>
+        <a href="/admission"><i data-lucide="file-pen-line" style="width:13px;height:13px;"></i> Apply Admission</a>
+        <a href="https://wa.me/918653382851?text=Hello%20TGCIS%20Admin%2C%20I%20need%20help%20signing%20in." target="_blank" rel="noopener"><i data-lucide="message-circle" style="width:13px;height:13px;"></i> Help Desk</a>
       </div>
     </main>
   </div>
@@ -149,11 +806,42 @@
     import { brandingService } from './branding-service.js';
     import { checkMigration } from './migration-check.js';
 
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const INSTITUTION_NAME = 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES';
+
     UIComponents.initTheme();
     brandingService.refresh();
     checkMigration();
 
-    // Check if session exists (e.g., returning from Google OAuth or active token)
+    // Theme toggle button
+    const themeBtn = document.getElementById('btn-login-theme');
+    const syncThemeIcon = () => {
+      const dark = document.documentElement.classList.contains('dark-hall-mode');
+      const icon = document.getElementById('login-theme-icon');
+      if (icon) icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+      UIComponents.refreshIcons();
+    };
+    themeBtn?.addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark-hall-mode');
+      localStorage.setItem('tgcis_dark_mode', dark ? 'true' : 'false');
+      syncThemeIcon();
+    });
+    syncThemeIcon();
+
+    // Caps Lock warning
+    const passInputEl = document.getElementById('login-password');
+    const capsWarn = document.getElementById('login-caps-warn');
+    if (passInputEl && capsWarn) {
+      const checkCaps = (e) => {
+        if (typeof e.getModifierState === 'function') {
+          capsWarn.style.display = e.getModifierState('CapsLock') ? 'flex' : 'none';
+        }
+      };
+      passInputEl.addEventListener('keyup', checkCaps);
+      passInputEl.addEventListener('keydown', checkCaps);
+      passInputEl.addEventListener('blur', () => { capsWarn.style.display = 'none'; });
+    }
+
     let autoPollTimer = null;
 
     function renderPendingApprovalScreen(u) {
@@ -161,124 +849,102 @@
       if (!container) return;
 
       container.innerHTML = `
-        <div style="text-align: center; animation: fadeIn 0.3s ease;">
-          <div style="width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 50%; background: #fffbeb; border: 2px solid #fde68a; display: flex; align-items: center; justify-content: center; color: #d97706; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15);">
-            <i data-lucide="clock-3" style="width: 34px; height: 34px;"></i>
+        <div style="text-align: center;">
+          <div style="width: 66px; height: 66px; margin: 0 auto 14px; border-radius: 50%; background: #fffbeb; border: 2px solid #fde68a; display: flex; align-items: center; justify-content: center; color: #d97706;">
+            <i data-lucide="clock-3" style="width: 32px; height: 32px;"></i>
           </div>
 
-          <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">
+          <h2 style="font-size: 1.3rem; font-weight: 800; color: var(--text-main); margin: 0 0 6px;">
             Awaiting Admin Approval
           </h2>
 
-          <div style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 20px; font-size: 0.76rem; font-weight: 700; margin-bottom: 18px;">
-            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);"></span>
+          <div style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 20px; font-size: 0.75rem; font-weight: 700; margin-bottom: 16px;">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;"></span>
             Pending Role Assignment
           </div>
 
-          <!-- User Card -->
-          <div style="background: var(--bg-hover, #f8fafc); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; margin-bottom: 18px; text-align: left; display: flex; align-items: center; gap: 12px;">
-            <img src="${u.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}" alt="" style="width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.08);">
+          <div style="background: var(--bg-hover, #f8fafc); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; text-align: left; display: flex; align-items: center; gap: 12px;">
+            <img src="${esc(u.avatar || './tps-logo.png')}" alt="" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #ffffff; background:#fff;">
             <div style="flex: 1; min-width: 0;">
-              <div style="font-weight: 700; font-size: 0.94rem; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ${u.name || 'Google User'}
+              <div style="font-weight: 800; font-size: 0.92rem; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ${esc(u.name || 'Google User')}
               </div>
-              <div style="font-size: 0.78rem; color: var(--text-muted); font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ${u.email}
-              </div>
-              <div style="font-size: 0.72rem; color: #0284c7; font-weight: 600; margin-top: 2px; display: inline-flex; align-items: center; gap: 4px;">
-                <svg width="12" height="12" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-                Signed in with Google
+              <div style="font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ${esc(u.email)}
               </div>
             </div>
           </div>
 
-          <!-- Message -->
-          <div style="background: rgba(245, 158, 11, 0.08); border-left: 3.5px solid #f59e0b; padding: 13px; border-radius: 6px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; text-align: left; margin-bottom: 22px;">
-            <div style="font-weight: 700; color: #b45309; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-              <i data-lucide="shield-alert" style="width: 15px; height: 15px;"></i> Action Required: Super Admin Verification
+          <div style="background: rgba(245, 158, 11, 0.09); border-left: 3.5px solid #f59e0b; padding: 12px 13px; border-radius: 8px; font-size: 0.81rem; color: var(--text-main); line-height: 1.5; text-align: left; margin-bottom: 18px;">
+            <div style="font-weight: 700; color: #b45309; margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
+              <i data-lucide="shield-alert" style="width: 15px; height: 15px;"></i> Action Required: Admin Verification
             </div>
             <p style="margin: 0; color: var(--text-muted);">
-              You have successfully signed in through Gmail. To access <strong>THAIBA COLLEGE OF INTEGRATED STUDIES</strong> Enterprise ERP, the Super Administrator must approve your account and assign your official institutional role (e.g. Teacher, Administration, Finance).
-            </p>
-            <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.78rem;">
-              Please wait until approval is granted, or contact the Super Administrator directly.
+              Your account is signed in, and the Administrator will approve and assign your official <strong>${esc(INSTITUTION_NAME)}</strong> role shortly.
             </p>
           </div>
 
-          <!-- Action Buttons -->
           <div style="display: flex; flex-direction: column; gap: 10px;">
-            <button class="btn btn-primary" id="btn-check-status" style="width: 100%; padding: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px;">
-              <i data-lucide="refresh-cw" id="check-icon"></i>
+            <button class="tgcis-submit-btn" id="btn-check-status" type="button">
+              <i data-lucide="refresh-cw" id="check-icon" style="width:16px;height:16px;"></i>
               <span>Check Approval Status</span>
             </button>
-            <button class="btn btn-secondary" id="btn-pending-logout" style="width: 100%; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-              <i data-lucide="log-out"></i>
+            <button class="tgcis-google-btn" id="btn-pending-logout" type="button">
+              <i data-lucide="log-out" style="width:16px;height:16px;"></i>
               <span>Sign In with Different Account</span>
             </button>
           </div>
 
-          <div style="margin-top: 14px; font-size: 0.74rem; color: var(--text-subtle); display: flex; align-items: center; justify-content: center; gap: 6px;">
+          <div style="margin-top: 12px; font-size: 0.73rem; color: var(--text-subtle); display: flex; align-items: center; justify-content: center; gap: 6px;">
             <i data-lucide="radio" style="width: 12px; height: 12px; color: #1A659F;"></i>
-            <span>Real-time polling active (auto-checks every 10s)</span>
+            <span>Auto-checking approval status every 10 seconds</span>
           </div>
         </div>
       `;
       UIComponents.refreshIcons();
 
-      // Check button event
       const checkBtn = document.getElementById('btn-check-status');
-      if (checkBtn) {
-        checkBtn.addEventListener('click', async () => {
-          checkBtn.disabled = true;
-          const original = checkBtn.innerHTML;
-          checkBtn.innerHTML = `<i data-lucide="loader-2" class="spin"></i> Checking with Server...`;
-          UIComponents.refreshIcons();
+      checkBtn?.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        const original = checkBtn.innerHTML;
+        checkBtn.innerHTML = `<i data-lucide="loader-2" class="spin" style="width:16px;height:16px;"></i> <span>Checking…</span>`;
+        UIComponents.refreshIcons();
 
-          const freshUser = await authService.init();
-          if (freshUser && freshUser.role && freshUser.role !== 'pending' && freshUser.role !== 'rejected') {
-            UIComponents.showToast(`Approval granted! Welcome, ${freshUser.name}.`, 'success');
-            setTimeout(() => {
-              navigateApprovedUser(freshUser);
-            }, 600);
-            return;
-          } else if (freshUser && (freshUser.role === 'rejected' || freshUser.isRejected)) {
-            renderRejectedScreen(freshUser);
-            return;
-          }
+        const freshUser = await authService.init();
+        if (freshUser && freshUser.role && freshUser.role !== 'pending' && freshUser.role !== 'rejected') {
+          UIComponents.showToast(`Approval granted! Welcome, ${freshUser.name}.`, 'success');
+          setTimeout(() => navigateApprovedUser(freshUser), 500);
+          return;
+        }
+        if (freshUser && (freshUser.role === 'rejected' || freshUser.isRejected)) {
+          renderRejectedScreen(freshUser);
+          return;
+        }
+        UIComponents.showToast('Still awaiting administrator approval.', 'info');
+        checkBtn.disabled = false;
+        checkBtn.innerHTML = original;
+        UIComponents.refreshIcons();
+      });
 
-          UIComponents.showToast('Your account is still awaiting approval by the Super Administrator.', 'info');
-          checkBtn.disabled = false;
-          checkBtn.innerHTML = original;
-          UIComponents.refreshIcons();
-        });
-      }
+      document.getElementById('btn-pending-logout')?.addEventListener('click', async () => {
+        if (autoPollTimer) clearInterval(autoPollTimer);
+        await authService.logout();
+        window.location.reload();
+      });
 
-      // Logout button event
-      const logoutBtn = document.getElementById('btn-pending-logout');
-      if (logoutBtn) {
-        logoutBtn.addEventListener('click', async () => {
-          if (autoPollTimer) clearInterval(autoPollTimer);
-          await authService.logout();
-          window.location.reload();
-        });
-      }
-
-      // Background auto-polling
       if (autoPollTimer) clearInterval(autoPollTimer);
       autoPollTimer = setInterval(async () => {
         try {
           const fresh = await authService.init();
           if (fresh && fresh.role && fresh.role !== 'pending' && fresh.role !== 'rejected') {
             clearInterval(autoPollTimer);
-            UIComponents.showToast(`Account approved as ${fresh.role.toUpperCase()}! Redirecting...`, 'success');
-            setTimeout(() => {
-              navigateApprovedUser(fresh);
-            }, 800);
+            UIComponents.showToast(`Account approved! Redirecting…`, 'success');
+            setTimeout(() => navigateApprovedUser(fresh), 700);
           } else if (fresh && (fresh.role === 'rejected' || fresh.isRejected)) {
             clearInterval(autoPollTimer);
             renderRejectedScreen(fresh);
           }
-        } catch (e) { /* ignore silent poll errors */ }
+        } catch (e) { /* silent */ }
       }, 10000);
     }
 
@@ -288,36 +954,28 @@
       if (!container) return;
 
       container.innerHTML = `
-        <div style="text-align: center; animation: fadeIn 0.3s ease;">
-          <div style="width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 50%; background: #fef2f2; border: 2px solid #fecaca; display: flex; align-items: center; justify-content: center; color: #dc2626; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.15);">
-            <i data-lucide="shield-x" style="width: 34px; height: 34px;"></i>
+        <div style="text-align: center;">
+          <div style="width: 66px; height: 66px; margin: 0 auto 14px; border-radius: 50%; background: #fef2f2; border: 2px solid #fecaca; display: flex; align-items: center; justify-content: center; color: #dc2626;">
+            <i data-lucide="shield-x" style="width: 32px; height: 32px;"></i>
           </div>
-
-          <h2 style="font-size: 1.35rem; font-weight: 800; color: #dc2626; margin-bottom: 6px;">
-            Access Request Rejected
-          </h2>
-
-          <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 12px; padding: 16px; margin: 18px 0; font-size: 0.85rem; color: var(--text-main); line-height: 1.5; text-align: left;">
-            Access for <strong>${u.email}</strong> was rejected or revoked by the Super Administrator.
-            <div style="margin-top: 8px; color: var(--text-muted); font-size: 0.78rem;">
-              If you believe this is in error, please contact THAIBA COLLEGE OF INTEGRATED STUDIES administration.
+          <h2 style="font-size: 1.3rem; font-weight: 800; color: #dc2626; margin: 0 0 8px;">Access Request Rejected</h2>
+          <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 12px; padding: 14px; margin: 14px 0 18px; font-size: 0.84rem; color: var(--text-main); line-height: 1.5; text-align: left;">
+            Access for <strong>${esc(u.email)}</strong> was rejected or revoked by the Administrator.
+            <div style="margin-top: 6px; color: var(--text-muted); font-size: 0.78rem;">
+              Contact ${esc(INSTITUTION_NAME)} administration if you believe this is an error.
             </div>
           </div>
-
-          <button class="btn btn-secondary" id="btn-rejected-return" style="width: 100%; padding: 11px;">
-            <i data-lucide="log-out"></i> Return to Sign In
+          <button class="tgcis-google-btn" id="btn-rejected-return" type="button">
+            <i data-lucide="log-out" style="width:16px;height:16px;"></i> Return to Sign In
           </button>
         </div>
       `;
       UIComponents.refreshIcons();
 
-      const btn = document.getElementById('btn-rejected-return');
-      if (btn) {
-        btn.addEventListener('click', async () => {
-          await authService.logout();
-          window.location.reload();
-        });
-      }
+      document.getElementById('btn-rejected-return')?.addEventListener('click', async () => {
+        await authService.logout();
+        window.location.reload();
+      });
     }
 
     function navigateApprovedUser(u) {
@@ -328,7 +986,7 @@
       window.location.href = redirectUrl;
     }
 
-    authService.init().then((user) => {
+    authService.init().then(() => {
       if (authService.isAuthenticated()) {
         const u = authService.getCurrentUser() || {};
         if (u.role === 'pending' || u.isPending) {
@@ -343,12 +1001,6 @@
       }
     });
 
-    /**
-     * Resolve what the user typed into the account e-mail to authenticate with.
-     * Full e-mails are used as-is; short usernames are looked up in the shared
-     * `login_aliases` table (staff) and otherwise fall back to the parent
-     * username domain.
-     */
     async function resolveLoginEmail(identifier) {
       const value = String(identifier || '').trim();
       if (!value) return value;
@@ -358,552 +1010,376 @@
         const rows = await dbService.select('login_aliases');
         const alias = rows.find((r) => String(r.username || '').toLowerCase() === username);
         if (alias && alias.email) return alias.email.toLowerCase();
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
       try {
         const pcreds = await dbService.select('parent_credentials');
         const pcred = pcreds.find((r) => String(r.username || '').toLowerCase() === username);
         if (pcred && pcred.email) return pcred.email.toLowerCase();
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
       try {
         const screds = await dbService.select('staff_credentials');
         const scred = screds.find((r) => String(r.username || '').toLowerCase() === username);
         if (scred && scred.email) return scred.email.toLowerCase();
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
       return `${username}@${TMS_CONFIG.parentEmailDomain}`;
     }
-    // Populate Mobile & Tablet Compact Branding
+
+    // Mobile Brand Header
     const mobileBrand = document.getElementById('login-brand-container');
     if (mobileBrand) {
       mobileBrand.innerHTML = `
-        <div style="display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px;">
-          ${TMS_LOGO.emblemSvg(64)}
+        <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:18px; background:#ffffff; box-shadow:0 10px 24px rgba(11,34,57,0.12); padding:6px; margin-bottom:10px; border:1px solid #e2e8f0;">
+          ${TMS_LOGO.emblemSvg(50)}
         </div>
-        <h1 style="font-size: 1.45rem; font-weight: 800; color: var(--text-main); letter-spacing: 0.04em;">
-          THAIBA COLLEGE OF INTEGRATED STUDIES
+        <h1 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin:0; letter-spacing:0.02em; line-height:1.25;">
+          ${esc(INSTITUTION_NAME)}
         </h1>
-        <div style="font-size: 0.75rem; color: #1A659F; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;">
-          Run by : Thaiba Heritage, Kolkata
-        </div>
-        <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
-          Baghait, Tapan, Dakshin Dinajpur • Regd. No. : IV 01894/2011
+        <div style="font-size:0.74rem; color:#1A659F; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-top:3px;">
+          TGCIS ERP Portal &bull; Boys Residential Campus
         </div>
       `;
     }
 
-    // Populate Desktop Left Hero Branding
+    // Desktop Hero Branding
     const desktopBrand = document.getElementById('login-brand-desktop');
     if (desktopBrand) {
       desktopBrand.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
-          <div style="width: 48px; height: 48px; border-radius: 14px; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.18); border: 1px solid rgba(186,230,253,0.45); flex-shrink: 0; padding: 5px; box-sizing: border-box;">
-            ${TMS_LOGO.emblemSvg(38)}
-          </div>
+        <div class="tgcis-brand-row">
+          <div class="tgcis-logo-tile">${TMS_LOGO.emblemSvg(40)}</div>
           <div>
-            <div style="font-size: 0.72rem; font-weight: 700; color: #BAE6FD; text-transform: uppercase; letter-spacing: 0.06em;">Official Campus Gateway</div>
-            <div style="font-size: 1.15rem; font-weight: 800; color: #FFFFFF; letter-spacing: 0.02em;">THAIBA COLLEGE OF INTEGRATED STUDIES</div>
+            <div class="tgcis-brand-kicker">Official Campus Gateway</div>
+            <div class="tgcis-brand-name">${esc(INSTITUTION_NAME)}</div>
           </div>
         </div>
       `;
     }
 
-    // Password Visibility Toggle Interaction
+    // Password Toggle
     const togglePassBtn = document.getElementById('btn-toggle-login-pass');
     const passInput = document.getElementById('login-password');
-    if (togglePassBtn && passInput) {
-      togglePassBtn.addEventListener('click', () => {
-        const isPass = passInput.type === 'password';
-        passInput.type = isPass ? 'text' : 'password';
-        const icon = document.getElementById('login-pass-toggle-icon');
-        if (icon) {
-          icon.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
-          UIComponents.refreshIcons();
-        }
-      });
-    }
+    togglePassBtn?.addEventListener('click', () => {
+      const isPass = passInput.type === 'password';
+      passInput.type = isPass ? 'text' : 'password';
+      const icon = document.getElementById('login-pass-toggle-icon');
+      if (icon) {
+        icon.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
+        UIComponents.refreshIcons();
+      }
+    });
 
     UIComponents.refreshIcons();
 
     const form = document.getElementById('tms-login-form');
     const errBox = document.getElementById('login-error-msg');
     const submitBtn = document.getElementById('btn-login-submit');
+    const getActiveSubmitLabel = () => {
+      const activeTab = document.querySelector('.tgcis-mode-tab.active');
+      return activeTab?.dataset.mode === 'parent' ? 'Open Parent / Student Portal' : 'Sign in to workspace';
+    };
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       errBox.style.display = 'none';
       submitBtn.disabled = true;
-      submitBtn.innerHTML = `<i data-lucide="loader-2" class="spin"></i> Authenticating...`;
+      submitBtn.innerHTML = `<i data-lucide="loader-2" class="spin" style="width:17px;height:17px;"></i><span>Authenticating…</span>`;
       UIComponents.refreshIcons();
 
       const identifier = document.getElementById('login-email').value.trim();
       const pass = document.getElementById('login-password').value;
-
-      // Staff and parents sign in with a username; map it to the account e-mail.
       const email = await resolveLoginEmail(identifier);
 
       const res = await authService.login(email, pass);
       if (res && res.success) {
         const u = res.user;
-        if (u.role === 'pending' || u.isPending) {
-          renderPendingApprovalScreen(u);
-          return;
-        }
-        if (u.role === 'rejected' || u.isRejected) {
-          renderRejectedScreen(u);
-          return;
-        }
+        if (u.role === 'pending' || u.isPending) { renderPendingApprovalScreen(u); return; }
+        if (u.role === 'rejected' || u.isRejected) { renderRejectedScreen(u); return; }
         UIComponents.showToast(`Welcome back, ${u.name}!`, 'success');
-        setTimeout(() => {
-          navigateApprovedUser(u);
-        }, 400);
+        setTimeout(() => navigateApprovedUser(u), 350);
       } else {
-        errBox.innerText = res.error || 'Authentication failed. Please verify credentials.';
+        errBox.textContent = res.error || 'Authentication failed. Please verify your credentials.';
         errBox.style.display = 'block';
         submitBtn.disabled = false;
-        submitBtn.innerHTML = `<i data-lucide="log-in"></i> Sign In to Portal`;
+        submitBtn.innerHTML = `<span>${getActiveSubmitLabel()}</span><i data-lucide="arrow-right" style="width:17px;height:17px;"></i>`;
         UIComponents.refreshIcons();
       }
     });
 
     // Google OAuth Login
     const googleBtn = document.getElementById('btn-google-login');
-    if (googleBtn) {
-      googleBtn.addEventListener('click', async () => {
-        googleBtn.disabled = true;
-        const originalHtml = googleBtn.innerHTML;
-        googleBtn.innerHTML = `<i data-lucide="loader-2" class="spin"></i> Connecting to Google...`;
-        UIComponents.refreshIcons();
+    googleBtn?.addEventListener('click', async () => {
+      googleBtn.disabled = true;
+      const originalHtml = googleBtn.innerHTML;
+      googleBtn.innerHTML = `<i data-lucide="loader-2" class="spin" style="width:17px;height:17px;"></i><span>Connecting to Google…</span>`;
+      UIComponents.refreshIcons();
 
-        try {
-          const res = await authService.loginWithGoogle();
-          if (!res.success) {
-            googleBtn.disabled = false;
-            googleBtn.innerHTML = originalHtml;
-            UIComponents.refreshIcons();
-
-            const isNotEnabled = (res.error || '').toLowerCase().includes('not enabled') || (res.error || '').toLowerCase().includes('unsupported');
-            if (isNotEnabled) {
-              UIComponents.openModal({
-                title: 'Google Authentication Setup',
-                bodyHtml: `
-                  <div style="font-size:0.88rem; color:var(--text-main); line-height:1.5;">
-                    <div style="padding:12px; background:rgba(245,158,11,0.08); border-left:4px solid #f59e0b; border-radius:6px; margin-bottom:14px;">
-                      <strong>Google OAuth Provider is not enabled in Supabase yet.</strong>
-                    </div>
-                    <p style="color:var(--text-muted); margin-bottom:10px;">
-                      To enable Google 1-Click login for THAIBA COLLEGE OF INTEGRATED STUDIES:
-                    </p>
-                    <ol style="padding-left:18px; color:var(--text-muted); margin-bottom:14px; font-size:0.84rem;">
-                      <li style="margin-bottom:6px;">Go to your <strong>Supabase Dashboard</strong> &rarr; <strong>Authentication</strong> &rarr; <strong>Providers</strong> &rarr; <strong>Google</strong>.</li>
-                      <li style="margin-bottom:6px;">Toggle Google to <strong>Enabled</strong>.</li>
-                      <li style="margin-bottom:6px;">Enter your <strong>Google Client ID</strong> and <strong>Client Secret</strong> from Google Cloud Console.</li>
-                      <li style="margin-bottom:6px;">Add the authorized redirect URI: <code class="font-mono" style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-size:0.75rem; word-break:break-all;">https://oyttyawpiqdfdzaasvvr.supabase.co/auth/v1/callback</code></li>
-                    </ol>
-                    <p style="font-size:0.8rem; color:var(--text-subtle); margin:0;">
-                      Once enabled, any authorized institutional staff member can sign in directly with their Google Account.
-                    </p>
-                  </div>
-                `,
-                footerHtml: `<button class="btn btn-primary" onclick="document.getElementById('global-modal-close').click()">Understood</button>`
-              });
-            } else {
-              errBox.innerText = res.error || 'Google login failed.';
-              errBox.style.display = 'block';
-            }
-          }
-        } catch (err) {
+      try {
+        const res = await authService.loginWithGoogle();
+        if (!res.success) {
           googleBtn.disabled = false;
           googleBtn.innerHTML = originalHtml;
           UIComponents.refreshIcons();
-          errBox.innerText = err.message || 'Google login failed.';
-          errBox.style.display = 'block';
+          const isNotEnabled = (res.error || '').toLowerCase().includes('not enabled') || (res.error || '').toLowerCase().includes('unsupported');
+          if (isNotEnabled) {
+            UIComponents.openModal({
+              title: 'Google Authentication Setup',
+              bodyHtml: `
+                <div style="font-size:0.88rem; color:var(--text-main); line-height:1.5;">
+                  <div style="padding:12px; background:rgba(245,158,11,0.08); border-left:4px solid #f59e0b; border-radius:6px; margin-bottom:14px;">
+                    <strong>Google OAuth Provider is not enabled in Supabase yet.</strong>
+                  </div>
+                  <p style="color:var(--text-muted); margin-bottom:10px;">Enable Google 1-Click login in Supabase Dashboard &rarr; Authentication &rarr; Providers &rarr; Google.</p>
+                </div>
+              `,
+              footerHtml: `<button class="btn btn-primary" onclick="document.getElementById('global-modal-close').click()">Understood</button>`
+            });
+          } else {
+            errBox.textContent = res.error || 'Google login failed.';
+            errBox.style.display = 'block';
+          }
         }
-      });
-    }
+      } catch (err) {
+        googleBtn.disabled = false;
+        googleBtn.innerHTML = originalHtml;
+        UIComponents.refreshIcons();
+        errBox.textContent = err.message || 'Google login failed.';
+        errBox.style.display = 'block';
+      }
+    });
 
-    // Enhanced Account Recovery & Password Reset Gateway
-    document.getElementById('btn-forgot-password').addEventListener('click', (e) => {
+    // Account Recovery & Password Reset Modal
+    document.getElementById('btn-forgot-password')?.addEventListener('click', (e) => {
       e.preventDefault();
       const currentIdent = document.getElementById('login-email').value.trim();
 
       UIComponents.openModal({
         title: 'Account Recovery & Password Reset',
         bodyHtml: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-            <!-- Segmented Recovery Channel Switcher -->
+          <div style="font-family: 'Anek Malayalam', system-ui, sans-serif;">
             <div class="tms-view-toggle" id="recovery-tab-toggle" style="display:flex; width:100%; margin-bottom:18px; border-radius:10px; background:var(--bg-hover); padding:3px;">
-              <button type="button" class="view-btn active" data-tab="parent" style="flex:1; justify-content:center; padding:8px 12px; font-size:0.85rem;">
+              <button type="button" class="view-btn active" data-tab="parent" style="flex:1; justify-content:center; padding:8px 10px; font-size:0.82rem;">
                 <i data-lucide="graduation-cap"></i> Parent / Student
               </button>
-              <button type="button" class="view-btn" data-tab="staff" style="flex:1; justify-content:center; padding:8px 12px; font-size:0.85rem;">
-                <i data-lucide="mail"></i> Staff / Admin (Email)
+              <button type="button" class="view-btn" data-tab="staff" style="flex:1; justify-content:center; padding:8px 10px; font-size:0.82rem;">
+                <i data-lucide="mail"></i> Staff Email
               </button>
-              <button type="button" class="view-btn" data-tab="help" style="flex:1; justify-content:center; padding:8px 12px; font-size:0.85rem;">
+              <button type="button" class="view-btn" data-tab="help" style="flex:1; justify-content:center; padding:8px 10px; font-size:0.82rem;">
                 <i data-lucide="message-circle"></i> Help Desk
               </button>
             </div>
 
-            <!-- Tab 1: Parent & Student Self-Service Verification -->
             <div id="rec-tab-parent" class="rec-tab-content">
-              <div style="padding:10px 14px; background:rgba(26, 101, 159,0.06); border-left:4px solid #1A659F; border-radius:6px; margin-bottom:14px; font-size:0.82rem; color:var(--text-main);">
+              <div style="padding:10px 14px; background:rgba(26,101,159,0.06); border-left:4px solid #1A659F; border-radius:6px; margin-bottom:14px; font-size:0.82rem; color:var(--text-main);">
                 <strong>Instant Self-Service Reset for Parents:</strong><br>
-                Verify with your student's Admission No or Application ID and registered mobile number to reset your password immediately.
+                Verify with your ward's Reg ID (e.g. <code>CIS260001</code>) and registered guardian mobile number.
               </div>
 
               <div id="parent-step-1">
                 <div class="form-group" style="margin-bottom:12px;">
-                  <label class="form-label">Admission No, Application ID, or Username *</label>
-                  <div style="position:relative;">
-                    <input type="text" class="form-input" id="inp-rec-parent-id" placeholder="e.g. TMS/2026/ADM-705611 or par70561103" value="${UIComponents.escapeHtml(currentIdent)}" style="padding-left:38px;">
-                    <i data-lucide="id-card" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--text-muted);"></i>
-                  </div>
+                  <label class="form-label">Reg ID, Application ID, or Username *</label>
+                  <input type="text" class="form-input" id="inp-rec-parent-id" placeholder="e.g. CIS260001" value="${esc(currentIdent)}">
                 </div>
-
                 <div class="form-group" style="margin-bottom:14px;">
                   <label class="form-label">Registered Guardian Mobile Number *</label>
-                  <div style="position:relative;">
-                    <input type="tel" class="form-input font-mono" id="inp-rec-parent-phone" placeholder="e.g. 7994531823" style="padding-left:38px;">
-                    <i data-lucide="phone" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--text-muted);"></i>
-                  </div>
+                  <input type="tel" class="form-input font-mono" id="inp-rec-parent-phone" placeholder="e.g. 8653382851">
                 </div>
-
                 <div id="parent-verify-msg" style="display:none; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;"></div>
-
                 <button type="button" class="btn btn-primary" id="btn-parent-verify" style="width:100%; padding:10px;">
                   <i data-lucide="shield-check"></i> Verify Student Details
                 </button>
               </div>
 
               <div id="parent-step-2" style="display:none;">
-                <div id="verified-student-card" style="padding:12px 14px; background:rgba(26, 101, 159,0.08); border:1px solid rgba(26, 101, 159,0.25); border-radius:10px; margin-bottom:14px;">
-                  <!-- Injected upon successful verification -->
-                </div>
-
+                <div id="verified-student-card" style="padding:12px 14px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.25); border-radius:10px; margin-bottom:14px;"></div>
                 <div class="form-group" style="margin-bottom:12px;">
-                  <label class="form-label">Set New Secure Password (min 6 characters) *</label>
-                  <div style="position:relative;">
-                    <input type="password" class="form-input font-mono" id="inp-parent-new-pass" placeholder="••••••••••••" minlength="6" style="padding-right:40px;">
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-parent-p1" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:3px 8px; border:none; background:transparent;"><i data-lucide="eye"></i></button>
-                  </div>
+                  <label class="form-label">Set New Password (min 6 characters) *</label>
+                  <input type="password" class="form-input font-mono" id="inp-parent-new-pass" placeholder="Enter new password" minlength="6">
                 </div>
-
                 <div class="form-group" style="margin-bottom:14px;">
                   <label class="form-label">Confirm New Password *</label>
-                  <div style="position:relative;">
-                    <input type="password" class="form-input font-mono" id="inp-parent-conf-pass" placeholder="••••••••••••" minlength="6" style="padding-right:40px;">
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-parent-p2" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:3px 8px; border:none; background:transparent;"><i data-lucide="eye"></i></button>
-                  </div>
+                  <input type="password" class="form-input font-mono" id="inp-parent-conf-pass" placeholder="Confirm password" minlength="6">
                 </div>
-
                 <div id="parent-reset-msg" style="display:none; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;"></div>
-
                 <button type="button" class="btn btn-primary" id="btn-parent-submit-reset" style="width:100%; padding:11px;">
-                  <i data-lucide="check-circle-2"></i> Update Password &amp; Ready to Login
+                  <i data-lucide="check-circle-2"></i> Update Password
                 </button>
               </div>
             </div>
 
-            <!-- Tab 2: Staff & Faculty Email Recovery -->
             <div id="rec-tab-staff" class="rec-tab-content" style="display:none;">
               <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px; line-height:1.5;">
-                Enter your registered institutional email or staff username. We will dispatch a secure password recovery link to your inbox.
+                Enter your registered institutional email or staff username. We will send a secure password reset link to your inbox.
               </p>
               <div class="form-group" style="margin-bottom:14px;">
-                <label class="form-label">Institutional Email or Staff Username *</label>
-                <div style="position:relative;">
-                  <input type="text" class="form-input" id="inp-forgot-ident" placeholder="Enter username or email" value="${UIComponents.escapeHtml(currentIdent)}" style="padding-left:38px;">
-                  <i data-lucide="mail" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--text-muted);"></i>
-                </div>
+                <label class="form-label">Email or Staff Username *</label>
+                <input type="text" class="form-input" id="inp-forgot-ident" placeholder="Enter email or username" value="${esc(currentIdent)}">
               </div>
-
               <div id="forgot-status-box" style="display:none; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:14px;"></div>
-
               <button type="button" class="btn btn-primary" id="btn-submit-forgot" style="width:100%; padding:10px;">
                 <i data-lucide="send"></i> Send Email Recovery Link
               </button>
             </div>
 
-            <!-- Tab 3: Help Desk / WhatsApp Assistance -->
             <div id="rec-tab-help" class="rec-tab-content" style="display:none; text-align:center; padding:10px 4px;">
-              <div style="width:52px; height:52px; border-radius:50%; background:rgba(37,211,102,0.1); color:#25D366; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto;">
+              <div style="width:52px; height:52px; border-radius:50%; background:rgba(37,211,102,0.1); color:#25D366; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">
                 <i data-lucide="message-circle" style="width:26px; height:26px;"></i>
               </div>
-              <h4 style="margin:0 0 6px 0; color:var(--text-main); font-size:1.05rem;">Direct Campus Helpline</h4>
+              <h4 style="margin:0 0 6px; color:var(--text-main); font-size:1.05rem;">Direct Campus Helpline</h4>
               <p style="font-size:0.85rem; color:var(--text-muted); line-height:1.5; margin-bottom:16px;">
-                Need help recovering your portal credentials? Connect directly with the Thaiba College of Integrated Studies administration desk on WhatsApp.
+                Need help signing in? Contact the ${esc(INSTITUTION_NAME)} administration desk directly on WhatsApp.
               </p>
-              <a href="https://wa.me/917994531823?text=${encodeURIComponent('Hello Thaiba College of Integrated Studies Administration, I need assistance recovering my portal password.')}" target="_blank" class="btn btn-primary" style="background:#25D366; border-color:#25D366; width:100%; padding:11px; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;">
+              <a href="https://wa.me/918653382851?text=${encodeURIComponent('Hello TGCIS Administration, I need assistance recovering my portal password.')}" target="_blank" rel="noopener" class="btn btn-primary" style="background:#25D366; border-color:#25D366; width:100%; padding:11px; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;">
                 <i data-lucide="send"></i> Message Admin on WhatsApp
               </a>
             </div>
           </div>
         `,
-        footerHtml: `
-          <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
-        `
+        footerHtml: `<button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`
       });
-
       UIComponents.refreshIcons();
 
-      // Tab switcher wiring
       const tabToggle = document.getElementById('recovery-tab-toggle');
-      if (tabToggle) {
-        tabToggle.querySelectorAll('.view-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            tabToggle.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const tab = btn.dataset.tab;
-            document.getElementById('rec-tab-parent').style.display = tab === 'parent' ? 'block' : 'none';
-            document.getElementById('rec-tab-staff').style.display = tab === 'staff' ? 'block' : 'none';
-            document.getElementById('rec-tab-help').style.display = tab === 'help' ? 'block' : 'none';
-          });
+      tabToggle?.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabToggle.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.tab;
+          document.getElementById('rec-tab-parent').style.display = tab === 'parent' ? 'block' : 'none';
+          document.getElementById('rec-tab-staff').style.display = tab === 'staff' ? 'block' : 'none';
+          document.getElementById('rec-tab-help').style.display = tab === 'help' ? 'block' : 'none';
         });
-      }
+      });
 
-      // --- Parent Self-Service Recovery Wiring ---
       let verifiedParentData = null;
-      const parentVerifyBtn = document.getElementById('btn-parent-verify');
-      const parentVerifyMsg = document.getElementById('parent-verify-msg');
-      const parentStep1 = document.getElementById('parent-step-1');
-      const parentStep2 = document.getElementById('parent-step-2');
-
-      if (parentVerifyBtn) {
-        parentVerifyBtn.addEventListener('click', async () => {
-          const ident = document.getElementById('inp-rec-parent-id')?.value?.trim();
-          const phone = document.getElementById('inp-rec-parent-phone')?.value?.trim();
-
-          if (!ident || !phone) {
-            parentVerifyMsg.style.display = 'block';
-            parentVerifyMsg.style.background = '#fef2f2';
-            parentVerifyMsg.style.color = '#dc2626';
-            parentVerifyMsg.style.border = '1px solid #fecaca';
-            parentVerifyMsg.innerText = 'Please enter both your Admission/Application ID and phone number.';
-            return;
-          }
-
-          parentVerifyBtn.disabled = true;
-          parentVerifyBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Verifying records...';
-          UIComponents.refreshIcons();
-          parentVerifyMsg.style.display = 'none';
-
-          const client = dbService.getClient();
-          try {
-            const { data, error } = await client.rpc('tms_verify_parent_identity', {
-              p_identifier: ident,
-              p_phone: phone
-            });
-
-            if (error || !data || !data.success) {
-              parentVerifyBtn.disabled = false;
-              parentVerifyBtn.innerHTML = '<i data-lucide="shield-check"></i> Verify Student Details';
-              UIComponents.refreshIcons();
-              parentVerifyMsg.style.display = 'block';
-              parentVerifyMsg.style.background = '#fef2f2';
-              parentVerifyMsg.style.color = '#dc2626';
-              parentVerifyMsg.style.border = '1px solid #fecaca';
-              parentVerifyMsg.innerText = (data && data.error) || error?.message || 'Verification failed. Please check details.';
-              return;
-            }
-
-            verifiedParentData = data;
-            parentStep1.style.display = 'none';
-            parentStep2.style.display = 'block';
-
-            const card = document.getElementById('verified-student-card');
-            if (card) {
-              card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <div>
-                    <span style="font-size:0.72rem; text-transform:uppercase; color:#134e7a; font-weight:700;">Verified Student Record</span>
-                    <h4 style="margin:2px 0; font-size:1rem; color:#0f3d61;">${UIComponents.escapeHtml(data.student_name)}</h4>
-                    <span style="font-size:0.78rem; color:var(--text-muted);">Grade: <strong>${UIComponents.escapeHtml(data.grade)}</strong> • Username: <code style="font-weight:700;">${UIComponents.escapeHtml(data.username)}</code></span>
-                  </div>
-                  <div style="width:34px; height:34px; border-radius:50%; background:#1A659F; color:white; display:flex; align-items:center; justify-content:center;">
-                    <i data-lucide="check" style="width:18px; height:18px;"></i>
-                  </div>
-                </div>
-              `;
-            }
-            UIComponents.refreshIcons();
-          } catch (err) {
-            parentVerifyBtn.disabled = false;
-            parentVerifyBtn.innerHTML = '<i data-lucide="shield-check"></i> Verify Student Details';
-            UIComponents.refreshIcons();
-            parentVerifyMsg.style.display = 'block';
-            parentVerifyMsg.style.background = '#fef2f2';
-            parentVerifyMsg.style.color = '#dc2626';
-            parentVerifyMsg.innerText = err.message || 'Verification error.';
-          }
-        });
-      }
-
-      // Password toggle buttons in step 2
-      const pp1 = document.getElementById('inp-parent-new-pass');
-      const pp2 = document.getElementById('inp-parent-conf-pass');
-      document.getElementById('btn-toggle-parent-p1')?.addEventListener('click', () => { pp1.type = pp1.type === 'password' ? 'text' : 'password'; });
-      document.getElementById('btn-toggle-parent-p2')?.addEventListener('click', () => { pp2.type = pp2.type === 'password' ? 'text' : 'password'; });
-
-      const parentSubmitReset = document.getElementById('btn-parent-submit-reset');
-      const parentResetMsg = document.getElementById('parent-reset-msg');
-
-      if (parentSubmitReset) {
-        parentSubmitReset.addEventListener('click', async () => {
-          const p1 = pp1?.value;
-          const p2 = pp2?.value;
-
-          if (!p1 || p1.length < 6) {
-            parentResetMsg.style.display = 'block';
-            parentResetMsg.style.background = '#fef2f2';
-            parentResetMsg.style.color = '#dc2626';
-            parentResetMsg.style.border = '1px solid #fecaca';
-            parentResetMsg.innerText = 'Password must be at least 6 characters.';
-            return;
-          }
-
-          if (p1 !== p2) {
-            parentResetMsg.style.display = 'block';
-            parentResetMsg.style.background = '#fef2f2';
-            parentResetMsg.style.color = '#dc2626';
-            parentResetMsg.style.border = '1px solid #fecaca';
-            parentResetMsg.innerText = 'Passwords do not match.';
-            return;
-          }
-
-          parentSubmitReset.disabled = true;
-          parentSubmitReset.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Updating password...';
-          UIComponents.refreshIcons();
-
-          const client = dbService.getClient();
-          try {
-            const { data, error } = await client.rpc('tms_self_reset_password', {
-              p_email: verifiedParentData.email,
-              p_new_password: p1
-            });
-
-            if (error) {
-              parentSubmitReset.disabled = false;
-              parentSubmitReset.innerHTML = '<i data-lucide="check-circle-2"></i> Update Password &amp; Ready to Login';
-              UIComponents.refreshIcons();
-              parentResetMsg.style.display = 'block';
-              parentResetMsg.style.background = '#fef2f2';
-              parentResetMsg.style.color = '#dc2626';
-              parentResetMsg.innerText = error.message || 'Failed to update password.';
-              return;
-            }
-
-            UIComponents.closeModal();
-            UIComponents.showToast('Password updated successfully! You can now log in.', 'success');
-
-            // Pre-fill login email/username and focus password
-            const loginEmailInput = document.getElementById('login-email');
-            const loginPassInput = document.getElementById('login-password');
-            if (loginEmailInput) loginEmailInput.value = verifiedParentData.username;
-            if (loginPassInput) {
-              loginPassInput.value = p1;
-              loginPassInput.focus();
-            }
-          } catch (err) {
-            parentSubmitReset.disabled = false;
-            parentSubmitReset.innerHTML = '<i data-lucide="check-circle-2"></i> Update Password &amp; Ready to Login';
-            UIComponents.refreshIcons();
-            parentResetMsg.style.display = 'block';
-            parentResetMsg.style.background = '#fef2f2';
-            parentResetMsg.style.color = '#dc2626';
-            parentResetMsg.innerText = err.message || 'Error updating password.';
-          }
-        });
-      }
-
-      // --- Staff Email Recovery Wiring with Countdown Timer ---
-      const identInput = document.getElementById('inp-forgot-ident');
-      const submitForgotBtn = document.getElementById('btn-submit-forgot');
-      const statusBox = document.getElementById('forgot-status-box');
-
-      submitForgotBtn?.addEventListener('click', async () => {
-        const ident = identInput.value.trim();
-        if (!ident) {
-          statusBox.style.display = 'block';
-          statusBox.style.background = '#fef2f2';
-          statusBox.style.color = '#dc2626';
-          statusBox.style.border = '1px solid #fecaca';
-          statusBox.innerHTML = '<i data-lucide="alert-circle"></i> Please enter your registered email or username.';
-          UIComponents.refreshIcons();
-          identInput.focus();
+      document.getElementById('btn-parent-verify')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const msg = document.getElementById('parent-verify-msg');
+        const ident = document.getElementById('inp-rec-parent-id')?.value?.trim();
+        const phone = document.getElementById('inp-rec-parent-phone')?.value?.trim();
+        if (!ident || !phone) {
+          msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+          msg.textContent = 'Enter both Reg ID/Application ID and mobile number.';
           return;
         }
-
-        submitForgotBtn.disabled = true;
-        submitForgotBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Dispatching secure link...';
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Verifying…';
         UIComponents.refreshIcons();
-        statusBox.style.display = 'none';
+        const client = dbService.getClient();
+        try {
+          const { data, error } = await client.rpc('tms_verify_parent_identity', { p_identifier: ident, p_phone: phone });
+          if (error || !data || !data.success) {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="shield-check"></i> Verify Student Details';
+            UIComponents.refreshIcons();
+            msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+            msg.textContent = (data && data.error) || error?.message || 'Verification failed.';
+            return;
+          }
+          verifiedParentData = data;
+          document.getElementById('parent-step-1').style.display = 'none';
+          document.getElementById('parent-step-2').style.display = 'block';
+          document.getElementById('verified-student-card').innerHTML = `
+            <div style="font-size:0.72rem; text-transform:uppercase; color:#134e7a; font-weight:700;">Verified Student Record</div>
+            <div style="font-size:1rem; font-weight:800; color:#0f3d61; margin:2px 0;">${esc(data.student_name)}</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">${esc(data.grade)} &bull; Username: <code>${esc(data.username)}</code></div>
+          `;
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="shield-check"></i> Verify Student Details';
+          UIComponents.refreshIcons();
+          msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+          msg.textContent = err.message || 'Verification error.';
+        }
+      });
 
+      document.getElementById('btn-parent-submit-reset')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const msg = document.getElementById('parent-reset-msg');
+        const p1 = document.getElementById('inp-parent-new-pass')?.value;
+        const p2 = document.getElementById('inp-parent-conf-pass')?.value;
+        if (!p1 || p1.length < 6) {
+          msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+          msg.textContent = 'Password must be at least 6 characters.';
+          return;
+        }
+        if (p1 !== p2) {
+          msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+          msg.textContent = 'Passwords do not match.';
+          return;
+        }
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Updating…';
+        UIComponents.refreshIcons();
+        const client = dbService.getClient();
+        try {
+          const { error } = await client.rpc('tms_self_reset_password', { p_email: verifiedParentData.email, p_new_password: p1 });
+          if (error) throw error;
+          UIComponents.closeModal();
+          UIComponents.showToast('Password updated! You can now sign in.', 'success');
+          document.getElementById('login-email').value = verifiedParentData.username;
+          document.getElementById('login-password').value = p1;
+          document.getElementById('login-password').focus();
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="check-circle-2"></i> Update Password';
+          UIComponents.refreshIcons();
+          msg.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:12px;';
+          msg.textContent = err.message || 'Failed to update password.';
+        }
+      });
+
+      document.getElementById('btn-submit-forgot')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const box = document.getElementById('forgot-status-box');
+        const ident = document.getElementById('inp-forgot-ident')?.value?.trim();
+        if (!ident) {
+          box.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:14px;';
+          box.textContent = 'Please enter your registered email or username.';
+          return;
+        }
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Sending link…';
+        UIComponents.refreshIcons();
         const email = await resolveLoginEmail(ident);
         const res = await authService.requestPasswordReset(email);
-
         if (res.success) {
-          statusBox.style.display = 'block';
-          statusBox.style.background = '#eef5fa';
-          statusBox.style.color = '#134e7a';
-          statusBox.style.border = '1px solid #F2D88C';
-          statusBox.innerHTML = `
-            <strong>✓ Reset Link Dispatched!</strong><br>
-            A secure recovery link has been sent to <strong>${UIComponents.escapeHtml(email)}</strong>.<br>
-            Please check your inbox (and spam/junk folder) and click the link to choose your new password.
-          `;
-          
-          let cooldown = 60;
-          submitForgotBtn.disabled = true;
-          const interval = setInterval(() => {
-            cooldown -= 1;
-            if (cooldown > 0) {
-              submitForgotBtn.innerText = `Resend in ${cooldown}s`;
-            } else {
-              clearInterval(interval);
-              submitForgotBtn.disabled = false;
-              submitForgotBtn.innerHTML = '<i data-lucide="send"></i> Resend Email Link';
+          box.style.cssText = 'display:block; background:#eef5fa; color:#134e7a; border:1px solid #bfdbfe; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:14px;';
+          box.innerHTML = `<strong>Reset link sent!</strong><br>Check <strong>${esc(email)}</strong> (and spam folder).`;
+          let cd = 60;
+          const timer = setInterval(() => {
+            cd -= 1;
+            if (cd > 0) btn.textContent = `Resend in ${cd}s`;
+            else {
+              clearInterval(timer);
+              btn.disabled = false;
+              btn.innerHTML = '<i data-lucide="send"></i> Resend Email Link';
               UIComponents.refreshIcons();
             }
           }, 1000);
         } else {
-          submitForgotBtn.disabled = false;
-          submitForgotBtn.innerHTML = '<i data-lucide="send"></i> Try Again';
-          statusBox.style.display = 'block';
-          statusBox.style.background = '#fef2f2';
-          statusBox.style.color = '#dc2626';
-          statusBox.style.border = '1px solid #fecaca';
-          statusBox.innerHTML = `<strong>Notice:</strong> ${UIComponents.escapeHtml(res.error || 'Please check your connection and try again.')}`;
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="send"></i> Try Again';
+          box.style.cssText = 'display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:10px 14px; border-radius:8px; font-size:0.82rem; margin-bottom:14px;';
+          box.textContent = res.error || 'Please try again.';
           UIComponents.refreshIcons();
         }
       });
     });
 
-    // Check if user landed via Supabase Password Recovery link
+    // Supabase Password Recovery redirect handler
     function promptNewPasswordModal() {
       UIComponents.openModal({
         title: 'Create New Account Password',
         bodyHtml: `
           <div style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
-            Enter your new secure password to complete your account recovery.
+            Enter your new secure password to complete account recovery.
           </div>
           <div class="form-group">
-            <label class="form-label">New Password (minimum 6 characters) *</label>
-            <div style="position: relative;">
-              <input type="password" class="form-input font-mono" id="rec-new-pass" placeholder="••••••••••••" autofocus minlength="6" style="padding-right: 40px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-p1" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 3px 8px; border: none; background: transparent;"><i data-lucide="eye"></i></button>
-            </div>
-            <div style="margin-top:6px; display:flex; align-items:center; gap:8px;">
-              <div style="flex:1; height:4px; background:#e2e8f0; border-radius:2px; overflow:hidden;">
-                <div id="pass-strength-bar" style="width:0%; height:100%; transition:all 0.3s ease; background:#ef4444;"></div>
-              </div>
-              <span id="pass-strength-label" style="font-size:0.72rem; font-weight:600; color:var(--text-muted);">Enter password</span>
-            </div>
+            <label class="form-label">New Password (min 6 characters) *</label>
+            <input type="password" class="form-input font-mono" id="rec-new-pass" placeholder="Enter new password" autofocus minlength="6">
           </div>
           <div class="form-group" style="margin-top:10px;">
             <label class="form-label">Confirm New Password *</label>
-            <div style="position: relative;">
-              <input type="password" class="form-input font-mono" id="rec-confirm-pass" placeholder="••••••••••••" minlength="6" style="padding-right: 40px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-p2" style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 3px 8px; border: none; background: transparent;"><i data-lucide="eye"></i></button>
-            </div>
-            <div id="pass-match-indicator" style="font-size:0.75rem; margin-top:4px; display:none;"></div>
+            <input type="password" class="form-input font-mono" id="rec-confirm-pass" placeholder="Confirm password" minlength="6">
           </div>
         `,
         footerHtml: `
@@ -911,112 +1387,31 @@
           <button class="btn btn-primary" id="btn-save-new-pass"><i data-lucide="check"></i> Update Password</button>
         `
       });
-
-      const p1Inp = document.getElementById('rec-new-pass');
-      const p2Inp = document.getElementById('rec-confirm-pass');
-      const bar = document.getElementById('pass-strength-bar');
-      const label = document.getElementById('pass-strength-label');
-      const matchInd = document.getElementById('pass-match-indicator');
-
-      const updateStrength = () => {
-        const val = p1Inp.value;
-        if (!val) {
-          bar.style.width = '0%';
-          label.innerText = 'Enter password';
-          label.style.color = 'var(--text-muted)';
-          return;
-        }
-        let score = 0;
-        if (val.length >= 6) score += 1;
-        if (val.length >= 8) score += 1;
-        if (/[0-9]/.test(val) && /[A-Z]/.test(val)) score += 1;
-        if (/[^a-zA-Z0-9]/.test(val)) score += 1;
-
-        if (score <= 1) {
-          bar.style.width = '30%';
-          bar.style.background = '#ef4444';
-          label.innerText = 'Weak';
-          label.style.color = '#ef4444';
-        } else if (score <= 2) {
-          bar.style.width = '65%';
-          bar.style.background = '#f59e0b';
-          label.innerText = 'Good';
-          label.style.color = '#f59e0b';
-        } else {
-          bar.style.width = '100%';
-          bar.style.background = '#1A659F';
-          label.innerText = 'Strong';
-          label.style.color = '#1A659F';
-        }
-
-        if (p2Inp.value) {
-          matchInd.style.display = 'block';
-          if (val === p2Inp.value) {
-            matchInd.innerHTML = '<span style="color:#1A659F;"><i data-lucide="check"></i> Passwords match</span>';
-          } else {
-            matchInd.innerHTML = '<span style="color:#ef4444;">Passwords do not match</span>';
-          }
-          UIComponents.refreshIcons();
-        }
-      };
-
-      p1Inp?.addEventListener('input', updateStrength);
-      p2Inp?.addEventListener('input', updateStrength);
-
-      document.getElementById('btn-toggle-p1')?.addEventListener('click', () => {
-        p1Inp.type = p1Inp.type === 'password' ? 'text' : 'password';
-      });
-      document.getElementById('btn-toggle-p2')?.addEventListener('click', () => {
-        p2Inp.type = p2Inp.type === 'password' ? 'text' : 'password';
-      });
-
-      document.getElementById('btn-save-new-pass')?.addEventListener('click', async () => {
-        const p1 = p1Inp.value;
-        const p2 = p2Inp.value;
-        if (!p1 || p1.length < 6) {
-          UIComponents.showToast('Password must be at least 6 characters.', 'warning');
-          return;
-        }
-        if (p1 !== p2) {
-          UIComponents.showToast('Passwords do not match.', 'danger');
-          return;
-        }
-
-        const saveBtn = document.getElementById('btn-save-new-pass');
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Updating...';
-        UIComponents.refreshIcons();
-
+      UIComponents.refreshIcons();
+      document.getElementById('btn-save-new-pass')?.addEventListener('click', async (ev) => {
+        const p1 = document.getElementById('rec-new-pass')?.value;
+        const p2 = document.getElementById('rec-confirm-pass')?.value;
+        if (!p1 || p1.length < 6) { UIComponents.showToast('Password must be at least 6 characters.', 'warning'); return; }
+        if (p1 !== p2) { UIComponents.showToast('Passwords do not match.', 'danger'); return; }
+        ev.currentTarget.disabled = true;
         const res = await authService.changePassword(p1);
         if (res.success) {
           UIComponents.closeModal();
-          UIComponents.showToast('Password updated successfully! You can now sign in.', 'success');
+          UIComponents.showToast('Password updated! You can now sign in.', 'success');
           window.history.replaceState(null, '', window.location.pathname);
-          const emailInput = document.getElementById('login-email');
-          const passInput = document.getElementById('login-password');
-          if (emailInput && authService.currentUser?.email) {
-            emailInput.value = authService.currentUser.email;
-          }
-          if (passInput) passInput.focus();
         } else {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = '<i data-lucide="check"></i> Update Password';
+          ev.currentTarget.disabled = false;
           UIComponents.showToast(res.error || 'Failed to update password.', 'danger');
-          UIComponents.refreshIcons();
         }
       });
-      UIComponents.refreshIcons();
     }
 
     const client = dbService.getClient();
-    if (client && client.auth) {
-      client.auth.onAuthStateChange(async (event) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          promptNewPasswordModal();
-        }
+    if (client?.auth) {
+      client.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') promptNewPasswordModal();
       });
     }
-
     if (window.location.hash.includes('type=recovery')) {
       setTimeout(promptNewPasswordModal, 400);
     }
@@ -1024,7 +1419,7 @@
 
   <script>
     (function () {
-      const tabs = document.querySelectorAll('.ind-login-mode-tab');
+      const tabs = document.querySelectorAll('.tgcis-mode-tab');
       if (!tabs.length) return;
       const eyebrow = document.getElementById('login-hero-eyebrow');
       const headline = document.getElementById('login-hero-headline');
@@ -1036,38 +1431,47 @@
       const subtitle = document.getElementById('login-form-subtitle');
       const emailLabel = document.getElementById('login-email-label');
       const emailInput = document.getElementById('login-email');
-      const submitSpan = document.querySelector('#btn-login-submit span');
+      const emailHint = document.getElementById('login-email-hint');
+      const googleLbl = document.getElementById('login-google-label');
 
       const applyMode = (mode) => {
-        tabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
         const isParent = mode === 'parent';
+        tabs.forEach(t => {
+          const active = t.dataset.mode === mode;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
         if (kicker) kicker.textContent = isParent ? 'Parent & Student Access' : 'Staff Sign In';
-        if (heading) heading.textContent = isParent ? 'Student & Parent Portal' : 'Welcome back';
+        if (heading) heading.textContent = isParent ? 'Parent & Student Portal' : 'Welcome back';
         if (subtitle) subtitle.textContent = isParent
-          ? 'Sign in with the username and password printed on your admission form.'
+          ? 'Sign in with your ward’s username or registered guardian email.'
           : 'Sign in with your authorised TGCIS credentials to continue.';
-        if (emailLabel) emailLabel.textContent = isParent ? 'Student Username' : 'Email or Username';
-        if (emailInput) emailInput.placeholder = isParent ? 'Enter admission username' : 'name@institution.org';
-        if (submitSpan) submitSpan.textContent = isParent ? 'Open Student Portal' : 'Sign in to workspace';
-        if (footerTag) footerTag.textContent = isParent ? 'Student & Parent Access Portal' : 'Authorised Staff Access Only';
+        if (emailLabel) emailLabel.textContent = isParent ? 'Student Username or Email' : 'Email or Username';
+        if (emailInput) emailInput.placeholder = isParent ? 'e.g. CIS260001 or parent@gmail.com' : 'name@gmail.com or username';
+        if (emailHint) emailHint.innerHTML = isParent
+          ? '<i data-lucide="info" style="width:13px;height:13px;color:#1A659F;flex-shrink:0;"></i><span>Use the username printed on the admission slip or your linked Google email.</span>'
+          : '<i data-lucide="info" style="width:13px;height:13px;color:#1A659F;flex-shrink:0;"></i><span>Staff with registered emails can sign in instantly with Google below.</span>';
+        const submitSpan = document.querySelector('#btn-login-submit span');
+        if (submitSpan) submitSpan.textContent = isParent ? 'Open Parent / Student Portal' : 'Sign in to workspace';
+        if (googleLbl) googleLbl.textContent = isParent ? 'Continue with Linked Google' : 'Sign In with Google';
+        if (footerTag) footerTag.textContent = isParent ? 'Parent & Student Portal' : 'Authorised Staff Access Only';
         if (headline) headline.textContent = isParent
-          ? 'Track attendance, notices, fees, and academic progress.'
+          ? 'Stay connected with your ward’s campus life.'
           : 'Precision campus operations, built for every team.';
         if (subtext) subtext.textContent = isParent
-          ? 'Welcome parents and students! View live arrival status, class timetable, hostel allocation, fee receipts, and published exam results.'
-          : 'Coordinate student registries, QR & NFC attendance, timetables, examinations, staff duties, hostels, and accounts from one unified command centre.';
+          ? 'Live attendance rate, gate passes, sickbay updates, pocket money balance, exam fee receipts, and published marklists in one place.'
+          : 'Coordinate student registries, QR, NFC & AI Face attendance, examinations, hostel life, gate passes, staff duties, and accounts from one unified ERP.';
         if (eyebrow) eyebrow.innerHTML = isParent
-          ? '<i data-lucide="graduation-cap" style="width:13px;height:13px;"></i><span>Official Student &amp; Parent Portal · 2026</span>'
-          : '<i data-lucide="calendar-days" style="width:13px;height:13px;"></i><span>Academic Session 2026 · Official Campus Portal</span>';
+          ? '<i data-lucide="graduation-cap" style="width:13px;height:13px;"></i><span>Official Parent &amp; Student Portal &bull; 2026</span>'
+          : '<i data-lucide="calendar-days" style="width:13px;height:13px;"></i><span>Academic Session 2026 &bull; Official Campus Portal</span>';
         if (features) features.innerHTML = isParent
-          ? '<div class="ind-login-feature-card"><i data-lucide="award"></i><div class="ind-login-feature-title">Results &amp; Grades</div><div class="ind-login-feature-desc">Published term reports</div></div><div class="ind-login-feature-card"><i data-lucide="bell"></i><div class="ind-login-feature-title">Campus Notices</div><div class="ind-login-feature-desc">Live alerts &amp; circulars</div></div><div class="ind-login-feature-card"><i data-lucide="bed-double"></i><div class="ind-login-feature-title">Hostel &amp; Attendance</div><div class="ind-login-feature-desc">Daily roll &amp; gate pass</div></div>'
-          : '<div class="ind-login-feature-card"><i data-lucide="users"></i><div class="ind-login-feature-title">Student Registry</div><div class="ind-login-feature-desc">TGCIS IDs &amp; guardian logs</div></div><div class="ind-login-feature-card"><i data-lucide="qr-code"></i><div class="ind-login-feature-title">Smart Attendance</div><div class="ind-login-feature-desc">QR, NFC &amp; Face Vision</div></div><div class="ind-login-feature-card"><i data-lucide="lock"></i><div class="ind-login-feature-title">Role Security</div><div class="ind-login-feature-desc">RBAC-protected access</div></div>';
+          ? '<div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="activity"></i></div><div class="tgcis-feature-title">Live Attendance</div><div class="tgcis-feature-desc">Daily roll, leave &amp; sickbay</div></div><div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="wallet"></i></div><div class="tgcis-feature-title">Pocket Money</div><div class="tgcis-feature-desc">Real-time wallet balance</div></div><div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="award"></i></div><div class="tgcis-feature-title">Results &amp; Exams</div><div class="tgcis-feature-desc">Fee receipt &amp; published marks</div></div>'
+          : '<div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="users"></i></div><div class="tgcis-feature-title">Student Registry</div><div class="tgcis-feature-desc">CIS IDs, hostel &amp; leave records</div></div><div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="scan-face"></i></div><div class="tgcis-feature-title">Smart Attendance</div><div class="tgcis-feature-desc">QR, NFC &amp; 128-D Face Verify</div></div><div class="tgcis-feature-card"><div class="tgcis-feature-icon"><i data-lucide="shield-check"></i></div><div class="tgcis-feature-title">Role Security</div><div class="tgcis-feature-desc">RBAC &amp; encrypted backups</div></div>';
         if (window.lucide) window.lucide.createIcons();
       };
 
       tabs.forEach(t => t.addEventListener('click', () => applyMode(t.dataset.mode)));
-      const sp = new URLSearchParams(window.location.search);
-      if (sp.get('tab') === 'parent') applyMode('parent');
+      if (new URLSearchParams(window.location.search).get('tab') === 'parent') applyMode('parent');
     })();
   </script>
 </body>
