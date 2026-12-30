@@ -251,6 +251,21 @@ export class ExamLogisticsModule {
     return Array.from(s).sort();
   }
 
+  static _getFilterLevelsForTerm(term = null) {
+    const relevant = (term && term !== 'all')
+      ? this._timetable.filter((t) => t.term === term)
+      : this._timetable;
+    const isSchoolOnly = relevant.length > 0 && relevant.every((t) => (t.examStream || 'Hostel / Madrassa Exam') === 'School Exam');
+    if (isSchoolOnly) {
+      return [...(TMS_CONFIG.academic.classes || [])];
+    }
+    const configured = TMS_CONFIG.academic.levels || [];
+    const fromStudents = this._students.map((s) => s.level).filter(Boolean);
+    return Array.from(new Set([...configured, ...fromStudents]))
+      .filter((lv) => /^level\s*\d+/i.test(String(lv)))
+      .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+  }
+
   static _getDayArrangement(examDate) {
     if (!examDate) return null;
     return this._arrangements.find((a) => a.examDate === examDate) || null;
@@ -573,6 +588,7 @@ export class ExamLogisticsModule {
       ...this._feeConfigs.map((c) => c.term)
     ].filter(Boolean))).sort();
     if (this._feeTermFilter !== 'all' && terms.includes(this._feeTermFilter)) return this._feeTermFilter;
+    if (terms.includes(CIS_JAN_2027_TERM)) return CIS_JAN_2027_TERM;
     return terms[0] || 'Term 1 Exam';
   }
 
@@ -616,7 +632,7 @@ export class ExamLogisticsModule {
       'Term 1 Exam'
     ].filter(Boolean))).sort();
     const activeTerm = this._getActiveFeeTerm();
-    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+    const levels = this._getFilterLevelsForTerm(activeTerm);
 
     const paidTotal = this._students.reduce((sum, s) => {
       const p = this._isExamFeePaid(s.id, activeTerm);
@@ -725,7 +741,7 @@ export class ExamLogisticsModule {
     const lv = this._ticketLevelFilter;
     const activeTerm = this._getActiveFeeTerm();
     const isAdmin = this._isAdminUser();
-    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+    const levels = this._getFilterLevelsForTerm(activeTerm);
     const filtered = this._students.filter((s) => {
       if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
       if (!q) return true;
@@ -1121,7 +1137,7 @@ export class ExamLogisticsModule {
 
   static openExamFeeConfigModal() {
     const activeTerm = this._getActiveFeeTerm();
-    const targets = ['All', ...(TMS_CONFIG.academic.levels || []), ...(TMS_CONFIG.academic.classes || [])];
+    const targets = ['All', ...(TMS_CONFIG.academic.levels || [])];
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -1339,7 +1355,7 @@ export class ExamLogisticsModule {
     const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
       ? this._marksTermFilter
       : (terms[0] || 'all');
-    const levels = Array.from(new Set(this._students.map((s) => s.level || s.grade).filter(Boolean))).sort();
+    const levels = this._getFilterLevelsForTerm(activeTerm);
 
     const filteredPapers = this._timetable.filter((t) => {
       if (activeTerm !== 'all' && t.term !== activeTerm) return false;
