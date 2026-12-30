@@ -715,19 +715,17 @@ export class IdCardsModule {
       this.render(container);
     });
 
-    // Sides Toggles
-    container.querySelector('#btn-sides-double')?.addEventListener('click', () => {
-      this._cardSides = 'double';
+    // Sides Toggles (update active highlight + re-render cards)
+    const setSides = (side) => {
+      this._cardSides = side;
+      container.querySelector('#btn-sides-double')?.classList.toggle('is-active', side === 'double');
+      container.querySelector('#btn-sides-front')?.classList.toggle('is-active', side === 'front');
+      container.querySelector('#btn-sides-back')?.classList.toggle('is-active', side === 'back');
       this.renderCardsGrid(container);
-    });
-    container.querySelector('#btn-sides-front')?.addEventListener('click', () => {
-      this._cardSides = 'front';
-      this.renderCardsGrid(container);
-    });
-    container.querySelector('#btn-sides-back')?.addEventListener('click', () => {
-      this._cardSides = 'back';
-      this.renderCardsGrid(container);
-    });
+    };
+    container.querySelector('#btn-sides-double')?.addEventListener('click', () => setSides('double'));
+    container.querySelector('#btn-sides-front')?.addEventListener('click', () => setSides('front'));
+    container.querySelector('#btn-sides-back')?.addEventListener('click', () => setSides('back'));
 
     // Feature Checkboxes
     const bindChk = (id, prop) => {
