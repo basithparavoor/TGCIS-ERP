@@ -1193,7 +1193,7 @@ export class StudentModule {
     return `
       <div class="pvc-id-card-pair" style="display:inline-flex; gap:16px; margin:10px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; text-align:left;">
         <!-- FRONT SIDE -->
-        <div class="pvc-card-side" style="width:336px; height:212px; border-radius:12px; background:linear-gradient(135deg, #0d324d 0%, #1A659F 100%); color:#fff; position:relative; overflow:hidden; border:2px solid #1A659F; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; box-sizing:border-box;">
+        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; min-height:212px; height:auto; border-radius:12px; background:linear-gradient(135deg, #0d324d 0%, #1A659F 100%); color:#fff; position:relative; overflow:hidden; border:2px solid #1A659F; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; box-sizing:border-box;">
           <div style="position:absolute; top:-35px; right:-35px; width:110px; height:110px; border-radius:50%; background:radial-gradient(circle, rgba(34,197,94,0.22) 0%, transparent 70%); pointer-events:none;"></div>
           
           <!-- Header -->
@@ -1238,7 +1238,7 @@ export class StudentModule {
         </div>
 
         <!-- BACK SIDE -->
-        <div class="pvc-card-side" style="width:336px; height:212px; border-radius:12px; background:#0f172a; color:#cbd5e1; position:relative; overflow:hidden; border:2px solid #334155; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; font-size:8px; line-height:1.35; box-sizing:border-box;">
+        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; min-height:212px; height:auto; border-radius:12px; background:#0f172a; color:#cbd5e1; position:relative; overflow:hidden; border:2px solid #334155; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; font-size:8px; line-height:1.35; box-sizing:border-box;">
           <div style="border-bottom:1px solid #334155; padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
             <strong style="color:#38bdf8; font-size:8.5px; text-transform:uppercase;">Institutional Smart Card</strong>
             <span style="font-size:7px; color:#64748b;">Terms of Issue</span>

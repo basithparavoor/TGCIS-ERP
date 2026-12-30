@@ -230,7 +230,7 @@ export class BiometricCredentialModal {
 
           <div style="display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:center;">
             <!-- Camera / Photo Viewfinder -->
-            <div style="width:260px; height:240px; border-radius:18px; overflow:hidden; background:#0F172A; border:2px solid #10B981; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(16, 185, 129, 0.2);">
+            <div style="width:100%; max-width:280px; height:240px; margin:0 auto; border-radius:18px; overflow:hidden; background:#0F172A; border:2px solid #10B981; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(16, 185, 129, 0.2);">
               <video id="modal-face-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
               <img id="modal-face-preview" src="${esc(p.photo || p.avatar || '')}" style="width:100%; height:100%; object-fit:cover; display:${p.photo ? 'block' : 'none'};">
               <div id="modal-face-placeholder" style="text-align:center; color:#E5C158; display:${p.photo ? 'none' : 'block'};">

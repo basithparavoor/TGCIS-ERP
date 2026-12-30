@@ -88,7 +88,7 @@ function ensureStyles() {
   border: 1px solid rgba(226, 232, 240, 0.9) !important;
   box-shadow: 0 24px 55px rgba(15, 23, 42, 0.18), 0 6px 16px rgba(15, 23, 42, 0.06) !important;
   padding: 1.6rem 1.6rem 1.4rem !important;
-  width: 340px !important;
+  width: min(340px, calc(100vw - 24px)) !important;
   user-select: none !important;
   animation: tpsScaleFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
   font-family: inherit !important;

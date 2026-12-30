@@ -892,7 +892,7 @@ export class AttendanceModule {
         </div>
 
         <!-- Camera Viewfinder with Live Stream -->
-        <div style="position:relative; width:340px; height:260px; margin:0 auto 18px; border-radius:18px; overflow:hidden; background:#0F172A; border:2px solid #1A659F; box-shadow:0 8px 24px rgba(26, 101, 159, 0.25);">
+        <div style="position:relative; width:min(340px, 100%); height:260px; margin:0 auto 18px; border-radius:18px; overflow:hidden; background:#0F172A; border:2px solid #1A659F; box-shadow:0 8px 24px rgba(26, 101, 159, 0.25);">
           <!-- Video element for real camera stream -->
           <video id="qr-camera-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
           

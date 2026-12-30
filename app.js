@@ -652,7 +652,7 @@ export class AppController {
           <div style="font-size: 0.74rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;">
             Institutional Quick Actions &amp; Navigation:
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px;">
             <button class="btn btn-secondary btn-sm cmd-action-btn" data-action="kiosk" style="justify-content: flex-start; padding: 10px; text-align: left;">
               <i data-lucide="scan" style="color: #1A659F;"></i>
               <div><strong>Launch QR Kiosk</strong><div style="font-size: 0.7rem; color: var(--text-muted);">Attendance Terminal</div></div>
@@ -1683,7 +1683,7 @@ export class AppController {
           </div>
 
           <!-- Frosted Quick KPI Bar -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; position:relative; z-index:2; border-top:1px solid rgba(255,255,255,0.14); padding-top:18px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap:12px; position:relative; z-index:2; border-top:1px solid rgba(255,255,255,0.14); padding-top:18px;">
             <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 16px; backdrop-filter:blur(6px);">
               <div style="font-size:0.7rem; color:rgba(255,255,255,0.68); font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Operating Campuses</div>
               <div style="font-size:1.5rem; font-weight:800; color:#ffffff; margin-top:2px;">${schools.length} <span style="font-size:0.76rem; font-weight:600; color:#bae6fd;">Institutions</span></div>
@@ -1833,7 +1833,7 @@ export class AppController {
 
                       return `
                         <tr>
-                          <td style="min-width: 290px;">
+                          <td style="min-width: 220px;">
                             <div style="display: flex; align-items: center; gap: 12px;">
                               ${sch.logo ? `
                                 <div style="width: 42px; height: 42px; border-radius: 9px; background: #ffffff; border: 1.5px solid #e2e8f0; display: flex; align-items: center; justify-content: center; padding: 3px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
@@ -1947,7 +1947,7 @@ export class AppController {
         </div>
 
         <!-- 2. Middle Row: Campus Presence Radar + Touch Bento Grid Quick Actions -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; margin-bottom: 24px;">
           <!-- Left: Campus Presence Donut Arc Gauge Card (TPSH Adaptation) -->
           <div class="m-gauge-card">
             <div class="m-gauge-header">
@@ -2138,7 +2138,7 @@ export class AppController {
         </div>
 
         <!-- Section 4: Analytics and Insights (Interactive Visualizations) -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 24px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; margin-bottom: 24px;">
           <!-- Chart 1: Attendance Trends -->
           <div class="card">
             <div class="card-header">
@@ -2185,7 +2185,7 @@ export class AppController {
         </div>
 
         <!-- Second Row of Analytics: Distribution & Performance -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 24px; margin-bottom: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; margin-bottom: 24px;">
           <!-- Class-wise Distribution -->
           <div class="card">
             <div class="card-header">
@@ -2241,7 +2241,7 @@ export class AppController {
             </h2>
             <span style="font-size:0.8rem; color:var(--text-secondary);">Direct Module Operations</span>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px;">
             <a href="/admission" target="_blank" class="card" style="padding:16px; display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; cursor:pointer;">
               <div style="width:40px; height:40px; border-radius:10px; background:#ecfdf5; color:#1A659F; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <i data-lucide="file-plus" style="width:20px; height:20px;"></i>
@@ -2325,7 +2325,7 @@ export class AppController {
         </div>
 
         <!-- Section 6 & 7: Recent Activities Timeline & Institution Profile -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 24px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px;">
           <!-- Recent Activities -->
           <div class="card">
             <div class="card-header">

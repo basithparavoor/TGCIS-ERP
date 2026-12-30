@@ -2604,3 +2604,275 @@ body.induccion-ui.dark-hall-mode .modal-window [style*="border-top:1px solid" i]
 body.induccion-ui.dark-hall-mode .modal-window [style*="border-bottom:1px solid" i] {
   border-color: #222F3F !important;
 }
+
+
+/* ==========================================================================
+   MASTER MOBILE LAYOUT FIXES V3 — ZERO OVERFLOW ON ALL PAGES & MODALS
+   ========================================================================== */
+
+/* Always ensure collapsed desktop state NEVER breaks mobile drawer */
+@media (max-width: 992px) {
+  body.induccion-ui .app-sidebar.collapsed,
+  body.induccion-ui .app-sidebar.open.collapsed {
+    width: min(296px, 86vw) !important;
+    max-width: 86vw !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .sidebar-header {
+    flex-direction: row !important;
+    padding: 18px 20px !important;
+    justify-content: space-between !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .brand-info,
+  body.induccion-ui .app-sidebar.collapsed .nav-item span,
+  body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-label,
+  body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-btn kbd,
+  body.induccion-ui .app-sidebar.collapsed .user-details-mini,
+  body.induccion-ui .app-sidebar.collapsed #btn-logout.sidebar-signout-btn span {
+    display: flex !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .sidebar-group-title {
+    font-size: 10px !important;
+    height: auto !important;
+    padding: 12px 14px 6px !important;
+    margin: 0 !important;
+    border-top: 0 !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .nav-item {
+    justify-content: flex-start !important;
+    padding: 9px 14px !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .sidebar-shortcuts-btn,
+  body.induccion-ui .app-sidebar.collapsed .user-mini-card,
+  body.induccion-ui .app-sidebar.collapsed #btn-logout.sidebar-signout-btn {
+    justify-content: space-between !important;
+    padding: 9px 12px !important;
+  }
+
+  body.induccion-ui .app-sidebar.collapsed .sidebar-collapse-btn {
+    display: none !important;
+  }
+
+  /* Standalone portal headers (admin.html, teacher.html, student.html, parent.html) */
+  body.induccion-ui header.app-topbar {
+    flex-wrap: nowrap !important;
+    max-width: 100vw !important;
+    overflow: hidden !important;
+  }
+  body.induccion-ui header.app-topbar .topbar-left,
+  body.induccion-ui header.app-topbar .topbar-right {
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Safe box sizing & prevent any child from stretching past viewport */
+  body.induccion-ui .tms-content-wrapper,
+  body.induccion-ui .card,
+  body.induccion-ui .app-viewport > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+  }
+
+  /* Keep card headers cleanly wrapped on phones */
+  body.induccion-ui .card-header,
+  body.induccion-ui .modal-header-row {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    align-items: flex-start !important;
+  }
+
+  body.induccion-ui .card-header > div {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Auto-scroll any wide table that isn't already inside .table-responsive */
+  body.induccion-ui .card > table:not(.no-mobile-scroll),
+  body.induccion-ui .app-viewport table.tms-table {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    white-space: nowrap;
+  }
+
+  body.induccion-ui .table-responsive > table.tms-table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 620px;
+  }
+
+  /* Collapse ALL inline minmax(>=260px) and multi-column grids cleanly on phones */
+  body.induccion-ui .app-viewport [style*="minmax(460px" i],
+  body.induccion-ui .app-viewport [style*="minmax(450px" i],
+  body.induccion-ui .app-viewport [style*="minmax(360px" i],
+  body.induccion-ui .app-viewport [style*="minmax(350px" i],
+  body.induccion-ui .app-viewport [style*="minmax(340px" i],
+  body.induccion-ui .app-viewport [style*="minmax(320px" i],
+  body.induccion-ui .app-viewport [style*="minmax(290px" i],
+  body.induccion-ui .app-viewport [style*="minmax(280px" i],
+  body.induccion-ui .app-viewport [style*="minmax(260px" i],
+  body.induccion-ui .modal-window [style*="grid-template-columns" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 1fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:1fr 1fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 2fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:2fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: repeat(4" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:repeat(4" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 200px 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:200px 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1.1fr 0.9fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1.15fr 0.85fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 0.95fr 1.05fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1.2fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:1.2fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 1fr 120px" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 100px 90px" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 2fr 1fr 140px 100px" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: minmax(0, 1.25fr)" i] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  /* Except keep 7-column calendar grids intact */
+  body.induccion-ui .tps-cal-weekdays,
+  body.induccion-ui .tps-cal-days-grid,
+  body.induccion-ui .cls-days-picker-row {
+    grid-template-columns: repeat(7, 1fr) !important;
+  }
+
+  /* Remove huge fixed min-widths outside scrollable table cells */
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:240px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 240px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:250px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 250px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:260px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 260px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:290px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 290px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width:320px" i],
+  body.induccion-ui .app-viewport :not(td):not(th)[style*="min-width: 320px" i],
+  body.induccion-ui .modal-window [style*="min-width:240px" i],
+  body.induccion-ui .modal-window [style*="min-width: 240px" i] {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Trim oversized inline paddings inside cards/modals on phones */
+  body.induccion-ui .app-viewport .card[style*="padding:28px" i],
+  body.induccion-ui .app-viewport .card[style*="padding: 28px" i],
+  body.induccion-ui .app-viewport .card[style*="padding:30px" i],
+  body.induccion-ui .app-viewport .card[style*="padding: 30px" i],
+  body.induccion-ui .app-viewport .card[style*="padding:32px" i],
+  body.induccion-ui .app-viewport .card[style*="padding: 32px" i],
+  body.induccion-ui .app-viewport [style*="padding:24px 28px" i],
+  body.induccion-ui .app-viewport [style*="padding: 24px 28px" i] {
+    padding: 16px 14px !important;
+  }
+
+  /* Make flex action bars wrap instead of overflowing */
+  body.induccion-ui .app-viewport [style*="display:flex" i]:not(.tms-segmented-tabs):not(.tms-subtab-rail):not(.cls-days-picker-row),
+  body.induccion-ui .app-viewport [style*="display: flex" i]:not(.tms-segmented-tabs):not(.tms-subtab-rail):not(.cls-days-picker-row) {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* PVC ID card pairs stack cleanly on mobile */
+  body.induccion-ui .pvc-id-card-pair {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    margin: 8px 0 !important;
+    width: 100% !important;
+  }
+
+  /* Student data cards clean actions grid */
+  body.induccion-ui .tms-data-card-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  body.induccion-ui .tms-data-card-actions .btn {
+    flex: 1 1 auto !important;
+    min-height: 36px !important;
+    font-size: 0.78rem !important;
+    padding: 6px 10px !important;
+    justify-content: center !important;
+  }
+
+  /* Standalone portal topbar buttons stay compact on phones */
+  body.induccion-ui header.app-topbar .topbar-right .btn-sm {
+    padding: 6px 10px !important;
+    font-size: 0.74rem !important;
+    min-height: 34px !important;
+  }
+  body.induccion-ui header.app-topbar .topbar-left > div:not(.topbar-meta) {
+    font-size: 0.85rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.induccion-ui header.app-topbar .brand-badge {
+    display: none !important;
+  }
+
+  /* Modal select/input fields never overflow */
+  body.induccion-ui .modal-window input,
+  body.induccion-ui .modal-window select,
+  body.induccion-ui .modal-window textarea,
+  body.induccion-ui .modal-window .tms-custom-select-wrapper {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* Datepicker popup centered safely on mobile viewport */
+  body.induccion-ui .tps-calendar-popup {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(340px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+    z-index: 100001 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.induccion-ui .app-viewport [style*="grid-template-columns: 1fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:1fr 1fr" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: repeat(2, 1fr)" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:repeat(2, 1fr)" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns: repeat(3, 1fr)" i],
+  body.induccion-ui .app-viewport [style*="grid-template-columns:repeat(3, 1fr)" i] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Keep compact 3-stat campus card counters nicely horizontal */
+  body.induccion-ui .app-viewport .campus-stat-mini-grid,
+  body.induccion-ui .group-central-banner [style*="repeat(auto-fit"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Login mobile polish */
+  body.induccion-ui .tps-login-form-panel {
+    min-height: 100dvh !important;
+    padding: 20px 14px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.induccion-ui .ind-login-box {
+    border-radius: 18px !important;
+    padding: 22px 18px !important;
+  }
+}
