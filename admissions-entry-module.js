@@ -21,13 +21,13 @@ import { renderTablePagination, bindPaginationEvents } from './table-pagination.
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const AFFIDAVIT_STORAGE_KEY = 'tgcis_admission_affidavit_terms_v1';
 
-const DEFAULT_AFFIDAVIT_TEXT = `I, the undersigned Parent / Guardian and Student, hereby solemnly declare and undertake that:
-
-1. All personal, academic, and contact information furnished in this Admission Form is true and correct to the best of my knowledge.
-2. We agree to strictly abide by all academic, hostel, residential, attendance, uniform, discipline, and code-of-conduct rules prescribed by THAIBA COLLEGE OF INTEGRATED STUDIES (TGCIS).
-3. [Placeholder — Update with official campus terms, fee refund policy, leave/outing policy, gadget policy, and conduct undertaking via "Edit Affidavit Terms".]
-4. In case of any medical emergency or urgent requirement, the institution is authorized to arrange necessary first-aid/medical care while informing the guardian.
-5. I understand that admission fees are subject to the institution's rules and any breach of institutional discipline may result in appropriate action by the management.`;
+const DEFAULT_AFFIDAVIT_TEXT = `1. I/We confirm that the student and parent/guardian have read and understood the current TGCIS Student Rules, Regulations & Residential Life Manual and agree to follow it and all duly communicated institutional instructions. Ignorance of the rules shall not be an excuse.
+2. We understand the fees: admission ₹5,000 including first-year books (₹2,500 for eligible orphan students); monthly fee ₹1,000; examination ₹50 per exam; revaluation ₹100 per paper. A score above 80% in a semester examination qualifies the student for a 100% scholarship on the applicable fee for the immediately following semester. Examination fees are separate.
+3. We agree to the leave policy: maximum four leave occasions and an annual allowance of 44 days, subject to both limits. Planned leave requires a written application at least 48 hours in advance stating departure and expected return date/time. Extensions must be reported and approved before the return deadline. Unauthorised late return may incur ₹100 per day, subject to review of exceptional circumstances.
+4. We will follow communication and visit rules: one weekly scheduled parent call of up to seven minutes per student; parent calls through the official office number from 2:00 PM until Maghrib; Friday campus visits after informing the batch teacher on Thursday; meetings at reception/office only; and Friday outings with parents only with prior permission. Emergencies may be reported to the office at any time.
+5. We will follow the prescribed dress code, academic and examination requirements, prayer and daily timetable, hostel discipline, cleanliness, health and safety instructions. Personal mobile phones or electronic devices may not be kept or used without specific institutional authorisation.
+6. The student shall act respectfully and shall not engage in bullying, harassment, fighting, theft, substance use, property damage or conduct endangering others or disrupting the institution. Damage caused by the student may require reasonable compensation after review. The student shall not leave campus without prior permission.
+7. We understand that a reported violation may lead to counselling or proportionate disciplinary action after the student is given an opportunity to explain. We will cooperate with the institution and promptly report relevant medical, safety or emergency matters.`;
 
 function getAffidavitText() {
   try { return localStorage.getItem(AFFIDAVIT_STORAGE_KEY) || DEFAULT_AFFIDAVIT_TEXT; } catch (_) { return DEFAULT_AFFIDAVIT_TEXT; }
@@ -1584,41 +1584,124 @@ export class AdmissionsEntryModule {
     const extra = c.extraData || {};
     const cm = this._campusMeta(c);
     const docs = c.documents || {};
-    const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
+    const rawClauses = getAffidavitText().split(/\n+/).map(l => l.trim()).filter(Boolean);
+    const studentName = String(c.fullName || '').toUpperCase();
+    const regId = c.admissionNo || c.registrationNo || '—';
+    const fatherName = String(extra.fatherName || extra.parentName || c.parentName || '—').toUpperCase();
+    const motherName = String(extra.motherName || '—').toUpperCase();
+    const guardianName = String(extra.parentName || c.parentName || fatherName || '—').toUpperCase();
+    const contactNo = extra.parentPhone || c.parentPhone || '—';
+    const todayStr = formatDateDDMMYYYY(new Date());
+    const principalName = cm.isChoumini ? 'MURSHID ALIMI' : 'NASEEB NURANI';
+    const principalCampus = cm.isChoumini ? 'TGCIS Choumini' : 'TGCIS-MAJHIKHANDA';
+
     const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '<span style="display:inline-flex;width:12px;height:12px;border:1.5px solid #1A659F;background:#1A659F;color:#fff;font-size:9px;align-items:center;justify-content:center;border-radius:2px;vertical-align:-1px;">&#10003;</span>' : '<span style="display:inline-block;width:12px;height:12px;border:1.5px solid #64748b;border-radius:2px;vertical-align:-1px;"></span>'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
+
     const html = `
-      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45; background:#ffffff;">
+      <!-- PAGE 1: MAIN DETAILED ADMISSION FORM -->
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:11.2px; line-height:1.45; background:#ffffff; page-break-after:always; padding:4px;">
         ${renderPdfWatermarkImg(0.04, 300)}
         ${renderPdfBrandHeader({
           logoSize: 58,
-          rightHtml: `<div style="width:78px; height:98px; border:1.5px solid #0f172a; border-radius:6px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}</div>`,
-          docTitle: cm.isTransfer ? 'Internal Campus Transfer (Choumini → Main) & Affidavit' : 'Admission Form & Affidavit',
-          docSubtitle: `Reg No: ${c.registrationNo || '—'}${c.admissionNo ? ` / ${c.admissionNo}` : ''} • Reporting: 4 Jan 2027 at TGCIS Majhikhanda`
+          rightHtml: `<div style="width:82px; height:102px; border:1.5px solid #0f172a; border-radius:6px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}</div>`,
+          docTitle: cm.isTransfer ? 'Internal Campus Transfer Form (Choumini → Main)' : 'Main Admission Form — Student Record',
+          docSubtitle: `Reg ID: ${regId} • Reporting: 4 Jan 2027 at TGCIS Majhikhanda`
         })}
         <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
-          <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; CAMPUS DETAILS</th></tr>
-          <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No / ID</strong></td><td>${esc(c.registrationNo)}${c.admissionNo ? ` / ${esc(c.admissionNo)}` : ''}</td></tr>
+          <tr style="background:#eef5fa; color:#0b2239;"><th colspan="4" style="text-align:left; font-size:11.5px;">A. STUDENT &amp; CAMPUS DETAILS</th></tr>
+          <tr><td style="width:20%;"><strong>Full Name</strong></td><td style="width:30%; font-weight:800;">${esc(studentName)}</td><td style="width:20%;"><strong>Registration ID</strong></td><td style="width:30%; font-weight:800; color:#1A659F;">${esc(regId)}</td></tr>
           <tr><td><strong>Selected Campus</strong></td><td><strong>${esc(cm.label)}</strong></td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
-          <tr><td><strong>DOB</strong></td><td>${esc((extra.dob || c.dob) ? formatDateDDMMYYYY(extra.dob || c.dob) : '—')}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
-          <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
-          <tr><td><strong>Aadhaar</strong></td><td>${esc(extra.aadhaar || '—')}</td><td><strong>Residential</strong></td><td>${esc(extra.residentialStatus || 'Hosteller')}</td></tr>
-          <tr><td><strong>Address</strong></td><td colspan="3">${esc(extra.address || c.address || '—')}</td></tr>
-          <tr><td><strong>Documents</strong></td><td colspan="3">${docChecks}</td></tr>
-          <tr><td><strong>Fee Status</strong></td><td colspan="3">${cm.isTransfer ? '<strong>Admission Fee: WAIVED (₹0 — Choumini → Main Transfer)</strong> • Monthly Fee Applicable' : `${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})`}</td></tr>
+          <tr><td><strong>Date of Birth</strong></td><td>${esc((extra.dob || c.dob) ? formatDateDDMMYYYY(extra.dob || c.dob) : '—')}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || 'MALE')}</td></tr>
+          <tr><td><strong>Category / Orphan</strong></td><td>${esc(extra.category || c.category || 'GENERAL')}${(extra.isOrphan || c.isOrphan) ? ' • <strong>ORPHAN</strong>' : ''}</td><td><strong>Residential</strong></td><td>${esc(extra.residentialStatus || 'Hosteller (Boys)')}</td></tr>
+          <tr><td><strong>Aadhaar No.</strong></td><td colspan="3">${esc(extra.aadhaar || '—')}</td></tr>
         </table>
-        <div style="border:1.5px solid #0f172a; padding:12px 14px; border-radius:4px; margin-bottom:18px;">
-          <h3 style="margin:0 0 6px; text-align:center; font-size:13px; text-transform:uppercase; text-decoration:underline;">B. AFFIDAVIT &amp; UNDERTAKING</h3>
-          <div style="font-size:11px; line-height:1.55;">${terms}</div>
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
+          <tr style="background:#eef5fa; color:#0b2239;"><th colspan="4" style="text-align:left; font-size:11.5px;">B. PARENT / GUARDIAN &amp; CONTACT DETAILS</th></tr>
+          <tr><td style="width:20%;"><strong>Father's Name</strong></td><td style="width:30%;">${esc(fatherName)}</td><td style="width:20%;"><strong>Mother's Name</strong></td><td style="width:30%;">${esc(motherName)}</td></tr>
+          <tr><td><strong>Parent / Guardian</strong></td><td>${esc(guardianName)}</td><td><strong>Contact No.</strong></td><td style="font-weight:700;">${esc(contactNo)}</td></tr>
+          <tr><td><strong>Permanent Address</strong></td><td colspan="3">${esc(String(extra.address || c.address || '—').toUpperCase())}</td></tr>
+          <tr><td><strong>Documents Submitted</strong></td><td colspan="3">${docChecks}</td></tr>
+          <tr><td><strong>Admission Fee Status</strong></td><td colspan="3">${cm.isTransfer ? '<strong>Admission Fee: WAIVED (₹0 — Choumini → Main Transfer)</strong> • Monthly Fee Applicable' : `${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})`}</td></tr>
+        </table>
+        <div style="position:relative; z-index:1; border:1px solid #cbd5e1; border-radius:6px; padding:10px 12px; background:#f8fafc; font-size:10.5px; color:#334155;">
+          <strong>Note:</strong> Please review and sign the official <strong>Student &amp; Parent Undertaking / Affidavit</strong> attached on the next page.
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:30px 26px; margin-top:34px; font-size:11.5px; text-align:center;">
-          <div><div style="height:40px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Student Signature</strong><br><span style="font-size:9.5px; color:#64748b;">${esc(c.fullName)}</span></div></div>
-          <div><div style="height:40px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Parent / Guardian Signature</strong><br><span style="font-size:9.5px; color:#64748b;">${esc(extra.parentName || c.parentName || '')}</span></div></div>
-          <div><div style="height:50px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Signatory</strong><br><span style="font-size:9.5px; color:#64748b;">Date: _______________</span></div></div>
-          <div><div style="height:50px; border:1.5px dashed #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:9.5px;">AFFIX OFFICIAL SEAL</div><div style="padding-top:4px;"><strong>Institution Seal / Stamp</strong></div></div>
+        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 1 of 2 • Main Admission Form', marginTop: '18px' })}
+      </div>
+
+      <!-- PAGE 2: OFFICIAL STUDENT & PARENT UNDERTAKING / AFFIDAVIT (AUTO-FILLED) -->
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:10.2px; line-height:1.48; background:#ffffff; padding:4px;">
+        ${renderPdfWatermarkImg(0.035, 290)}
+        <div style="text-align:center; position:relative; z-index:1; margin-bottom:10px;">
+          <div style="font-size:10.5px; font-weight:800; color:#134e7a; letter-spacing:0.06em; text-transform:uppercase;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+          <h2 style="margin:2px 0 0; font-size:16.5px; font-weight:800; color:#0b2239; letter-spacing:0.02em;">STUDENT &amp; PARENT UNDERTAKING / AFFIDAVIT</h2>
         </div>
-        ${renderPdfMiniFooter({ refNo: c.admissionNo || c.registrationNo || '', note: 'Admission Form & Affidavit Record', marginTop: '16px' })}
+
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:11px; font-size:10px;" cellpadding="5">
+          <tr style="background:#eef5fa; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1;">
+            <td style="width:17%; font-weight:700; color:#334155;">Student's Name:</td>
+            <td style="width:33%; font-weight:800; color:#0b2239; border-bottom:1px solid #64748b;">${esc(studentName)}</td>
+            <td style="width:18%; font-weight:700; color:#334155;">Registration ID:</td>
+            <td style="width:32%; font-weight:800; color:#1A659F; border-bottom:1px solid #64748b;">${esc(regId)}</td>
+          </tr>
+          <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
+            <td style="font-weight:700; color:#334155;">Father's Name:</td>
+            <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(fatherName)}</td>
+            <td style="font-weight:700; color:#334155;">Mother's Name:</td>
+            <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(motherName)}</td>
+          </tr>
+          <tr style="background:#eef5fa; border-bottom:1px solid #cbd5e1;">
+            <td style="font-weight:700; color:#334155;">Parent / Guardian:</td>
+            <td style="font-weight:700; color:#0f172a; border-bottom:1px solid #64748b;">${esc(guardianName)}</td>
+            <td style="font-weight:700; color:#334155;">Contact No.:</td>
+            <td style="font-weight:800; color:#0f172a; border-bottom:1px solid #64748b;">${esc(contactNo)}</td>
+          </tr>
+        </table>
+
+        <div style="position:relative; z-index:1;">
+          <div style="font-size:10.5px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px; border-bottom:1.5px solid #134e7a; padding-bottom:2px;">UNDERTAKING</div>
+          ${rawClauses.map(line => `<p style="margin:0 0 7px; text-align:justify; font-size:9.6px; line-height:1.45; color:#1e293b;">${esc(line)}</p>`).join('')}
+        </div>
+
+        <div style="position:relative; z-index:1; margin-top:10px; padding:8px 10px; background:#f8fafc; border-left:3px solid #134e7a; border-radius:4px;">
+          <div style="font-size:10px; font-weight:800; color:#134e7a; text-transform:uppercase;">DECLARATION</div>
+          <div style="font-size:9.6px; color:#0f172a; font-weight:600; margin-top:2px;">I/We declare that the information provided is true and voluntarily agree to this undertaking.</div>
+        </div>
+
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-top:14px; font-size:9.8px;" cellpadding="8">
+          <tr style="background:#eef5fa; border:1px solid #cbd5e1;">
+            <td style="width:50%; border-right:1px solid #cbd5e1; vertical-align:top;">
+              <div style="font-weight:800; color:#134e7a; margin-bottom:18px; text-transform:uppercase;">STUDENT'S SIGNATURE</div>
+              <div style="margin-bottom:5px;">Signature: _______________________________</div>
+              <div style="margin-bottom:5px;">Name: <strong>${esc(studentName)}</strong></div>
+              <div>Date: <strong>${esc(todayStr)}</strong></div>
+            </td>
+            <td style="width:50%; vertical-align:top;">
+              <div style="font-weight:800; color:#134e7a; margin-bottom:18px; text-transform:uppercase;">PARENT / GUARDIAN'S SIGNATURE</div>
+              <div style="margin-bottom:5px;">Signature: _______________________________</div>
+              <div style="margin-bottom:5px;">Name: <strong>${esc(guardianName)}</strong></div>
+              <div>Date: <strong>${esc(todayStr)}</strong></div>
+            </td>
+          </tr>
+        </table>
+
+        <div style="position:relative; z-index:1; margin-top:18px; text-align:center;">
+          <div style="font-size:10px; font-weight:800; color:#134e7a; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:26px;">FOR INSTITUTIONAL APPROVAL</div>
+          <div style="display:inline-block; min-width:260px; border-top:1.5px solid #0f172a; padding-top:4px; font-size:10px;">
+            <strong>PRINCIPAL'S SIGNATURE &amp; OFFICIAL SEAL</strong>
+            <div style="color:#475569; margin-top:2px;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
+            <div style="margin-top:6px;">Date: _______________</div>
+          </div>
+        </div>
+
+        ${renderPdfMiniFooter({ refNo: regId, note: 'Page 2 of 2 • TGCIS | STUDENT & PARENT UNDERTAKING / AFFIDAVIT', marginTop: '14px' })}
       </div>`;
-    exportPdf(`Admission Form & Affidavit — ${c.fullName}`, html, { filename: `Admission-Affidavit-${c.registrationNo || c.fullName}`, showHeader: false, showFooter: false });
+    exportPdf(`Admission Form & Undertaking — ${studentName}`, html, {
+      filename: `Admission_Undertaking_${regId}_${studentName.replace(/\s+/g, '_')}`,
+      category: 'ADM',
+      showHeader: false,
+      showFooter: false
+    });
   }
 }
 

@@ -1492,6 +1492,9 @@ export class StudentModule {
           <button class="btn btn-secondary" id="btn-modal-edit-student" style="border-radius:12px; padding:10px 20px; font-weight:700;">
             <i data-lucide="edit-3"></i> Edit Student Record
           </button>
+          <button class="btn btn-secondary" id="btn-modal-print-undertaking" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#1A659F; border-color:#bfdbfe;">
+            <i data-lucide="file-text"></i> Form &amp; Undertaking
+          </button>
           <button class="btn btn-secondary" id="btn-modal-del-student" style="border-radius:12px; padding:10px 20px; font-weight:700; color:#EF4444; border-color:#FCA5A5;">
             <i data-lucide="trash-2"></i> Delete
           </button>
@@ -1521,6 +1524,40 @@ export class StudentModule {
     document.getElementById('btn-modal-edit-student')?.addEventListener('click', () => {
       UIComponents.closeModal();
       StudentModule.openStudentEditModal(s, container);
+    });
+
+    document.getElementById('btn-modal-print-undertaking')?.addEventListener('click', async () => {
+      const { AdmissionsEntryModule } = await import('./admissions-entry-module.js');
+      AdmissionsEntryModule.printAdmissionAndAffidavit({
+        fullName: s.fullName,
+        admissionNo: s.admissionNo,
+        registrationNo: s.admissionNo,
+        gender: s.gender || 'MALE',
+        dob: s.dob,
+        classGrade: s.grade,
+        parentName: s.guardianName || s.parentName,
+        parentPhone: s.guardianPhone || s.phone,
+        address: s.address,
+        photoDataUrl: s.photo || s.avatar || '',
+        category: s.category || 'GENERAL',
+        isOrphan: Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN'),
+        campusType: String(s.schoolId || s.school_id || '').toLowerCase().includes('choumini') ? 'choumini' : 'main',
+        extraData: {
+          level: s.level,
+          schoolClass: s.grade,
+          dob: s.dob,
+          bloodGroup: s.bloodGroup,
+          fatherName: s.fatherName || s.guardianName || s.parentName,
+          motherName: s.motherName || '',
+          parentName: s.guardianName || s.parentName,
+          parentPhone: s.guardianPhone || s.phone,
+          address: s.address,
+          aadhaar: s.aadhaar,
+          residentialStatus: s.residentialStatus || 'Hosteller (Boys)',
+          category: s.category || 'GENERAL',
+          isOrphan: Boolean(s.isOrphan || s.is_orphan)
+        }
+      });
     });
 
     document.getElementById('btn-modal-del-student')?.addEventListener('click', () => {
