@@ -529,9 +529,9 @@ export class FinanceModule {
     const sum90_plus = b90_plus.reduce((s, i) => s + (parseFloat(i.balance) || 0), 0);
 
     const bodyHtml = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+      <div style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <!-- Header KPI Cards -->
-        <div class="defaulters-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px;">
+        <div class="defaulters-kpi-grid" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px;">
           <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Total Delinquent</div>
             <div style="font-size: 1.3rem; font-weight: 800; color: #dc2626; margin: 4px 0;">₹ ${totalOverdue.toLocaleString()}</div>
@@ -572,57 +572,58 @@ export class FinanceModule {
           </div>
         </div>
 
-        <!-- Defaulters Roster Table -->
-        <div class="table-responsive" style="max-height: 380px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <table class="tms-table" style="font-size: 0.82rem;">
+        <!-- Defaulters Roster Table (Zero Side Scroll) -->
+        ${enriched.length ? `
+        <div class="table-responsive" style="max-height: 380px; overflow-y: auto; overflow-x: hidden; border: 1px solid #e2e8f0; border-radius: 10px;">
+          <table class="tms-table defaulters-aging-table" style="font-size: 0.82rem; width: 100%; min-width: 0; table-layout: auto;">
             <thead>
               <tr style="background: #f8fafc;">
-                <th>Student Full Name</th>
-                <th>Admission No</th>
-                <th>Grade</th>
-                <th>Due Date</th>
-                <th>Overdue Days</th>
-                <th>Outstanding (₹)</th>
-                <th style="text-align: right;">1-Click Action</th>
+                <th style="padding: 10px 10px;">Student</th>
+                <th style="padding: 10px 8px;">Reg ID</th>
+                <th style="padding: 10px 8px;">Grade</th>
+                <th style="padding: 10px 8px;">Due Date</th>
+                <th style="padding: 10px 8px;">Overdue</th>
+                <th style="padding: 10px 8px;">Balance (₹)</th>
+                <th style="padding: 10px 10px; text-align: right;">Action</th>
               </tr>
             </thead>
             <tbody>
-              ${enriched.length ? enriched.map(i => `
+              ${enriched.map(i => `
                 <tr>
-                  <td><strong>${esc(i.studentName)}</strong></td>
-                  <td><span class="font-mono">${esc(i.admissionNo || i.student?.admissionNo || '—')}</span></td>
-                  <td>${esc(i.grade || i.student?.grade || '—')}</td>
-                  <td>${esc(i.dueDate || '—')}</td>
-                  <td>
+                  <td style="padding: 10px;"><strong>${esc(i.studentName)}</strong></td>
+                  <td style="padding: 10px 8px;"><span class="font-mono">${esc(i.admissionNo || i.student?.admissionNo || '—')}</span></td>
+                  <td style="padding: 10px 8px;">${esc(i.grade || i.student?.grade || '—')}</td>
+                  <td style="padding: 10px 8px;">${esc(i.dueDate || '—')}</td>
+                  <td style="padding: 10px 8px;">
                     <span class="badge ${i.daysPastDue > 90 ? 'badge-danger' : i.daysPastDue > 60 ? 'badge-warning' : 'badge-secondary'}">
-                      ${i.daysPastDue} Days
+                      ${i.daysPastDue}d
                     </span>
                   </td>
-                  <td class="font-mono" style="font-weight: 700; color: #dc2626;">
+                  <td class="font-mono" style="padding: 10px 8px; font-weight: 700; color: #dc2626;">
                     ₹ ${(i.balance || 0).toLocaleString()}
                   </td>
-                  <td style="text-align: right;">
-                    <button class="btn btn-secondary btn-sm btn-defaulter-wa" data-inv="${esc(i.invoiceNo)}" data-name="${esc(i.studentName)}" data-bal="${esc(i.balance)}" data-due="${esc(i.dueDate || '')}" data-phone="${esc(i.phone)}" style="color: #16a34a; font-weight: 600;">
-                      <i data-lucide="message-circle"></i> WhatsApp Notice
+                  <td style="padding: 10px; text-align: right;">
+                    <button class="btn btn-secondary btn-sm btn-defaulter-wa" data-inv="${esc(i.invoiceNo)}" data-name="${esc(i.studentName)}" data-bal="${esc(i.balance)}" data-due="${esc(i.dueDate || '')}" data-phone="${esc(i.phone)}" style="color: #16a34a; font-weight: 600; white-space: nowrap;">
+                      <i data-lucide="message-circle"></i> WhatsApp
                     </button>
                   </td>
                 </tr>
-              `).join('') : `
-                <tr>
-                  <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
-                    <i data-lucide="check-circle-2" class="ui-ico" style="color:#059669;margin-right:4px;"></i> All student fee accounts are fully settled! No outstanding balances recorded.
-                  </td>
-                </tr>
-              `}
+              `).join('')}
             </tbody>
           </table>
         </div>
+        ` : `
+        <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 26px 16px; text-align: center; background: #f8fafc; color: #475569; font-size: 0.9rem;">
+          <i data-lucide="check-circle-2" class="ui-ico" style="color:#059669; width:20px; height:20px; margin-right:6px;"></i>
+          <strong>All student fee accounts are fully settled!</strong> No outstanding balances recorded.
+        </div>
+        `}
       </div>
-    </div>
   `;
 
     UIComponents.openModal({
       title: 'Defaulters Aging Analysis & Automated WhatsApp Recovery',
+      maxWidth: '940px',
       bodyHtml,
       footerHtml: `
         <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
@@ -696,7 +697,7 @@ export class FinanceModule {
         min-width: 0;
         padding: 12px 10px;
         background: #ffffff;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
         color: #0f172a;
         font-size: 0.72rem;
         display: flex;
