@@ -5197,7 +5197,7 @@ export class AdminModule {
 
                 <div class="user-card-actions">
                   ${canModify ? `
-                    <button class="btn btn-sm btn-secondary btn-perm" data-id="${esc(p.id)}" style="color:#059669; border-color:#a7f3d0; background:#eef5fa;">
+                    <button class="btn btn-sm btn-secondary btn-perm" data-id="${esc(p.id)}" style="color:#1A659F; border-color:#bfdbfe; background:#eef5fa; font-weight:700;">
                       Permissions
                     </button>
                     <button class="btn btn-sm btn-secondary btn-change-role" data-id="${esc(p.id)}">Role</button>

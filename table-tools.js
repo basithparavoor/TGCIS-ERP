@@ -110,6 +110,7 @@ function tableKey(table) {
 export function enhanceTableWithTools(table) {
   if (!table || table.dataset.indToolsAttached === 'true') return;
   if (table.closest('#apt-printable-document, .print-sheet, .modal-window, .pvc-card-side')) return;
+  if (table.id === 'timetable-matrix-table') return;
   const thead = table.querySelector('thead');
   const tbody = table.querySelector('tbody');
   if (!thead || !tbody) return;

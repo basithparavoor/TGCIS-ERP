@@ -393,15 +393,23 @@ export class UIComponents {
               <span>TGCIS ERP</span>
             </a>
           </li>
-          ${breadcrumbs.map((b, idx) => `
-            <li class="tms-breadcrumb-item">
-              <span class="tms-breadcrumb-sep"><i data-lucide="chevron-right"></i></span>
-              ${b.href && idx < breadcrumbs.length - 1 
-                ? `<a href="${esc(b.href)}" class="tms-breadcrumb-link">${esc(b.label)}</a>` 
-                : `<span class="tms-breadcrumb-current">${esc(b.label)}</span>`
-              }
-            </li>
-          `).join('')}
+          ${breadcrumbs.map((b, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            let crumbHtml;
+            if (isLast) {
+              crumbHtml = `<span class="tms-breadcrumb-current" aria-current="page">${esc(b.label)}</span>`;
+            } else if (b.href) {
+              crumbHtml = `<a href="${esc(b.href)}" class="tms-breadcrumb-link">${esc(b.label)}</a>`;
+            } else {
+              crumbHtml = `<span class="tms-breadcrumb-parent">${esc(b.label)}</span>`;
+            }
+            return `
+              <li class="tms-breadcrumb-item">
+                <span class="tms-breadcrumb-sep"><i data-lucide="chevron-right"></i></span>
+                ${crumbHtml}
+              </li>
+            `;
+          }).join('')}
         </ol>
       </nav>
     ` : '';

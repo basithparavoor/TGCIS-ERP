@@ -40,6 +40,7 @@ export class TimetableModule {
     this._selectedGrade = this._selectedGrade || (TMS_CONFIG.academic.classes[0] || 'Grade 1');
     this._selectedSection = this._selectedSection || 'A';
     this._activeView = this._activeView || 'matrix'; // 'matrix' | 'substitution'
+    this._selectedMobileDay = this._selectedMobileDay || (DAYS_OF_WEEK.includes(new Date().toLocaleDateString('en-US', { weekday: 'long' })) ? new Date().toLocaleDateString('en-US', { weekday: 'long' }) : 'Monday');
     this._subDate = this._subDate || new Date().toISOString().slice(0, 10);
     this._absentTeacher = this._absentTeacher || '';
 
@@ -137,7 +138,7 @@ export class TimetableModule {
           <span class="badge badge-info font-mono">Academic Year ${TMS_CONFIG.academic.currentYear}</span>
         </div>
 
-        <div class="table-responsive">
+        <div class="tt-desktop-matrix table-responsive">
           <table class="tms-table" id="timetable-matrix-table" style="font-size: 0.82rem; border-collapse: separate; border-spacing: 2px;">
             <thead>
               <tr style="background: var(--bg-subtle, #f1f5f9);">
@@ -183,6 +184,50 @@ export class TimetableModule {
               `).join('')}
             </tbody>
           </table>
+        </div>
+
+        <!-- Zero-Side-Scroll Mobile Day-by-Day Timetable View -->
+        <div class="tt-mobile-day-view" id="tt-mobile-day-view">
+          <div class="tt-mobile-day-tabs" role="tablist" aria-label="Select Day">
+            ${DAYS_OF_WEEK.map(day => `
+              <button type="button" class="tt-mobile-day-btn ${this._selectedMobileDay === day ? 'active' : ''}" data-day="${day}">
+                ${day.slice(0, 3)}
+              </button>
+            `).join('')}
+          </div>
+          <div class="tt-mobile-period-list">
+            ${PERIODS.map(p => {
+              if (p.isBreak) {
+                return `
+                  <div class="tt-mobile-break-card">
+                    <i data-lucide="${p.id === 'BREAK' ? 'coffee' : 'utensils'}" class="ui-ico"></i>
+                    <span>${esc(p.name)}</span>
+                    <span class="tt-mobile-break-time">${esc(p.time)}</span>
+                  </div>
+                `;
+              }
+              const slotKey = `${this._selectedMobileDay}_${p.id}`;
+              const slot = this._currentSchedule[slotKey] || {};
+              const hasData = slot.subject && slot.subject !== '—';
+              return `
+                <button type="button" class="tt-mobile-slot-card tt-slot-cell ${hasData ? 'is-assigned' : ''}" data-day="${this._selectedMobileDay}" data-period="${p.id}">
+                  <div class="tt-mobile-slot-time">
+                    <span class="tt-mobile-slot-pname">${esc(p.name)}</span>
+                    <span class="tt-mobile-slot-ptime">${esc(p.time)}</span>
+                  </div>
+                  <div class="tt-mobile-slot-body">
+                    ${hasData ? `
+                      <div class="tt-mobile-slot-subj">${esc(slot.subject)}</div>
+                      <div class="tt-mobile-slot-meta">${esc(slot.teacher || 'No teacher')}${slot.room ? ` · Rm ${esc(slot.room)}` : ''}</div>
+                    ` : `
+                      <div class="tt-mobile-slot-empty">+ Tap to assign period</div>
+                    `}
+                  </div>
+                  <i data-lucide="chevron-right" class="ui-ico tt-mobile-slot-chev"></i>
+                </button>
+              `;
+            }).join('')}
+          </div>
         </div>
       </div>
       ` : `
@@ -545,6 +590,14 @@ export class TimetableModule {
         UIComponents.showToast('Balanced routine generated. Click "Save Schedule" to store.', 'success');
       });
     }
+
+    // Mobile Day Switcher (zero-side-scroll phone timetable)
+    container.querySelectorAll('.tt-mobile-day-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this._selectedMobileDay = btn.dataset.day;
+        this.render(container);
+      });
+    });
 
     // Click slot to edit
     container.querySelectorAll('.tt-slot-cell').forEach(cell => {
