@@ -1783,9 +1783,9 @@ export class AdmissionsEntryModule {
           ${renderPdfWatermarkImg(0.035, 300)}
           <div style="position:relative; z-index:1;">
             ${renderPdfBrandHeader({
-              logoSize: 54,
+              logoSize: 64,
               compact: true,
-              rightHtml: `<div style="width:76px; height:94px; border:1.5px solid #0b2239; border-radius:4px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:8.2px; font-weight:700; color:#64748b; text-align:center; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PASSPORT<br>PHOTO'}</div>`,
+              rightHtml: `<div style="width:114px; height:142px; border:1.5px solid #0b2239; border-radius:4px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9.5px; font-weight:700; color:#64748b; text-align:center; line-height:1.35; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PASSPORT<br>PHOTO'}</div>`,
               docTitle: cm.isTransfer ? 'Internal Campus Transfer Form (Choumini → Main)' : 'Main Admission Form — Student Record',
               docSubtitle: `Reg ID: ${regId} • Campus: ${cm.label} • Reporting: 4 Jan 2027`
             })}
