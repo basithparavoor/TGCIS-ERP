@@ -2728,10 +2728,44 @@ export class StudentModule {
     let filterStatus = 'ALL';
 
     const issueOne = async (stu) => {
-      const username = makeUser(stu);
-      const email = makeEmail(username);
+      const existing = credByStu().get(stu.id);
+      const username = existing?.username || makeUser(stu);
+      const email = existing?.email || makeEmail(username);
       const password = makePass();
-      const row = { id: `pcred-${stu.id}`, studentId: stu.id, username, email, password, status: 'Active' };
+      let userId = existing?.userId || existing?.user_id || null;
+
+      // Provision or update the REAL Supabase Auth account via tms_create_user / admin_set_password
+      const client = dbService.getClient?.();
+      if (client) {
+        try {
+          if (userId) {
+            const { error: pwErr } = await client.rpc('admin_set_password', { p_user_id: userId, p_new_password: password });
+            if (pwErr) {
+              const { data: createdId } = await client.rpc('tms_create_user', {
+                p_email: email,
+                p_password: password,
+                p_name: stu.fullName || username,
+                p_role: 'parent',
+                p_scope: 'linked_wards'
+              });
+              if (createdId) userId = createdId;
+            }
+          } else {
+            const { data: createdId, error: crErr } = await client.rpc('tms_create_user', {
+              p_email: email,
+              p_password: password,
+              p_name: stu.fullName || username,
+              p_role: 'parent',
+              p_scope: 'linked_wards'
+            });
+            if (!crErr && createdId) userId = createdId;
+          }
+        } catch (err) {
+          console.warn('Auth provisioning notice:', err?.message || err);
+        }
+      }
+
+      const row = { id: `pcred-${stu.id}`, studentId: stu.id, username, email, password, userId, status: 'Active' };
       await dbService.upsert('parent_credentials', row);
       try {
         await dbService.upsert('login_aliases', { id: `alias-${username}`, username, email, role: 'parent' });
@@ -2744,6 +2778,11 @@ export class StudentModule {
     const deleteOne = async (stu) => {
       const existing = credByStu().get(stu.id);
       if (!existing) return;
+      const client = dbService.getClient?.();
+      const uid = existing.userId || existing.user_id;
+      if (client && uid) {
+        try { await client.rpc('admin_delete_user', { p_user_id: uid }); } catch (_) {}
+      }
       try { await dbService.delete('parent_credentials', existing.id); } catch (_) {}
       try { if (existing.username) await dbService.delete('login_aliases', `alias-${existing.username}`); } catch (_) {}
       creds = creds.filter(x => (x.studentId || x.student_id) !== stu.id);
