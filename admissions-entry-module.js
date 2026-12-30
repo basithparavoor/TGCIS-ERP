@@ -1,8 +1,10 @@
 /**
- * THAIBA COLLEGE OF INTEGRATED STUDIES — Admissions Entry Desk
- * Includes the 4th January INDUCCION Passed Intake (search, select, collect admission fees,
- * auto-enroll into Students + Invoices, print Fee Receipt & A4 Admission Form + Affidavit
- * with Student Signature, Parent Signature, Authorized Signatory & Institution Seal spaces).
+ * THAIBA COLLEGE OF INTEGRATED STUDIES — 3-Desk Admission Entry Pipeline
+ *   Desk 1: Data Collection (Search INDUCCION passed candidates, collect student/parent data)
+ *   Desk 2: Photo (Camera OR Printer Scan auto-crop), Documents (Aadhaar, Birth Cert, TC),
+ *           Admission Fee Payment, Receipt Print & A4 Admission Form + Affidavit Print
+ *   Desk 3: Principal Approval (Verify signed paper, Approve & auto-enroll into Students + Invoices)
+ *   + Admin Duty Assignment (Assign specific users to Desk 1 / Desk 2 / Desk 3; Admin can run ALL)
  */
 
 import { authService } from './auth-service.js';
@@ -11,6 +13,7 @@ import { admissionService } from './admission-service.js';
 import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_CONFIG } from './config.js';
+import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
@@ -25,59 +28,121 @@ const DEFAULT_AFFIDAVIT_TEXT = `I, the undersigned Parent / Guardian and Student
 5. I understand that admission fees are subject to the institution's rules and any breach of institutional discipline may result in appropriate action by the management.`;
 
 function getAffidavitText() {
-  try {
-    return localStorage.getItem(AFFIDAVIT_STORAGE_KEY) || DEFAULT_AFFIDAVIT_TEXT;
-  } catch (_) {
-    return DEFAULT_AFFIDAVIT_TEXT;
-  }
+  try { return localStorage.getItem(AFFIDAVIT_STORAGE_KEY) || DEFAULT_AFFIDAVIT_TEXT; } catch (_) { return DEFAULT_AFFIDAVIT_TEXT; }
+}
+const fmtDate = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('en-GB'); };
+const fmtInr = (n) => `₹ ${Number(n || 0).toLocaleString('en-IN')}`;
+
+const DOC_SLOTS = [
+  { key: 'aadhaar', label: 'Aadhaar Card' },
+  { key: 'birthCert', label: 'Birth Certificate' },
+  { key: 'tc', label: 'Transfer Certificate (TC)' },
+  { key: 'other', label: 'Other Document / Marksheet' }
+];
+
+const STAGE_META = {
+  desk1_pending: { label: 'Desk 1 · Data Pending', cls: 'badge-secondary' },
+  desk2_pending: { label: 'Desk 2 · Photo/Fee', cls: 'badge-info' },
+  principal_pending: { label: 'Desk 3 · Principal', cls: 'badge-warning' },
+  returned: { label: 'Returned to Desk 2', cls: 'badge-danger' },
+  approved: { label: 'Approved & Enrolled', cls: 'badge-success' }
+};
+
+function autoCropToPassport(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const targetRatio = 3 / 4;
+      let sw = img.width, sh = img.height, sx = 0, sy = 0;
+      const curRatio = sw / sh;
+      if (curRatio > targetRatio) {
+        sw = Math.round(sh * targetRatio);
+        sx = Math.round((img.width - sw) / 2);
+      } else {
+        sh = Math.round(sw / targetRatio);
+        sy = Math.round((img.height - sh) / 3);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = 360;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 360, 480);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 360, 480);
+      resolve(canvas.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
 }
 
-function fmtDate(value) {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-GB');
-}
-
-function fmtInr(n) {
-  return `₹ ${Number(n || 0).toLocaleString('en-IN')}`;
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
 }
 
 export class AdmissionsEntryModule {
-  static _tab = 'induccion'; // 'induccion' | 'direct'
+  static _tab = 'desk1'; // 'desk1' | 'desk2' | 'desk3' | 'duties' | 'direct'
   static _search = '';
   static _campusFilter = 'all';
-  static _statusFilter = 'all';
   static _candidates = [];
+  static _duties = [];
+  static _profiles = [];
+
+  static _isAdminUser(user) {
+    return PermissionEngine.isSuperAdmin() ||
+      ['admin', 'super_admin', 'central_admin', 'principal'].includes(String(user?.role || '').toLowerCase());
+  }
+
+  static _allowedDesks(user) {
+    if (this._isAdminUser(user)) return new Set(['desk1', 'desk2', 'desk3', 'duties', 'direct']);
+    const myDuty = this._duties.find((d) => d.userId === user?.id || (user?.email && d.userEmail === user.email));
+    const set = new Set(Array.isArray(myDuty?.desks) ? myDuty.desks : []);
+    set.add('direct');
+    if (set.size === 1) set.add('desk1'); // default desk 1 if unassigned office staff
+    return set;
+  }
 
   static async render(container) {
     this._container = container;
     const user = authService.getCurrentUser() || {};
-    let apps = [];
-    let candidates = [];
+    let apps = [], candidates = [], duties = [], profiles = [];
     try {
-      [apps, candidates] = await Promise.all([
+      [apps, candidates, duties, profiles] = await Promise.all([
         admissionService.listApplications().catch(() => []),
-        dbService.select('induccion_passed_candidates').catch(() => [])
+        dbService.select('induccion_passed_candidates').catch(() => []),
+        dbService.select('admission_desk_duties').catch(() => []),
+        dbService.select('profiles').catch(() => [])
       ]);
-    } catch (e) { /* ignore */ }
+    } catch (_) {}
 
-    this._candidates = (candidates || []).sort((a, b) =>
-      String(a.registrationNo || '').localeCompare(String(b.registrationNo || ''))
-    );
+    this._candidates = (candidates || []).sort((a, b) => String(a.registrationNo || '').localeCompare(String(b.registrationNo || '')));
+    this._duties = duties || [];
+    this._profiles = (profiles || []).filter((p) => !['student', 'parent', 'pending'].includes(p.role));
+
+    const allowed = this._allowedDesks(user);
+    const isAdmin = this._isAdminUser(user);
+    if (!allowed.has(this._tab)) {
+      this._tab = Array.from(allowed)[0] || 'desk1';
+    }
 
     const mine = (apps || []).filter((a) => a.submittedBy && a.submittedBy === user.id);
-    const enrolledList = this._candidates.filter((c) => c.enrollmentStatus === 'enrolled');
-    const passedList = this._candidates.filter((c) => c.eligibilityStatus === 'eligible');
-    const intakeFees = this._candidates.reduce((s, c) => s + Number(c.feePaid || 0), 0);
+    const stageOf = (c) => c.pipelineStage || (c.enrollmentStatus === 'enrolled' ? 'approved' : 'desk1_pending');
+    const cDesk1 = this._candidates.filter((c) => stageOf(c) === 'desk1_pending');
+    const cDesk2 = this._candidates.filter((c) => ['desk2_pending', 'returned'].includes(stageOf(c)));
+    const cDesk3 = this._candidates.filter((c) => stageOf(c) === 'principal_pending');
+    const cApproved = this._candidates.filter((c) => stageOf(c) === 'approved');
+    const feesCollected = this._candidates.reduce((s, c) => s + Number(c.feePaid || 0), 0);
 
     const campuses = Array.from(new Set(this._candidates.map((c) => c.assignedCampusLocation || 'Unassigned'))).sort();
     const q = this._search.trim().toLowerCase();
-    const filtered = this._candidates.filter((c) => {
+    const filterList = (arr) => arr.filter((c) => {
       const loc = c.assignedCampusLocation || 'Unassigned';
       if (this._campusFilter !== 'all' && loc !== this._campusFilter) return false;
-      if (this._statusFilter === 'ready' && (c.enrollmentStatus === 'enrolled' || c.eligibilityStatus !== 'eligible')) return false;
-      if (this._statusFilter === 'enrolled' && c.enrollmentStatus !== 'enrolled') return false;
-      if (this._statusFilter === 'waitlisted' && c.eligibilityStatus !== 'waitlisted') return false;
       if (!q) return true;
       return [c.fullName, c.registrationNo, c.parentName, c.parentPhone, c.division, c.classGrade, loc]
         .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
@@ -86,40 +151,43 @@ export class AdmissionsEntryModule {
     container.innerHTML = `
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
-          title: 'Admission Entry Desk',
-          subtitle: `4th January INDUCCION Passed Intake & Direct Admissions • Welcome, ${esc(user.name || 'Staff')}.`,
+          title: 'Admission Entry — 3-Desk Pipeline',
+          subtitle: `Desk 1 (Data) → Desk 2 (Photo, Docs, Fee & Print) → Desk 3 (Principal Sign & Approval) • ${esc(user.name || 'Staff')}.`,
           breadcrumbs: [{ label: 'Admission Entry' }],
           badge: '4 Jan 2027 Intake',
           actionsHtml: `
-            <button class="btn btn-secondary" id="btn-edit-affidavit"><i data-lucide="file-signature"></i> Edit Affidavit Terms</button>
+            <button class="btn btn-secondary" id="btn-edit-affidavit"><i data-lucide="file-signature"></i> Affidavit Terms</button>
             <button class="btn btn-primary" id="btn-open-admission-form"><i data-lucide="clipboard-pen"></i> Direct Form (A4)</button>
           `
         })}
 
-        <div class="kpi-grid" style="margin-bottom:22px;">
-          ${UIComponents.renderKpiCard({ title: 'INDUCCION Passed', value: passedList.length, icon: 'award', color: 'blue', subtitle: `${this._candidates.length} incl. waitlisted` })}
-          ${UIComponents.renderKpiCard({ title: 'Enrolled (4 Jan)', value: enrolledList.length, icon: 'user-check', color: 'emerald', subtitle: `${Math.max(0, passedList.length - enrolledList.length)} Remaining` })}
-          ${UIComponents.renderKpiCard({ title: 'Admission Fees Collected', value: fmtInr(intakeFees), icon: 'indian-rupee', color: 'amber', subtitle: '4 Jan Intake Receipts' })}
-          ${UIComponents.renderKpiCard({ title: 'Direct Applications', value: mine.length, icon: 'file-text', color: 'purple', subtitle: 'Entered by You' })}
+        <div class="kpi-grid" style="margin-bottom:20px;">
+          ${UIComponents.renderKpiCard({ title: 'Desk 1 · Data Queue', value: cDesk1.length, icon: 'clipboard-list', color: 'blue', subtitle: 'Awaiting Data Entry' })}
+          ${UIComponents.renderKpiCard({ title: 'Desk 2 · Photo & Fee', value: cDesk2.length, icon: 'camera', color: 'purple', subtitle: `${fmtInr(feesCollected)} Collected` })}
+          ${UIComponents.renderKpiCard({ title: 'Desk 3 · Principal', value: cDesk3.length, icon: 'file-signature', color: 'amber', subtitle: 'Awaiting Sign & Approval' })}
+          ${UIComponents.renderKpiCard({ title: 'Approved & Enrolled', value: cApproved.length, icon: 'check-circle-2', color: 'emerald', subtitle: `of ${this._candidates.length} candidates` })}
         </div>
 
-        <!-- Tabs -->
+        <!-- 3-Desk Navigation Tabs -->
         <div class="tms-segmented-tabs" style="margin-bottom:16px;">
-          <button type="button" class="tms-tab-pill ${this._tab === 'induccion' ? 'active' : ''}" data-adm-tab="induccion">
-            <i data-lucide="award"></i><span>4 Jan — INDUCCION Passed Intake</span><span class="tab-badge">${this._candidates.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._tab === 'direct' ? 'active' : ''}" data-adm-tab="direct">
-            <i data-lucide="clipboard-pen"></i><span>Direct Applications</span><span class="tab-badge">${mine.length}</span>
-          </button>
+          ${allowed.has('desk1') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk1' ? 'active' : ''}" data-adm-tab="desk1"><i data-lucide="clipboard-list"></i><span>Desk 1 · Data</span><span class="tab-badge">${cDesk1.length}</span></button>` : ''}
+          ${allowed.has('desk2') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk2' ? 'active' : ''}" data-adm-tab="desk2"><i data-lucide="camera"></i><span>Desk 2 · Photo, Docs &amp; Fee</span><span class="tab-badge">${cDesk2.length}</span></button>` : ''}
+          ${allowed.has('desk3') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk3' ? 'active' : ''}" data-adm-tab="desk3"><i data-lucide="shield-check"></i><span>Desk 3 · Principal Approval</span><span class="tab-badge">${cDesk3.length}</span></button>` : ''}
+          ${isAdmin ? `<button type="button" class="tms-tab-pill ${this._tab === 'duties' ? 'active' : ''}" data-adm-tab="duties"><i data-lucide="user-cog"></i><span>Assign Desk Duties</span><span class="tab-badge">${this._duties.length}</span></button>` : ''}
+          <button type="button" class="tms-tab-pill ${this._tab === 'direct' ? 'active' : ''}" data-adm-tab="direct"><i data-lucide="file-text"></i><span>Direct Forms</span><span class="tab-badge">${mine.length}</span></button>
         </div>
 
-        ${this._tab === 'induccion' ? `
+        ${this._tab === 'duties' ? this._renderDutiesTab() : this._tab === 'direct' ? this._renderDirectTab(mine) : `
           <div class="card">
             <div class="card-header ind-roster-header">
               <div class="ind-roster-header-inner">
                 <div class="ind-roster-heading">
-                  <h3 class="card-title">Selected INDUCCION 5.0 Candidates (Enroll on 4th January)</h3>
-                  <p class="card-desc" style="margin-top:2px;">Search, select passed candidates, enter extra details, collect admission fees, print Receipt &amp; A4 Affidavit Form.</p>
+                  <h3 class="card-title">
+                    ${this._tab === 'desk1' ? 'Desk 1 — Student & Parent Data Collection' : this._tab === 'desk2' ? 'Desk 2 — Photo (Camera / Scan), Documents, Payment & Print' : 'Desk 3 — Principal Verification, Sign & Approval'}
+                  </h3>
+                  <p class="card-desc" style="margin-top:2px;">
+                    ${this._tab === 'desk1' ? 'Verify INDUCCION candidate details, fill missing info, and forward to Desk 2.' : this._tab === 'desk2' ? 'Capture photo via Camera or Printer Scan, attach Aadhaar / Birth Cert / TC, collect fee, print Receipt & A4 Affidavit.' : 'Collect signed printed paper from parents, verify documents & payment, then Approve & Enroll.'}
+                  </p>
                 </div>
                 <div class="ind-roster-controls">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-ind-export-csv"><i data-lucide="download"></i> Export CSV</button>
@@ -130,156 +198,195 @@ export class AdmissionsEntryModule {
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;">
               <select class="form-select" id="ind-filter-campus" style="width:auto; min-width:150px;">
                 <option value="all" ${this._campusFilter === 'all' ? 'selected' : ''}>All Campuses (${this._candidates.length})</option>
-                ${campuses.map((cm) => `<option value="${esc(cm)}" ${this._campusFilter === cm ? 'selected' : ''}>${esc(cm)} (${this._candidates.filter((x) => (x.assignedCampusLocation || 'Unassigned') === cm).length})</option>`).join('')}
+                ${campuses.map((cm) => `<option value="${esc(cm)}" ${this._campusFilter === cm ? 'selected' : ''}>${esc(cm)}</option>`).join('')}
               </select>
-              <select class="form-select" id="ind-filter-status" style="width:auto; min-width:146px;">
-                <option value="all" ${this._statusFilter === 'all' ? 'selected' : ''}>All Status</option>
-                <option value="ready" ${this._statusFilter === 'ready' ? 'selected' : ''}>Ready to Enroll</option>
-                <option value="enrolled" ${this._statusFilter === 'enrolled' ? 'selected' : ''}>Enrolled</option>
-                <option value="waitlisted" ${this._statusFilter === 'waitlisted' ? 'selected' : ''}>Waitlisted</option>
-              </select>
-              <input type="text" class="form-input" id="ind-search" placeholder="Search name, IND26 ID, parent, phone..." value="${esc(this._search)}" style="flex:1 1 220px; min-width:170px; max-width:300px; height:38px;">
+              <input type="text" class="form-input" id="ind-search" placeholder="Search name, IND26 ID, parent, phone..." value="${esc(this._search)}" style="flex:1 1 220px; min-width:170px; max-width:320px; height:38px;">
             </div>
 
-            <div class="table-responsive ind-desktop-table-wrap ind-mode-active">
-              <table class="tms-table" style="width:100%;">
-                <thead>
-                  <tr>
-                    <th>REG NO</th>
-                    <th>CANDIDATE</th>
-                    <th>CLASS</th>
-                    <th>CAMPUS</th>
-                    <th>SCORES (W / V)</th>
-                    <th>GUARDIAN &amp; PHONE</th>
-                    <th>STATUS / FEE</th>
-                    <th style="text-align:right;">ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filtered.length ? filtered.map((c) => {
-                    const isEnrolled = c.enrollmentStatus === 'enrolled';
-                    const isWait = c.eligibilityStatus === 'waitlisted';
-                    const badge = isEnrolled
-                      ? `<span class="badge badge-success">Enrolled</span><div style="font-size:0.72rem; color:#059669; margin-top:2px;">Paid ${fmtInr(c.feePaid)}</div>`
-                      : (isWait ? '<span class="badge badge-warning">Waitlisted</span>' : '<span class="badge badge-info">Passed • Ready</span>');
-                    return `
-                      <tr>
-                        <td><span class="tms-id-badge">${esc(c.registrationNo)}</span></td>
-                        <td>
-                          <div style="font-weight:700;">${esc(c.fullName)}</div>
-                          <div style="font-size:0.74rem; color:var(--text-muted);">${esc(c.division || '—')}</div>
-                        </td>
-                        <td><span class="badge badge-secondary">${esc(c.classGrade || '—')}</span></td>
-                        <td style="font-weight:700; font-size:0.82rem;">${esc(c.assignedCampusLocation || 'Unassigned')}</td>
-                        <td style="font-size:0.8rem;">W: ${c.writtenMarks ?? '—'} · V: ${c.vivaMarks ?? '—'} <strong style="color:#1A659F;">(${c.totalMarks ?? 0})</strong></td>
-                        <td style="font-size:0.8rem;"><div>${esc(c.parentName || '—')}</div><div class="font-mono" style="color:var(--text-muted);">${esc(c.parentPhone || '—')}</div></td>
-                        <td>${badge}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                          <button type="button" class="btn btn-primary btn-sm btn-ind-enroll" data-id="${esc(c.id)}">
-                            <i data-lucide="user-plus"></i> ${isEnrolled ? 'Edit / Fee' : 'Enroll'}
-                          </button>
-                          <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print Admission Form + Affidavit (A4)">
-                            <i data-lucide="file-signature" style="width:15px;height:15px;"></i>
-                          </button>
-                          ${isEnrolled ? `
-                            <button type="button" class="tms-table-action-btn btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt">
-                              <i data-lucide="receipt" style="width:15px;height:15px;"></i>
-                            </button>
-                          ` : ''}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('') : '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--text-muted);">No candidates match your search.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Mobile Stacked List -->
-            <div class="ind-mobile-list ind-mode-active">
-              ${filtered.length ? filtered.map((c) => {
-                const isEnrolled = c.enrollmentStatus === 'enrolled';
-                return `
-                  <div class="ind-mobile-row">
-                    <div class="ind-mobile-row-top">
-                      <div>
-                        <div class="ind-mobile-row-title">${esc(c.fullName)}</div>
-                        <div class="ind-mobile-row-sub">${esc(c.registrationNo)} · ${esc(c.classGrade || '')} · ${esc(c.assignedCampusLocation || 'Unassigned')}</div>
-                      </div>
-                      <span class="badge ${isEnrolled ? 'badge-success' : (c.eligibilityStatus === 'waitlisted' ? 'badge-warning' : 'badge-info')}">${isEnrolled ? 'Enrolled' : (c.eligibilityStatus === 'waitlisted' ? 'Waitlisted' : 'Passed')}</span>
-                    </div>
-                    <div class="ind-mobile-row-meta">
-                      <span>${esc(c.parentName || '—')} ${c.parentPhone ? '· ' + esc(c.parentPhone) : ''}</span>
-                      <span>Score: <strong>${c.totalMarks ?? 0}</strong></span>
-                    </div>
-                    <div class="ind-mobile-row-actions">
-                      <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}">Form + Affidavit</button>
-                      <div style="display:flex; gap:6px;">
-                        ${isEnrolled ? `<button type="button" class="btn btn-secondary btn-sm btn-ind-print-receipt" data-id="${esc(c.id)}">Receipt</button>` : ''}
-                        <button type="button" class="btn btn-primary btn-sm btn-ind-enroll" data-id="${esc(c.id)}">${isEnrolled ? 'Edit' : 'Enroll'}</button>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }).join('') : '<div style="padding:24px; text-align:center; color:var(--text-muted);">No candidates found.</div>'}
-            </div>
-          </div>
-        ` : `
-          <div class="card" style="margin-bottom:22px; border-left:4px solid #1A659F;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
-              <div>
-                <h3 style="font-size:1.05rem; margin-bottom:4px; font-weight:700;">Direct Enrollment Entry</h3>
-                <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">Open the official admission portal. Parent login credentials are generated automatically on submission.</p>
-              </div>
-              <button class="btn btn-primary" id="btn-open-admission-form-banner"><i data-lucide="external-link"></i> Launch Form</button>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title">Applications Entered by You</h3>
-              <span class="badge badge-info">${mine.length} record(s)</span>
-            </div>
-            <div class="table-responsive">
-              <table class="tms-table" style="font-size:0.85rem;">
-                <thead><tr><th>Form No</th><th>Candidate</th><th>Class</th><th>Phone</th><th>Fees</th><th>Status</th><th>Date</th><th style="text-align:right;">Action</th></tr></thead>
-                <tbody>
-                  ${mine.length ? mine.map((a) => `<tr>
-                    <td class="font-mono">${esc(a.appId || a.id)}</td>
-                    <td style="font-weight:600;">${esc(a.studentName || '—')}</td>
-                    <td>${esc(a.grade || '—')}</td>
-                    <td class="font-mono">${esc(a.phone || '—')}</td>
-                    <td>${fmtInr(a.feeTotal || 0)}</td>
-                    <td><span class="badge badge-info">${esc(a.status || '—')}</span></td>
-                    <td>${fmtDate(a.createdAt)}</td>
-                    <td style="text-align:right;"><button class="btn btn-secondary btn-sm btn-print-entry-form" data-id="${esc(a.id)}"><i data-lucide="printer"></i> Print</button></td>
-                  </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:30px;">You have not entered any applications yet.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
+            ${this._renderPipelineTable(
+              filterList(this._tab === 'desk1' ? this._candidates : this._tab === 'desk2' ? [...cDesk2, ...cDesk3, ...cApproved] : [...cDesk3, ...cApproved]),
+              this._tab,
+              stageOf
+            )}
           </div>
         `}
       </div>
     `;
 
-    this._bindEvents(container, user, filtered);
+    this._bindEvents(container, user);
     UIComponents.refreshIcons();
   }
 
-  static _bindEvents(container, user, filtered) {
+  static _renderPipelineTable(list, desk, stageOf) {
+    return `
+      <div class="table-responsive ind-desktop-table-wrap ind-mode-active">
+        <table class="tms-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>CANDIDATE</th>
+              <th>REG NO / CAMPUS</th>
+              <th>PHOTO &amp; DOCS</th>
+              <th>FEE / RECEIPT</th>
+              <th>STAGE</th>
+              <th style="text-align:right;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length ? list.map((c) => {
+              const st = stageOf(c);
+              const meta = STAGE_META[st] || STAGE_META.desk1_pending;
+              const docs = c.documents || {};
+              const docCount = DOC_SLOTS.filter((s) => Boolean(docs[s.key]?.dataUrl)).length;
+              return `
+                <tr>
+                  <td>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                      <div style="width:36px; height:44px; border-radius:8px; overflow:hidden; background:#e2e8f0; border:1px solid #cbd5e1; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>'}
+                      </div>
+                      <div>
+                        <div style="font-weight:700;">${esc(c.fullName)}</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">${esc(c.parentName || '—')} · ${esc(c.parentPhone || '—')}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="tms-id-badge">${esc(c.registrationNo)}</span>
+                    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">${esc(c.assignedCampusLocation || 'Unassigned')} · ${esc(c.classGrade || '')}</div>
+                  </td>
+                  <td>
+                    <div>${c.photoDataUrl ? '<span class="badge badge-success">Photo OK</span>' : '<span class="badge badge-secondary">No Photo</span>'}</div>
+                    <div style="font-size:0.73rem; color:var(--text-muted); margin-top:3px;">Docs: <strong>${docCount}/${DOC_SLOTS.length}</strong></div>
+                  </td>
+                  <td style="font-size:0.8rem;">
+                    ${Number(c.feePaid || 0) > 0 ? `<strong style="color:#059669;">${fmtInr(c.feePaid)}</strong><div class="font-mono" style="font-size:0.72rem; color:var(--text-muted);">${esc(c.receiptNo || '')}</div>` : '<span style="color:var(--text-muted);">Unpaid</span>'}
+                  </td>
+                  <td>
+                    <span class="badge ${meta.cls}">${meta.label}</span>
+                    ${c.principalRemarks && st === 'returned' ? `<div style="font-size:0.72rem; color:#dc2626; margin-top:2px;">${esc(c.principalRemarks)}</div>` : ''}
+                  </td>
+                  <td style="text-align:right; white-space:nowrap;">
+                    ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}"><i data-lucide="clipboard-pen"></i> Data Entry</button>` : ''}
+                    ${desk === 'desk2' ? `
+                      <button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}"><i data-lucide="camera"></i> Photo / Docs / Fee</button>
+                      <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print A4 Form + Affidavit"><i data-lucide="file-signature" style="width:15px;height:15px;"></i></button>
+                      ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="tms-table-action-btn btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt" style="width:15px;height:15px;"></i></button>` : ''}
+                    ` : ''}
+                    ${desk === 'desk3' ? `
+                      <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="View / Print Form"><i data-lucide="printer" style="width:15px;height:15px;"></i></button>
+                      ${st !== 'approved' ? `
+                        <button type="button" class="btn btn-secondary btn-sm btn-desk3-return" data-id="${esc(c.id)}" style="color:#dc2626;">Return</button>
+                        <button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}"><i data-lucide="check-circle-2"></i> Approve</button>
+                      ` : '<span class="badge badge-success">Done</span>'}
+                    ` : ''}
+                  </td>
+                </tr>
+              `;
+            }).join('') : `<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">No candidates currently in this desk queue.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+      <div class="ind-mobile-list ind-mode-active">
+        ${list.length ? list.map((c) => {
+          const st = stageOf(c);
+          const meta = STAGE_META[st] || STAGE_META.desk1_pending;
+          return `
+            <div class="ind-mobile-row">
+              <div class="ind-mobile-row-top">
+                <div>
+                  <div class="ind-mobile-row-title">${esc(c.fullName)}</div>
+                  <div class="ind-mobile-row-sub">${esc(c.registrationNo)} · ${esc(c.assignedCampusLocation || '')}</div>
+                </div>
+                <span class="badge ${meta.cls}">${meta.label}</span>
+              </div>
+              <div class="ind-mobile-row-actions">
+                <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}">Form</button>
+                ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}">Data Entry</button>` : ''}
+                ${desk === 'desk2' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}">Photo / Fee</button>` : ''}
+                ${desk === 'desk3' && st !== 'approved' ? `<button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}">Approve</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') : '<div style="padding:24px; text-align:center; color:var(--text-muted);">No candidates in queue.</div>'}
+      </div>
+    `;
+  }
+
+  static _renderDutiesTab() {
+    return `
+      <div class="card">
+        <div class="card-header ind-roster-header">
+          <div class="ind-roster-header-inner">
+            <div class="ind-roster-heading">
+              <h3 class="card-title">Assign Admission Desk Duties to Users</h3>
+              <p class="card-desc" style="margin-top:2px;">Assign staff to Desk 1 (Data), Desk 2 (Photo, Docs &amp; Fee Print), or Desk 3 (Principal). Admins &amp; Principals can always run ALL desks.</p>
+            </div>
+            <div class="ind-roster-controls">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-desk-duty"><i data-lucide="user-plus"></i> Assign User Duty</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="tms-table" style="width:100%;">
+            <thead><tr><th>USER</th><th>ASSIGNED DESKS</th><th>ASSIGNED BY</th><th style="text-align:right;">ACTION</th></tr></thead>
+            <tbody>
+              ${this._duties.length ? this._duties.map((d) => {
+                const badges = (Array.isArray(d.desks) ? d.desks : []).map((k) =>
+                  `<span class="badge badge-info">${k === 'desk1' ? 'Desk 1 · Data' : k === 'desk2' ? 'Desk 2 · Photo/Fee' : 'Desk 3 · Principal'}</span>`
+                ).join(' ');
+                return `
+                  <tr>
+                    <td><div style="font-weight:700;">${esc(d.userName || 'User')}</div><div style="font-size:0.74rem; color:var(--text-muted);">${esc(d.userEmail || '')}</div></td>
+                    <td>${badges || '—'}</td>
+                    <td style="font-size:0.8rem;">${esc(d.assignedBy || 'Admin')}</td>
+                    <td style="text-align:right;">
+                      <button type="button" class="tms-table-action-btn btn-del-duty" data-id="${esc(d.id)}" style="color:#ef4444;" title="Remove"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="4" style="text-align:center; padding:26px; color:var(--text-muted);">No desk duties assigned yet. Admins can perform all 3 desks automatically.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  static _renderDirectTab(mine) {
+    return `
+      <div class="card" style="margin-bottom:18px; border-left:4px solid #1A659F;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:1.05rem; margin:0 0 4px;">Direct Walk-In Admission Form</h3>
+            <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">Open the standalone A4 admission portal for non-INDUCCION walk-ins.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-open-admission-form-banner"><i data-lucide="external-link"></i> Launch Form</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">Direct Applications Entered by You</h3><span class="badge badge-info">${mine.length} record(s)</span></div>
+        <div class="table-responsive">
+          <table class="tms-table" style="font-size:0.85rem;">
+            <thead><tr><th>Form No</th><th>Candidate</th><th>Class</th><th>Phone</th><th>Fees</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              ${mine.length ? mine.map((a) => `<tr><td class="font-mono">${esc(a.appId || a.id)}</td><td>${esc(a.studentName || '—')}</td><td>${esc(a.grade || '—')}</td><td>${esc(a.phone || '—')}</td><td>${fmtInr(a.feeTotal)}</td><td><span class="badge badge-info">${esc(a.status)}</span></td><td>${fmtDate(a.createdAt)}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">You have not entered any direct applications yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  static _bindEvents(container, user) {
     container.querySelectorAll('[data-adm-tab]').forEach((b) => b.addEventListener('click', () => {
       this._tab = b.dataset.admTab; this.render(container);
     }));
-
-    const launchForm = async () => {
-      await auditService.log('ADMISSION_ENTRY_OPENED', 'ADMISSIONS', { by: user.name });
-      const schoolParam = user.school_id || user.schoolId ? `?school=${encodeURIComponent(user.school_id || user.schoolId)}` : '';
-      window.open('/admission' + schoolParam, '_blank');
-    };
+    const launchForm = () => window.open('/admission', '_blank');
     container.querySelector('#btn-open-admission-form')?.addEventListener('click', launchForm);
     container.querySelector('#btn-open-admission-form-banner')?.addEventListener('click', launchForm);
     container.querySelector('#btn-edit-affidavit')?.addEventListener('click', () => this.openAffidavitEditor());
 
     container.querySelector('#ind-filter-campus')?.addEventListener('change', (e) => { this._campusFilter = e.target.value; this.render(container); });
-    container.querySelector('#ind-filter-status')?.addEventListener('change', (e) => { this._statusFilter = e.target.value; this.render(container); });
     let t = null;
     container.querySelector('#ind-search')?.addEventListener('input', (e) => {
       clearTimeout(t);
@@ -287,16 +394,28 @@ export class AdmissionsEntryModule {
     });
 
     container.querySelector('#btn-ind-export-csv')?.addEventListener('click', () => {
-      downloadCsv(`INDUCCION-4Jan-Intake-${new Date().toISOString().slice(0, 10)}.csv`, [
-        ['Reg No', 'Full Name', 'Class', 'Campus', 'Division', 'Written', 'Viva', 'Total', 'Parent', 'Phone', 'Status', 'Fee Paid', 'Receipt No'],
-        ...filtered.map((c) => [c.registrationNo, c.fullName, c.classGrade || '', c.assignedCampusLocation || '', c.division || '', c.writtenMarks ?? '', c.vivaMarks ?? '', c.totalMarks ?? '', c.parentName || '', c.parentPhone || '', c.enrollmentStatus || 'selected', c.feePaid || 0, c.receiptNo || ''])
+      downloadCsv(`TGCIS-Admission-Pipeline-${new Date().toISOString().slice(0, 10)}.csv`, [
+        ['Reg No', 'Full Name', 'Campus', 'Class', 'Stage', 'Fee Paid', 'Receipt No', 'Parent', 'Phone'],
+        ...this._candidates.map((c) => [c.registrationNo, c.fullName, c.assignedCampusLocation || '', c.classGrade || '', c.pipelineStage || 'desk1_pending', c.feePaid || 0, c.receiptNo || '', c.parentName || '', c.parentPhone || ''])
       ]);
-      UIComponents.showToast('Intake list exported to CSV.', 'success');
+      UIComponents.showToast('Pipeline exported to CSV.', 'success');
     });
 
-    container.querySelectorAll('.btn-ind-enroll').forEach((b) => b.addEventListener('click', () => {
+    container.querySelectorAll('.btn-open-desk1').forEach((b) => b.addEventListener('click', () => {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
-      if (c) this.openEnrollModal(c, user);
+      if (c) this.openDesk1Modal(c, user);
+    }));
+    container.querySelectorAll('.btn-open-desk2').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.openDesk2Modal(c, user);
+    }));
+    container.querySelectorAll('.btn-desk3-approve').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.approveAtDesk3(c, user);
+    }));
+    container.querySelectorAll('.btn-desk3-return').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.returnToDesk2(c);
     }));
     container.querySelectorAll('.btn-ind-print-form').forEach((b) => b.addEventListener('click', () => {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
@@ -306,28 +425,364 @@ export class AdmissionsEntryModule {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
       if (c) this.printFeeReceipt(c);
     }));
+    container.querySelector('#btn-add-desk-duty')?.addEventListener('click', () => this.openAssignDutyModal(user));
+    container.querySelectorAll('.btn-del-duty').forEach((b) => b.addEventListener('click', async () => {
+      await dbService.delete('admission_desk_duties', b.dataset.id);
+      UIComponents.showToast('Desk duty removed.', 'success');
+      await this.render(container);
+    }));
+  }
 
-    container.querySelectorAll('.btn-print-entry-form').forEach((b) => {
-      b.addEventListener('click', async (e) => {
-        const id = e.currentTarget.dataset.id;
-        const { AdminModule } = await import('./admin-module.js');
-        AdminModule._apps = await admissionService.listApplications();
-        await AdminModule.showApplicationForm(id, true);
+  /* ── DESK 1: Data Collection ── */
+  static openDesk1Modal(c, user) {
+    const extra = c.extraData || {};
+    UIComponents.openModal({
+      title: `Desk 1 · Data Collection — ${c.fullName}`,
+      bodyHtml: `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group"><label class="form-label">Level (1–8)</label><select class="form-select" id="d1-level"><option value="">Not Set</option>${(TMS_CONFIG.academic.levels || []).map((l) => `<option ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">School Class / Grade</label><input class="form-input" id="d1-class" value="${esc(extra.schoolClass || c.classGrade || '')}"></div>
+          <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" class="form-input" id="d1-dob" value="${esc((extra.dob || c.dob || '').slice(0, 10))}"></div>
+          <div class="form-group"><label class="form-label">Blood Group</label><input class="form-input" id="d1-blood" value="${esc(extra.bloodGroup || '')}" placeholder="O+, B+"></div>
+          <div class="form-group"><label class="form-label">Guardian Name</label><input class="form-input" id="d1-parent" value="${esc(extra.parentName || c.parentName || '')}"></div>
+          <div class="form-group"><label class="form-label">Guardian Phone</label><input class="form-input font-mono" id="d1-phone" value="${esc(extra.parentPhone || c.parentPhone || '')}"></div>
+          <div class="form-group"><label class="form-label">Aadhaar / ID Number</label><input class="form-input font-mono" id="d1-aadhaar" value="${esc(extra.aadhaar || '')}"></div>
+          <div class="form-group"><label class="form-label">Residential Status</label><select class="form-select" id="d1-res"><option value="Hosteller" ${(extra.residentialStatus || 'Hosteller') === 'Hosteller' ? 'selected' : ''}>Hosteller</option><option value="Day Scholar" ${extra.residentialStatus === 'Day Scholar' ? 'selected' : ''}>Day Scholar</option></select></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Previous School</label><input class="form-input" id="d1-prev" value="${esc(extra.prevSchool || c.institution || '')}"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Full Address</label><input class="form-input" id="d1-addr" value="${esc(extra.address || c.address || '')}"></div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-d1-send"><i data-lucide="arrow-right"></i> Save &amp; Send to Desk 2</button>
+      `,
+      maxWidth: '640px'
+    });
+    document.getElementById('btn-d1-send')?.addEventListener('click', async () => {
+      const extraData = {
+        ...extra,
+        level: document.getElementById('d1-level')?.value || null,
+        schoolClass: document.getElementById('d1-class')?.value.trim() || c.classGrade || null,
+        dob: document.getElementById('d1-dob')?.value || c.dob || null,
+        bloodGroup: document.getElementById('d1-blood')?.value.trim() || null,
+        parentName: document.getElementById('d1-parent')?.value.trim() || c.parentName || null,
+        parentPhone: document.getElementById('d1-phone')?.value.trim() || c.parentPhone || null,
+        aadhaar: document.getElementById('d1-aadhaar')?.value.trim() || null,
+        residentialStatus: document.getElementById('d1-res')?.value || 'Hosteller',
+        prevSchool: document.getElementById('d1-prev')?.value.trim() || null,
+        address: document.getElementById('d1-addr')?.value.trim() || c.address || null
+      };
+      await dbService.update('induccion_passed_candidates', c.id, {
+        extraData,
+        pipelineStage: 'desk2_pending',
+        desk1By: user.name || user.email || 'Desk 1',
+        desk1At: new Date().toISOString()
       });
+      await auditService.log('ADMISSION_DESK1_DONE', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`${c.fullName} forwarded to Desk 2 (Photo, Docs & Fee).`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  /* ── DESK 2: Photo (Camera OR Printer Scan), Documents, Fee Payment & Print ── */
+  static openDesk2Modal(c, user) {
+    let photoUrl = c.photoDataUrl || '';
+    let docs = { ...(c.documents || {}) };
+    let stream = null;
+    const defaultReceipt = c.receiptNo || `TGCIS-JAN27-${String(c.registrationNo || '').slice(-4) || Math.floor(1000 + Math.random() * 9000)}`;
+
+    const stopCam = () => {
+      if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
+      const v = document.getElementById('d2-video');
+      if (v) v.style.display = 'none';
+      const snap = document.getElementById('d2-cam-snap');
+      if (snap) snap.style.display = 'none';
+    };
+
+    UIComponents.openModal({
+      title: `Desk 2 · Photo, Docs & Payment — ${c.fullName}`,
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- Photo Capture (Camera OR Printer Scan) -->
+          <div style="padding:12px; border:1px solid var(--border-color); border-radius:14px; background:var(--bg-subtle, #f8fafc); display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+            <div style="width:96px; height:128px; border-radius:10px; overflow:hidden; background:#e2e8f0; border:2px solid #93c5fd; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+              <img id="d2-photo-prev" src="${esc(photoUrl)}" style="width:100%;height:100%;object-fit:cover;display:${photoUrl ? 'block' : 'none'};">
+              <span id="d2-photo-empty" style="font-size:11px; color:#64748b; text-align:center; display:${photoUrl ? 'none' : 'block'};">3:4<br>Photo</span>
+            </div>
+            <div style="flex:1; min-width:200px;">
+              <div style="font-weight:800; font-size:0.88rem; margin-bottom:6px;">Student Photograph (2 Ways)</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="d2-cam-start"><i data-lucide="camera"></i> Use Camera</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="d2-cam-snap" style="display:none;"><i data-lucide="aperture"></i> Snap Photo</button>
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0;">
+                  <i data-lucide="scan-line"></i> Scan / Select from Printer
+                  <input type="file" id="d2-scan-file" accept="image/*" style="display:none;">
+                </label>
+              </div>
+              <video id="d2-video" autoplay playsinline style="display:none; width:100%; max-width:240px; border-radius:10px; border:1px solid var(--border-color);"></video>
+              <div style="font-size:0.74rem; color:var(--text-muted);">Both Camera &amp; Printer Scan auto-crop cleanly to 3:4 passport size.</div>
+            </div>
+          </div>
+
+          <!-- Documents (Aadhaar, Birth Cert, TC, Other) -->
+          <div style="padding:12px; border:1px solid var(--border-color); border-radius:14px;">
+            <div style="font-weight:800; font-size:0.88rem; margin-bottom:8px;">Scan / Attach Documents</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              ${DOC_SLOTS.map((s) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
+                  <div>
+                    <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
+                    <div id="d2-doc-st-${s.key}" style="font-size:0.72rem; color:${docs[s.key]?.dataUrl ? '#059669' : 'var(--text-muted)'};">${docs[s.key]?.dataUrl ? '✓ Attached (' + esc(docs[s.key].name || 'file') + ')' : 'Pending'}</div>
+                  </div>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:4px 10px; font-size:0.75rem;">
+                    Scan/Add
+                    <input type="file" class="d2-doc-inp" data-key="${s.key}" accept="image/*,application/pdf" style="display:none;">
+                  </label>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Fee Payment -->
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px;">
+            <div class="form-group"><label class="form-label">Total Fee (₹)</label><input type="number" class="form-input" id="d2-fee-tot" value="${Number(c.feeAmount || 0)}"></div>
+            <div class="form-group"><label class="form-label">Paid Now (₹)</label><input type="number" class="form-input" id="d2-fee-paid" value="${Number(c.feePaid || 0)}"></div>
+            <div class="form-group"><label class="form-label">Mode</label><select class="form-select" id="d2-fee-mode">${['Cash','UPI / QR','Bank Transfer','Card'].map((m) => `<option ${(c.feeMode || 'Cash') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label">Receipt No</label><input class="form-input font-mono" id="d2-rcpt" value="${esc(defaultReceipt)}"></div>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" id="d2-save-draft">Save Only</button>
+        <button type="button" class="btn btn-secondary" id="d2-print-rcpt"><i data-lucide="receipt"></i> Receipt</button>
+        <button type="button" class="btn btn-secondary" id="d2-print-form"><i data-lucide="printer"></i> Print Form</button>
+        <button type="button" class="btn btn-primary" id="d2-send-principal"><i data-lucide="send"></i> Send to Principal Desk</button>
+      `,
+      maxWidth: '720px'
+    });
+
+    // Camera capture
+    document.getElementById('d2-cam-start')?.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        const v = document.getElementById('d2-video');
+        v.srcObject = stream;
+        v.style.display = 'block';
+        document.getElementById('d2-cam-snap').style.display = 'inline-flex';
+      } catch (err) {
+        UIComponents.showToast('Camera unavailable: ' + err.message, 'warning');
+      }
+    });
+    document.getElementById('d2-cam-snap')?.addEventListener('click', async () => {
+      const v = document.getElementById('d2-video');
+      if (!v) return;
+      const cv = document.createElement('canvas');
+      cv.width = v.videoWidth || 480;
+      cv.height = v.videoHeight || 640;
+      cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+      photoUrl = await autoCropToPassport(cv.toDataURL('image/jpeg', 0.9));
+      const prev = document.getElementById('d2-photo-prev');
+      if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
+      const emp = document.getElementById('d2-photo-empty');
+      if (emp) emp.style.display = 'none';
+      stopCam();
+      UIComponents.showToast('Photo captured & cropped to passport size!', 'success');
+    });
+
+    // Printer scan / file select with auto passport crop
+    document.getElementById('d2-scan-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const raw = await readFileAsDataUrl(file);
+      photoUrl = await autoCropToPassport(raw);
+      const prev = document.getElementById('d2-photo-prev');
+      if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
+      const emp = document.getElementById('d2-photo-empty');
+      if (emp) emp.style.display = 'none';
+      UIComponents.showToast('Scanned photo imported & auto-cropped!', 'success');
+    });
+
+    // Document uploads
+    document.querySelectorAll('.d2-doc-inp').forEach((inp) => {
+      inp.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const dataUrl = await readFileAsDataUrl(file);
+        docs[inp.dataset.key] = { name: file.name, type: file.type, dataUrl, uploadedAt: new Date().toISOString() };
+        const stEl = document.getElementById(`d2-doc-st-${inp.dataset.key}`);
+        if (stEl) { stEl.style.color = '#059669'; stEl.textContent = `✓ Attached (${file.name})`; }
+      });
+    });
+
+    const saveDesk2 = async (nextStage) => {
+      stopCam();
+      const feeAmount = Number(document.getElementById('d2-fee-tot')?.value || 0);
+      const feePaid = Number(document.getElementById('d2-fee-paid')?.value || 0);
+      const feeMode = document.getElementById('d2-fee-mode')?.value || 'Cash';
+      const receiptNo = document.getElementById('d2-rcpt')?.value.trim() || defaultReceipt;
+      const patch = {
+        photoDataUrl: photoUrl || null,
+        documents: docs,
+        feeAmount,
+        feePaid,
+        feeMode,
+        receiptNo,
+        feePaidAt: feePaid > 0 ? new Date().toISOString() : c.feePaidAt,
+        desk2By: user.name || user.email || 'Desk 2',
+        desk2At: new Date().toISOString(),
+        ...(nextStage ? { pipelineStage: nextStage } : {})
+      };
+      await dbService.update('induccion_passed_candidates', c.id, patch);
+      Object.assign(c, patch);
+      return c;
+    };
+
+    document.getElementById('d2-save-draft')?.addEventListener('click', async () => {
+      await saveDesk2(null);
+      UIComponents.showToast('Desk 2 progress saved.', 'success');
+      await this.render(this._container);
+    });
+    document.getElementById('d2-print-rcpt')?.addEventListener('click', async () => {
+      const updated = await saveDesk2(null);
+      this.printFeeReceipt(updated);
+    });
+    document.getElementById('d2-print-form')?.addEventListener('click', async () => {
+      const updated = await saveDesk2(null);
+      this.printAdmissionAndAffidavit(updated);
+    });
+    document.getElementById('d2-send-principal')?.addEventListener('click', async () => {
+      await saveDesk2('principal_pending');
+      await auditService.log('ADMISSION_DESK2_DONE', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Sent ${c.fullName} to Desk 3 (Principal Approval).`, 'success');
+      await this.render(this._container);
+    });
+
+    UIComponents.refreshIcons();
+  }
+
+  /* ── DESK 3: Principal Approval ── */
+  static async approveAtDesk3(c, user) {
+    const ok = await UIComponents.confirm({
+      title: `Approve & Enroll ${c.fullName}?`,
+      message: 'Confirm that Student & Parent signed the printed Admission Form & Affidavit at Principal Desk. This will add the student to Student Directory & record their School Fee Invoice.',
+      confirmText: 'Approve & Enroll',
+      icon: 'check-circle-2'
+    });
+    if (!ok) return;
+
+    const extra = c.extraData || {};
+    let admittedStudentId = c.admittedStudentId || null;
+    if (!admittedStudentId) {
+      try {
+        const newStu = await dbService.insert('students', {
+          admissionNo: c.registrationNo,
+          fullName: c.fullName,
+          gender: c.gender === 'FEMALE' ? 'Female' : 'Male',
+          dob: extra.dob || c.dob || null,
+          level: extra.level || null,
+          grade: extra.schoolClass || c.classGrade || null,
+          section: 'A',
+          guardianName: extra.parentName || c.parentName || null,
+          guardianPhone: extra.parentPhone || c.parentPhone || null,
+          bloodGroup: extra.bloodGroup || null,
+          address: extra.address || c.address || null,
+          residentialStatus: extra.residentialStatus || 'Hosteller',
+          status: 'Active',
+          schoolId: 'tgcis'
+        });
+        admittedStudentId = newStu?.id || null;
+      } catch (e) {}
+    }
+
+    if (Number(c.feeAmount || 0) > 0 && c.receiptNo) {
+      try {
+        await dbService.insert('invoices', {
+          invoiceNo: c.receiptNo,
+          studentId: admittedStudentId,
+          studentName: c.fullName,
+          grade: extra.schoolClass || extra.level || '',
+          term: 'Admission Fee (4 Jan 2027 Intake)',
+          amount: Number(c.feeAmount || 0),
+          paid: Number(c.feePaid || 0),
+          balance: Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0)),
+          status: Number(c.feePaid || 0) >= Number(c.feeAmount || 0) ? 'Paid' : 'Partial',
+          paymentMode: c.feeMode || 'Cash',
+          schoolId: 'tgcis'
+        });
+      } catch (e) {}
+    }
+
+    await dbService.update('induccion_passed_candidates', c.id, {
+      pipelineStage: 'approved',
+      enrollmentStatus: 'enrolled',
+      admittedStudentId,
+      principalApprovedBy: user.name || user.email || 'Principal',
+      principalApprovedAt: new Date().toISOString(),
+      principalRemarks: null
+    });
+    await auditService.log('ADMISSION_PRINCIPAL_APPROVED', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+    UIComponents.showToast(`Approved & Enrolled ${c.fullName}!`, 'success');
+    await this.render(this._container);
+  }
+
+  static returnToDesk2(c) {
+    UIComponents.openModal({
+      title: `Return to Desk 2 — ${c.fullName}`,
+      bodyHtml: `<div class="form-group"><label class="form-label">Reason / Missing Item *</label><input class="form-input" id="ret-reason" placeholder="e.g. Missing Birth Certificate / Photo blurry"></div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button><button type="button" class="btn btn-primary" id="btn-ret-confirm" style="background:#dc2626; border-color:#dc2626;">Return to Desk 2</button>`,
+      maxWidth: '460px'
+    });
+    document.getElementById('btn-ret-confirm')?.addEventListener('click', async () => {
+      const rem = document.getElementById('ret-reason')?.value.trim() || 'Needs revision';
+      await dbService.update('induccion_passed_candidates', c.id, { pipelineStage: 'returned', principalRemarks: rem });
+      UIComponents.closeModal();
+      UIComponents.showToast(`Returned ${c.fullName} to Desk 2.`, 'info');
+      await this.render(this._container);
+    });
+  }
+
+  /* ── ADMIN: Assign Desk Duties ── */
+  static openAssignDutyModal(adminUser) {
+    UIComponents.openModal({
+      title: 'Assign Admission Desk Duty',
+      bodyHtml: `
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label">Select User *</label>
+          <select class="form-select" id="duty-user">
+            ${this._profiles.map((p) => `<option value="${esc(p.id)}">${esc(p.fullName || p.name || p.email)} (${esc(p.role)})</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;"><input type="checkbox" class="duty-chk" value="desk1" checked style="width:16px;height:16px;"> Desk 1 · Data Collection</label>
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;"><input type="checkbox" class="duty-chk" value="desk2" style="width:16px;height:16px;"> Desk 2 · Photo, Docs, Payment &amp; Print</label>
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;"><input type="checkbox" class="duty-chk" value="desk3" style="width:16px;height:16px;"> Desk 3 · Principal Approval</label>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button><button type="button" class="btn btn-primary" id="btn-duty-save">Save Assignment</button>`,
+      maxWidth: '480px'
+    });
+    document.getElementById('btn-duty-save')?.addEventListener('click', async () => {
+      const uid = document.getElementById('duty-user')?.value;
+      const u = this._profiles.find((p) => p.id === uid);
+      const desks = Array.from(document.querySelectorAll('.duty-chk:checked')).map((el) => el.value);
+      if (!u || !desks.length) { UIComponents.showToast('Pick a user and at least one desk.', 'warning'); return; }
+      const existing = this._duties.find((d) => d.userId === u.id);
+      const payload = { userId: u.id, userName: u.fullName || u.name || u.email, userEmail: u.email, desks, assignedBy: adminUser.name || 'Admin' };
+      if (existing) await dbService.update('admission_desk_duties', existing.id, payload);
+      else await dbService.insert('admission_desk_duties', payload);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Assigned ${desks.join(', ')} to ${payload.userName}.`, 'success');
+      await this.render(this._container);
     });
   }
 
   static openAffidavitEditor() {
     UIComponents.openModal({
       title: 'Edit Admission Affidavit & Terms',
-      bodyHtml: `
-        <p style="font-size:0.84rem; color:var(--text-muted); margin-top:0;">Paste your official campus rules, undertaking, and affidavit clauses below. This text prints on every student's A4 Admission Form &amp; Affidavit.</p>
-        <textarea class="form-textarea" id="aff-terms-ta" rows="11" style="line-height:1.55;">${esc(getAffidavitText())}</textarea>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-save-aff-terms">Save Terms</button>
-      `,
+      bodyHtml: `<p style="font-size:0.84rem; color:var(--text-muted); margin-top:0;">Paste your exact rules &amp; undertaking clauses below.</p><textarea class="form-textarea" id="aff-terms-ta" rows="11" style="line-height:1.55;">${esc(getAffidavitText())}</textarea>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button><button type="button" class="btn btn-primary" id="btn-save-aff-terms">Save Terms</button>`,
       maxWidth: '660px'
     });
     document.getElementById('btn-save-aff-terms')?.addEventListener('click', () => {
@@ -338,265 +793,74 @@ export class AdmissionsEntryModule {
     });
   }
 
-  static openEnrollModal(c, user) {
-    const extra = c.extraData || {};
-    const defaultReceipt = c.receiptNo || `TGCIS-JAN27-${String(c.registrationNo || '').slice(-4) || Math.floor(1000 + Math.random() * 9000)}`;
-    const bodyHtml = `
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div style="grid-column:1/-1; padding:10px 14px; border-radius:12px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.25);">
-          <strong style="font-size:0.96rem;">${esc(c.fullName)}</strong> · <span class="font-mono">${esc(c.registrationNo)}</span>
-          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Assigned Campus: <strong>${esc(c.assignedCampusLocation || 'Unassigned')}</strong> · Written: ${c.writtenMarks ?? '—'} · Viva: ${c.vivaMarks ?? '—'}</div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Level (1–8)</label>
-          <select class="form-select" id="en-level">
-            <option value="">Not Set</option>
-            ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map((l) => `<option value="${esc(l)}" ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">School Class / Grade</label>
-          <input class="form-input" id="en-class" value="${esc(extra.schoolClass || c.classGrade || '')}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Date of Birth</label>
-          <input type="date" class="form-input" id="en-dob" value="${esc((extra.dob || c.dob || '').slice(0, 10))}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Blood Group</label>
-          <input class="form-input" id="en-blood" value="${esc(extra.bloodGroup || '')}" placeholder="e.g. O+, B+">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Guardian Name</label>
-          <input class="form-input" id="en-parent" value="${esc(extra.parentName || c.parentName || '')}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Guardian Phone</label>
-          <input class="form-input font-mono" id="en-phone" value="${esc(extra.parentPhone || c.parentPhone || '')}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Aadhaar / ID No (Optional)</label>
-          <input class="form-input font-mono" id="en-aadhaar" value="${esc(extra.aadhaar || '')}" placeholder="Will update later">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Residential Status</label>
-          <select class="form-select" id="en-res">
-            <option value="Hosteller" ${(extra.residentialStatus || 'Hosteller') === 'Hosteller' ? 'selected' : ''}>Hosteller</option>
-            <option value="Day Scholar" ${extra.residentialStatus === 'Day Scholar' ? 'selected' : ''}>Day Scholar</option>
-          </select>
-        </div>
-        <div class="form-group" style="grid-column:1/-1;">
-          <label class="form-label">Full Address</label>
-          <input class="form-input" id="en-address" value="${esc(extra.address || c.address || '')}">
-        </div>
-        <div style="grid-column:1/-1; border-top:1px dashed var(--border-color); padding-top:10px; font-weight:800; font-size:0.84rem; color:#1A659F;">
-          Admission Fee Collection (School Fees Only — Separate from Pocket Money)
-        </div>
-        <div class="form-group">
-          <label class="form-label">Total Fee Charged (₹)</label>
-          <input type="number" class="form-input" id="en-fee-total" value="${Number(c.feeAmount || 0)}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Amount Paid Now (₹)</label>
-          <input type="number" class="form-input" id="en-fee-paid" value="${Number(c.feePaid || 0)}">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Payment Mode</label>
-          <select class="form-select" id="en-fee-mode">
-            ${['Cash', 'UPI / QR', 'Bank Transfer', 'Card'].map((m) => `<option ${(c.feeMode || 'Cash') === m ? 'selected' : ''}>${m}</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Receipt Number</label>
-          <input class="form-input font-mono" id="en-receipt" value="${esc(defaultReceipt)}">
-        </div>
-        <div class="form-group" style="grid-column:1/-1;">
-          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:0.84rem;">
-            <input type="checkbox" id="en-create-stu" ${!c.admittedStudentId ? 'checked' : ''} style="width:16px; height:16px;">
-            <span>Add / sync student into Student Directory &amp; record School Fee Invoice</span>
-          </label>
-        </div>
-      </div>
-    `;
-
-    UIComponents.openModal({
-      title: `Enroll Candidate — 4 Jan Intake`,
-      bodyHtml,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-en-confirm"><i data-lucide="check"></i> Save Enrollment &amp; Receipt</button>
-      `,
-      maxWidth: '660px'
-    });
-
-    document.getElementById('btn-en-confirm')?.addEventListener('click', async () => {
-      const feeAmount = Number(document.getElementById('en-fee-total')?.value || 0);
-      const feePaid = Number(document.getElementById('en-fee-paid')?.value || 0);
-      const feeMode = document.getElementById('en-fee-mode')?.value || 'Cash';
-      const receiptNo = document.getElementById('en-receipt')?.value.trim() || defaultReceipt;
-      const extraData = {
-        level: document.getElementById('en-level')?.value || null,
-        schoolClass: document.getElementById('en-class')?.value.trim() || c.classGrade || null,
-        dob: document.getElementById('en-dob')?.value || c.dob || null,
-        bloodGroup: document.getElementById('en-blood')?.value.trim() || null,
-        parentName: document.getElementById('en-parent')?.value.trim() || c.parentName || null,
-        parentPhone: document.getElementById('en-phone')?.value.trim() || c.parentPhone || null,
-        aadhaar: document.getElementById('en-aadhaar')?.value.trim() || null,
-        residentialStatus: document.getElementById('en-res')?.value || 'Hosteller',
-        address: document.getElementById('en-address')?.value.trim() || c.address || null
-      };
-
-      const nowIso = new Date().toISOString();
-      let admittedStudentId = c.admittedStudentId || null;
-      const shouldSyncStu = document.getElementById('en-create-stu')?.checked;
-
-      if (shouldSyncStu && !admittedStudentId) {
-        try {
-          const newStu = await dbService.insert('students', {
-            admissionNo: c.registrationNo,
-            fullName: c.fullName,
-            gender: c.gender === 'FEMALE' ? 'Female' : 'Male',
-            dob: extraData.dob || null,
-            level: extraData.level,
-            grade: extraData.schoolClass,
-            section: 'A',
-            guardianName: extraData.parentName,
-            guardianPhone: extraData.parentPhone,
-            bloodGroup: extraData.bloodGroup,
-            address: extraData.address,
-            residentialStatus: extraData.residentialStatus,
-            status: 'Active',
-            schoolId: 'tgcis'
-          });
-          admittedStudentId = newStu?.id || null;
-        } catch (err) {
-          console.warn('Student create notice:', err);
-        }
-      }
-
-      if (shouldSyncStu && feeAmount > 0 && !c.receiptNo) {
-        try {
-          await dbService.insert('invoices', {
-            invoiceNo: receiptNo,
-            studentId: admittedStudentId,
-            studentName: c.fullName,
-            grade: extraData.schoolClass || extraData.level || '',
-            term: 'Admission Fee (4 Jan 2027 Intake)',
-            amount: feeAmount,
-            paid: feePaid,
-            balance: Math.max(0, feeAmount - feePaid),
-            status: feePaid >= feeAmount ? 'Paid' : (feePaid > 0 ? 'Partial' : 'Pending'),
-            paymentMode: feeMode,
-            schoolId: 'tgcis'
-          });
-        } catch (err) {
-          console.warn('Invoice create notice:', err);
-        }
-      }
-
-      const patch = {
-        enrollmentStatus: 'enrolled',
-        feeAmount,
-        feePaid,
-        feeMode,
-        receiptNo,
-        feePaidAt: feePaid > 0 ? nowIso : null,
-        admittedStudentId,
-        extraData,
-        enrolledBy: user.name || user.email || 'Staff',
-        enrolledAt: nowIso
-      };
-      await dbService.update('induccion_passed_candidates', c.id, patch);
-      await auditService.log('INDUCCION_CANDIDATE_ENROLLED', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName, feePaid, receiptNo }, c.id);
-
-      UIComponents.closeModal();
-      UIComponents.showToast(`Enrolled ${c.fullName}! Ready to print Receipt & Affidavit.`, 'success');
-      await this.render(this._container);
-    });
-  }
-
   static printFeeReceipt(c) {
     const extra = c.extraData || {};
     const bal = Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0));
     const html = `
       <div style="border:2px solid #0f172a; padding:22px; font-family:Arial, sans-serif; color:#0f172a;">
         <div style="display:flex; justify-content:space-between; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <div>
-            <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-            <div style="font-size:11px; color:#475569;">OFFICIAL ADMISSION FEE RECEIPT • 4TH JANUARY 2027 INTAKE</div>
-          </div>
-          <div style="text-align:right; font-size:12px;">
-            <div><strong>Receipt No:</strong> ${esc(c.receiptNo || '—')}</div>
-            <div><strong>Date:</strong> ${fmtDate(c.feePaidAt || new Date())}</div>
-          </div>
+          <div><h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2><div style="font-size:11px; color:#475569;">OFFICIAL ADMISSION FEE RECEIPT • 4TH JANUARY 2027 INTAKE</div></div>
+          <div style="text-align:right; font-size:12px;"><div><strong>Receipt No:</strong> ${esc(c.receiptNo || '—')}</div><div><strong>Date:</strong> ${fmtDate(c.feePaidAt || new Date())}</div></div>
         </div>
         <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;" border="1" cellpadding="7">
-          <tr><td><strong>Student Name</strong></td><td>${esc(c.fullName)}</td><td><strong>INDUCCION Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
-          <tr><td><strong>Guardian Name</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
+          <tr><td><strong>Student Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
+          <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
           <tr><td><strong>Campus</strong></td><td>${esc(c.assignedCampusLocation || 'TGCIS')}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
-          <tr><td><strong>Payment Mode</strong></td><td>${esc(c.feeMode || 'Cash')}</td><td><strong>Collected By</strong></td><td>${esc(c.enrolledBy || 'Accounts Office')}</td></tr>
+          <tr><td><strong>Payment Mode</strong></td><td>${esc(c.feeMode || 'Cash')}</td><td><strong>Counter Staff</strong></td><td>${esc(c.desk2By || c.enrolledBy || 'Desk 2')}</td></tr>
         </table>
         <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:32px;" border="1" cellpadding="8">
           <tr style="background:#eef5fa;"><th style="text-align:left;">Particulars</th><th style="text-align:right;">Amount (₹)</th></tr>
           <tr><td>Total Admission Fee Charged</td><td style="text-align:right;">${fmtInr(c.feeAmount || 0)}</td></tr>
           <tr><td><strong>Amount Received Now</strong></td><td style="text-align:right; color:#059669;"><strong>${fmtInr(c.feePaid || 0)}</strong></td></tr>
-          <tr><td>Balance Due</td><td style="text-align:right; color:${bal > 0 ? '#dc2626' : '#0f172a'};">${fmtInr(bal)}</td></tr>
+          <tr><td>Balance Due</td><td style="text-align:right;">${fmtInr(bal)}</td></tr>
         </table>
         <div style="display:flex; justify-content:space-between; margin-top:42px; font-size:12px; text-align:center;">
-          <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Parent / Remitter Sign</div>
-          <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Cashier / Accountant</div>
+          <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Parent Sign</div>
+          <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Desk 2 / Cashier Sign</div>
           <div style="width:30%; border-top:1px dashed #64748b; padding-top:6px;">Institution Seal</div>
         </div>
-      </div>
-    `;
+      </div>`;
     exportPdf(formatPdfFilename(`Receipt-${c.registrationNo || c.fullName}`), `Admission Fee Receipt — ${c.fullName}`, html);
   }
 
   static printAdmissionAndAffidavit(c) {
     const extra = c.extraData || {};
+    const docs = c.documents || {};
     const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
+    const docChecks = DOC_SLOTS.map((s) => `${docs[s.key]?.dataUrl ? '☑' : '☐'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
     const html = `
-      <div style="font-family:Arial, sans-serif; color:#0f172a; font-size:12px; line-height:1.45;">
-        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <h2 style="margin:0; color:#1A659F; font-size:19px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-          <div style="font-size:11px; color:#475569;">Run by: Thaiba Heritage, Kolkata • Admission Form &amp; Undertaking Affidavit (4 Jan 2027 Intake)</div>
+      <div style="font-family:Arial, sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
+            <div style="font-size:10.5px; color:#475569;">Run by: Thaiba Heritage, Kolkata • Admission Form &amp; Affidavit (4 Jan 2027 Intake)</div>
+          </div>
+          <div style="width:82px; height:106px; border:1.5px solid #0f172a; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center;">
+            ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}
+          </div>
         </div>
-        <table style="width:100%; border-collapse:collapse; margin-bottom:16px;" border="1" cellpadding="6">
+        <table style="width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
           <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; INDUCCION DETAILS</th></tr>
-          <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>INDUCCION Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
-          <tr><td><strong>Campus Assigned</strong></td><td>${esc(c.assignedCampusLocation || '—')}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
-          <tr><td><strong>Date of Birth</strong></td><td>${esc((extra.dob || c.dob || '—').slice(0, 10))}</td><td><strong>Blood Group / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
-          <tr><td><strong>Guardian Name</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
-          <tr><td><strong>Aadhaar / ID No</strong></td><td>${esc(extra.aadhaar || '—')}</td><td><strong>Residential Status</strong></td><td>${esc(extra.residentialStatus || 'Hosteller')}</td></tr>
+          <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.registrationNo)}</td></tr>
+          <tr><td><strong>Campus</strong></td><td>${esc(c.assignedCampusLocation || '—')}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
+          <tr><td><strong>DOB</strong></td><td>${esc((extra.dob || c.dob || '—').slice(0, 10))}</td><td><strong>Blood / Gender</strong></td><td>${esc(extra.bloodGroup || '—')} / ${esc(c.gender || '—')}</td></tr>
+          <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
+          <tr><td><strong>Aadhaar</strong></td><td>${esc(extra.aadhaar || '—')}</td><td><strong>Residential</strong></td><td>${esc(extra.residentialStatus || 'Hosteller')}</td></tr>
           <tr><td><strong>Address</strong></td><td colspan="3">${esc(extra.address || c.address || '—')}</td></tr>
-          <tr><td><strong>INDUCCION Score</strong></td><td>W: ${c.writtenMarks ?? '—'} · V: ${c.vivaMarks ?? '—'} (Total: ${c.totalMarks ?? 0})</td><td><strong>Fee Paid / Receipt</strong></td><td>${fmtInr(c.feePaid || 0)} (${esc(c.receiptNo || 'Pending')})</td></tr>
+          <tr><td><strong>Documents</strong></td><td colspan="3">${docChecks}</td></tr>
+          <tr><td><strong>Fee Paid / Receipt</strong></td><td colspan="3">${fmtInr(c.feePaid || 0)} &nbsp; (Receipt: ${esc(c.receiptNo || 'Pending')} • Mode: ${esc(c.feeMode || '—')})</td></tr>
         </table>
-
-        <div style="border:1.5px solid #0f172a; padding:14px 16px; border-radius:4px; margin-bottom:24px;">
-          <h3 style="margin:0 0 8px; text-align:center; font-size:14px; text-transform:uppercase; letter-spacing:0.06em; text-decoration:underline;">B. AFFIDAVIT &amp; UNDERTAKING</h3>
-          <div style="font-size:11.5px; line-height:1.6;">${terms}</div>
+        <div style="border:1.5px solid #0f172a; padding:12px 14px; border-radius:4px; margin-bottom:18px;">
+          <h3 style="margin:0 0 6px; text-align:center; font-size:13px; text-transform:uppercase; text-decoration:underline;">B. AFFIDAVIT &amp; UNDERTAKING</h3>
+          <div style="font-size:11px; line-height:1.55;">${terms}</div>
         </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:36px 28px; margin-top:46px; font-size:12px; text-align:center;">
-          <div>
-            <div style="height:46px;"></div>
-            <div style="border-top:1px solid #0f172a; padding-top:5px;"><strong>Student Signature</strong><br><span style="font-size:10px; color:#64748b;">Name: ${esc(c.fullName)}</span></div>
-          </div>
-          <div>
-            <div style="height:46px;"></div>
-            <div style="border-top:1px solid #0f172a; padding-top:5px;"><strong>Parent / Guardian Signature</strong><br><span style="font-size:10px; color:#64748b;">Name: ${esc(extra.parentName || c.parentName || '')}</span></div>
-          </div>
-          <div>
-            <div style="height:56px;"></div>
-            <div style="border-top:1px solid #0f172a; padding-top:5px;"><strong>Principal / Authorized Signatory</strong><br><span style="font-size:10px; color:#64748b;">Date: _______________</span></div>
-          </div>
-          <div>
-            <div style="height:56px; border:1.5px dashed #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:10px;">AFFIX OFFICIAL SEAL</div>
-            <div style="padding-top:5px;"><strong>Institution Seal / Stamp</strong></div>
-          </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:30px 26px; margin-top:34px; font-size:11.5px; text-align:center;">
+          <div><div style="height:40px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Student Signature</strong><br><span style="font-size:9.5px; color:#64748b;">${esc(c.fullName)}</span></div></div>
+          <div><div style="height:40px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Parent / Guardian Signature</strong><br><span style="font-size:9.5px; color:#64748b;">${esc(extra.parentName || c.parentName || '')}</span></div></div>
+          <div><div style="height:50px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Signatory</strong><br><span style="font-size:9.5px; color:#64748b;">Date: _______________</span></div></div>
+          <div><div style="height:50px; border:1.5px dashed #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:9.5px;">AFFIX OFFICIAL SEAL</div><div style="padding-top:4px;"><strong>Institution Seal / Stamp</strong></div></div>
         </div>
-      </div>
-    `;
+      </div>`;
     exportPdf(formatPdfFilename(`Admission-Affidavit-${c.registrationNo || c.fullName}`), `Admission Form & Affidavit — ${c.fullName}`, html);
   }
 }

@@ -113,7 +113,9 @@ export class AdminModule {
     this._newInquiriesCount = (this._inquiries).filter(i => (i.status || 'new') === 'new').length;
 
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
 
     container.innerHTML = `
       <div class="tms-content-wrapper">
@@ -219,7 +221,9 @@ export class AdminModule {
 
   static async renderUsers(container, targetTab = 'users') {
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
 
     let profiles = [];
     try {
@@ -292,6 +296,12 @@ export class AdminModule {
               <i data-lucide="shield-alert"></i>
               <span>Security Audit Logs</span>
             </button>
+            ${canViewAs ? `
+            <button class="tms-tab-pill ${targetTab === 'view-as' ? 'active' : ''}" data-tab="view-as">
+              <i data-lucide="eye"></i>
+              <span>View As User</span>
+            </button>
+            ` : ''}
           </div>
           <button type="button" class="tms-tab-nav-btn tms-tab-nav-next" aria-label="Scroll right" title="Scroll tabs right">
             <i data-lucide="chevron-right"></i>
@@ -324,6 +334,8 @@ export class AdminModule {
           await this.renderUserSessionsTab(contentEl);
         } else if (tabKey === 'audit') {
           await this.renderAuditTab(contentEl);
+        } else if (tabKey === 'view-as' && canViewAs) {
+          this.renderViewAsUserTab(contentEl, profiles);
         }
       } catch (err) {
         contentEl.innerHTML = `<div class="card"><p style="color:#dc2626;">Failed to load section: ${esc(err.message)}</p></div>`;
@@ -342,6 +354,99 @@ export class AdminModule {
 
     await switchUsersTab(targetTab);
     UIComponents.refreshIcons();
+  }
+
+  static renderViewAsUserTab(container, profiles = []) {
+    const actual = authService.getActualUser ? authService.getActualUser() : authService.getCurrentUser();
+    const activePreview = authService.isViewingAsUser && authService.isViewingAsUser() ? authService.getCurrentUser() : null;
+    const sorted = [...(profiles || [])].sort((a, b) => String(a.name || a.fullName || a.email || '').localeCompare(String(b.name || b.fullName || b.email || '')));
+
+    const renderList = (query = '') => {
+      const q = query.trim().toLowerCase();
+      const filtered = sorted.filter((p) => {
+        if (!q) return true;
+        return [p.name, p.fullName, p.email, p.role, p.schoolId, p.school_id, p.campus, p.department]
+          .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+      });
+      const tbody = container.querySelector('#view-as-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = filtered.length ? filtered.map((p) => {
+        const displayName = p.name || p.fullName || p.email || 'User';
+        const role = String(p.role || 'pending');
+        const isSelf = actual && p.id === actual.id;
+        const isCurrentPreview = activePreview && p.id === activePreview.id;
+        const isPending = role === 'pending' || p.approvalStatus === 'pending' || p.approval_status === 'pending';
+        const isActive = p.isActive !== false && p.is_active !== false && role !== 'rejected';
+        const statusBadge = isPending
+          ? '<span class="badge badge-warning">Pending</span>'
+          : isActive
+            ? '<span class="badge badge-success">Active</span>'
+            : '<span class="badge badge-danger">Inactive</span>';
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700;">${esc(displayName)} ${isSelf ? '<span class="badge badge-info" style="margin-left:4px;">You</span>' : ''}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${esc(p.email || '—')}</div>
+            </td>
+            <td><span class="badge badge-secondary" style="text-transform:capitalize;">${esc(role.replace(/_/g, ' '))}</span></td>
+            <td style="font-size:0.82rem;">${esc(p.campus || p.schoolId || p.school_id || 'TGCIS')}</td>
+            <td>${statusBadge}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              ${isCurrentPreview
+                ? '<span class="badge badge-info">Previewing Now</span>'
+                : `<button type="button" class="btn btn-primary btn-sm btn-trigger-view-as" data-id="${esc(p.id)}"><i data-lucide="eye"></i> View As</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--text-muted);">No matching user profiles found.</td></tr>';
+
+      tbody.querySelectorAll('.btn-trigger-view-as').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = sorted.find((x) => x.id === btn.dataset.id);
+          if (!target) return;
+          const ok = authService.startViewAsUser(target);
+          if (ok) {
+            UIComponents.showToast(`Now viewing as ${target.name || target.fullName || target.email} (${target.role}).`, 'info');
+          } else {
+            UIComponents.showToast('Unable to start View As mode for this account.', 'warning');
+          }
+        });
+      });
+      UIComponents.refreshIcons();
+    };
+
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-header ind-roster-header">
+          <div class="ind-roster-header-inner">
+            <div class="ind-roster-heading">
+              <h3 class="card-title">View As User (Role &amp; Sidebar Preview)</h3>
+              <p class="card-desc" style="margin-top:2px;">Preview the ERP exactly as any user sees it — sidebar modules, desk duties, and permissions. Your real Admin session remains intact with an <strong>Exit View</strong> banner at the top.</p>
+            </div>
+            <div class="ind-roster-controls">
+              <input type="text" class="form-input" id="view-as-search" placeholder="Search name, email, role, campus..." style="width:260px; max-width:100%; height:36px;">
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="tms-table" style="width:100%;">
+            <thead>
+              <tr>
+                <th>USER</th>
+                <th>ROLE</th>
+                <th>CAMPUS</th>
+                <th>STATUS</th>
+                <th style="text-align:right;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="view-as-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    renderList('');
+    container.querySelector('#view-as-search')?.addEventListener('input', (e) => renderList(e.target.value));
   }
 
   static async refreshPendingBadges() {
@@ -386,7 +491,9 @@ export class AdminModule {
     }
 
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
 
     const SUBTABS = {
       admissions: [
@@ -4043,7 +4150,9 @@ export class AdminModule {
 
   static async renderGoogleApprovalsTab(tabContent) {
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
 
     let profiles = [];
     try {
@@ -4568,7 +4677,9 @@ export class AdminModule {
 
   static async renderUsersTab(tabContent) {
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
 
     let profiles = [];
     try {
@@ -5803,7 +5914,9 @@ export class AdminModule {
   /** Full user editor: identity, assignment, avatar upload and password reset. */
   static async openUserEditModal(p) {
     const currentUser = authService.getCurrentUser();
+    const actualUser = authService.getActualUser ? authService.getActualUser() : currentUser;
     const isSuperAdmin = currentUser?.isSuperAdmin === true || (currentUser?.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase();
+    const canViewAs = actualUser?.isSuperAdmin === true || ['super_admin', 'admin', 'central_admin'].includes(String(actualUser?.role || '').toLowerCase());
     const isTargetSuper = (p.email || '').toLowerCase() === (TMS_CONFIG.superAdminEmail || '').toLowerCase() || p.role === 'super_admin' || p.isSuperAdmin === true || p.is_super_admin === true;
 
     if (isTargetSuper && !isSuperAdmin) {

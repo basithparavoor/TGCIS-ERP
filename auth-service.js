@@ -12,6 +12,7 @@ import { dbService } from './supabase-client.js';
 class AuthService {
   constructor() {
     this.sessionKey = 'tms_auth_session';
+    this.viewAsKey = 'tgcis_view_as_user';
     this.currentUser = null;
     // Cache is for UI hydration only; it is always re-validated against the server.
     this.cachedUser = this.readCache();
@@ -287,8 +288,84 @@ class AuthService {
     return !!this.currentUser && !!this.currentUser.id && !!this.currentUser.role;
   }
 
-  getCurrentUser() {
+  getActualUser() {
     return this.currentUser;
+  }
+
+  _canRealUserPreview() {
+    const u = this.currentUser;
+    if (!u) return false;
+    return u.isSuperAdmin === true ||
+      ['super_admin', 'admin', 'central_admin'].includes(String(u.role || '').toLowerCase());
+  }
+
+  isViewingAsUser() {
+    if (!this._canRealUserPreview()) return false;
+    try {
+      return !!sessionStorage.getItem(this.viewAsKey);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  getCurrentUser() {
+    if (this._canRealUserPreview()) {
+      try {
+        const raw = sessionStorage.getItem(this.viewAsKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.id) return parsed;
+        }
+      } catch (_) { /* ignore */ }
+    }
+    return this.currentUser;
+  }
+
+  startViewAsUser(profileObj) {
+    if (!this._canRealUserPreview() || !profileObj) return false;
+    const role = String(profileObj.role || 'teacher').toLowerCase();
+    const isSuper = role === 'super_admin' || profileObj.isSuperAdmin === true || profileObj.is_super_admin === true;
+    const preview = {
+      id: profileObj.id,
+      email: (profileObj.email || '').toLowerCase().trim(),
+      name: profileObj.name || profileObj.fullName || profileObj.email || 'User',
+      role,
+      isSuperAdmin: isSuper,
+      isPending: role === 'pending' || profileObj.approvalStatus === 'pending' || profileObj.approval_status === 'pending',
+      isRejected: role === 'rejected' || profileObj.isActive === false || profileObj.is_active === false,
+      isActive: profileObj.isActive !== false && profileObj.is_active !== false,
+      title: profileObj.title || role,
+      scope: profileObj.scope || (isSuper ? TMS_CONFIG.scopes.SCHOOL_WIDE : TMS_CONFIG.scopes.OWN_RECORDS),
+      department: profileObj.department || '—',
+      school_id: profileObj.school_id || profileObj.schoolId || 'tgcis',
+      schoolId: profileObj.school_id || profileObj.schoolId || 'tgcis',
+      campus: profileObj.campus || null,
+      access_mode: profileObj.access_mode || profileObj.accessMode || 'default',
+      accessMode: profileObj.access_mode || profileObj.accessMode || 'default',
+      custom_modules: profileObj.custom_modules || profileObj.customModules || null,
+      customModules: profileObj.custom_modules || profileObj.customModules || null,
+      permissions: profileObj.permissions || null,
+      avatar: profileObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+      _isViewAsPreview: true
+    };
+    try {
+      sessionStorage.setItem(this.viewAsKey, JSON.stringify(preview));
+    } catch (_) { return false; }
+    if (typeof window !== 'undefined') {
+      window.tmsViewAsUser = preview;
+      window.dispatchEvent(new CustomEvent('tgcis_view_as_changed', { detail: { active: true, user: preview } }));
+    }
+    return true;
+  }
+
+  stopViewAsUser() {
+    try {
+      sessionStorage.removeItem(this.viewAsKey);
+    } catch (_) { /* ignore */ }
+    if (typeof window !== 'undefined') {
+      window.tmsViewAsUser = null;
+      window.dispatchEvent(new CustomEvent('tgcis_view_as_changed', { detail: { active: false, user: this.currentUser } }));
+    }
   }
 
   async login(email, password) {
@@ -615,6 +692,7 @@ class AuthService {
         /* ignore */
       }
     }
+    try { sessionStorage.removeItem(this.viewAsKey); } catch (_) {}
     this.currentUser = null;
     this.clearCache();
     window.location.href = '/login';

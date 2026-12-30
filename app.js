@@ -187,6 +187,8 @@ export class AppController {
 
         <!-- Main Workspace -->
         <main class="app-main">
+          <!-- View As User Preview Banner (Admin / Super Admin only) -->
+          <div id="view-as-user-banner" style="display:none;"></div>
           <!-- Topbar -->
           <header class="app-topbar">
             <div class="topbar-left">
@@ -262,6 +264,7 @@ export class AppController {
 
     this.renderBranchSwitcher();
     this.populateSidebarNav();
+    this.renderViewAsBanner();
 
     window.addEventListener('tms_hostel_toggled', () => {
       this.populateSidebarNav();
@@ -277,7 +280,7 @@ export class AppController {
 if (!window._tgcisPresenceTimer) {
   const pingPresence = async () => {
     try {
-      const u = authService.getCurrentUser();
+      const u = authService.getActualUser ? authService.getActualUser() : authService.getCurrentUser();
       if (u && u.id) {
         await dbService.update('profiles', u.id, { lastSeenAt: new Date().toISOString() });
       }
@@ -555,7 +558,66 @@ if (!window._tgcisPresenceTimer) {
     UIComponents.refreshIcons();
   }
 
+  renderViewAsBanner() {
+    const banner = document.getElementById('view-as-user-banner');
+    if (!banner) return;
+    if (!authService.isViewingAsUser()) {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+      return;
+    }
+    const pv = authService.getCurrentUser() || {};
+    const actual = authService.getActualUser ? (authService.getActualUser() || {}) : {};
+    banner.style.display = 'flex';
+    banner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:8px 18px; background:linear-gradient(90deg, #0f172a 0%, #1A659F 100%); color:#f8fafc; font-size:0.82rem; font-weight:600; border-bottom:2px solid #38bdf8; z-index:45; position:sticky; top:0;';
+    banner.innerHTML = `
+      <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+        <span style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:7px; background:rgba(56,189,248,0.22); color:#bae6fd; flex-shrink:0;">
+          <i data-lucide="eye" style="width:14px; height:14px;"></i>
+        </span>
+        <span style="overflow:hidden; text-overflow:ellipsis;">
+          Viewing as: <strong style="color:#fff;">${esc(pv.name || pv.email || 'User')}</strong>
+          <span style="display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,0.16); color:#e0f2fe; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em;">${esc(String(pv.role || 'user').replace(/_/g, ' '))}</span>
+          <span style="opacity:0.78; margin-left:8px; font-weight:500;">(Signed in as ${esc(actual.name || actual.email || 'Admin')})</span>
+        </span>
+      </div>
+      <button type="button" id="btn-exit-view-as" style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:8px; border:1px solid rgba(186,230,253,0.5); background:rgba(255,255,255,0.14); color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer; white-space:nowrap;">
+        <i data-lucide="log-out" style="width:13px; height:13px;"></i>
+        Exit View
+      </button>
+    `;
+    banner.querySelector('#btn-exit-view-as')?.addEventListener('click', () => {
+      authService.stopViewAsUser();
+      UIComponents.showToast('Returned to your Admin account view.', 'info');
+    });
+    UIComponents.refreshIcons();
+  }
+
+  syncUserIdentityUI() {
+    const u = authService.getCurrentUser() || {};
+    const nameEl = document.getElementById('user-mini-name');
+    const roleEl = document.getElementById('user-mini-role');
+    const avEl = document.getElementById('user-mini-avatar');
+    const topAv = document.querySelector('#topbar-user-avatar img');
+    if (nameEl) nameEl.textContent = u.name || 'TGCIS Authorized';
+    if (roleEl) roleEl.textContent = u.isSuperAdmin ? 'Super Admin' : (u.title || u.role || '');
+    if (avEl) avEl.src = u.avatar || DEFAULT_AVATAR;
+    if (topAv) topAv.src = u.avatar || DEFAULT_AVATAR;
+  }
+
   bindGlobalEvents() {
+    window.addEventListener('tgcis_view_as_changed', () => {
+      this.renderViewAsBanner();
+      this.syncUserIdentityUI();
+      this.renderBranchSwitcher();
+      this.populateSidebarNav();
+      if (window.location.hash === '#/dashboard') {
+        this.handleRoute();
+      } else {
+        window.location.hash = '#/dashboard';
+      }
+    });
+
     window.addEventListener('tms_school_switched', () => {
       this.renderBranchSwitcher();
       const brandH2 = document.querySelector('#sidebar-brand-box h2');
