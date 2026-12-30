@@ -15,6 +15,7 @@ import { UIComponents } from './ui-components.js';
 import { TMS_CONFIG, generateNextStudentRegNo } from './config.js';
 import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { mediaService } from './media-service.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const AFFIDAVIT_STORAGE_KEY = 'tgcis_admission_affidavit_terms_v1';
@@ -250,7 +251,7 @@ export class AdmissionsEntryModule {
               const st = stageOf(c);
               const meta = STAGE_META[st] || STAGE_META.desk1_pending;
               const docs = c.documents || {};
-              const docCount = DOC_SLOTS.filter((s) => Boolean(docs[s.key]?.dataUrl)).length;
+              const docCount = DOC_SLOTS.filter((s) => Boolean(docs[s.key]?.url || docs[s.key]?.dataUrl)).length;
               return `
                 <tr>
                   <td>
@@ -660,13 +661,14 @@ export class AdmissionsEntryModule {
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;">
               ${DOC_SLOTS.map((s) => {
                 const d = docs[s.key];
+                const hasFile = Boolean(d?.url || d?.dataUrl);
                 return `
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
                     <div style="min-width:0;">
                       <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
-                      <div style="font-size:0.72rem; color:${d?.dataUrl ? '#059669' : 'var(--text-muted)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${d?.dataUrl ? esc(d.name || 'Attached') : 'Not uploaded'}</div>
+                      <div style="font-size:0.72rem; color:${hasFile ? '#059669' : 'var(--text-muted)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${hasFile ? esc(d.name || 'Attached') : 'Not uploaded'}</div>
                     </div>
-                    ${d?.dataUrl ? `<a href="${esc(d.dataUrl)}" download="${esc(d.name || s.key)}" class="btn btn-secondary btn-sm" style="padding:4px 8px; font-size:0.74rem; text-decoration:none;">Open</a>` : ''}
+                    ${hasFile ? `<button type="button" class="btn btn-secondary btn-sm btn-vw-open-doc" data-doc-key="${s.key}" style="padding:4px 8px; font-size:0.74rem;">Open</button>` : ''}
                   </div>
                 `;
               }).join('')}
@@ -693,6 +695,13 @@ export class AdmissionsEntryModule {
     });
 
     document.getElementById('vw-ind-rcpt')?.addEventListener('click', () => this.printFeeReceipt(c));
+    document.querySelectorAll('.btn-vw-open-doc').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await mediaService.openDocument(docs[b.dataset.docKey]);
+      } catch (err) {
+        UIComponents.showToast(err.message || 'Unable to open document.', 'warning');
+      }
+    }));
     document.getElementById('vw-ind-form')?.addEventListener('click', () => this.printAdmissionAndAffidavit(c));
     document.getElementById('vw-ind-edit')?.addEventListener('click', () => {
       UIComponents.closeModal();
@@ -979,7 +988,7 @@ export class AdmissionsEntryModule {
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
                   <div>
                     <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
-                    <div id="d2-doc-st-${s.key}" style="font-size:0.72rem; color:${docs[s.key]?.dataUrl ? '#059669' : 'var(--text-muted)'};">${docs[s.key]?.dataUrl ? '✓ Attached (' + esc(docs[s.key].name || 'file') + ')' : 'Pending'}</div>
+                    <div id="d2-doc-st-${s.key}" style="font-size:0.72rem; color:${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '#059669' : 'var(--text-muted)'};">${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '✓ Attached (' + esc(docs[s.key].name || 'file') + ')' : 'Pending'}</div>
                   </div>
                   <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:4px 10px; font-size:0.75rem;">
                     Scan/Add
@@ -1021,6 +1030,22 @@ export class AdmissionsEntryModule {
         UIComponents.showToast('Camera unavailable: ' + err.message, 'warning');
       }
     });
+    const uploadPhotoCropped = async (rawDataUrl) => {
+      const cropped = await autoCropToPassport(rawDataUrl);
+      const folder = c.admissionNo || c.registrationNo || c.id;
+      try {
+        const uploaded = await mediaService.uploadPhoto({ dataUrl: cropped, folder, fileName: 'photo.jpg' });
+        photoUrl = uploaded.url;
+        const prev = document.getElementById('d2-photo-prev');
+        if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
+        const emp = document.getElementById('d2-photo-empty');
+        if (emp) emp.style.display = 'none';
+        UIComponents.showToast(uploaded.provider === 'drive-proxy' ? 'Photo uploaded to private Drive proxy!' : 'Photo cropped & compressed!', 'success');
+      } catch (err) {
+        UIComponents.showToast('Photo upload failed: ' + err.message, 'danger');
+      }
+    };
+
     document.getElementById('d2-cam-snap')?.addEventListener('click', async () => {
       const v = document.getElementById('d2-video');
       if (!v) return;
@@ -1028,37 +1053,53 @@ export class AdmissionsEntryModule {
       cv.width = v.videoWidth || 480;
       cv.height = v.videoHeight || 640;
       cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
-      photoUrl = await autoCropToPassport(cv.toDataURL('image/jpeg', 0.9));
-      const prev = document.getElementById('d2-photo-prev');
-      if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
-      const emp = document.getElementById('d2-photo-empty');
-      if (emp) emp.style.display = 'none';
       stopCam();
-      UIComponents.showToast('Photo captured & cropped to passport size!', 'success');
+      await uploadPhotoCropped(cv.toDataURL('image/jpeg', 0.9));
     });
 
-    // Printer scan / file select with auto passport crop
+    // Printer scan / file select with auto passport crop + Drive proxy upload
     document.getElementById('d2-scan-file')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const raw = await readFileAsDataUrl(file);
-      photoUrl = await autoCropToPassport(raw);
-      const prev = document.getElementById('d2-photo-prev');
-      if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
-      const emp = document.getElementById('d2-photo-empty');
-      if (emp) emp.style.display = 'none';
-      UIComponents.showToast('Scanned photo imported & auto-cropped!', 'success');
+      await uploadPhotoCropped(raw);
     });
 
-    // Document uploads
+    // Document uploads (auto-compressed + private Drive proxy when configured)
     document.querySelectorAll('.d2-doc-inp').forEach((inp) => {
       inp.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const dataUrl = await readFileAsDataUrl(file);
-        docs[inp.dataset.key] = { name: file.name, type: file.type, dataUrl, uploadedAt: new Date().toISOString() };
         const stEl = document.getElementById(`d2-doc-st-${inp.dataset.key}`);
-        if (stEl) { stEl.style.color = '#059669'; stEl.textContent = `✓ Attached (${file.name})`; }
+        if (stEl) { stEl.style.color = '#1A659F'; stEl.textContent = 'Uploading…'; }
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          const folder = c.admissionNo || c.registrationNo || c.id;
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+          const up = await mediaService.uploadDocument({
+            dataUrl,
+            mimeType: file.type,
+            folder,
+            fileName: `${inp.dataset.key}.${ext}`
+          });
+          docs[inp.dataset.key] = {
+            name: file.name,
+            type: up.mimeType || file.type,
+            url: up.url,
+            dataUrl: up.provider === 'drive-proxy' ? null : up.dataUrl,
+            fileId: up.fileId || null,
+            provider: up.provider,
+            isPrivate: true,
+            uploadedAt: new Date().toISOString()
+          };
+          if (stEl) {
+            stEl.style.color = '#059669';
+            stEl.textContent = up.provider === 'drive-proxy' ? `✓ Saved to Private Drive (${file.name})` : `✓ Attached (${file.name})`;
+          }
+        } catch (err) {
+          if (stEl) { stEl.style.color = '#dc2626'; stEl.textContent = 'Upload failed'; }
+          UIComponents.showToast('Document upload failed: ' + err.message, 'danger');
+        }
       });
     });
 
@@ -1297,7 +1338,7 @@ export class AdmissionsEntryModule {
     const cm = this._campusMeta(c);
     const docs = c.documents || {};
     const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
-    const docChecks = DOC_SLOTS.map((s) => `${docs[s.key]?.dataUrl ? '☑' : '☐'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
+    const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '☑' : '☐'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
     const html = `
       <div style="font-family:Arial, sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:12px;">

@@ -261,6 +261,13 @@ export const TMS_CONFIG = {
     paymentModes: ["Cash Counter", "UPI QR", "Net Banking / NEFT", "Credit / Debit Card", "Cheque / DD"]
   },
 
+  // Private Google Drive + Cloudflare Worker Media Proxy
+  // Leave blank for auto-compressed inline fallback; set to e.g. "https://files.tgcis.clubad.space"
+  // (or override per browser via localStorage.setItem('tgcis_media_worker_url', 'https://...'))
+  media: {
+    workerUrl: ""
+  },
+
   version: "4.0.0-Strict",
   systemStatus: "Operational"
 };

@@ -1,0 +1,10 @@
+name = "tgcis-media-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Attach your custom domain in Cloudflare Dashboard → Workers → Triggers → Custom Domains
+# e.g. files.tgcis.clubad.space
+
+[vars]
+ALLOWED_ORIGINS = "https://tgcis.clubad.space,http://localhost:3000,http://127.0.0.1:5500"
+SUPABASE_URL = "https://oyttyawpiqdfdzaasvvr.supabase.co"
