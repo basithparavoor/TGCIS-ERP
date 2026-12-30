@@ -436,8 +436,7 @@ export class IdCardsModule {
           <div style="position:absolute; left:-30px; bottom:-36px; width:96px; height:96px; border-radius:50%; border:12px solid ${accentSoftHex}; pointer-events:none; opacity:0.7;"></div>
 
           <!-- Premium Brand Header Band -->
-          <div style="background:${headerGrad}; color:#FFFFFF; padding:${isPortrait ? '14px 10px 9px' : '8px 12px'}; display:flex; align-items:center; gap:8px; position:relative; z-index:2; ${isStudent ? '' : 'border-bottom:2px solid #7DD3FC;'}">
-            ${isPortrait ? '<div class="lanyard-slot-punch" style="top:5px;"></div>' : ''}
+          <div style="background:${headerGrad}; color:#FFFFFF; padding:${isPortrait ? '10px 10px 9px' : '8px 12px'}; display:flex; align-items:center; gap:8px; position:relative; z-index:2; ${isStudent ? '' : 'border-bottom:2px solid #7DD3FC;'}">
             <div style="width:${isPortrait ? '28px' : '32px'}; height:${isPortrait ? '28px' : '32px'}; border-radius:8px; background:#FFFFFF; padding:2px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.18);">
               ${TMS_LOGO.emblemSvg(isPortrait ? 22 : 26)}
             </div>
@@ -520,8 +519,7 @@ export class IdCardsModule {
 
     // BACK SIDE (Executive Dark Accent + GIANT High-Contrast Ultra-Scannable QR)
     return `
-      <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:${backGrad}; color:#E2E8F0; border:1.5px solid #1E293B; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(15,23,42,0.22); padding:${isPortrait ? '14px 12px 10px' : '9px 12px'}; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; font-size:7px; line-height:1.3; font-family:'Anek Malayalam', system-ui, -apple-system, sans-serif;">
-        ${isPortrait ? '<div class="lanyard-slot-punch" style="top:5px;"></div>' : ''}
+      <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:${backGrad}; color:#E2E8F0; border:1.5px solid #1E293B; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(15,23,42,0.22); padding:${isPortrait ? '11px 12px 10px' : '9px 12px'}; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; font-size:7px; line-height:1.3; font-family:'Anek Malayalam', system-ui, -apple-system, sans-serif;">
 
         <!-- Top Bar -->
         <div style="border-bottom:1px solid rgba(255,255,255,0.14); padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
