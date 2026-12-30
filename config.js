@@ -32,8 +32,8 @@ export const TMS_CONFIG = {
         tagline: "Main Campus — Higher Secondary & Integrated Studies",
         board: "State / Central Affiliated",
         status: "Active",
-        principal: "Naseeb Nurani",
-        principalEmail: "",
+        principal: "NASEEB NURANI",
+        principalEmail: "nakckd23@gmail.com",
         contact: {
           phone1: "+91 8653382851",
           phone2: "+91 8167782851",
