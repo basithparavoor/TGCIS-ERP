@@ -406,18 +406,35 @@ export class StudentLeaveModule {
       return `<option value="${esc(st.name)}" data-role="${esc(st.designation || st.role || 'Staff')}" ${user.name === st.name ? 'selected' : ''}>${esc(label)}</option>`;
     }).join('');
 
+    const levelOptions = Array.from(new Set(
+      (this._students || []).map((s) => String(s.level || '').trim()).filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
     const bodyHtml = `
       <form id="form-issue-outpass" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Select Student *</label>
-          <select class="form-select" id="sl-f-student" required>
-            <option value="">— Choose Student —</option>
-            ${this._students.map((s) => `
-              <option value="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-grade="${esc(s.grade || '')}" data-level="${esc(s.level || '')}" data-phone="${esc(s.guardianPhone || s.parentPhone || '')}">
-                ${esc(s.fullName)} (${esc(s.admissionNo || 'No ID')}${s.level ? ` · ${esc(s.level)}` : ''})
-              </option>
-            `).join('')}
-          </select>
+        <div class="form-group" style="margin:0; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label class="form-label" style="font-weight:700; margin:0;">Select Student *</label>
+            <span id="sl-f-match-count" style="font-size:0.72rem; font-weight:700; color:#1A659F; background:#EEF5FA; border:1px solid #BFDBFE; border-radius:999px; padding:2px 9px;">${this._students.length} students</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:minmax(150px, 1.5fr) minmax(130px, 1fr); gap:8px;">
+            <div style="position:relative;">
+              <i data-lucide="search" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--text-muted, #64748B); pointer-events:none;"></i>
+              <input type="search" class="form-input" id="sl-f-student-search" placeholder="Search name, Reg ID, or phone..." style="padding-left:34px; height:40px; border-radius:10px; margin:0;">
+            </div>
+            <select class="form-select" id="sl-f-level-filter" style="height:40px; border-radius:10px; margin:0;">
+              <option value="all">All Levels (${this._students.length})</option>
+              ${levelOptions.map((lv) => {
+                const cnt = this._students.filter((s) => String(s.level || '').trim() === lv).length;
+                return `<option value="${esc(lv)}">${esc(lv)} (${cnt})</option>`;
+              }).join('')}
+            </select>
+          </div>
+
+          <input type="hidden" id="sl-f-student" value="">
+          <div id="sl-f-selected-card" style="display:none; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-radius:11px; border:1.5px solid #1A659F; background:#EFF6FF;"></div>
+          <div id="sl-f-student-list" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; border:1px solid var(--border-color, #E2E8F0); border-radius:11px; padding:6px; background:var(--surface-hover, #F8FAFC);"></div>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
@@ -486,16 +503,103 @@ export class StudentLeaveModule {
       `
     });
 
-    const stuSel = document.getElementById('sl-f-student');
+    const stuHidden = document.getElementById('sl-f-student');
+    const stuSearch = document.getElementById('sl-f-student-search');
+    const stuLevelSel = document.getElementById('sl-f-level-filter');
+    const stuListEl = document.getElementById('sl-f-student-list');
+    const stuSelectedCard = document.getElementById('sl-f-selected-card');
+    const stuCountBadge = document.getElementById('sl-f-match-count');
     const phoneInp = document.getElementById('sl-f-phone');
-    stuSel?.addEventListener('change', () => {
-      const opt = stuSel.selectedOptions[0];
-      if (opt && phoneInp && !phoneInp.value) phoneInp.value = opt.dataset.phone || '';
+    let selectedStudent = null;
+
+    const getAvatarHtml = (s, size = 34) => {
+      const url = s.photo || s.photoUrl || s.photoDataUrl || s.avatar || '';
+      const initials = String(s.fullName || 'S').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+      return `<div style="width:${size}px; height:${size}px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.72rem; display:flex; align-items:center; justify-content:center; border:1.5px solid #BFDBFE;">${url ? `<img src="${esc(url)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';">` : esc(initials)}</div>`;
+    };
+
+    const renderSelectedBanner = () => {
+      if (!stuSelectedCard) return;
+      if (!selectedStudent) {
+        stuSelectedCard.style.display = 'none';
+        stuSelectedCard.innerHTML = '';
+        return;
+      }
+      stuSelectedCard.style.display = 'flex';
+      stuSelectedCard.innerHTML = `
+        <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+          ${getAvatarHtml(selectedStudent, 36)}
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:0.86rem; color:#0B2239; overflow-wrap:anywhere;">${esc(selectedStudent.fullName)}</div>
+            <div style="font-size:0.72rem; color:#1A659F; font-weight:700;">${esc(selectedStudent.admissionNo || 'No ID')}${selectedStudent.level ? ` · ${esc(selectedStudent.level)}` : ''}</div>
+          </div>
+        </div>
+        <button type="button" id="sl-f-clear-selected" class="btn btn-secondary btn-xs" style="border-radius:999px; font-weight:700; flex-shrink:0;">Change</button>
+      `;
+      document.getElementById('sl-f-clear-selected')?.addEventListener('click', () => {
+        selectedStudent = null;
+        if (stuHidden) stuHidden.value = '';
+        renderSelectedBanner();
+        if (stuListEl) stuListEl.style.display = 'flex';
+        renderStudentPicker();
+      });
+    };
+
+    const renderStudentPicker = () => {
+      if (!stuListEl) return;
+      const q = (stuSearch?.value || '').trim().toLowerCase();
+      const lv = stuLevelSel?.value || 'all';
+      const filtered = (this._students || []).filter((s) => {
+        if (lv !== 'all' && String(s.level || '').trim() !== lv) return false;
+        if (q && !`${s.fullName || ''} ${s.admissionNo || ''} ${s.level || ''} ${s.guardianPhone || s.parentPhone || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
+
+      if (stuCountBadge) stuCountBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'student' : 'students'}`;
+      if (!filtered.length) {
+        stuListEl.innerHTML = `<div style="padding:18px; text-align:center; font-size:0.82rem; color:var(--text-muted, #64748B);">No students match this filter / search.</div>`;
+        return;
+      }
+
+      stuListEl.innerHTML = filtered.map((s) => {
+        const isSel = selectedStudent && selectedStudent.id === s.id;
+        return `
+          <button type="button" class="sl-stu-opt" data-sid="${esc(s.id)}" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:9px; padding:8px 10px; border-radius:10px; border:1.5px solid ${isSel ? '#1A659F' : 'var(--border-color, #E2E8F0)'}; background:${isSel ? '#EFF6FF' : 'var(--card-bg, #FFFFFF)'}; text-align:left; cursor:pointer; font-family:inherit;">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+              ${getAvatarHtml(s, 34)}
+              <div style="min-width:0;">
+                <div style="font-weight:700; font-size:0.84rem; color:var(--text-primary, #0F172A); line-height:1.2; overflow-wrap:anywhere;">${esc(s.fullName)}</div>
+                <div style="font-size:0.71rem; color:var(--text-secondary, #64748B);">${esc(s.admissionNo || 'No ID')}${s.level ? ` · ${esc(s.level)}` : ''}</div>
+              </div>
+            </div>
+            <span style="font-size:0.7rem; font-weight:800; color:${isSel ? '#1A659F' : '#64748B'}; flex-shrink:0;">${isSel ? 'Selected ✓' : 'Select'}</span>
+          </button>
+        `;
+      }).join('');
+
+      stuListEl.querySelectorAll('.sl-stu-opt').forEach((btn) => btn.addEventListener('click', () => {
+        const found = (this._students || []).find((x) => x.id === btn.dataset.sid);
+        if (!found) return;
+        selectedStudent = found;
+        if (stuHidden) stuHidden.value = found.id;
+        if (phoneInp && !phoneInp.value) phoneInp.value = found.guardianPhone || found.parentPhone || '';
+        renderSelectedBanner();
+        stuListEl.style.display = 'none';
+      }));
+    };
+
+    stuSearch?.addEventListener('input', () => {
+      if (stuListEl) stuListEl.style.display = 'flex';
+      renderStudentPicker();
     });
+    stuLevelSel?.addEventListener('change', () => {
+      if (stuListEl) stuListEl.style.display = 'flex';
+      renderStudentPicker();
+    });
+    renderStudentPicker();
 
     document.getElementById('btn-sl-save-outpass')?.addEventListener('click', async () => {
-      const opt = stuSel?.selectedOptions[0];
-      const studentId = stuSel?.value;
+      const studentId = stuHidden?.value || selectedStudent?.id || '';
       const leaveType = document.getElementById('sl-f-type')?.value || 'Home Visit';
       const destination = document.getElementById('sl-f-dest')?.value?.trim() || leaveType;
       const reason = document.getElementById('sl-f-reason')?.value?.trim() || destination;
@@ -523,10 +627,10 @@ export class StudentLeaveModule {
         school_id: schoolId,
         schoolId,
         studentId,
-        studentName: opt?.dataset.name || '',
-        admissionNo: opt?.dataset.adm || '',
-        grade: opt?.dataset.grade || '',
-        level: opt?.dataset.level || '',
+        studentName: selectedStudent?.fullName || '',
+        admissionNo: selectedStudent?.admissionNo || '',
+        grade: selectedStudent?.grade || '',
+        level: selectedStudent?.level || '',
         leaveType,
         destination,
         reason,
