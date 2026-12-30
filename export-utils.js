@@ -573,6 +573,11 @@ export function exportPdf(title, bodyHtml, options = {}) {
     ? `  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap">\n`
     : '';
 
+  const hasQr = options.loadQr === true || /tgcis-qr-box/.test(String(bodyHtml || ''));
+  let qrScriptHref = './vendor/qrcode.min.js';
+  try { qrScriptHref = new URL('vendor/qrcode.min.js', document.baseURI).href; } catch (e) {}
+  const qrScriptTag = hasQr ? `  <script src="${qrScriptHref}"><\/script>\n` : '';
+
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -580,7 +585,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${attrEsc(defaultFilename)}</title>
   <link rel="preload" href="${anekFontHref}" as="font" type="font/ttf" crossorigin>
-${bengaliFontLinks}  <link rel="stylesheet" href="${cssHref}">
+${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
   <style>
     @font-face {
       font-family: 'Anek Malayalam';
@@ -597,6 +602,12 @@ ${bengaliFontLinks}  <link rel="stylesheet" href="${cssHref}">
 
     .bn-txt, .bn-txt * {
       font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', 'Lohit Bengali', sans-serif !important;
+    }
+
+    .tgcis-qr-box img, .tgcis-qr-box canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
     }
 
     @page {
@@ -1256,6 +1267,37 @@ ${bengaliFontLinks}  <link rel="stylesheet" href="${cssHref}">
       applyMobileScale();
     })();
   <\/script>
+
+  ${hasQr ? `<script>
+    (function () {
+      function renderAllQrs() {
+        if (!window.QRCode) return;
+        document.querySelectorAll('.tgcis-qr-box[data-qr]').forEach(function (el) {
+          if (el.dataset.qrRendered === '1') return;
+          var txt = el.getAttribute('data-qr') || '';
+          var sz = parseInt(el.getAttribute('data-size') || '68', 10) || 68;
+          if (!txt) return;
+          el.innerHTML = '';
+          new window.QRCode(el, {
+            text: txt,
+            width: sz,
+            height: sz,
+            colorDark: '#0b2239',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+          el.dataset.qrRendered = '1';
+        });
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', renderAllQrs);
+      } else {
+        renderAllQrs();
+      }
+      window.addEventListener('load', renderAllQrs);
+      window.addEventListener('beforeprint', renderAllQrs);
+    })();
+  <\/script>` : ''}
 
   ${autoPrint ? `<script>
     window.addEventListener('load', function() {

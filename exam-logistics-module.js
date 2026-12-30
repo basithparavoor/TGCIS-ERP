@@ -2276,59 +2276,128 @@ export class ExamLogisticsModule {
   /* PRINTABLE A4 4: HALL TICKETS (NO Hall / NO Seat — Timetable Only!) */
   /* ------------------------------------------------------------------ */
   static printHallTickets(students) {
+    const activeTerm = this._getActiveFeeTerm();
+    const issueDate = formatDateDDMMYYYY(new Date());
+    const yearStr = String(new Date().getFullYear());
+    const shortHash = (str) => {
+      let h = 2166136261;
+      const input = String(str || '');
+      for (let i = 0; i < input.length; i++) {
+        h ^= input.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36).toUpperCase().slice(0, 5).padStart(5, '0');
+    };
+
     const renderOneTicket = (s) => {
       const papers = this._timetable
         .filter((t) => matchStudentToTarget(s, t.levelOrClass))
         .sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+      const termNames = Array.from(new Set(papers.map((p) => String(p.term || '').trim()).filter(Boolean)));
+      const examName = termNames.length ? termNames.join(' / ') : (activeTerm || 'Semester / Final Examination');
+      const streamNames = Array.from(new Set(papers.map((p) => String(p.examStream || '').trim()).filter(Boolean)));
+      const streamLabel = streamNames.length ? streamNames.join(' & ') : 'Official Examination';
+      const pay = this._isExamFeePaid(s.id, activeTerm);
+      const regId = String(s.admissionNo || '—');
+      const studentName = String(s.fullName || '').toUpperCase();
+      const dobDisplay = s.dob ? formatDateDDMMYYYY(s.dob) : '—';
+      const feeBadge = pay
+        ? `<span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:800; font-size:8.2px;">PAID • ${esc(pay.receiptNo || 'VERIFIED')}</span>`
+        : `<span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:800; font-size:8.2px;">ADMIN VERIFIED</span>`;
+      const verifyCode = `HT-${yearStr}-${regId.replace(/[^A-Z0-9]/gi, '').slice(-6) || 'TGCIS'}-${shortHash(`${regId}|${examName}|${yearStr}`)}`;
+      const qrPayload = `TGCIS-HT|REF:${verifyCode}|REG:${regId}|NAME:${studentName}|LVL:${s.level || s.grade || ''}|EXAM:${examName}|FEE:${pay ? 'PAID' : 'OVERRIDE'}|ISSUED:${issueDate}`;
+
       return `
-        <div style="position:relative; overflow:hidden; page-break-inside:avoid; break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:13px 15px 10px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#fff;">
-          ${renderPdfWatermarkImg(0.04, 175)}
+        <div style="position:relative; overflow:hidden; page-break-inside:avoid; break-inside:avoid; border:2px solid #0b2239; border-radius:10px; padding:10px 13px 8px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${renderPdfWatermarkImg(0.035, 175)}
           ${renderPdfBrandHeader({
             compact: true,
-            logoSize: 42,
+            logoSize: 40,
             badge: 'Hall Ticket',
-            refNo: s.admissionNo || '',
+            refNo: verifyCode,
             docTitle: 'Official Examination Hall Ticket / Admit Card'
           })}
-          <div style="position:relative; z-index:1; display:flex; gap:14px; align-items:center; margin-bottom:10px;">
-            <div style="width:62px; height:76px; border:1.5px solid #cbd5e1; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:9px; color:#64748b; text-align:center;">
-              ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : 'PHOTO'}
+
+          <!-- Exam Name / Season Banner -->
+          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0b2239; color:#ffffff; border-radius:6px; padding:5px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            <div style="min-width:0;">
+              <div style="font-size:11.5px; font-weight:900; letter-spacing:0.03em; text-transform:uppercase; line-height:1.15;">${esc(examName)}</div>
+              <div style="font-size:8.2px; color:#bae6fd; font-weight:600; margin-top:1px;">${esc(streamLabel)} &bull; Academic Session ${esc(yearStr)}</div>
             </div>
-            <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:11.5px;">
-              <div><span style="color:#64748b;">Name:</span> <strong>${esc(s.fullName)}</strong></div>
-              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif; color:#1A659F;">${esc(s.admissionNo || '—')}</strong></div>
-              <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
-              <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
+            <div style="text-align:right; flex-shrink:0; font-size:8px; color:#e2e8f0; line-height:1.3;">
+              <div>Verify Code: <strong style="color:#38bdf8;">${esc(verifyCode)}</strong></div>
+              <div>Issued: <strong>${esc(issueDate)}</strong></div>
             </div>
           </div>
-          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.8px; margin-bottom:6px;">
+
+          <!-- Student Details + Photo + Verification QR Code -->
+          <div style="position:relative; z-index:1; display:flex; gap:10px; align-items:stretch; margin-bottom:7px;">
+            <div style="width:62px; height:76px; border:1.5px solid #0b2239; border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:8px; font-weight:700; color:#64748b; text-align:center;">
+              ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : 'STUDENT<br>PHOTO'}
+            </div>
+            <div style="flex:1; display:grid; grid-template-columns:1.15fr 1fr; gap:3px 10px; font-size:9.8px; align-content:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px;">
+              <div><span style="color:#64748b;">Candidate:</span> <strong style="color:#0b2239;">${esc(studentName)}</strong></div>
+              <div><span style="color:#64748b;">Reg ID:</span> <strong style="color:#1A659F;">${esc(regId)}</strong></div>
+              <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
+              <div><span style="color:#64748b;">DOB:</span> <strong>${esc(dobDisplay)}</strong></div>
+              <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(String(s.fatherName || s.guardianName || '—').toUpperCase())}</strong></div>
+              <div><span style="color:#64748b;">Exam Fee:</span> ${feeBadge}</div>
+            </div>
+            <div style="width:78px; flex-shrink:0; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; padding:3px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+              <div class="tgcis-qr-box" data-qr="${esc(qrPayload)}" data-size="66" style="width:66px; height:66px; display:flex; align-items:center; justify-content:center;"></div>
+              <div style="font-size:6.4px; font-weight:800; color:#134e7a; letter-spacing:0.05em; margin-top:2px; text-transform:uppercase;">Scan to Verify</div>
+            </div>
+          </div>
+
+          <!-- Examination Timetable (NO Hall / NO Seat!) -->
+          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:9.2px; margin-bottom:7px;">
             <thead>
-              <tr style="background:#eef5fa;">
-                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Date &amp; Day</th>
-                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Time</th>
-                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Stream</th>
-                <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Subject</th>
+              <tr style="background:#eef5fa; color:#0b2239; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+                <th style="border:1px solid #64748b; padding:3.5px 6px; text-align:left; width:27%;">Date &amp; Day</th>
+                <th style="border:1px solid #64748b; padding:3.5px 6px; text-align:left; width:22%;">Time</th>
+                <th style="border:1px solid #64748b; padding:3.5px 6px; text-align:left; width:19%;">Stream</th>
+                <th style="border:1px solid #64748b; padding:3.5px 6px; text-align:left;">Subject</th>
               </tr>
             </thead>
             <tbody>
               ${papers.length ? papers.map((p) => `
                 <tr>
-                  <td style="border:1px solid #94a3b8; padding:5px 6px;">${esc(fmtDateFull(p.examDate))}</td>
-                  <td style="border:1px solid #94a3b8; padding:5px 6px; white-space:nowrap;">${esc(fmtTimeRange(p.startTime, p.endTime))}</td>
-                  <td style="border:1px solid #94a3b8; padding:5px 6px;">${esc(p.examStream || 'School Exam')}</td>
-                  <td style="border:1px solid #94a3b8; padding:5px 6px; font-weight:700;">${esc(p.subject)}</td>
+                  <td style="border:1px solid #94a3b8; padding:3.2px 6px;">${esc(fmtDateFull(p.examDate))}</td>
+                  <td style="border:1px solid #94a3b8; padding:3.2px 6px; white-space:nowrap;">${esc(fmtTimeRange(p.startTime, p.endTime))}</td>
+                  <td style="border:1px solid #94a3b8; padding:3.2px 6px;">${esc(p.examStream || 'School Exam')}</td>
+                  <td style="border:1px solid #94a3b8; padding:3.2px 6px; font-weight:700;">${esc(p.subject)}</td>
                 </tr>
-              `).join('') : '<tr><td colspan="4" style="border:1px solid #94a3b8; padding:10px; text-align:center; color:#64748b;">No exams scheduled yet for this level.</td></tr>'}
+              `).join('') : '<tr><td colspan="4" style="border:1px solid #94a3b8; padding:7px; text-align:center; color:#64748b;">No exams scheduled yet for this level.</td></tr>'}
             </tbody>
           </table>
-          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; margin-top:20px; font-size:10px;">
-            <div style="color:#475569;">Check the <strong>Main Notice Board</strong> before the exam for hall allocation.</div>
-            <div style="text-align:center; min-width:170px;">
-              <div style="border-top:1px solid #0f172a; padding-top:3px;"><strong>Controller of Examinations</strong></div>
-              <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
+
+          <!-- Instructions to Candidates -->
+          <div style="position:relative; z-index:1; border:1px solid #bfdbfe; border-left:3.5px solid #1A659F; border-radius:5px; background:#f8fbff; padding:5px 8px; margin-bottom:8px; font-size:7.6px; line-height:1.38; color:#1e293b; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            <div style="font-weight:800; color:#0b2239; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px; font-size:7.9px;">Instructions to Candidates</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1px 12px;">
+              <div><strong>1.</strong> Carry this Hall Ticket &amp; Student ID card to every exam.</div>
+              <div><strong>4.</strong> Mobile phones, smartwatches &amp; written notes are prohibited.</div>
+              <div><strong>2.</strong> Check the <strong>Main Notice Board</strong> daily for hall &amp; seat allotment.</div>
+              <div><strong>5.</strong> Maintain strict discipline; malpractice cancels the paper.</div>
+              <div><strong>3.</strong> Report at least <strong>15 minutes</strong> before exam start time.</div>
+              <div><strong>6.</strong> Write Reg ID clearly on answer sheet. Keep QR undamaged.</div>
             </div>
           </div>
-          ${renderPdfMiniFooter({ refNo: s.admissionNo || '', note: 'Carry this ticket to the exam hall', marginTop: '8px' })}
+
+          <!-- Signatures Row -->
+          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-top:20px; font-size:8.6px;">
+            <div style="text-align:center; min-width:130px;">
+              <div style="border-top:1px solid #475569; padding-top:2.5px; color:#334155;"><strong>Candidate's Signature</strong></div>
+            </div>
+            <div style="text-align:center; min-width:130px;">
+              <div style="border-top:1px solid #475569; padding-top:2.5px; color:#334155;"><strong>Invigilator / Verify Sign</strong></div>
+            </div>
+            <div style="text-align:center; min-width:160px;">
+              <div style="border-top:1px solid #0b2239; padding-top:2.5px;"><strong>Controller of Examinations</strong></div>
+              <div style="color:#1A659F; font-weight:800; font-size:8.8px;">${EXAM_CONTROLLER_NAME}</div>
+            </div>
+          </div>
+          ${renderPdfMiniFooter({ refNo: verifyCode, note: 'Official Admit Card • Verify via QR Code • Do Not Fold QR', marginTop: '6px' })}
         </div>
       `;
     };
@@ -2336,11 +2405,17 @@ export class ExamLogisticsModule {
     const pairs = [];
     for (let i = 0; i < students.length; i += 2) pairs.push(students.slice(i, i + 2));
     const pagedHtml = pairs.map((pair, pIdx) => `
-      <div style="box-sizing:border-box; ${pIdx < pairs.length - 1 ? 'page-break-after:always; break-after:page;' : ''} display:flex; flex-direction:column; gap:14px;">
-        ${pair.map((s) => renderOneTicket(s)).join('<div style="border-top:1.5px dashed #94a3b8; margin:2px 0; text-align:center; font-size:9px; color:#64748b; letter-spacing:0.12em;">CUT ALONG LINE</div>')}
+      <div style="box-sizing:border-box; ${pIdx < pairs.length - 1 ? 'page-break-after:always; break-after:page;' : ''} display:flex; flex-direction:column; gap:10px;">
+        ${pair.map((s) => renderOneTicket(s)).join('<div style="border-top:1.5px dashed #94a3b8; margin:1px 0; text-align:center; font-size:8px; color:#64748b; letter-spacing:0.14em;">CUT ALONG LINE</div>')}
       </div>
     `).join('');
-    exportPdf('Examination Hall Tickets', pagedHtml, { filename: `HallTickets-${students.length === 1 ? (students[0].admissionNo || students[0].fullName) : 'Bulk-' + students.length}`, showHeader: false, showFooter: false });
+    exportPdf('Examination Hall Tickets', pagedHtml, {
+      filename: `HallTickets-${students.length === 1 ? (students[0].admissionNo || students[0].fullName) : 'Bulk-' + students.length}`,
+      category: 'EXM',
+      loadQr: true,
+      showHeader: false,
+      showFooter: false
+    });
   }
 
   /* ------------------------------------------------------------------ */
