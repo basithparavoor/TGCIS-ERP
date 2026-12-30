@@ -574,6 +574,7 @@ export class ExamLogisticsModule {
                   ${dateOpts.map((d) => `<option value="${esc(d)}" ${d === this._selectedDate ? 'selected' : ''}>${esc(fmtDateFull(d))}</option>`).join('')}
                 </select>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-day-generate"><i data-lucide="wand-2"></i> Generate No-Mix Arrangement</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-invig" title="Rotate different invigilators across halls for every exam day"><i data-lucide="refresh-cw"></i> Rotate Invigilators</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-day-clear" style="color:#ef4444;"><i data-lucide="eraser"></i> Clear Day</button>
               </div>
             </div>
@@ -597,6 +598,13 @@ export class ExamLogisticsModule {
               </div>
             </div>
           </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          ${this._halls.map((h) => {
+            const iv = arrangement?.invigilators?.[h.id] || (h.invigilatorId ? { name: h.invigilatorName } : null);
+            return `<span class="badge ${h.id === hall.id ? 'badge-info' : 'badge-secondary'}" style="font-size:0.74rem; padding:4px 10px;"><strong>${esc(h.hallCode)}:</strong> ${esc(iv?.name || 'Unassigned')}</span>`;
+          }).join('')}
         </div>
 
         <div style="text-align:center; padding:8px; margin-bottom:14px; border-radius:10px; background:rgba(26,101,159,0.08); border:1px dashed rgba(26,101,159,0.35); font-size:0.75rem; font-weight:800; letter-spacing:0.12em; color:var(--ind-brand, #1A659F);">
@@ -1047,6 +1055,28 @@ export class ExamLogisticsModule {
       await this.render(container);
     });
     container.querySelector('#btn-day-generate')?.addEventListener('click', () => this.generateDayArrangement(this._selectedDate));
+    container.querySelector('#btn-rotate-invig')?.addEventListener('click', async () => {
+      if (!this._halls.length || !this._staff.length) {
+        UIComponents.showToast('Add exam halls and staff members first to rotate invigilators.', 'warning');
+        return;
+      }
+      const examDates = this._getExamDates();
+      const targetDates = examDates.length ? examDates : [this._selectedDate];
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      for (let dIdx = 0; dIdx < targetDates.length; dIdx++) {
+        const dt = targetDates[dIdx];
+        const arr = this._getDayArrangement(dt) || { id: `arr_${dt}`, schoolId, examDate: dt, seats: [], invigilators: {} };
+        arr.invigilators = {};
+        this._halls.forEach((h, hIdx) => {
+          const staffObj = this._staff[(dIdx + hIdx) % this._staff.length];
+          if (staffObj) arr.invigilators[h.id] = { id: staffObj.id, name: staffObj.name };
+        });
+        arr.updatedAt = new Date().toISOString();
+        await dbService.upsert('exam_day_arrangements', arr);
+      }
+      UIComponents.showToast(`Rotated invigilators across ${this._halls.length} hall(s) for ${targetDates.length} exam day(s)!`, 'success');
+      await this.render(this._container);
+    });
     container.querySelector('#btn-day-clear')?.addEventListener('click', async () => {
       const ok = await UIComponents.confirm({ title: `Clear ${formatDateDDMMYYYY(this._selectedDate)} Arrangement?`, message: 'This only clears the hall seating for this single exam date. Other days remain saved.' });
       if (!ok) return;
@@ -1812,7 +1842,7 @@ export class ExamLogisticsModule {
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:12.5px;">
             <div><span style="color:#64748b;">Student Name:</span> <strong>${esc(s.fullName)}</strong></div>
-            <div><span style="color:#64748b;">Register No:</span> <strong style="font-family:monospace;">${esc(s.admissionNo || '—')}</strong></div>
+            <div><span style="color:#64748b;">Register No:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif;">${esc(s.admissionNo || '—')}</strong></div>
             <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
             <div><span style="color:#64748b;">Parent / Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
           </div>
@@ -1921,7 +1951,7 @@ export class ExamLogisticsModule {
             ${ranked.map((r, i) => `
               <tr>
                 <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:800;">#${i + 1}</td>
-                <td style="border:1px solid #475569; padding:7px 8px; font-family:monospace; font-weight:700;">${esc(r.s.admissionNo || '—')}</td>
+                <td style="border:1px solid #475569; padding:7px 8px; font-family:'Anek Malayalam',system-ui,sans-serif; font-weight:700;">${esc(r.s.admissionNo || '—')}</td>
                 <td style="border:1px solid #475569; padding:7px 8px; font-weight:700;">${esc(r.s.fullName)}</td>
                 <td style="border:1px solid #475569; padding:7px 6px; text-align:center;">${esc(r.s.level || r.s.grade || '—')}</td>
                 <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:700;">${r.totalObt} / ${r.totalMax}</td>
@@ -2074,7 +2104,7 @@ export class ExamLogisticsModule {
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
           ${seats.map((s) => `
             <div style="border:1.8px solid #0f172a; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; font-size:14px;">
-              <strong style="font-family:monospace; font-size:15px;">${esc(s.admissionNo || s.studentName)}</strong>
+              <strong style="font-family:'Anek Malayalam',system-ui,sans-serif; font-size:15px;">${esc(s.admissionNo || s.studentName)}</strong>
               <span style="background:#1A659F; color:#fff; font-weight:800; padding:3px 10px; border-radius:6px; font-size:14px;">${esc(s.seatNo)}</span>
             </div>
           `).join('')}
@@ -2120,7 +2150,7 @@ export class ExamLogisticsModule {
             ${seats.map((s) => `
               <tr>
                 <td style="border:1px solid #475569; padding:9px 6px; text-align:center; font-weight:800;">${esc(s.seatNo)}</td>
-                <td style="border:1px solid #475569; padding:9px 8px; font-family:monospace; font-weight:700;">${esc(s.admissionNo)}</td>
+                <td style="border:1px solid #475569; padding:9px 8px; font-family:'Anek Malayalam',system-ui,sans-serif; font-weight:700;">${esc(s.admissionNo)}</td>
                 <td style="border:1px solid #475569; padding:9px 8px; font-weight:600;">${esc(s.studentName)}</td>
                 <td style="border:1px solid #475569; padding:9px 6px; text-align:center;">${esc(s.level)}</td>
                 <td style="border:1px solid #475569; padding:9px 6px;">${esc(s.subject)}</td>
@@ -2163,7 +2193,7 @@ export class ExamLogisticsModule {
           </div>
           <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
             ${hSeats.map((s) => `
-              <div style="border:2px solid #0f172a; border-radius:10px; padding:14px 8px; text-align:center; font-family:monospace; font-size:18px; font-weight:900;">
+              <div style="border:2px solid #0f172a; border-radius:10px; padding:14px 8px; text-align:center; font-family:'Anek Malayalam',system-ui,sans-serif; font-size:18px; font-weight:900;">
                 ${esc(s.admissionNo || s.studentName)}
               </div>
             `).join('')}
@@ -2200,7 +2230,7 @@ export class ExamLogisticsModule {
             </div>
             <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px;">
               <div><span style="color:#64748b;">Name:</span> <strong>${esc(s.fullName)}</strong></div>
-              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:monospace;">${esc(s.admissionNo || '—')}</strong></div>
+              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif;">${esc(s.admissionNo || '—')}</strong></div>
               <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
               <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
             </div>

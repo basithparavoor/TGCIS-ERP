@@ -258,12 +258,15 @@ export function exportPdf(title, bodyHtml, options = {}) {
     ? formatPdfFilename(options.filename)
     : formatPdfFilename(title, options.documentId || options.id);
 
-  // Resolve application stylesheet against current origin
+  // Resolve application stylesheet & local Anek Malayalam font against current origin
   let cssHref = '';
+  let anekFontHref = '';
   try {
     cssHref = new URL('app.css', document.baseURI).href;
+    anekFontHref = new URL('fonts/AnekMalayalam-Regular.ttf', document.baseURI).href;
   } catch (e) {
     cssHref = 'app.css';
+    anekFontHref = './fonts/AnekMalayalam-Regular.ttf';
   }
 
   // Header and footer generation
@@ -293,69 +296,82 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${attrEsc(defaultFilename)}</title>
+  <link rel="preload" href="${anekFontHref}" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="${cssHref}">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('${anekFontHref}') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
     }
 
     @page {
       size: A4 ${orientation};
-      margin: 10mm 12mm 12mm 12mm;
+      margin: 10mm 10mm 12mm 10mm;
     }
 
     html, body {
       margin: 0;
       padding: 0;
-      background: #f1f5f9;
+      background: linear-gradient(180deg, #e2e8f0 0%, #eef2f6 100%);
       color: #0f172a;
-      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
       font-size: 11px;
       line-height: 1.45;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
 
-    /* Top Action Toolbar (Screen Only) */
+    /* Executive Print Preview Toolbar (Screen Only) */
     .tms-pdf-toolbar {
       position: sticky;
       top: 0;
       z-index: 9999;
-      background: #0f172a;
+      background: linear-gradient(135deg, #0b2239 0%, #134e7a 100%);
       color: #ffffff;
-      padding: 10px 24px;
+      padding: 12px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 8px 24px rgba(11, 34, 57, 0.28);
+      border-bottom: 2px solid #38bdf8;
     }
 
     .tms-toolbar-info {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
 
     .tms-toolbar-badge {
-      background: #16a34a;
-      color: #fff;
-      font-size: 9px;
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid rgba(186, 230, 253, 0.45);
+      color: #e0f2fe;
+      font-size: 10px;
       font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
     }
 
     .tms-toolbar-title {
       font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
       font-weight: 700;
-      font-size: 13.5px;
+      font-size: 14px;
       color: #ffffff;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.01em;
     }
 
     .tms-toolbar-actions {
@@ -368,9 +384,9 @@ export function exportPdf(title, bodyHtml, options = {}) {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-size: 11.5px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       border: none;
@@ -379,20 +395,23 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-btn-primary {
-      background: #16a34a;
+      background: linear-gradient(135deg, #1A659F 0%, #2563eb 100%);
       color: #ffffff;
-      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.4);
+      border: 1px solid rgba(186, 230, 253, 0.4);
+      box-shadow: 0 4px 12px rgba(26, 101, 159, 0.42);
     }
     .tms-btn-primary:hover {
-      background: #15803d;
+      background: linear-gradient(135deg, #134e7a 0%, #1d4ed8 100%);
+      transform: translateY(-1px);
     }
 
     .tms-btn-secondary {
-      background: #334155;
+      background: rgba(255, 255, 255, 0.12);
       color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.25);
     }
     .tms-btn-secondary:hover {
-      background: #475569;
+      background: rgba(255, 255, 255, 0.22);
     }
 
     .tms-toolbar-tip {
@@ -710,7 +729,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <!-- Print Screen Toolbar -->
   <div class="tms-pdf-toolbar no-print">
     <div class="tms-toolbar-info">
-      <span class="tms-toolbar-badge">TMS PDF Export</span>
+      <span class="tms-toolbar-badge">TGCIS ERP • A4 ${orientation.toUpperCase()}</span>
       <div>
         <div class="tms-toolbar-title">${attrEsc(defaultFilename)}</div>
       </div>
@@ -738,9 +757,12 @@ export function exportPdf(title, bodyHtml, options = {}) {
 
   ${autoPrint ? `<script>
     window.addEventListener('load', function() {
-      setTimeout(function() {
-        window.print();
-      }, 450);
+      var trigger = function() { setTimeout(function() { window.print(); }, 250); };
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(trigger, trigger);
+      } else {
+        trigger();
+      }
     });
   <\/script>` : ''}
 </body>
