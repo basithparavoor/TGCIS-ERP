@@ -648,29 +648,93 @@
     html.dark-hall-mode .tgcis-quick-links a:hover { color: #38bdf8; }
 
     @media (max-width: 960px) {
+      html, body.tgcis-login-body {
+        min-height: 100dvh;
+      }
       .tgcis-login-shell {
         grid-template-columns: 1fr;
+        min-height: 100dvh;
       }
       .tgcis-login-hero { display: none; }
       .tgcis-login-main {
-        padding: 68px 16px 32px;
-        justify-content: flex-start;
+        min-height: 100dvh;
+        padding: 52px 14px 14px;
+        justify-content: center;
       }
-      .tgcis-mobile-brand { display: block; }
+      .tgcis-mobile-brand {
+        display: block;
+        margin-bottom: 12px;
+        width: 100%;
+        max-width: 432px;
+      }
+      .tgcis-mobile-brand-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: left;
+      }
+      .tgcis-mobile-logo {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(11, 34, 57, 0.14);
+        border: 1px solid #dbe4ee;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
+        flex-shrink: 0;
+      }
+      body.tgcis-login-body .tgcis-mobile-brand h1 {
+        font-size: 0.96rem !important;
+        font-weight: 800;
+        color: #0b2239 !important;
+        margin: 0;
+        line-height: 1.2;
+      }
+      html.dark-hall-mode body.tgcis-login-body .tgcis-mobile-brand h1 {
+        color: #ffffff !important;
+      }
+      .tgcis-mobile-sub {
+        font-size: 0.67rem;
+        color: #1a659f;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-top: 2px;
+      }
+      html.dark-hall-mode .tgcis-mobile-sub { color: #38bdf8; }
       .tgcis-auth-card {
-        padding: 24px 20px 20px;
+        padding: 16px 16px 14px;
         border-radius: 18px;
       }
+      .tgcis-mode-tabs { margin-bottom: 12px; }
+      .tgcis-mode-tab { font-size: 0.78rem; padding: 8px 6px; gap: 5px; }
+      body.tgcis-login-body h2.tgcis-heading { font-size: 1.28rem; }
+      body.tgcis-login-body p.tgcis-subtitle { font-size: 0.79rem; margin-bottom: 12px; }
+      .tgcis-field { margin-bottom: 10px; }
+      body.tgcis-login-body .tgcis-input { height: 41px; font-size: 0.88rem; }
+      .tgcis-hint { font-size: 0.69rem; margin-top: 4px; }
+      .tgcis-submit-btn { height: 42px; font-size: 0.88rem; }
+      .tgcis-divider { margin: 10px 0; font-size: 0.68rem; }
+      .tgcis-google-btn { height: 41px; font-size: 0.84rem; }
+      .tgcis-card-footer { margin-top: 10px; padding-top: 8px; font-size: 0.66rem; }
+      .tgcis-quick-links { margin-top: 10px; gap: 12px; font-size: 0.72rem; }
       .tgcis-topbar-tools {
-        top: 14px;
-        right: 14px;
-        left: 14px;
+        top: 10px;
+        right: 12px;
+        left: 12px;
         justify-content: space-between;
       }
+      .tgcis-tool-btn { height: 32px; padding: 0 10px; font-size: 0.72rem; }
+      .tgcis-tool-icon { width: 32px; padding: 0; }
     }
-    @media (max-width: 420px) {
-      .tgcis-mode-tab { font-size: 0.76rem; padding: 9px 6px; gap: 5px; }
-      .tgcis-heading { font-size: 1.38rem; }
+    @media (max-width: 390px) {
+      .tgcis-login-main { padding: 48px 12px 10px; }
+      .tgcis-mobile-brand h1 { font-size: 0.88rem !important; }
+      .tgcis-mode-tab { font-size: 0.74rem; padding: 7px 4px; }
     }
   </style>
 </head>
@@ -1057,14 +1121,12 @@
     const mobileBrand = document.getElementById('login-brand-container');
     if (mobileBrand) {
       mobileBrand.innerHTML = `
-        <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:18px; background:#ffffff; box-shadow:0 10px 24px rgba(11,34,57,0.12); padding:6px; margin-bottom:10px; border:1px solid #e2e8f0;">
-          ${TMS_LOGO.emblemSvg(50)}
-        </div>
-        <h1 style="font-size:1.15rem; font-weight:800; color:var(--text-main); margin:0; letter-spacing:0.02em; line-height:1.25;">
-          ${esc(INSTITUTION_NAME)}
-        </h1>
-        <div style="font-size:0.74rem; color:#1A659F; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-top:3px;">
-          TGCIS ERP Portal &bull; Boys Residential Campus
+        <div class="tgcis-mobile-brand-row">
+          <div class="tgcis-mobile-logo">${TMS_LOGO.emblemSvg(36)}</div>
+          <div>
+            <h1>${esc(INSTITUTION_NAME)}</h1>
+            <div class="tgcis-mobile-sub">TGCIS ERP Portal &bull; Boys Campus</div>
+          </div>
         </div>
       `;
     }
