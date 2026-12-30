@@ -1722,15 +1722,15 @@ export class AdmissionsEntryModule {
         .aff-outer {
           position: relative;
           overflow: hidden;
-          border: 2px solid #0b2239;
-          padding: 3px;
+          border: none;
+          padding: 0;
           background: #ffffff;
           box-sizing: border-box;
         }
         .aff-inner {
           position: relative;
-          border: 0.9px solid #64748b;
-          padding: 12px 14px 10px;
+          border: none;
+          padding: 8px 6px 6px;
           background: #ffffff;
           min-height: 256mm;
           display: flex;
@@ -2071,13 +2071,10 @@ export class AdmissionsEntryModule {
                 <tr>
                   <td style="width:50%; padding:12px; border-right:1px solid #cbd5e1; vertical-align:top;">
                     <div style="font-size:9.5px; font-weight:800; color:#0b2239; border-bottom:1px solid #e2e8f0; padding-bottom:4px; margin-bottom:6px;">
-                      STUDENT'S SIGNATURE &amp; THUMB IMPRESSION<br>
-                      <span class="bn-txt" style="font-size:8.8px; color:#134e7a;">শিক্ষার্থীর স্বাক্ষর ও টিপসহি</span>
+                      STUDENT'S SIGNATURE<br>
+                      <span class="bn-txt" style="font-size:8.8px; color:#134e7a;">শিক্ষার্থীর স্বাক্ষর</span>
                     </div>
-                    <div style="display:flex; gap:10px; align-items:flex-end; margin:8px 0 12px;">
-                      <div style="flex:1; height:56px; border-bottom:1px dashed #64748b; display:flex; align-items:flex-end; justify-content:center; padding-bottom:2px; font-size:7.6px; color:#64748b;">Signature / <span class="bn-txt">স্বাক্ষর</span></div>
-                      <div style="width:60px; height:56px; border:1px dashed #94a3b8; border-radius:4px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:6.8px; color:#64748b; line-height:1.25;">L.T.I.<br><span class="bn-txt">বাম বৃদ্ধাঙ্গুলি</span></div>
-                    </div>
+                    <div style="height:56px; border-bottom:1px dashed #64748b; margin:8px 0 12px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:2px; font-size:7.6px; color:#64748b;">Signature / <span class="bn-txt">স্বাক্ষর</span></div>
                     <div style="font-size:8.8px; line-height:1.7;">
                       <div><strong>Name:</strong> ${esc(studentName)}</div>
                       <div><strong>Reg ID:</strong> ${esc(regId)}</div>
