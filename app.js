@@ -1717,20 +1717,20 @@ if (!window._tgcisPresenceTimer) {
     container.innerHTML = `
       <div class="tms-content-wrapper">
         <!-- Top Executive Bar -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="dash-exec-topbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span class="badge badge-success" style="font-size:0.75rem;"><i data-lucide="shield-check" style="width:12px; height:12px;"></i> Official Campus Gateway</span>
             <span style="font-size:0.8rem; color:var(--text-secondary);">${today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
           </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <div class="dash-quick-btns">
             <button class="btn btn-secondary btn-sm" id="btn-print-morning-pulse">
-              <i data-lucide="printer"></i> Executive Pulse (A4)
+              <i data-lucide="printer"></i> <span>Executive Pulse</span>
             </button>
             <a href="/admission" target="_blank" class="btn btn-secondary btn-sm">
-              <i data-lucide="file-plus" style="color: #1A659F;"></i> Admission Portal (A4)
+              <i data-lucide="file-plus" style="color: #1A659F;"></i> <span>Admission Portal</span>
             </a>
             <a href="#/attendance" class="btn btn-primary btn-sm">
-              <i data-lucide="scan"></i> Gate Kiosk
+              <i data-lucide="scan"></i> <span>Gate Kiosk</span>
             </a>
           </div>
         </div>
@@ -1762,18 +1762,6 @@ if (!window._tgcisPresenceTimer) {
                   <i data-lucide="map-pin" style="width:13px;height:13px;color:#bae6fd;"></i> HQ: <strong style="color:#ffffff;">${esc(groupProfile.headquarters || 'Kolkata, West Bengal')}</strong>
                 </span>
               </div>
-            </div>
-
-            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-              <button class="btn btn-sm" id="btn-central-add-school" style="font-weight:700; padding:9px 16px; border-radius:12px; border:0; background:#ffffff; color:#1A659F; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.12);">
-                <i data-lucide="plus-circle" style="width:15px;height:15px;"></i> Register New Campus
-              </button>
-              <button class="btn btn-sm" id="btn-central-issue-apt" style="font-weight:600; padding:9px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.28); background:rgba(255,255,255,0.1); color:#ffffff; display:inline-flex; align-items:center; gap:6px; cursor:pointer; backdrop-filter:blur(6px);">
-                <i data-lucide="file-badge" style="width:15px;height:15px;"></i> Appointment Letter
-              </button>
-              <a href="#/institution" class="btn btn-sm" style="font-weight:600; padding:9px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.28); background:rgba(255,255,255,0.1); color:#ffffff; display:inline-flex; align-items:center; gap:6px; backdrop-filter:blur(6px);">
-                <i data-lucide="building" style="width:15px;height:15px;"></i> Campuses (${schools.length})
-              </a>
             </div>
           </div>
 

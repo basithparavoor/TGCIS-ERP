@@ -4340,6 +4340,89 @@ body.induccion-ui #act-search {
 }
 
 /* ==========================================================================
+   MOBILE POLISH: Dashboard Quick Buttons & Admission Entry Card Actions
+   ========================================================================== */
+.dash-quick-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.adm-mobile-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color, #E2E8F0);
+}
+.adm-mob-primary {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.adm-mob-primary .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 40px;
+  font-weight: 700;
+}
+.adm-mob-secondary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.adm-mob-secondary .btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 4px !important;
+  font-size: 0.7rem !important;
+  font-weight: 700;
+  min-height: 44px;
+  border-radius: 10px !important;
+}
+.adm-mob-secondary .btn svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+@media (max-width: 768px) {
+  .dash-exec-topbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .dash-quick-btns {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    width: 100% !important;
+  }
+  .dash-quick-btns .btn {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    padding: 9px 6px !important;
+    min-height: 54px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    border-radius: 12px !important;
+    white-space: normal !important;
+  }
+  .dash-quick-btns .btn svg {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+  }
+}
+
+/* ==========================================================================
    UNIVERSAL INDUCCION TABLE TOOLS BAR: Filters | Sort + Asc/Desc | Columns
    ========================================================================== */
 .ind-tt-bar {

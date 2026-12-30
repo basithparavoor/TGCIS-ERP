@@ -16,6 +16,7 @@ import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY, formatDateTim
 import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 import { mediaService } from './media-service.js';
+import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const AFFIDAVIT_STORAGE_KEY = 'tgcis_admission_affidavit_terms_v1';
@@ -192,6 +193,8 @@ export class AdmissionsEntryModule {
   static _tab = 'desk1'; // 'desk1' | 'desk2' | 'desk3' | 'transfer' | 'duties' | 'direct'
   static _search = '';
   static _campusFilter = 'all';
+  static _page = 1;
+  static _pageSize = Number(typeof localStorage !== 'undefined' && localStorage.getItem('tgcis_adm_page_size')) || 10;
   static _candidates = [];
   static _duties = [];
   static _profiles = [];
@@ -335,6 +338,13 @@ export class AdmissionsEntryModule {
   }
 
   static _renderPipelineTable(list, desk, stageOf) {
+    const total = list.length;
+    const pageSize = this._pageSize || 10;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (this._page > totalPages) this._page = 1;
+    const start = (this._page - 1) * pageSize;
+    const pageList = list.slice(start, start + pageSize);
+
     return `
       <div class="table-responsive ind-desktop-table-wrap ind-mode-active">
         <table class="tms-table" style="width:100%;">
@@ -349,7 +359,7 @@ export class AdmissionsEntryModule {
             </tr>
           </thead>
           <tbody>
-            ${list.length ? list.map((c) => {
+            ${pageList.length ? pageList.map((c) => {
               const st = stageOf(c);
               const meta = STAGE_META[st] || STAGE_META.desk1_pending;
               const docs = c.documents || {};
@@ -408,30 +418,57 @@ export class AdmissionsEntryModule {
         </table>
       </div>
       <div class="ind-mobile-list ind-mode-active">
-        ${list.length ? list.map((c) => {
+        ${pageList.length ? pageList.map((c) => {
           const st = stageOf(c);
           const meta = STAGE_META[st] || STAGE_META.desk1_pending;
+          const docs = c.documents || {};
+          const docCount = DOC_SLOTS.filter((s) => Boolean(docs[s.key]?.url || docs[s.key]?.dataUrl)).length;
           return `
-            <div class="ind-mobile-row">
+            <div class="ind-mobile-row adm-mobile-card">
               <div class="ind-mobile-row-top">
-                <div>
-                  <div class="ind-mobile-row-title">${esc(c.fullName)}</div>
-                  <div class="ind-mobile-row-sub">${esc(c.registrationNo)} · ${esc(c.assignedCampusLocation || '')}</div>
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                  <div class="tms-student-avatar" style="width:36px !important; height:42px !important;">
+                    ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:16px;height:16px;"></i>'}
+                  </div>
+                  <div style="min-width:0;">
+                    <div class="ind-mobile-row-title">${esc(c.fullName)}</div>
+                    <div class="ind-mobile-row-sub">${esc(c.registrationNo)}${c.admissionNo ? ' · ID ' + esc(c.admissionNo) : ''} · ${esc(c.assignedCampusLocation || 'Unassigned')}</div>
+                  </div>
                 </div>
-                <span class="badge ${meta.cls}">${meta.label}</span>
+                <span class="badge ${meta.cls}" style="flex-shrink:0;">${meta.label}</span>
               </div>
-              <div class="ind-mobile-row-actions">
-                <button type="button" class="btn btn-secondary btn-sm btn-ind-view" data-id="${esc(c.id)}">View</button>
-                <button type="button" class="btn btn-secondary btn-sm btn-ind-edit" data-id="${esc(c.id)}">Edit</button>
-                <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}">Form</button>
-                ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}">Data Entry</button>` : ''}
-                ${desk === 'desk2' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}">Photo / Fee</button>` : ''}
-                ${desk === 'desk3' && st !== 'approved' ? `<button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}">Approve</button>` : ''}
-                <button type="button" class="btn btn-secondary btn-sm btn-ind-delete" data-id="${esc(c.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+              <div class="ind-mobile-row-meta" style="font-size:0.75rem;">
+                <span>Docs: <strong>${docCount}/${DOC_SLOTS.length}</strong> · ${c.photoDataUrl ? '<span style="color:#059669; font-weight:700;">Photo OK</span>' : 'No Photo'}</span>
+                <span>${Number(c.feePaid || 0) > 0 ? `<strong style="color:#059669;">${fmtInr(c.feePaid)}</strong>` : 'Unpaid'}</span>
+              </div>
+              <div class="adm-mobile-actions">
+                <div class="adm-mob-primary">
+                  ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}"><i data-lucide="clipboard-pen"></i> Data Entry</button>` : ''}
+                  ${desk === 'desk2' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}"><i data-lucide="camera"></i> Photo / Docs / Fee</button>` : ''}
+                  ${desk === 'desk3' && st !== 'approved' ? `
+                    <button type="button" class="btn btn-secondary btn-sm btn-desk3-return" data-id="${esc(c.id)}" style="color:#dc2626;"><i data-lucide="arrow-left"></i> Back</button>
+                    <button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}"><i data-lucide="check-circle-2"></i> Approve</button>
+                  ` : (desk === 'desk3' ? '<span class="badge badge-success" style="justify-content:center; padding:8px;">Approved &amp; Enrolled</span>' : '')}
+                </div>
+                <div class="adm-mob-secondary">
+                  <button type="button" class="btn btn-secondary btn-sm btn-ind-view" data-id="${esc(c.id)}" title="View"><i data-lucide="eye"></i><span>View</span></button>
+                  <button type="button" class="btn btn-secondary btn-sm btn-ind-edit" data-id="${esc(c.id)}" title="Edit"><i data-lucide="pencil"></i><span>Edit</span></button>
+                  <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}" title="Print Form"><i data-lucide="printer"></i><span>Form</span></button>
+                  <button type="button" class="btn btn-secondary btn-sm btn-ind-delete" data-id="${esc(c.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2"></i><span>Delete</span></button>
+                </div>
               </div>
             </div>
           `;
         }).join('') : '<div style="padding:24px; text-align:center; color:var(--text-muted);">No candidates in queue.</div>'}
+      </div>
+      <div id="adm-pagination">
+        ${renderTablePagination({
+          page: this._page,
+          pageSize,
+          totalItems: total,
+          pageSizeOptions: [10, 25, 50, 100],
+          idPrefix: 'adm-pg'
+        })}
       </div>
     `;
   }
@@ -578,18 +615,32 @@ export class AdmissionsEntryModule {
 
   static _bindEvents(container, user) {
     container.querySelectorAll('[data-adm-tab]').forEach((b) => b.addEventListener('click', () => {
-      this._tab = b.dataset.admTab; this.render(container);
+      this._tab = b.dataset.admTab; this._page = 1; this.render(container);
     }));
     const launchForm = () => window.open('/admission', '_blank');
     container.querySelector('#btn-open-admission-form')?.addEventListener('click', launchForm);
     container.querySelector('#btn-open-admission-form-banner')?.addEventListener('click', launchForm);
     container.querySelector('#btn-edit-affidavit')?.addEventListener('click', () => this.openAffidavitEditor());
 
-    container.querySelector('#ind-filter-campus')?.addEventListener('change', (e) => { this._campusFilter = e.target.value; this.render(container); });
+    container.querySelector('#ind-filter-campus')?.addEventListener('change', (e) => { this._campusFilter = e.target.value; this._page = 1; this.render(container); });
     let t = null;
     container.querySelector('#ind-search')?.addEventListener('input', (e) => {
       clearTimeout(t);
-      t = setTimeout(() => { this._search = e.target.value; this.render(container); }, 200);
+      t = setTimeout(() => { this._search = e.target.value; this._page = 1; this.render(container); }, 200);
+    });
+
+    bindPaginationEvents(container.querySelector('#adm-pagination'), {
+      onPageChange: (p) => {
+        this._page = p;
+        this.render(container);
+        container.querySelector('#adm-pagination')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+      onPageSizeChange: (sz) => {
+        this._pageSize = sz;
+        this._page = 1;
+        try { localStorage.setItem('tgcis_adm_page_size', String(sz)); } catch (_) {}
+        this.render(container);
+      }
     });
 
     container.querySelector('#btn-ind-export-csv')?.addEventListener('click', () => {
