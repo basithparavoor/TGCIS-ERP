@@ -180,15 +180,6 @@ export class AdmissionsEntryModule {
           ${UIComponents.renderKpiCard({ title: 'Approved & Enrolled', value: cApproved.length, icon: 'check-circle-2', color: 'emerald', subtitle: `of ${this._candidates.length} candidates` })}
         </div>
 
-        <!-- Reporting Venue Info Banner -->
-        <div class="card" style="margin-bottom:16px; padding:12px 16px; border-left:4px solid #1A659F; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-          <div style="font-size:0.84rem; line-height:1.45;">
-            <strong>4 Jan 2027 Reporting Venue:</strong> TGCIS Majhikhanda (Main Campus) — Both <strong>Majhikhanda</strong> &amp; <strong>Choumini (Junior)</strong> parents report together at Main Campus.
-            <span style="display:inline-block; margin-left:8px; color:var(--text-muted);">Main Principal: <strong>Naseeb Nurani</strong> • Choumini Principal: <strong>Murshid Alimi</strong></span>
-          </div>
-          <span class="badge badge-info">Auto-Routes by Campus</span>
-        </div>
-
         <!-- 3-Desk Navigation Tabs -->
         <div class="tms-segmented-tabs" style="margin-bottom:16px;">
           ${allowed.has('desk1') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk1' ? 'active' : ''}" data-adm-tab="desk1"><i data-lucide="clipboard-list"></i><span>Desk 1 · Data</span><span class="tab-badge">${cDesk1.length}</span></button>` : ''}
