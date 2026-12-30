@@ -86,6 +86,108 @@ function readFileAsDataUrl(file) {
   });
 }
 
+/**
+ * Interactive 3:4 Passport Photo Cropper overlay (mouse drag, touch drag, zoom & rotate 90°).
+ * Renders above any open modal so Desk 2 form state is never lost.
+ * Resolves with cropped JPEG data URL (360×480), or null if cancelled.
+ */
+function openPassportCropper(sourceUrl) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed; inset:0; z-index:1000000; background:rgba(15,23,42,0.78); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.innerHTML = `
+      <div style="width:100%; max-width:380px; background:#fff; color:#0f172a; border-radius:18px; padding:16px; box-shadow:0 24px 60px rgba(0,0,0,0.45); font-family:'Anek Malayalam',system-ui,sans-serif;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="font-weight:800; font-size:0.98rem;">Crop Passport Photo (3:4)</div>
+          <button type="button" id="crop-close" style="border:0; background:#f1f5f9; width:30px; height:30px; border-radius:8px; cursor:pointer; font-weight:800; color:#334155;">✕</button>
+        </div>
+        <div style="display:flex; justify-content:center; background:#0f172a; border-radius:12px; padding:12px; margin-bottom:12px;">
+          <canvas id="crop-canvas" width="240" height="320" style="width:240px; height:320px; border-radius:8px; border:2px solid #38bdf8; cursor:grab; touch-action:none; background:#1e293b;"></canvas>
+        </div>
+        <div style="font-size:0.74rem; color:#64748b; text-align:center; margin-bottom:10px;">Drag to center face • Use slider to zoom • Rotate if sideways</div>
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+          <span style="font-size:0.76rem; font-weight:700; color:#475569;">Zoom</span>
+          <input type="range" id="crop-zoom" min="1" max="3" step="0.02" value="1" style="flex:1; accent-color:#1A659F;">
+          <button type="button" id="crop-rotate" class="btn btn-secondary btn-sm" style="padding:5px 10px; font-size:0.76rem;">↻ 90°</button>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" id="crop-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+          <button type="button" id="crop-apply" class="btn btn-primary btn-sm">Apply Crop &amp; Save</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const canvas = overlay.querySelector('#crop-canvas');
+    const ctx = canvas.getContext('2d');
+    const zoomInput = overlay.querySelector('#crop-zoom');
+    let zoom = 1, rot = 0, ox = 0, oy = 0, dragging = false, lx = 0, ly = 0;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    const drawTo = (targetCanvas) => {
+      const tw = targetCanvas.width, th = targetCanvas.height;
+      const tctx = targetCanvas.getContext('2d');
+      tctx.fillStyle = '#FFFFFF';
+      tctx.fillRect(0, 0, tw, th);
+      if (!img.width || !img.height) return;
+      const isSwapped = Math.abs(rot) % 180 === 90;
+      const effW = isSwapped ? img.height : img.width;
+      const effH = isSwapped ? img.width : img.height;
+      const baseScale = Math.max(tw / effW, th / effH);
+      const scale = baseScale * zoom;
+      const sx = tw / 240;
+      tctx.save();
+      tctx.translate(tw / 2 + ox * sx, th / 2 + oy * sx);
+      tctx.rotate((rot * Math.PI) / 180);
+      tctx.scale(scale, scale);
+      tctx.drawImage(img, -img.width / 2, -img.height / 2);
+      tctx.restore();
+    };
+
+    const render = () => drawTo(canvas);
+    img.onload = render;
+    img.onerror = () => {
+      overlay.remove();
+      resolve(null);
+    };
+    img.src = sourceUrl;
+
+    zoomInput.addEventListener('input', () => { zoom = Number(zoomInput.value); render(); });
+    overlay.querySelector('#crop-rotate').addEventListener('click', () => { rot = (rot + 90) % 360; ox = 0; oy = 0; render(); });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true; lx = e.clientX; ly = e.clientY;
+      canvas.style.cursor = 'grabbing';
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      ox += e.clientX - lx; oy += e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      render();
+    });
+    const endDrag = () => { dragging = false; canvas.style.cursor = 'grab'; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    const finish = (result) => { overlay.remove(); resolve(result); };
+    overlay.querySelector('#crop-close').addEventListener('click', () => finish(null));
+    overlay.querySelector('#crop-cancel').addEventListener('click', () => finish(null));
+    overlay.querySelector('#crop-apply').addEventListener('click', () => {
+      try {
+        const out = document.createElement('canvas');
+        out.width = 360; out.height = 480;
+        drawTo(out);
+        finish(out.toDataURL('image/jpeg', 0.86));
+      } catch (_) {
+        finish(null);
+      }
+    });
+  });
+}
+
 export class AdmissionsEntryModule {
   static _tab = 'desk1'; // 'desk1' | 'desk2' | 'desk3' | 'transfer' | 'duties' | 'direct'
   static _search = '';
@@ -293,7 +395,7 @@ export class AdmissionsEntryModule {
                     ${desk === 'desk3' ? `
                       <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="View / Print Form"><i data-lucide="printer" style="width:15px;height:15px;"></i></button>
                       ${st !== 'approved' ? `
-                        <button type="button" class="btn btn-secondary btn-sm btn-desk3-return" data-id="${esc(c.id)}" style="color:#dc2626;">Return</button>
+                        <button type="button" class="btn btn-secondary btn-sm btn-desk3-return" data-id="${esc(c.id)}" style="color:#dc2626;">← Back to Desk 2</button>
                         <button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}"><i data-lucide="check-circle-2"></i> Approve</button>
                       ` : '<span class="badge badge-success">Done</span>'}
                     ` : ''}
@@ -966,36 +1068,46 @@ export class AdmissionsEntryModule {
               <span id="d2-photo-empty" style="font-size:11px; color:#64748b; text-align:center; display:${photoUrl ? 'none' : 'block'};">3:4<br>Photo</span>
             </div>
             <div style="flex:1; min-width:200px;">
-              <div style="font-weight:800; font-size:0.88rem; margin-bottom:6px;">Student Photograph (2 Ways)</div>
+              <div style="font-weight:800; font-size:0.88rem; margin-bottom:6px;">Student Photograph (Camera / Printer Scan)</div>
               <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <button type="button" class="btn btn-primary btn-sm" id="d2-cam-start"><i data-lucide="camera"></i> Use Camera</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="d2-cam-snap" style="display:none;"><i data-lucide="aperture"></i> Snap Photo</button>
                 <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0;">
-                  <i data-lucide="scan-line"></i> Scan / Select from Printer
+                  <i data-lucide="scan-line"></i> Scan / Select File
                   <input type="file" id="d2-scan-file" accept="image/*" style="display:none;">
                 </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="d2-photo-crop" style="display:${photoUrl ? 'inline-flex' : 'none'};"><i data-lucide="crop"></i> Crop</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="d2-photo-del" style="display:${photoUrl ? 'inline-flex' : 'none'}; color:#dc2626;"><i data-lucide="trash-2"></i> Delete</button>
               </div>
               <video id="d2-video" autoplay playsinline style="display:none; width:100%; max-width:240px; border-radius:10px; border:1px solid var(--border-color);"></video>
-              <div style="font-size:0.74rem; color:var(--text-muted);">Both Camera &amp; Printer Scan auto-crop cleanly to 3:4 passport size.</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">Drag, zoom &amp; rotate inside the 3:4 passport cropper before saving to Private Drive.</div>
             </div>
           </div>
 
           <!-- Documents (Aadhaar, Birth Cert, TC, Other) -->
           <div style="padding:12px; border:1px solid var(--border-color); border-radius:14px;">
             <div style="font-weight:800; font-size:0.88rem; margin-bottom:8px;">Scan / Attach Documents</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-              ${DOC_SLOTS.map((s) => `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
-                  <div>
-                    <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
-                    <div id="d2-doc-st-${s.key}" style="font-size:0.72rem; color:${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '#059669' : 'var(--text-muted)'};">${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '✓ Attached (' + esc(docs[s.key].name || 'file') + ')' : 'Pending'}</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px;">
+              ${DOC_SLOTS.map((s) => {
+                const hasD = Boolean(docs[s.key]?.url || docs[s.key]?.dataUrl);
+                return `
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
+                    <div style="min-width:0; flex:1;">
+                      <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
+                      <div id="d2-doc-st-${s.key}" style="font-size:0.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${hasD ? '#059669' : 'var(--text-muted)'};">${hasD ? '✓ Attached (' + esc(docs[s.key].name || 'file') + ')' : 'Pending'}</div>
+                    </div>
+                    <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+                      <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:4px 9px; font-size:0.74rem;">
+                        ${hasD ? 'Replace' : 'Scan/Add'}
+                        <input type="file" class="d2-doc-inp" data-key="${s.key}" accept="image/*,application/pdf" style="display:none;">
+                      </label>
+                      <button type="button" class="btn btn-secondary btn-sm d2-doc-del" data-key="${s.key}" title="Delete ${esc(s.label)}" style="display:${hasD ? 'inline-flex' : 'none'}; padding:4px 7px; color:#dc2626;">
+                        <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+                      </button>
+                    </div>
                   </div>
-                  <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:4px 10px; font-size:0.75rem;">
-                    Scan/Add
-                    <input type="file" class="d2-doc-inp" data-key="${s.key}" accept="image/*,application/pdf" style="display:none;">
-                  </label>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
 
@@ -1010,12 +1122,13 @@ export class AdmissionsEntryModule {
         </div>
       `,
       footerHtml: `
+        <button type="button" class="btn btn-secondary" id="d2-back-desk1" style="color:#dc2626; margin-right:auto;"><i data-lucide="arrow-left"></i> Back to Desk 1</button>
         <button type="button" class="btn btn-secondary" id="d2-save-draft">Save Only</button>
         <button type="button" class="btn btn-secondary" id="d2-print-rcpt"><i data-lucide="receipt"></i> Receipt</button>
         <button type="button" class="btn btn-secondary" id="d2-print-form"><i data-lucide="printer"></i> Print Form</button>
         <button type="button" class="btn btn-primary" id="d2-send-principal"><i data-lucide="send"></i> Send to Principal Desk</button>
       `,
-      maxWidth: '720px'
+      maxWidth: '760px'
     });
 
     // Camera capture
@@ -1030,16 +1143,30 @@ export class AdmissionsEntryModule {
         UIComponents.showToast('Camera unavailable: ' + err.message, 'warning');
       }
     });
-    const uploadPhotoCropped = async (rawDataUrl) => {
-      const cropped = await autoCropToPassport(rawDataUrl);
+    const syncPhotoBtns = () => {
+      const prev = document.getElementById('d2-photo-prev');
+      const emp = document.getElementById('d2-photo-empty');
+      const cropBtn = document.getElementById('d2-photo-crop');
+      const delBtn = document.getElementById('d2-photo-del');
+      if (prev) { prev.src = photoUrl || ''; prev.style.display = photoUrl ? 'block' : 'none'; }
+      if (emp) emp.style.display = photoUrl ? 'none' : 'block';
+      if (cropBtn) cropBtn.style.display = photoUrl ? 'inline-flex' : 'none';
+      if (delBtn) delBtn.style.display = photoUrl ? 'inline-flex' : 'none';
+    };
+
+    const uploadPhotoCropped = async (rawDataUrl, openCropper = true) => {
+      let cropped = null;
+      if (openCropper) {
+        cropped = await openPassportCropper(rawDataUrl);
+        if (!cropped) return; // cancelled
+      } else {
+        cropped = await autoCropToPassport(rawDataUrl);
+      }
       const folder = c.admissionNo || c.registrationNo || c.id;
       try {
         const uploaded = await mediaService.uploadPhoto({ dataUrl: cropped, folder, fileName: 'photo.jpg' });
         photoUrl = uploaded.url;
-        const prev = document.getElementById('d2-photo-prev');
-        if (prev) { prev.src = photoUrl; prev.style.display = 'block'; }
-        const emp = document.getElementById('d2-photo-empty');
-        if (emp) emp.style.display = 'none';
+        syncPhotoBtns();
         UIComponents.showToast(uploaded.provider === 'drive-proxy' ? 'Photo uploaded to private Drive proxy!' : 'Photo cropped & compressed!', 'success');
       } catch (err) {
         UIComponents.showToast('Photo upload failed: ' + err.message, 'danger');
@@ -1054,23 +1181,48 @@ export class AdmissionsEntryModule {
       cv.height = v.videoHeight || 640;
       cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
       stopCam();
-      await uploadPhotoCropped(cv.toDataURL('image/jpeg', 0.9));
+      await uploadPhotoCropped(cv.toDataURL('image/jpeg', 0.9), true);
     });
 
-    // Printer scan / file select with auto passport crop + Drive proxy upload
+    // Printer scan / file select with interactive 3:4 passport cropper
     document.getElementById('d2-scan-file')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
       const raw = await readFileAsDataUrl(file);
-      await uploadPhotoCropped(raw);
+      await uploadPhotoCropped(raw, true);
     });
 
-    // Document uploads (auto-compressed + private Drive proxy when configured)
+    // Re-crop existing photo
+    document.getElementById('d2-photo-crop')?.addEventListener('click', async () => {
+      if (!photoUrl) return;
+      await uploadPhotoCropped(photoUrl, true);
+    });
+
+    // Delete uploaded photo
+    document.getElementById('d2-photo-del')?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: 'Delete Student Photograph?',
+        message: `Remove the current photograph from ${c.fullName}?`,
+        confirmText: 'Delete Photo',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      photoUrl = '';
+      syncPhotoBtns();
+      await dbService.update('induccion_passed_candidates', c.id, { photoDataUrl: null });
+      c.photoDataUrl = null;
+      UIComponents.showToast('Photograph deleted.', 'info');
+    });
+
+    // Document uploads + Delete buttons
     document.querySelectorAll('.d2-doc-inp').forEach((inp) => {
       inp.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
-        const stEl = document.getElementById(`d2-doc-st-${inp.dataset.key}`);
+        const key = inp.dataset.key;
+        const stEl = document.getElementById(`d2-doc-st-${key}`);
         if (stEl) { stEl.style.color = '#1A659F'; stEl.textContent = 'Uploading…'; }
         try {
           const dataUrl = await readFileAsDataUrl(file);
@@ -1080,9 +1232,9 @@ export class AdmissionsEntryModule {
             dataUrl,
             mimeType: file.type,
             folder,
-            fileName: `${inp.dataset.key}.${ext}`
+            fileName: `${key}.${ext}`
           });
-          docs[inp.dataset.key] = {
+          docs[key] = {
             name: file.name,
             type: up.mimeType || file.type,
             url: up.url,
@@ -1096,11 +1248,50 @@ export class AdmissionsEntryModule {
             stEl.style.color = '#059669';
             stEl.textContent = up.provider === 'drive-proxy' ? `✓ Saved to Private Drive (${file.name})` : `✓ Attached (${file.name})`;
           }
+          const delBtn = document.querySelector(`.d2-doc-del[data-key="${key}"]`);
+          if (delBtn) delBtn.style.display = 'inline-flex';
         } catch (err) {
           if (stEl) { stEl.style.color = '#dc2626'; stEl.textContent = 'Upload failed'; }
           UIComponents.showToast('Document upload failed: ' + err.message, 'danger');
         }
       });
+    });
+
+    document.querySelectorAll('.d2-doc-del').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.key;
+        const slot = DOC_SLOTS.find((x) => x.key === key);
+        const ok = await UIComponents.confirm({
+          title: `Delete ${slot?.label || 'Document'}?`,
+          message: `Remove the uploaded ${slot?.label || 'document'} from ${c.fullName}?`,
+          confirmText: 'Delete Document',
+          icon: 'trash-2'
+        });
+        if (!ok) return;
+        delete docs[key];
+        const stEl = document.getElementById(`d2-doc-st-${key}`);
+        if (stEl) { stEl.style.color = 'var(--text-muted)'; stEl.textContent = 'Pending'; }
+        btn.style.display = 'none';
+        await dbService.update('induccion_passed_candidates', c.id, { documents: docs });
+        c.documents = { ...docs };
+        UIComponents.showToast(`${slot?.label || 'Document'} removed.`, 'info');
+      });
+    });
+
+    // Send back to previous desk (Desk 1)
+    document.getElementById('d2-back-desk1')?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: `Send ${c.fullName} Back to Desk 1?`,
+        message: 'Return this candidate to Desk 1 (Data Collection) to correct or complete student details. Uploaded photos, docs & fee entries will be preserved.',
+        confirmText: 'Send Back to Desk 1',
+        icon: 'arrow-left'
+      });
+      if (!ok) return;
+      await saveDesk2('desk1_pending');
+      await auditService.log('ADMISSION_RETURNED_TO_DESK1', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Sent ${c.fullName} back to Desk 1.`, 'info');
+      await this.render(this._container);
     });
 
     const saveDesk2 = async (nextStage) => {
