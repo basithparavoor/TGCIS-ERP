@@ -318,6 +318,8 @@ export class PermissionEngine {
         return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'finance':
         return [TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
+      case 'pocket-money':
+        return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.HR].includes(role);
       case 'operations':
         return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.OPERATIONS].includes(role);
       case 'communication':

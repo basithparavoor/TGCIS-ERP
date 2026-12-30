@@ -22,6 +22,7 @@ import { AttendanceModule } from './attendance-module.js?v=7';
 import { StudentModule } from './student-module.js';
 import { DormitoriesModule } from './dormitories-module.js';
 import { SickbayModule } from './sickbay-module.js';
+import { PocketMoneyModule } from './pocket-money-module.js';
 import { StaffModule } from './staff-module.js';
 import { AcademicModule, syncActiveAcademicSession } from './academic-module.js';
 import { ExaminationModule } from './examination-module.js';
@@ -371,6 +372,7 @@ if (!window._tgcisPresenceTimer) {
         title: 'Finance & Administration',
         items: [
           { id: 'finance', label: 'Finance & Accounts', icon: 'credit-card', module: 'finance' },
+          { id: 'pocket-money', label: 'Pocket Money', icon: 'wallet', module: 'pocket-money' },
           { id: 'staff', label: 'Staff & HR', icon: 'users', module: 'staff' },
           { id: 'communication', label: 'Notice & Bulletins', icon: 'message-square', module: 'communication' },
           { id: 'reports', label: 'Analytics & Reports', icon: 'bar-chart-3', module: 'reports' },
@@ -1389,6 +1391,7 @@ if (!window._tgcisPresenceTimer) {
       'examinations': 'Examinations',
       'certificates': 'Certificates (TC & Merit)',
       'finance': 'Finance & Accounts',
+      'pocket-money': 'Pocket Money Ledger',
       'staff': 'Staff & HR',
       'operations': 'Campus Operations',
       'communication': 'Notice & Bulletins',
@@ -1511,6 +1514,9 @@ if (!window._tgcisPresenceTimer) {
         break;
       case 'finance':
         await FinanceModule.render(viewport);
+        break;
+      case 'pocket-money':
+        await PocketMoneyModule.render(viewport);
         break;
       case 'staff':
         await StaffModule.render(viewport);

@@ -13,7 +13,7 @@ const esc = (v) => UIComponents.escapeHtml(v ?? '');
 
 export class ReportsModule {
   static async render(container) {
-    const [rawStudents, rawStaff, rawInvoices, rawDorms, rawSickLogs, rawHalls, rawTimetable, rawInvig, rawAssess, rawAtt, rawAudit, rawProfiles] = await Promise.all([
+    const [rawStudents, rawStaff, rawInvoices, rawDorms, rawSickLogs, rawHalls, rawTimetable, rawInvig, rawAssess, rawAtt, rawAudit, rawProfiles, rawPocketTxs] = await Promise.all([
       dbService.select('students').catch(() => []),
       dbService.select('staff_directory').catch(() => []),
       dbService.select('invoices').catch(() => []),
@@ -25,7 +25,8 @@ export class ReportsModule {
       dbService.select('exam_assessments').catch(() => []),
       dbService.select('attendance_records').catch(() => []),
       dbService.select('audit_logs').catch(() => []),
-      dbService.select('profiles').catch(() => [])
+      dbService.select('profiles').catch(() => []),
+      dbService.select('pocket_money_transactions').catch(() => [])
     ]);
 
     const students = institutionService.filterByActiveSchool(rawStudents || []);
@@ -40,6 +41,7 @@ export class ReportsModule {
     const attendance = rawAtt || [];
     const auditLogs = rawAudit || [];
     const profiles = rawProfiles || [];
+    const pocketTxs = rawPocketTxs || [];
 
     const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.amount || 0), 0);
     const totalCollected = invoices.reduce((sum, inv) => sum + Number(inv.paid || 0), 0);
@@ -67,6 +69,7 @@ export class ReportsModule {
       { key: 'exam-results', title: 'Exam Marks & Results Ledger', category: 'Exams', count: `${assessments.length} records`, icon: 'award', color: 'purple', desc: 'Subject scores, percentages, grades, pass/remedial breakdown across assessments.' },
       { key: 'attendance', title: 'Attendance Register Summary', category: 'Attendance', count: `${attendance.length} logs`, icon: 'clipboard-check', color: 'emerald', desc: 'Timestamped attendance records, methods, sessions, and marked-by staff.' },
       { key: 'finance', title: 'Fee Collection & Defaulters', category: 'Finance', count: `${invoices.length} invoices`, icon: 'indian-rupee', color: 'amber', desc: 'Invoice-level billed amount, paid amount, pending balance & term breakdown.' },
+      { key: 'pocket-money', title: 'Pocket Money Ledger & Balances', category: 'Finance', count: `${pocketTxs.length} entries`, icon: 'wallet', color: 'emerald', desc: 'Parent deposits, student need payouts, categories, modes & pending queue.' },
       { key: 'staff', title: 'Staff & HR Directory', category: 'HR', count: `${staff.length} staff`, icon: 'users', color: 'blue', desc: 'Faculty & non-teaching directory with designations, departments & contacts.' },
       { key: 'audit-logs', title: 'Activity, Presence & Audit Logs', category: 'Security', count: `${auditLogs.length} logs`, icon: 'shield-check', color: 'rose', desc: 'System audit actions, user presence snapshot (`last_seen_at`), and security trail.' }
     ];
@@ -160,7 +163,7 @@ export class ReportsModule {
       </div>
     `;
 
-    this._datasets = { students, staff, invoices, dorms, sickLogs, halls, timetable, invig, assessments, attendance, auditLogs, profiles, totalBilled, totalCollected, totalOutstanding };
+    this._datasets = { students, staff, invoices, dorms, sickLogs, halls, timetable, invig, assessments, attendance, auditLogs, profiles, pocketTxs, totalBilled, totalCollected, totalOutstanding };
     this.bindEvents(container);
     UIComponents.refreshIcons();
   }
@@ -188,6 +191,8 @@ export class ReportsModule {
         return { title: 'Attendance Register Summary', headers: ['Date', 'Student', 'Session', 'Status', 'Method', 'Marked By'], rows: (d.attendance || []).map((a) => [a.date || '', a.studentName || a.studentId || '', a.sessionLabel || a.period || '', a.status || '', a.method || '', a.markedBy || '']) };
       case 'finance':
         return { title: 'Fee Collection & Defaulters', headers: ['Invoice No', 'Student', 'Class/Level', 'Term', 'Billed (₹)', 'Paid (₹)', 'Balance (₹)'], rows: (d.invoices || []).map((i) => [i.invoiceNo || '', i.studentName || '', i.grade || '', i.term || '', i.amount || 0, i.paid || 0, i.balance || 0]) };
+      case 'pocket-money':
+        return { title: 'Pocket Money Ledger', headers: ['Date', 'Student', 'ID', 'Level', 'Type', 'Category', 'Mode', 'Amount (₹)', 'Status', 'Remarks'], rows: (d.pocketTxs || []).map((t) => [t.txDate || '', t.studentName || '', t.admissionNo || '', t.level || '', t.txType || '', t.category || '', t.paymentMode || '', t.amount || 0, t.status || '', t.remarks || '']) };
       case 'staff':
         return { title: 'Staff & HR Directory', headers: ['Name', 'Role/Designation', 'Department', 'Email', 'Phone'], rows: (d.staff || []).map((s) => [s.name || s.fullName || '', s.designation || s.role || '', s.department || '', s.email || '', s.phone || '']) };
       case 'audit-logs':
