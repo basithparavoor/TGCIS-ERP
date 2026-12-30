@@ -2305,10 +2305,10 @@ export class ExamLogisticsModule {
         ? `<span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:800; font-size:8.2px;">PAID • ${esc(pay.receiptNo || 'VERIFIED')}</span>`
         : `<span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:800; font-size:8.2px;">ADMIN VERIFIED</span>`;
       const verifyCode = `HT-${yearStr}-${regId.replace(/[^A-Z0-9]/gi, '').slice(-6) || 'TGCIS'}-${shortHash(`${regId}|${examName}|${yearStr}`)}`;
-      const qrPayload = `TGCIS-HT|REF:${verifyCode}|REG:${regId}|NAME:${studentName}|LVL:${s.level || s.grade || ''}|EXAM:${examName}|FEE:${pay ? 'PAID' : 'OVERRIDE'}|ISSUED:${issueDate}`;
+      const qrPayload = `TGCIS|${regId}|${verifyCode}|${pay ? 'PAID' : 'ADM'}`;
 
       return `
-        <div style="position:relative; overflow:hidden; page-break-inside:avoid; break-inside:avoid; border:2px solid #0b2239; border-radius:10px; padding:10px 13px 8px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div style="position:relative; overflow:hidden; page-break-inside:avoid; break-inside:avoid; border:1.8px solid #1A659F; border-radius:10px; padding:10px 13px 8px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
           ${renderPdfWatermarkImg(0.035, 175)}
           ${renderPdfBrandHeader({
             compact: true,
@@ -2318,21 +2318,21 @@ export class ExamLogisticsModule {
             docTitle: 'Official Examination Hall Ticket / Admit Card'
           })}
 
-          <!-- Exam Name / Season Banner -->
-          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0b2239; color:#ffffff; border-radius:6px; padding:5px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <!-- Exam Name / Season Banner (Light, print-friendly) -->
+          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; color:#0b2239; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:6px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             <div style="min-width:0;">
-              <div style="font-size:11.5px; font-weight:900; letter-spacing:0.03em; text-transform:uppercase; line-height:1.15;">${esc(examName)}</div>
-              <div style="font-size:8.2px; color:#bae6fd; font-weight:600; margin-top:1px;">${esc(streamLabel)} &bull; Academic Session ${esc(yearStr)}</div>
+              <div style="font-size:11.5px; font-weight:900; color:#0b2239; letter-spacing:0.03em; text-transform:uppercase; line-height:1.15;">${esc(examName)}</div>
+              <div style="font-size:8.4px; color:#334155; font-weight:600; margin-top:1px;">${esc(streamLabel)} &bull; Academic Session ${esc(yearStr)}</div>
             </div>
-            <div style="text-align:right; flex-shrink:0; font-size:8px; color:#e2e8f0; line-height:1.3;">
-              <div>Verify Code: <strong style="color:#38bdf8;">${esc(verifyCode)}</strong></div>
-              <div>Issued: <strong>${esc(issueDate)}</strong></div>
+            <div style="text-align:right; flex-shrink:0; font-size:8.2px; color:#334155; line-height:1.35;">
+              <div>Verify Code: <strong style="color:#1A659F;">${esc(verifyCode)}</strong></div>
+              <div>Issued: <strong style="color:#0b2239;">${esc(issueDate)}</strong></div>
             </div>
           </div>
 
           <!-- Student Details + Photo + Verification QR Code -->
           <div style="position:relative; z-index:1; display:flex; gap:10px; align-items:stretch; margin-bottom:7px;">
-            <div style="width:62px; height:76px; border:1.5px solid #0b2239; border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:8px; font-weight:700; color:#64748b; text-align:center;">
+            <div style="width:64px; height:80px; border:1.5px solid #64748b; border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:8px; font-weight:700; color:#64748b; text-align:center;">
               ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : 'STUDENT<br>PHOTO'}
             </div>
             <div style="flex:1; display:grid; grid-template-columns:1.15fr 1fr; gap:3px 10px; font-size:9.8px; align-content:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px;">
@@ -2343,9 +2343,9 @@ export class ExamLogisticsModule {
               <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(String(s.fatherName || s.guardianName || '—').toUpperCase())}</strong></div>
               <div><span style="color:#64748b;">Exam Fee:</span> ${feeBadge}</div>
             </div>
-            <div style="width:78px; flex-shrink:0; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; padding:3px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-              <div class="tgcis-qr-box" data-qr="${esc(qrPayload)}" data-size="66" style="width:66px; height:66px; display:flex; align-items:center; justify-content:center;"></div>
-              <div style="font-size:6.4px; font-weight:800; color:#134e7a; letter-spacing:0.05em; margin-top:2px; text-transform:uppercase;">Scan to Verify</div>
+            <div style="width:88px; flex-shrink:0; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; padding:5px 4px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+              <div class="tgcis-qr-box" data-qr="${esc(qrPayload)}" data-size="180" style="width:72px; height:72px; padding:2px; background:#ffffff; display:flex; align-items:center; justify-content:center;"></div>
+              <div style="font-size:6.6px; font-weight:800; color:#1A659F; letter-spacing:0.05em; margin-top:2px; text-transform:uppercase;">Scan to Verify</div>
             </div>
           </div>
 

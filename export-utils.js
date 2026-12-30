@@ -608,6 +608,8 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
       display: block;
       width: 100% !important;
       height: 100% !important;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
     }
 
     @page {
@@ -1275,14 +1277,14 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
         document.querySelectorAll('.tgcis-qr-box[data-qr]').forEach(function (el) {
           if (el.dataset.qrRendered === '1') return;
           var txt = el.getAttribute('data-qr') || '';
-          var sz = parseInt(el.getAttribute('data-size') || '68', 10) || 68;
+          var sz = parseInt(el.getAttribute('data-size') || '180', 10) || 180;
           if (!txt) return;
           el.innerHTML = '';
           new window.QRCode(el, {
             text: txt,
             width: sz,
             height: sz,
-            colorDark: '#0b2239',
+            colorDark: '#000000',
             colorLight: '#ffffff',
             correctLevel: window.QRCode.CorrectLevel.M
           });
