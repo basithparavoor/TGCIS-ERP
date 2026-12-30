@@ -177,16 +177,26 @@ export class ExamLogisticsModule {
 
   static _renderTimetableView() {
     const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
-    const list = this._termFilter === 'all' ? this._timetable : this._timetable.filter((t) => t.term === this._termFilter);
+    const sf = this._streamFilter || 'all';
+    const list = this._timetable.filter((t) => {
+      if (this._termFilter !== 'all' && t.term !== this._termFilter) return false;
+      if (sf !== 'all' && (t.examStream || 'School Exam') !== sf) return false;
+      return true;
+    });
     return `
       <div class="card">
         <div class="card-header ind-roster-header">
           <div class="ind-roster-header-inner">
             <div class="ind-roster-heading">
               <h3 class="card-title">Examination Timetable</h3>
-              <p class="card-desc" style="margin-top:2px;">Schedule subjects, dates, timings, halls, and assigned invigilators for each term.</p>
+              <p class="card-desc" style="margin-top:2px;">Schedule <strong>School Exams</strong> (Class 5 – Degree 3) and <strong>Hostel / Madrassa Exams</strong> (Level 1 – 8).</p>
             </div>
             <div class="ind-roster-controls">
+              <select class="form-select" id="tt-filter-stream" style="height:38px; min-width:145px; border-radius:12px;">
+                <option value="all" ${sf === 'all' ? 'selected' : ''}>All Exam Streams</option>
+                <option value="School Exam" ${sf === 'School Exam' ? 'selected' : ''}>School Exam</option>
+                <option value="Hostel / Madrassa Exam" ${sf === 'Hostel / Madrassa Exam' ? 'selected' : ''}>Hostel / Madrassa Exam</option>
+              </select>
               <select class="form-select" id="tt-filter-term" style="height:38px; min-width:130px; border-radius:12px;">
                 <option value="all" ${this._termFilter === 'all' ? 'selected' : ''}>All Terms</option>
                 ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
@@ -203,7 +213,7 @@ export class ExamLogisticsModule {
               <tr>
                 <th>DATE</th>
                 <th>TIME</th>
-                <th>TERM</th>
+                <th>EXAM STREAM / TERM</th>
                 <th>SUBJECT</th>
                 <th>LEVEL / CLASS</th>
                 <th>MARKS</th>
@@ -217,7 +227,10 @@ export class ExamLogisticsModule {
                 <tr>
                   <td style="font-weight:700; white-space:nowrap;">${esc(t.examDate || '—')}</td>
                   <td style="white-space:nowrap; font-size:0.82rem;">${esc(t.startTime || '')}${t.endTime ? ' – ' + esc(t.endTime) : ''}</td>
-                  <td><span class="badge badge-secondary">${esc(t.term || 'Term 1')}</span></td>
+                  <td>
+                    <span class="badge" style="${(t.examStream || 'School Exam').includes('Hostel') ? 'background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;' : 'background:#eff6ff; color:#1A659F; border:1px solid #bfdbfe;'} font-weight:700; display:block; width:fit-content; margin-bottom:2px;">${esc(t.examStream || 'School Exam')}</span>
+                    <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">${esc(t.term || 'Term 1')}</span>
+                  </td>
                   <td style="font-weight:700;">${esc(t.subject)}</td>
                   <td><span class="badge badge-info">${esc(t.levelOrClass || 'All')}</span></td>
                   <td style="font-size:0.8rem;">${esc(t.maxMarks ?? 100)} / <span style="color:var(--text-muted);">${esc(t.passMarks ?? 33)}</span></td>
@@ -425,6 +438,7 @@ export class ExamLogisticsModule {
     }));
 
     // Timetable
+    container.querySelector('#tt-filter-stream')?.addEventListener('change', (e) => { this._streamFilter = e.target.value; this.render(container); });
     container.querySelector('#tt-filter-term')?.addEventListener('change', (e) => { this._termFilter = e.target.value; this.render(container); });
     container.querySelector('#btn-tt-add')?.addEventListener('click', () => this.openTimetableModal(null));
     container.querySelectorAll('.btn-tt-edit').forEach((b) => b.addEventListener('click', () => {
@@ -602,21 +616,31 @@ export class ExamLogisticsModule {
     const bodyHtml = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div class="form-group">
+          <label class="form-label">Exam Stream / Category *</label>
+          <select class="form-select" id="et-stream">
+            ${['School Exam', 'Hostel / Madrassa Exam'].map((st) => `<option value="${esc(st)}" ${(slot?.examStream || 'School Exam') === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
           <label class="form-label">Exam Term *</label>
           <select class="form-select" id="et-term">
-            ${['Term 1 Exam', 'Term 2 Exam', 'Mid-Term Exam', 'Annual Examination', 'Unit Assessment 1'].map((t) => `<option value="${esc(t)}" ${(slot?.term || 'Term 1 Exam') === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            ${['Term 1 Exam', 'Term 2 Exam', 'Mid-Term Exam', 'Annual Examination', 'Unit Assessment 1', 'Madrassa Half-Yearly', 'Madrassa Annual Exam'].map((t) => `<option value="${esc(t)}" ${(slot?.term || 'Term 1 Exam') === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Subject / Paper *</label>
-          <input class="form-input" id="et-subject" value="${esc(slot?.subject || '')}" placeholder="e.g. Arabic Reading / Maths">
+          <input class="form-input" id="et-subject" value="${esc(slot?.subject || '')}" placeholder="e.g. Arabic Reading / Fiqh / Maths">
         </div>
         <div class="form-group">
-          <label class="form-label">Level / School Class</label>
+          <label class="form-label">Level (Hostel) / School Class</label>
           <select class="form-select" id="et-level">
             <option value="All">All Levels / Classes</option>
-            ${(TMS_CONFIG.academic.levels || []).map((l) => `<option value="${esc(l)}" ${slot?.levelOrClass === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
-            ${(TMS_CONFIG.academic.classes || []).map((c) => `<option value="${esc(c)}" ${slot?.levelOrClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            <optgroup label="Hostel Levels (Madrassa)">
+              ${(TMS_CONFIG.academic.levels || []).map((l) => `<option value="${esc(l)}" ${slot?.levelOrClass === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+            </optgroup>
+            <optgroup label="School Classes (Class 5 – Degree 3)">
+              ${(TMS_CONFIG.academic.classes || []).map((c) => `<option value="${esc(c)}" ${slot?.levelOrClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </optgroup>
           </select>
         </div>
         <div class="form-group">
@@ -675,6 +699,7 @@ export class ExamLogisticsModule {
       const payload = {
         schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
         term: document.getElementById('et-term')?.value || 'Term 1 Exam',
+        examStream: document.getElementById('et-stream')?.value || 'School Exam',
         subject,
         levelOrClass: document.getElementById('et-level')?.value || 'All',
         examDate,

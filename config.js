@@ -234,11 +234,9 @@ export const TMS_CONFIG = {
       "Level 5", "Level 6", "Level 7", "Level 8"
     ],
     classes: [
-      "Nursery", "LKG", "UKG",
-      "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5",
-      "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10",
-      "Grade 11 (Science)", "Grade 11 (Commerce)", "Grade 11 (Arts)",
-      "Grade 12 (Science)", "Grade 12 (Commerce)", "Grade 12 (Arts)"
+      "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10",
+      "Class 11", "Class 12",
+      "Degree 1", "Degree 2", "Degree 3"
     ],
     sections: ["A", "B", "C"],
     gradingTiers: [
