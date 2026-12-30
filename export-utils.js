@@ -4,7 +4,7 @@
  * Institutional Header/Footer Branding, and UTF-8 CSV Exporter.
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h, formatDateTime12h } from './config.js';
 import { TMS_LOGO } from './logo.js';
 
 const attrEsc = (v) => String(v == null ? '' : v)
@@ -75,46 +75,158 @@ export function downloadCsv(filename, rows) {
 }
 
 /**
+ * Resolve the active TGCIS institution logo to an absolute URL safe for print popups.
+ */
+export function resolvePdfLogoUrl() {
+  const fallback = './tps-logo.png';
+  try {
+    const rawLogo = (typeof TMS_LOGO !== 'undefined' && TMS_LOGO.getCustomLogo)
+      ? (TMS_LOGO.getCustomLogo() || fallback)
+      : fallback;
+    return new URL(rawLogo, document.baseURI).href;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/**
+ * Resolve standardized TGCIS institution metadata for PDF headers and footers.
+ */
+export function getPdfInstitutionMeta(opts = {}) {
+  const primarySchool = TMS_CONFIG?.group?.schools?.[0] || {};
+  const inst = TMS_CONFIG?.institution || {};
+  const addrObj = inst.address || primarySchool.address || {};
+  const contactObj = inst.contact || primarySchool.contact || {};
+  const campusLabel = opts.campusLabel || primarySchool.shortName || 'TGCIS Majhikhanda';
+  const name = opts.institutionName || inst.name || primarySchool.name || 'THAIBA COLLEGE OF INTEGRATED STUDIES';
+  const trust = opts.tagline || inst.tagline || `Run by : ${TMS_CONFIG?.group?.trust || 'Thaiba Heritage, Kolkata'} • ${campusLabel}`;
+  const regNo = opts.regNo || inst.regNo || TMS_CONFIG?.group?.regNo || 'IV 01894/2011';
+  const address = opts.address || `${addrObj.campus || 'Baghait, Tapan'}, ${addrObj.district || 'Dakshin Dinajpur'} - ${addrObj.pin || '733127'} (W.B.)`;
+  const phone1 = contactObj.phone1 || contactObj.phone || '+91 8653382851';
+  const phone2 = contactObj.phone2 || '+91 8167782851';
+  const email = contactObj.email || 'tgcis@thaibagarden.com';
+  const website = String(opts.website || contactObj.website || 'tgcis.clubad.space').replace(/^https?:\/\//, '');
+  const contact = opts.contact || `Helpline: ${phone1}${phone2 && phone2 !== phone1 ? `, ${phone2}` : ''} • Email: ${email}`;
+  return { name, trust, regNo, address, phone1, phone2, email, website, contact, campusLabel };
+}
+
+/**
+ * Render a faint centered emblem watermark for custom PDF cards/pages.
+ */
+export function renderPdfWatermarkImg(opacity = 0.045, size = 240) {
+  const logoSrc = resolvePdfLogoUrl();
+  return `<img src="${attrEsc(logoSrc)}" alt="" aria-hidden="true" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:${size}px; height:${size}px; object-fit:contain; opacity:${opacity}; pointer-events:none; z-index:0;">`;
+}
+
+/**
+ * Render a crisp, reusable TGCIS Royal Blue branded header for custom A4 PDFs,
+ * receipts, hall tickets, gate passes, marklists, and notice sheets.
+ */
+export function renderPdfBrandHeader(opts = {}) {
+  const meta = getPdfInstitutionMeta(opts);
+  const logoSrc = resolvePdfLogoUrl();
+  const compact = Boolean(opts.compact);
+  const logoSize = Number(opts.logoSize || (compact ? 46 : 60));
+  const titleSize = compact ? '14.5px' : '18.5px';
+  const badge = opts.badge || '';
+  const docTitle = opts.docTitle || '';
+  const docSubtitle = opts.docSubtitle || '';
+  const rightHtml = opts.rightHtml || '';
+  const dateText = opts.date || formatDateDDMMYYYY(new Date());
+  const refNo = opts.refNo || '';
+
+  return `
+    <div style="position:relative; z-index:1; margin-bottom:${compact ? '8px' : '12px'}; font-family:'Anek Malayalam',system-ui,sans-serif;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:${compact ? '10px' : '14px'};">
+        <div style="width:${logoSize}px; height:${logoSize}px; flex-shrink:0; display:flex; align-items:center; justify-content:center; padding:3px; border:1px solid #cbd5e1; border-radius:10px; background:#ffffff;">
+          <img src="${attrEsc(logoSrc)}" alt="TGCIS Logo" style="max-width:100%; max-height:100%; object-fit:contain;" onerror="this.style.display='none'">
+        </div>
+        <div style="flex:1; text-align:${rightHtml ? 'left' : 'center'}; min-width:0;">
+          <div style="font-size:${compact ? '7.8px' : '8.8px'}; font-weight:700; color:#1A659F; text-transform:uppercase; letter-spacing:0.06em; line-height:1.2;">${attrEsc(meta.trust)}</div>
+          <div style="font-size:${titleSize}; font-weight:900; color:#0b2239; letter-spacing:0.02em; line-height:1.15; text-transform:uppercase; margin:1px 0;">${attrEsc(meta.name)}</div>
+          <div style="font-size:${compact ? '8px' : '8.8px'}; color:#334155; line-height:1.25;">
+            ${attrEsc(meta.address)}
+            <span style="display:inline-block; margin-left:4px; padding:0.5px 5px; background:#eef5fa; border:1px solid #bfdbfe; border-radius:3px; font-weight:700; color:#0b2239; font-size:${compact ? '7.2px' : '7.8px'};">Regd. No. ${attrEsc(meta.regNo)}</span>
+          </div>
+          ${compact ? '' : `<div style="font-size:8.2px; color:#64748b; margin-top:1px;">${attrEsc(meta.contact)} • Web: <strong style="color:#0b2239;">${attrEsc(meta.website)}</strong></div>`}
+        </div>
+        ${rightHtml ? `<div style="flex-shrink:0;">${rightHtml}</div>` : `
+          <div style="min-width:${compact ? '82px' : '102px'}; text-align:right; flex-shrink:0;">
+            ${badge ? `<div style="display:inline-block; padding:2.5px 7px; background:#eef5fa; border:1.5px solid #1A659F; color:#1A659F; border-radius:4px; font-size:${compact ? '7.2px' : '8px'}; font-weight:800; text-transform:uppercase; letter-spacing:0.05em;">${attrEsc(badge)}</div>` : ''}
+            <div style="font-size:${compact ? '7.5px' : '8.2px'}; color:#475569; margin-top:3px;">Date: <strong>${attrEsc(dateText)}</strong></div>
+            ${refNo ? `<div style="font-size:${compact ? '7.4px' : '8px'}; color:#0b2239; margin-top:1px;">Ref: <strong>${attrEsc(refNo)}</strong></div>` : ''}
+          </div>
+        `}
+      </div>
+      <div style="display:flex; height:${compact ? '3px' : '4px'}; width:100%; margin:${compact ? '6px 0 7px' : '9px 0 10px'}; border-radius:2px; overflow:hidden;">
+        <div style="flex:5; background:#1A659F;"></div>
+        <div style="flex:2; background:#38bdf8;"></div>
+        <div style="flex:3; background:#0b2239;"></div>
+      </div>
+      ${docTitle ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#f4f8fc; border:1px solid #bfdbfe; border-left:4px solid #1A659F; padding:${compact ? '4px 9px' : '6px 12px'}; border-radius:4px;">
+          <div>
+            <div style="font-size:${compact ? '10.2px' : '12.5px'}; font-weight:800; color:#0b2239; text-transform:uppercase; letter-spacing:0.04em; line-height:1.2;">${attrEsc(docTitle)}</div>
+            ${docSubtitle ? `<div style="font-size:${compact ? '8px' : '9.2px'}; color:#475569; margin-top:1px;">${attrEsc(docSubtitle)}</div>` : ''}
+          </div>
+          <div style="font-size:${compact ? '8px' : '9px'}; color:#1A659F; font-weight:700; white-space:nowrap;">Session ${attrEsc(TMS_CONFIG?.academic?.currentYear || String(new Date().getFullYear()))}</div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+/**
+ * Render a compact branded verification footer with small logo mark & DD/MM/YYYY 12h timestamp.
+ */
+export function renderPdfMiniFooter(opts = {}) {
+  const logoSrc = resolvePdfLogoUrl();
+  const meta = getPdfInstitutionMeta(opts);
+  const now = new Date();
+  const stamp = opts.issuedAt || `${formatDateDDMMYYYY(now)}, ${formatTime12h(now)}`;
+  const note = opts.note || 'Official Computer Generated Record';
+  const refNo = opts.refNo || '';
+
+  return `
+    <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px dashed #cbd5e1; margin-top:${opts.marginTop || '14px'}; padding-top:6px; font-size:7.8px; color:#64748b; font-family:'Anek Malayalam',system-ui,sans-serif;">
+      <div style="display:flex; align-items:center; gap:5px;">
+        <img src="${attrEsc(logoSrc)}" alt="" style="width:14px; height:14px; object-fit:contain; opacity:0.85;" onerror="this.style.display='none'">
+        <strong style="color:#0b2239;">${attrEsc(meta.campusLabel)}</strong>
+        <span>• ${attrEsc(note)}</span>
+      </div>
+      <div>Verify: <strong style="color:#1A659F;">${attrEsc(meta.website)}</strong>${refNo ? ` • Ref: <strong>${attrEsc(refNo)}</strong>` : ''}</div>
+      <div>Issued: <strong>${attrEsc(stamp)}</strong></div>
+    </div>
+  `;
+}
+
+/**
  * Render standard institutional branding header for official PDF documents.
  */
 export function renderDocumentHeader(opts = {}) {
-  const inst = TMS_CONFIG?.institution || {};
-  const instName = opts.institutionName || inst.name || 'THAIBA COLLEGE OF INTEGRATED STUDIES';
-  const tagline = opts.tagline || inst.tagline || 'Run by : Thaiba Heritage, Kolkata';
-  const regNo = opts.regNo || inst.regNo || 'IV 01894/2011';
-  const address = opts.address || `${inst.address?.campus || 'Baghait, Tapan'}, ${inst.address?.district || 'Dakshin Dinajpur'} - ${inst.address?.pin || '733127'} (W.B.)`;
-  const contact = opts.contact || `Helpline: ${inst.contact?.phone1 || '+91 8653382851'}, ${inst.contact?.phone2 || '+91 8167782851'} • Email: ${inst.contact?.email || 'tps@thaibagarden.com'}`;
-  const website = opts.website || inst.contact?.website || 'tgcis.clubad.space';
+  const meta = getPdfInstitutionMeta(opts);
   const badge = opts.badge || 'Official Record';
   const title = opts.title || '';
   const subtitle = opts.subtitle || '';
   const docRef = opts.documentId || opts.refNo || '';
-  const currentDate = opts.date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-  // Resolve emblem logo
-  let logoSrc = './tps-logo.png';
-  try {
-    const rawLogo = (typeof TMS_LOGO !== 'undefined' && TMS_LOGO.getCustomLogo) ? TMS_LOGO.getCustomLogo() : './tps-logo.png';
-    logoSrc = new URL(rawLogo, document.baseURI).href;
-  } catch (e) {
-    logoSrc = './tps-logo.png';
-  }
+  const currentDate = opts.date || formatDateDDMMYYYY(new Date());
+  const logoSrc = resolvePdfLogoUrl();
 
   return `
     <header class="tms-doc-header">
       <div class="tms-header-grid">
         <div class="tms-header-logo-wrap">
-          <img src="${attrEsc(logoSrc)}" alt="${attrEsc(instName)}" class="tms-header-logo" onerror="this.style.display='none'">
+          <img src="${attrEsc(logoSrc)}" alt="${attrEsc(meta.name)}" class="tms-header-logo" onerror="this.style.display='none'">
         </div>
         <div class="tms-header-center">
-          <div class="tms-inst-sub">${attrEsc(tagline)}</div>
-          <h1 class="tms-inst-name">${attrEsc(instName)}</h1>
+          <div class="tms-inst-sub">${attrEsc(meta.trust)}</div>
+          <h1 class="tms-inst-name">${attrEsc(meta.name)}</h1>
           <div class="tms-inst-address">
-            ${attrEsc(address)}
-            <span class="tms-reg-pill">Regd. No. : ${attrEsc(regNo)}</span>
+            ${attrEsc(meta.address)}
+            <span class="tms-reg-pill">Regd. No. : ${attrEsc(meta.regNo)}</span>
           </div>
           <div class="tms-inst-contact">
-            ${attrEsc(contact)} • Web: <strong>${attrEsc(website.replace(/^https?:\/\//, ''))}</strong>
+            ${attrEsc(meta.contact)} • Web: <strong>${attrEsc(meta.website)}</strong>
           </div>
         </div>
         <div class="tms-header-badge-col">
@@ -136,7 +248,7 @@ export function renderDocumentHeader(opts = {}) {
             <h2 class="tms-doc-heading">${attrEsc(title)}</h2>
             ${subtitle ? `<div class="tms-doc-meta">${attrEsc(subtitle)}</div>` : ''}
           </div>
-          <div class="tms-doc-session">Academic Session: <strong>${attrEsc(TMS_CONFIG?.academic?.currentYear || String(new Date().getFullYear()))}</strong></div>
+          <div class="tms-doc-session">Academic Session: <strong>${attrEsc(TMS_CONFIG?.academic?.currentYear || String(new Date().getFullYear()))}</strong> (${attrEsc(TMS_CONFIG?.academic?.cycle || 'Jan 01 – Dec 31')})</div>
         </div>
       ` : ''}
     </header>
@@ -148,8 +260,9 @@ export function renderDocumentHeader(opts = {}) {
  */
 export function renderDocumentFooter(opts = {}) {
   const signatures = Array.isArray(opts.signatures) ? opts.signatures : [];
-  const currentDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const currentTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const meta = getPdfInstitutionMeta(opts);
+  const logoSrc = resolvePdfLogoUrl();
+  const issuedStamp = formatDateTime12h(new Date());
 
   const sigsHtml = signatures.length ? `
     <div class="tms-signatures-row">
@@ -166,16 +279,16 @@ export function renderDocumentFooter(opts = {}) {
     <footer class="tms-doc-footer">
       ${sigsHtml}
       <div class="tms-footer-meta-row">
-        <div class="tms-footer-left">
-          <span style="color:#16a34a; font-weight:800;">●</span>
-          <strong>Thaiba College of Integrated Studies ERP</strong>
-          <span class="tms-footer-dim">• Computer Generated Official Record • Tamper Evident</span>
+        <div class="tms-footer-left" style="display:flex; align-items:center; gap:6px;">
+          <img src="${attrEsc(logoSrc)}" alt="" style="width:15px; height:15px; object-fit:contain; opacity:0.85;" onerror="this.style.display='none'">
+          <strong>${attrEsc(meta.name)} (${attrEsc(meta.campusLabel)})</strong>
+          <span class="tms-footer-dim">• Official Computer Generated Record</span>
         </div>
         <div class="tms-footer-center">
-          <span>Portal Verification: <strong>tgcis.clubad.space</strong></span>
+          <span>Verify: <strong style="color:#1A659F;">${attrEsc(meta.website)}</strong></span>
         </div>
         <div class="tms-footer-right">
-          <span>Issued: <strong>${attrEsc(currentDate)} ${attrEsc(currentTime)}</strong></span>
+          <span>Issued: <strong>${attrEsc(issuedStamp)}</strong></span>
         </div>
       </div>
     </footer>
@@ -286,9 +399,12 @@ export function exportPdf(title, bodyHtml, options = {}) {
       })
     : '';
 
-  const watermarkHtml = options.watermark ? `
-    <div class="tms-watermark-overlay">${attrEsc(options.watermark)}</div>
-  ` : '';
+  const logoSrc = resolvePdfLogoUrl();
+  const watermarkHtml = options.watermark
+    ? `<div class="tms-watermark-overlay">${attrEsc(options.watermark)}</div>`
+    : (options.showWatermark !== false && showHeader
+      ? `<img src="${attrEsc(logoSrc)}" alt="" aria-hidden="true" class="tms-logo-watermark">`
+      : '');
 
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -415,9 +531,9 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-toolbar-tip {
-      background: #fef3c7;
-      color: #92400e;
-      border-bottom: 1px solid #fde68a;
+      background: #eff6ff;
+      color: #1e3a5f;
+      border-bottom: 1px solid #bfdbfe;
       padding: 7px 24px;
       font-size: 11px;
       text-align: center;
@@ -472,12 +588,16 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-header-logo-wrap {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
     }
 
     .tms-header-logo {
@@ -492,20 +612,20 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-inst-sub {
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
-      color: #16a34a;
+      color: #1A659F;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.7px;
       margin-bottom: 2px;
     }
 
     .tms-inst-name {
       font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
-      font-size: 21px;
+      font-size: 20px;
       font-weight: 900;
-      color: #0f172a;
-      letter-spacing: 0.6px;
+      color: #0b2239;
+      letter-spacing: 0.5px;
       line-height: 1.15;
       margin: 0 0 2px 0;
       text-transform: uppercase;
@@ -521,12 +641,12 @@ export function exportPdf(title, bodyHtml, options = {}) {
       display: inline-block;
       margin-left: 6px;
       padding: 1px 6px;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
+      background: #eef5fa;
+      border: 1px solid #bfdbfe;
       border-radius: 3px;
       font-weight: 700;
       font-size: 8px;
-      color: #0f172a;
+      color: #0b2239;
     }
 
     .tms-inst-contact {
@@ -535,7 +655,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
     }
 
     .tms-header-badge-col {
-      width: 100px;
+      width: 108px;
       text-align: right;
       flex-shrink: 0;
     }
@@ -543,11 +663,11 @@ export function exportPdf(title, bodyHtml, options = {}) {
     .tms-doc-badge {
       display: inline-block;
       padding: 3px 8px;
-      background: #f0fdf4;
-      border: 1.5px solid #16a34a;
-      color: #15803d;
+      background: #eef5fa;
+      border: 1.5px solid #1A659F;
+      color: #1A659F;
       border-radius: 4px;
-      font-size: 8.5px;
+      font-size: 8.2px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.4px;
@@ -567,17 +687,18 @@ export function exportPdf(title, bodyHtml, options = {}) {
       border-radius: 2px;
       overflow: hidden;
     }
-    .tms-accent-emerald { flex: 4; background: #16a34a; }
-    .tms-accent-gold { flex: 1; background: #f59e0b; }
-    .tms-accent-navy { flex: 2; background: #0f172a; }
+    .tms-accent-emerald { flex: 5; background: #1A659F; }
+    .tms-accent-gold { flex: 2; background: #38bdf8; }
+    .tms-accent-navy { flex: 3; background: #0b2239; }
 
     .tms-doc-banner {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-left: 4px solid #16a34a;
+      gap: 10px;
+      background: #f4f8fc;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid #1A659F;
       padding: 7px 12px;
       margin-bottom: 14px;
       border-radius: 4px;
@@ -706,6 +827,24 @@ export function exportPdf(title, bodyHtml, options = {}) {
       break-inside: avoid;
     }
 
+    .tms-logo-watermark {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 300px;
+      height: 300px;
+      object-fit: contain;
+      opacity: 0.04;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .tms-doc-header, .tms-doc-footer, .tms-pdf-sheet > table, .tms-pdf-sheet > div {
+      position: relative;
+      z-index: 1;
+    }
+
     /* Watermark */
     .tms-watermark-overlay {
       position: absolute;
@@ -729,6 +868,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <!-- Print Screen Toolbar -->
   <div class="tms-pdf-toolbar no-print">
     <div class="tms-toolbar-info">
+      <img src="${attrEsc(logoSrc)}" alt="TGCIS" style="width:28px; height:28px; object-fit:contain; background:#ffffff; border-radius:7px; padding:2px; flex-shrink:0;" onerror="this.style.display='none'">
       <span class="tms-toolbar-badge">TGCIS ERP • A4 ${orientation.toUpperCase()}</span>
       <div>
         <div class="tms-toolbar-title">${attrEsc(defaultFilename)}</div>

@@ -14,7 +14,7 @@ import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY, formatDateTime12h } from './config.js';
 import { PermissionEngine } from './permission-engine.js';
-import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { mediaService } from './media-service.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 
@@ -1548,12 +1548,17 @@ export class AdmissionsEntryModule {
     const cm = this._campusMeta(c);
     const bal = Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0));
     const html = `
-      <div style="border:2px solid #0f172a; padding:22px; font-family:Arial, sans-serif; color:#0f172a;">
-        <div style="display:flex; justify-content:space-between; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <div><h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2><div style="font-size:11px; color:#475569;">${cm.isTransfer ? 'MONTHLY FEE RECEIPT • CHOUMINI → MAIN TRANSFER (ADM FEE WAIVED)' : 'OFFICIAL ADMISSION FEE RECEIPT • 4TH JANUARY 2027 INTAKE'}</div></div>
-          <div style="text-align:right; font-size:12px;"><div><strong>Receipt No:</strong> ${esc(c.receiptNo || '—')}</div><div><strong>Date:</strong> ${fmtDate(c.feePaidAt || new Date())}</div></div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;" border="1" cellpadding="7">
+      <div style="position:relative; overflow:hidden; border:2px solid #1A659F; border-radius:14px; padding:22px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.045, 250)}
+        ${renderPdfBrandHeader({
+          compact: true,
+          badge: cm.isTransfer ? 'Transfer Receipt' : 'Admission Receipt',
+          refNo: c.receiptNo || c.registrationNo || '',
+          date: fmtDate(c.feePaidAt || new Date()),
+          docTitle: cm.isTransfer ? 'Monthly Fee Receipt — Choumini → Main Transfer' : 'Official Admission Fee Receipt',
+          docSubtitle: cm.isTransfer ? 'Admission Fee Waived (Internal Transfer)' : '4th January 2027 Intake • Reporting at TGCIS Majhikhanda'
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;" border="1" cellpadding="7">
           <tr><td><strong>Student Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No</strong></td><td>${esc(c.admissionNo || c.registrationNo)}</td></tr>
           <tr><td><strong>Guardian</strong></td><td>${esc(extra.parentName || c.parentName || '—')}</td><td><strong>Phone</strong></td><td>${esc(extra.parentPhone || c.parentPhone || '—')}</td></tr>
           <tr><td><strong>Selected Campus</strong></td><td>${esc(cm.label)}</td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
@@ -1566,11 +1571,12 @@ export class AdmissionsEntryModule {
           <tr><td><strong>Amount Received Now</strong></td><td style="text-align:right; color:#059669;"><strong>${fmtInr(c.feePaid || 0)}</strong></td></tr>
           <tr><td>Balance Due</td><td style="text-align:right;">${fmtInr(bal)}</td></tr>
         </table>
-        <div style="display:flex; justify-content:space-between; margin-top:42px; font-size:12px; text-align:center;">
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:40px; font-size:12px; text-align:center;">
           <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Parent Sign</div>
           <div style="width:30%; border-top:1px solid #0f172a; padding-top:6px;">Desk 2 / Cashier Sign</div>
           <div style="width:30%; border-top:1px dashed #64748b; padding-top:6px;">Institution Seal</div>
         </div>
+        ${renderPdfMiniFooter({ refNo: c.receiptNo || c.registrationNo || '', note: 'Official Admission Counter Receipt', marginTop: '18px' })}
       </div>`;
     exportPdf(`Admission Fee Receipt — ${c.fullName}`, html, { filename: `Receipt-${c.registrationNo || c.fullName}`, showHeader: false, showFooter: false });
   }
@@ -1582,17 +1588,15 @@ export class AdmissionsEntryModule {
     const terms = esc(getAffidavitText()).replace(/\n/g, '<br>');
     const docChecks = DOC_SLOTS.map((s) => `${(docs[s.key]?.url || docs[s.key]?.dataUrl) ? '<span style="display:inline-flex;width:12px;height:12px;border:1.5px solid #1A659F;background:#1A659F;color:#fff;font-size:9px;align-items:center;justify-content:center;border-radius:2px;vertical-align:-1px;">&#10003;</span>' : '<span style="display:inline-block;width:12px;height:12px;border:1.5px solid #64748b;border-radius:2px;vertical-align:-1px;"></span>'} ${esc(s.label)}`).join(' &nbsp;&nbsp; ');
     const html = `
-      <div style="font-family:Arial, sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:12px;">
-          <div>
-            <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-            <div style="font-size:10.5px; color:#475569;">Run by: Thaiba Heritage, Kolkata • ${cm.isTransfer ? 'Internal Campus Transfer (Choumini → Main) &amp; Affidavit' : 'Admission Form &amp; Affidavit (Reporting: 4 Jan 2027 at TGCIS Majhikhanda Main Campus)'}</div>
-          </div>
-          <div style="width:82px; height:106px; border:1.5px solid #0f172a; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center;">
-            ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}
-          </div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; font-size:11.5px; line-height:1.45; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.04, 300)}
+        ${renderPdfBrandHeader({
+          logoSize: 58,
+          rightHtml: `<div style="width:78px; height:98px; border:1.5px solid #0f172a; border-radius:6px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; color:#64748b; text-align:center; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'AFFIX<br>PHOTO'}</div>`,
+          docTitle: cm.isTransfer ? 'Internal Campus Transfer (Choumini → Main) & Affidavit' : 'Admission Form & Affidavit',
+          docSubtitle: `Reg No: ${c.registrationNo || '—'}${c.admissionNo ? ` / ${c.admissionNo}` : ''} • Reporting: 4 Jan 2027 at TGCIS Majhikhanda`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-bottom:12px;" border="1" cellpadding="6">
           <tr style="background:#eef5fa;"><th colspan="4" style="text-align:left;">A. STUDENT &amp; CAMPUS DETAILS</th></tr>
           <tr><td><strong>Full Name</strong></td><td>${esc(c.fullName)}</td><td><strong>Reg No / ID</strong></td><td>${esc(c.registrationNo)}${c.admissionNo ? ` / ${esc(c.admissionNo)}` : ''}</td></tr>
           <tr><td><strong>Selected Campus</strong></td><td><strong>${esc(cm.label)}</strong></td><td><strong>Level / Class</strong></td><td>${esc(extra.level || '—')} / ${esc(extra.schoolClass || c.classGrade || '—')}</td></tr>
@@ -1613,6 +1617,7 @@ export class AdmissionsEntryModule {
           <div><div style="height:50px;"></div><div style="border-top:1px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Signatory</strong><br><span style="font-size:9.5px; color:#64748b;">Date: _______________</span></div></div>
           <div><div style="height:50px; border:1.5px dashed #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:9.5px;">AFFIX OFFICIAL SEAL</div><div style="padding-top:4px;"><strong>Institution Seal / Stamp</strong></div></div>
         </div>
+        ${renderPdfMiniFooter({ refNo: c.admissionNo || c.registrationNo || '', note: 'Admission Form & Affidavit Record', marginTop: '16px' })}
       </div>`;
     exportPdf(`Admission Form & Affidavit — ${c.fullName}`, html, { filename: `Admission-Affidavit-${c.registrationNo || c.fullName}`, showHeader: false, showFooter: false });
   }

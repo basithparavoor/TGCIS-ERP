@@ -8,7 +8,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
-import { downloadCsv, exportPdf, formatPdfFilename, shareContent } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, shareContent, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { notificationService } from './notification-service.js';
 import { TMS_LOGO } from './logo.js';
 import { WhatsAppService } from './whatsapp-service.js';
@@ -370,12 +370,16 @@ export class FinanceModule {
         UIComponents.openModal({
           title: `Fee Receipt — ${inv}`,
           bodyHtml: `
-            <div id="printable-receipt" style="background: #fff; color: #0f172a; padding: 24px; border: 2px dashed #0f172a; border-radius: 8px;">
-              <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px;">
-                <h2 style="font-size: 1.3rem; margin-bottom: 2px;">${esc(TMS_CONFIG.institution.name)}</h2>
-                <p style="font-size: 0.8rem; color: #64748b;">OFFICIAL FEE RECEIPT • BURSAR'S OFFICE</p>
-                <div style="font-size: 0.85rem; font-weight: 700; margin-top: 6px;">Receipt #${esc(inv)}</div>
-              </div>
+            <div id="printable-receipt" style="position: relative; overflow: hidden; background: #fff; color: #0f172a; padding: 22px; border: 2px solid #1A659F; border-radius: 12px; font-family: 'Anek Malayalam', system-ui, sans-serif;">
+              ${renderPdfWatermarkImg(0.045, 220)}
+              ${renderPdfBrandHeader({
+                compact: true,
+                badge: 'Fee Receipt',
+                refNo: inv,
+                date: date,
+                docTitle: 'Official Fee Receipt — Bursar’s Office',
+                docSubtitle: `Receipt #${inv}`
+              })}
 
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; margin-bottom: 16px;">
                 <div><strong>Student:</strong> ${esc(name)}</div>
@@ -403,13 +407,14 @@ export class FinanceModule {
                 </tbody>
               </table>
 
-              <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; font-size: 0.78rem;">
-                <div>Computer Generated • No Physical Signature Required</div>
+              <div style="position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; font-size: 0.78rem;">
+                <div>Computer Generated • Official Record</div>
                 <div style="text-align: center;">
                   ____________________<br>
                   <strong>Accounts Cashier Seal</strong>
                 </div>
               </div>
+              ${renderPdfMiniFooter({ refNo: inv, note: 'Official Fee Receipt', marginTop: '14px' })}
             </div>
           `,
           footerHtml: `

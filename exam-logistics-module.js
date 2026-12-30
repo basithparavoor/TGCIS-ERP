@@ -10,7 +10,7 @@ import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
@@ -1394,20 +1394,31 @@ export class ExamLogisticsModule {
 
   static printExamFeeReceipt(pay) {
     const html = `
-      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:12px; max-width:520px; margin:0 auto;">
-        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:8px; margin-bottom:12px;">
-          <h2 style="margin:0; font-size:17px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-          <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em;">Official Exam Fee Receipt</div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
-          <tr><td style="padding:5px 4px; color:#64748b;">Receipt No:</td><td style="padding:5px 4px; font-weight:800;">${esc(pay.receiptNo || pay.id)}</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Student:</td><td style="padding:5px 4px; font-weight:800;">${esc(pay.studentName)} (${esc(pay.admissionNo)})</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Level / Class:</td><td style="padding:5px 4px;">${esc(pay.level)}</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Exam Season:</td><td style="padding:5px 4px; font-weight:700;">${esc(pay.term)}</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Amount Paid:</td><td style="padding:5px 4px; font-weight:900; font-size:15px; color:#059669;">₹${Number(pay.amount || 0).toLocaleString('en-IN')} (${esc(pay.mode)})</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Collected By:</td><td style="padding:5px 4px;">${esc(pay.collectedBy)}</td></tr>
-          <tr><td style="padding:5px 4px; color:#64748b;">Date &amp; Time:</td><td style="padding:5px 4px;">${esc(pay.paidAtDisplay)}</td></tr>
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:22px; border:2px solid #1A659F; border-radius:14px; max-width:560px; margin:0 auto; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.045, 220)}
+        ${renderPdfBrandHeader({
+          compact: true,
+          badge: 'Fee Receipt',
+          refNo: pay.receiptNo || pay.id,
+          date: pay.paidAt ? formatDateDDMMYYYY(pay.paidAt) : formatDateDDMMYYYY(new Date()),
+          docTitle: 'Official Exam Fee Receipt',
+          docSubtitle: `Exam Season: ${pay.term || '—'}`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:14px;">
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569; width:36%;">Receipt No</td><td style="padding:7px 9px; border:1px solid #cbd5e1; font-weight:800; color:#0b2239;">${esc(pay.receiptNo || pay.id)}</td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Student Name</td><td style="padding:7px 9px; border:1px solid #cbd5e1; font-weight:800;">${esc(pay.studentName)}</td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Register ID</td><td style="padding:7px 9px; border:1px solid #cbd5e1; font-weight:700;">${esc(pay.admissionNo || '—')}</td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Level / Class</td><td style="padding:7px 9px; border:1px solid #cbd5e1;">${esc(pay.level || '—')}</td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Exam Season</td><td style="padding:7px 9px; border:1px solid #cbd5e1; font-weight:700;">${esc(pay.term)}</td></tr>
+          <tr><td style="padding:7px 9px; background:#eef5fa; border:1px solid #93c5fd; color:#0b2239; font-weight:800;">Amount Paid</td><td style="padding:8px 9px; background:#eef5fa; border:1px solid #93c5fd; font-weight:900; font-size:15px; color:#1A659F;">₹${Number(pay.amount || 0).toLocaleString('en-IN')} <span style="font-size:11px; font-weight:700; color:#334155;">(${esc(pay.mode)})</span></td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Collected By</td><td style="padding:7px 9px; border:1px solid #cbd5e1;">${esc(pay.collectedBy)}</td></tr>
+          <tr><td style="padding:7px 9px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Date &amp; Time</td><td style="padding:7px 9px; border:1px solid #cbd5e1;">${esc(pay.paidAtDisplay)}</td></tr>
         </table>
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; margin-top:34px; font-size:11px; text-align:center;">
+          <div style="width:40%; border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Student / Parent Signature</strong></div>
+          <div style="width:40%; border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Authorized Receiver</strong><div style="font-size:9.5px; color:#64748b;">${esc(pay.collectedBy || 'Accounts Desk')}</div></div>
+        </div>
+        ${renderPdfMiniFooter({ refNo: pay.receiptNo || pay.id, note: 'Hall Ticket Eligible • Paid Receipt' })}
       </div>
     `;
     exportPdf(`Exam Fee Receipt — ${pay.studentName}`, html, { filename: `ExamFeeReceipt-${pay.receiptNo}`, showHeader: false, showFooter: false });
@@ -1834,13 +1845,16 @@ export class ExamLogisticsModule {
       const overall = this._calcGrade(totalObt, totalMax || 100, false);
 
       return `
-        <div style="page-break-after:always; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:22px; border:2.5px solid #1A659F; border-radius:14px; margin-bottom:20px;">
-          <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-            <h1 style="margin:0; font-size:21px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
-            <div style="font-size:12px; font-weight:800; letter-spacing:0.09em; text-transform:uppercase; color:#334155; margin-top:2px;">Official Progress Report &amp; Marklist — ${esc(activeTerm === 'all' ? 'All Exams' : activeTerm)} (${esc(TMS_CONFIG.academic.currentYear)})</div>
-          </div>
+        <div style="position:relative; overflow:hidden; page-break-after:always; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:22px; border:2px solid #1A659F; border-radius:14px; margin-bottom:20px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.045, 290)}
+          ${renderPdfBrandHeader({
+            badge: 'Progress Report',
+            refNo: s.admissionNo || '',
+            docTitle: `Official Progress Report & Marklist`,
+            docSubtitle: `${activeTerm === 'all' ? 'All Exams' : activeTerm} • Session ${TMS_CONFIG.academic.currentYear}`
+          })}
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:12.5px;">
+          <div style="position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:12.5px;">
             <div><span style="color:#64748b;">Student Name:</span> <strong>${esc(s.fullName)}</strong></div>
             <div><span style="color:#64748b;">Register No:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif;">${esc(s.admissionNo || '—')}</strong></div>
             <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
@@ -1894,6 +1908,7 @@ export class ExamLogisticsModule {
               <div style="color:#1A659F; font-weight:800; font-size:11px;">${EXAM_CONTROLLER_NAME}</div>
             </div>
           </div>
+          ${renderPdfMiniFooter({ refNo: s.admissionNo || '', note: 'Official Progress Report • Parent Copy', marginTop: '20px' })}
         </div>
       `;
     }).join('');
@@ -1928,13 +1943,14 @@ export class ExamLogisticsModule {
     }).filter((r) => r.count > 0).sort((a, b) => b.pct - a.pct);
 
     const html = `
-      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:18px;">
-        <div style="text-align:center; border-bottom:3px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <h1 style="margin:0; font-size:21px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
-          <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">Campus Notice Board — Consolidated Results Overview</div>
-          <div style="font-size:12px; color:#475569; margin-top:3px;">Season: <strong>${esc(activeTerm === 'all' ? 'All Exams' : activeTerm)}</strong> &nbsp;•&nbsp; Level: <strong>${esc(this._marksLevelFilter === 'all' ? 'All Levels' : this._marksLevelFilter)}</strong> &nbsp;•&nbsp; Total Published: <strong>${ranked.length}</strong></div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:18px; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.04, 300)}
+        ${renderPdfBrandHeader({
+          badge: 'Notice Board',
+          docTitle: 'Campus Notice Board — Consolidated Results Overview',
+          docSubtitle: `Season: ${activeTerm === 'all' ? 'All Exams' : activeTerm} • Level: ${this._marksLevelFilter === 'all' ? 'All Levels' : this._marksLevelFilter} • Total Published: ${ranked.length}`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11.5px;">
           <thead>
             <tr style="background:#eef5fa;">
               <th style="border:1px solid #334155; padding:7px 6px; width:50px;">Rank</th>
@@ -1962,9 +1978,10 @@ export class ExamLogisticsModule {
             `).join('')}
           </tbody>
         </table>
-        <div style="margin-top:34px; text-align:right; font-size:12px;">
+        <div style="position:relative; z-index:1; margin-top:34px; text-align:right; font-size:12px;">
           Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong>
         </div>
+        ${renderPdfMiniFooter({ note: 'Official Results Overview • Notice Board Display', marginTop: '18px' })}
       </div>
     `;
     exportPdf('Campus Notice Board — Results Overview', html, { filename: `NoticeBoard-Results-${activeTerm}`, showHeader: false, showFooter: false });
@@ -2090,18 +2107,22 @@ export class ExamLogisticsModule {
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
     const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || 'Unassigned';
     const html = `
-      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:18px;">
-        <div style="text-align:center; border-bottom:3px solid #1A659F; padding-bottom:10px; margin-bottom:16px;">
-          <h1 style="margin:0; font-size:22px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
-          <div style="font-size:13px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; margin-top:4px;">Hall Door Seating Arrangement — Outside Display</div>
-        </div>
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:13.5px;">
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:18px; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.04, 280)}
+        ${renderPdfBrandHeader({
+          badge: 'Door Display',
+          refNo: hall.hallCode,
+          date: formatDateDDMMYYYY(examDate),
+          docTitle: 'Hall Door Seating Arrangement — Outside Display',
+          docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)}`
+        })}
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:13.5px;">
           <div><strong>Hall:</strong> <span style="font-size:16px; color:#1A659F; font-weight:800;">${esc(hall.hallName)} (${esc(hall.hallCode)})</span></div>
           <div><strong>Day &amp; Date:</strong> ${esc(fmtDateFull(examDate))}</div>
           <div><strong>Total:</strong> ${seats.length} Students</div>
           <div><strong>Invigilator:</strong> ${esc(invName)}</div>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
+        <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
           ${seats.map((s) => `
             <div style="border:1.8px solid #0f172a; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; font-size:14px;">
               <strong style="font-family:'Anek Malayalam',system-ui,sans-serif; font-size:15px;">${esc(s.admissionNo || s.studentName)}</strong>
@@ -2109,6 +2130,10 @@ export class ExamLogisticsModule {
             </div>
           `).join('')}
         </div>
+        <div style="position:relative; z-index:1; margin-top:26px; text-align:right; font-size:11.5px; color:#334155;">
+          Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong>
+        </div>
+        ${renderPdfMiniFooter({ refNo: `${hall.hallCode}-${examDate}`, note: 'Exam Hall Door Chart', marginTop: '14px' })}
       </div>
     `;
     exportPdf(`Door Arrangement — ${hall.hallName}`, html, { filename: `DoorSheet-${hall.hallCode}-${examDate}`, showHeader: false, showFooter: false });
@@ -2125,17 +2150,17 @@ export class ExamLogisticsModule {
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
     const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || '_______________________';
     const html = `
-      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:14px;">
-        <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:8px; margin-bottom:12px;">
-          <h2 style="margin:0; font-size:19px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-          <div style="font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.08em;">Examination Attendance &amp; Signature Sheet</div>
-        </div>
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 14px; margin-bottom:12px; font-size:12px;">
-          <div><strong>Hall:</strong> ${esc(hall.hallName)} (${esc(hall.hallCode)})</div>
-          <div><strong>Day &amp; Date:</strong> ${esc(fmtDateFull(examDate))}</div>
-          <div><strong>Total Seated:</strong> ${seats.length}</div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:14px; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.038, 280)}
+        ${renderPdfBrandHeader({
+          compact: true,
+          badge: 'Sign Sheet',
+          refNo: hall.hallCode,
+          date: formatDateDDMMYYYY(examDate),
+          docTitle: 'Examination Attendance & Signature Sheet',
+          docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11.5px;">
           <thead>
             <tr style="background:#eef5fa;">
               <th style="border:1px solid #334155; padding:7px 6px; width:56px;">Seat</th>
@@ -2169,6 +2194,7 @@ export class ExamLogisticsModule {
             <div style="font-size:11.5px; color:#1A659F; font-weight:800; margin-top:2px;">${EXAM_CONTROLLER_NAME}</div>
           </div>
         </div>
+        ${renderPdfMiniFooter({ refNo: `${hall.hallCode}-${examDate}`, note: 'Official Hall Attendance Sheet', marginTop: '18px' })}
       </div>
     `;
     exportPdf(`Sign Sheet — ${hall.hallName} (${formatDateDDMMYYYY(examDate)})`, html, { filename: `SignSheet-${hall.hallCode}-${examDate}`, showHeader: false, showFooter: false });
@@ -2185,22 +2211,30 @@ export class ExamLogisticsModule {
         .sort((a, b) => String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''), undefined, { numeric: true }));
       if (!hSeats.length) return '';
       return `
-        <div style="page-break-after:always; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:24px; border:3px solid #1A659F; border-radius:14px; margin-bottom:20px;">
-          <div style="text-align:center; border-bottom:2.5px solid #1A659F; padding-bottom:12px; margin-bottom:18px;">
-            <div style="font-size:13px; font-weight:700; color:#475569; letter-spacing:0.12em; text-transform:uppercase;">Main Notice Board — Hall Allocation</div>
-            <h1 style="margin:6px 0 4px; font-size:30px; color:#1A659F; font-weight:900;">${esc(h.hallName)} (${esc(h.hallCode)})</h1>
-            <div style="font-size:15px; font-weight:700; color:#0f172a;">${esc(fmtDateFull(examDate))} &nbsp;•&nbsp; Total Students: <span style="color:#1A659F;">${hSeats.length}</span></div>
+        <div style="position:relative; overflow:hidden; page-break-after:always; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:22px; border:2.5px solid #1A659F; border-radius:14px; margin-bottom:20px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.045, 300)}
+          ${renderPdfBrandHeader({
+            badge: 'Notice Board',
+            refNo: h.hallCode,
+            date: formatDateDDMMYYYY(examDate),
+            docTitle: `Main Notice Board — ${h.hallName} (${h.hallCode})`,
+            docSubtitle: `${fmtDateFull(examDate)} • Total Students: ${hSeats.length}`
+          })}
+          <div style="position:relative; z-index:1; text-align:center; background:#eef5fa; border:1.5px solid #93c5fd; border-radius:10px; padding:10px 16px; margin-bottom:16px;">
+            <div style="font-size:26px; color:#1A659F; font-weight:900; line-height:1.15;">${esc(h.hallName)} (${esc(h.hallCode)})</div>
+            <div style="font-size:13.5px; font-weight:700; color:#0b2239; margin-top:2px;">${esc(fmtDateFull(examDate))} &nbsp;•&nbsp; Total Students: <span style="color:#1A659F;">${hSeats.length}</span></div>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
+          <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
             ${hSeats.map((s) => `
-              <div style="border:2px solid #0f172a; border-radius:10px; padding:14px 8px; text-align:center; font-family:'Anek Malayalam',system-ui,sans-serif; font-size:18px; font-weight:900;">
+              <div style="border:2px solid #0f172a; border-radius:10px; padding:14px 8px; text-align:center; font-family:'Anek Malayalam',system-ui,sans-serif; font-size:18px; font-weight:900; background:#ffffff;">
                 ${esc(s.admissionNo || s.studentName)}
               </div>
             `).join('')}
           </div>
-          <div style="margin-top:30px; text-align:right; font-size:12px; color:#334155;">
+          <div style="position:relative; z-index:1; margin-top:30px; text-align:right; font-size:12px; color:#334155;">
             Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong>
           </div>
+          ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Main Notice Board — Reg IDs Only', marginTop: '14px' })}
         </div>
       `;
     }).filter(Boolean).join('');
@@ -2216,26 +2250,27 @@ export class ExamLogisticsModule {
         .filter((t) => matchStudentToTarget(s, t.levelOrClass))
         .sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
       return `
-        <div style="page-break-inside:avoid; break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:14px 16px; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; background:#fff;">
-          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:8px; margin-bottom:10px;">
-            <div>
-              <h2 style="margin:0; font-size:16px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-              <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#475569;">Official Examination Hall Ticket / Admit Card</div>
-            </div>
-            <div style="text-align:right; font-size:11px; font-weight:800; color:#1A659F;">Session ${esc(TMS_CONFIG.academic.currentYear)}</div>
-          </div>
-          <div style="display:flex; gap:14px; align-items:center; margin-bottom:12px;">
-            <div style="width:66px; height:80px; border:1.5px solid #cbd5e1; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:9px; color:#64748b; text-align:center;">
+        <div style="position:relative; overflow:hidden; page-break-inside:avoid; break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:13px 15px 10px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#fff;">
+          ${renderPdfWatermarkImg(0.04, 175)}
+          ${renderPdfBrandHeader({
+            compact: true,
+            logoSize: 42,
+            badge: 'Hall Ticket',
+            refNo: s.admissionNo || '',
+            docTitle: 'Official Examination Hall Ticket / Admit Card'
+          })}
+          <div style="position:relative; z-index:1; display:flex; gap:14px; align-items:center; margin-bottom:10px;">
+            <div style="width:62px; height:76px; border:1.5px solid #cbd5e1; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:#f8fafc; font-size:9px; color:#64748b; text-align:center;">
               ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : 'PHOTO'}
             </div>
-            <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px;">
+            <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:11.5px;">
               <div><span style="color:#64748b;">Name:</span> <strong>${esc(s.fullName)}</strong></div>
-              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif;">${esc(s.admissionNo || '—')}</strong></div>
+              <div><span style="color:#64748b;">Reg ID:</span> <strong style="font-family:'Anek Malayalam',system-ui,sans-serif; color:#1A659F;">${esc(s.admissionNo || '—')}</strong></div>
               <div><span style="color:#64748b;">Level / Class:</span> <strong>${esc(s.level || s.grade || '—')}</strong></div>
               <div><span style="color:#64748b;">Guardian:</span> <strong>${esc(s.fatherName || s.guardianName || '—')}</strong></div>
             </div>
           </div>
-          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.8px; margin-bottom:6px;">
             <thead>
               <tr style="background:#eef5fa;">
                 <th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Date &amp; Day</th>
@@ -2255,13 +2290,14 @@ export class ExamLogisticsModule {
               `).join('') : '<tr><td colspan="4" style="border:1px solid #94a3b8; padding:10px; text-align:center; color:#64748b;">No exams scheduled yet for this level.</td></tr>'}
             </tbody>
           </table>
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; font-size:10.5px;">
+          <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; margin-top:20px; font-size:10px;">
             <div style="color:#475569;">Check the <strong>Main Notice Board</strong> before the exam for hall allocation.</div>
             <div style="text-align:center; min-width:170px;">
               <div style="border-top:1px solid #0f172a; padding-top:3px;"><strong>Controller of Examinations</strong></div>
               <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
             </div>
           </div>
+          ${renderPdfMiniFooter({ refNo: s.admissionNo || '', note: 'Carry this ticket to the exam hall', marginTop: '8px' })}
         </div>
       `;
     };

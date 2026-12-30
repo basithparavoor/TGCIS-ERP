@@ -11,7 +11,7 @@ import { authService } from './auth-service.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { formatDateDDMMYYYY, formatDateTime12h } from './config.js';
 import { StudentLeaveService, LEAVE_TYPES, formatOutDuration } from './student-leave-service.js';
 
@@ -660,28 +660,34 @@ export class StudentLeaveModule {
     const outText = leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate);
     const retText = leave.returnedAt ? formatDateTime12h(leave.returnedAt) : (leave.actualReturn || 'Not Yet Returned');
     const html = `
-      <div style="font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:12px; max-width:560px; margin:0 auto;">
-        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:10px; margin-bottom:14px;">
-          <h2 style="margin:0; color:#1A659F; font-size:18px;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
-          <div style="font-size:11px; color:#475569; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin-top:2px;">Official Student Gate Pass / Leave Slip</div>
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
-          <tr><td style="padding:6px 4px; color:#64748b;">Gate Pass No:</td><td style="padding:6px 4px; font-weight:800;">${esc(leave.gatePassNo || leave.id)}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Student Name:</td><td style="padding:6px 4px; font-weight:800;">${esc(leave.studentName)}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Reg ID / Level:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.admissionNo || '—')} ${leave.level ? `· ${esc(leave.level)}` : ''}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Purpose / Place:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.leaveType || '')} — ${esc(leave.destination || '')}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Reason:</td><td style="padding:6px 4px;">${esc(leave.reason || '—')}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Permission By:</td><td style="padding:6px 4px; font-weight:700;">${esc(leave.issuedBy || '—')} ${leave.issuedByRole ? `(${esc(leave.issuedByRole)})` : ''}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Out Date &amp; Time:</td><td style="padding:6px 4px; font-weight:700;">${esc(outText)}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Expected Return:</td><td style="padding:6px 4px;">${esc(leave.expectedReturn || '—')}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Actual Return:</td><td style="padding:6px 4px; font-weight:700;">${esc(retText)}</td></tr>
-          <tr><td style="padding:6px 4px; color:#64748b;">Total Time Out:</td><td style="padding:6px 4px; font-weight:800; color:#1A659F;">${esc(leave.durationOut || (leave.outAt && !leave.actualReturn ? formatOutDuration(leave.outAt) + ' (live)' : '—'))}</td></tr>
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:14px; max-width:580px; margin:0 auto; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.045, 220)}
+        ${renderPdfBrandHeader({
+          compact: true,
+          badge: 'Gate Pass',
+          refNo: leave.gatePassNo || leave.id,
+          date: formatDateDDMMYYYY(leave.outAt || leave.fromDate || new Date()),
+          docTitle: 'Official Student Gate Pass / Leave Slip',
+          docSubtitle: `${leave.leaveType || 'Leave'}${leave.destination ? ` • ${leave.destination}` : ''}`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12.2px;">
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569; width:34%;">Gate Pass No</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:800; color:#0b2239;">${esc(leave.gatePassNo || leave.id)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Student Name</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:800;">${esc(leave.studentName)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Reg ID / Level</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.admissionNo || '—')} ${leave.level ? `· ${esc(leave.level)}` : ''}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Purpose / Place</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.leaveType || '')} — ${esc(leave.destination || '')}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Reason</td><td style="padding:6px 8px; border:1px solid #cbd5e1;">${esc(leave.reason || '—')}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Permission By</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.issuedBy || '—')} ${leave.issuedByRole ? `(${esc(leave.issuedByRole)})` : ''}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Out Date &amp; Time</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(outText)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Expected Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1;">${esc(leave.expectedReturn || '—')}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Actual Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(retText)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; color:#0b2239; font-weight:800;">Total Time Out</td><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; font-weight:800; color:#1A659F;">${esc(leave.durationOut || (leave.outAt && !leave.actualReturn ? formatOutDuration(leave.outAt) + ' (live)' : '—'))}</td></tr>
         </table>
-        <div style="display:flex; justify-content:space-between; margin-top:42px; font-size:11px; color:#334155;">
-          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:130px; text-align:center;">Student Signature</div>
-          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:140px; text-align:center;">Authority / Principal</div>
-          <div style="border-top:1px solid #64748b; padding-top:4px; min-width:120px; text-align:center;">Gate Security</div>
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:40px; font-size:11px; color:#334155;">
+          <div style="border-top:1px solid #0f172a; padding-top:4px; min-width:130px; text-align:center;"><strong>Student Signature</strong></div>
+          <div style="border-top:1px solid #0f172a; padding-top:4px; min-width:140px; text-align:center;"><strong>Authority / Principal</strong></div>
+          <div style="border-top:1px solid #0f172a; padding-top:4px; min-width:120px; text-align:center;"><strong>Gate Security</strong></div>
         </div>
+        ${renderPdfMiniFooter({ refNo: leave.gatePassNo || leave.id, note: 'Campus Outpass Verification Slip', marginTop: '16px' })}
       </div>
     `;
     exportPdf(`Gate Pass — ${leave.studentName}`, html, { filename: `GatePass-${leave.gatePassNo || leave.studentName}`, showHeader: false, showFooter: false });
