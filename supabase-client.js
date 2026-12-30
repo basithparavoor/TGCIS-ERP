@@ -34,6 +34,7 @@ class SupabaseDataService {
     this._memCache = new Map();
     this._memCacheTime = new Map();
     this._missingTables = new Set();
+    this._unauthorizedCollections = new Set();
     this._cacheTTL = 60000; // 60 seconds memory cache
     this.cleanLegacyDemoData();
     this.initClient();
@@ -176,6 +177,9 @@ class SupabaseDataService {
     window.addEventListener('offline', () => {
       this.isOnline = false;
     });
+    window.addEventListener('tms_auth_changed', () => {
+      if (this._unauthorizedCollections) this._unauthorizedCollections.clear();
+    });
   }
 
   getClient() {
@@ -227,10 +231,38 @@ class SupabaseDataService {
     }
   }
 
+  _isAuthError(err) {
+    if (!err) return false;
+    const msg = String(err.message || '');
+    return err.status === 401 || err.code === 'PGRST301' || err.code === '42501' || /jwt expired|unauthorized|401|permission denied/i.test(msg);
+  }
+
+  async _hasActiveAuthSession() {
+    if (!this.client?.auth?.getSession) return false;
+    try {
+      const { data: { session } } = await this.client.auth.getSession();
+      return Boolean(session && session.access_token);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async select(collection, filterFn = null, forceRefresh = false) {
     if (this._missingTables && this._missingTables.has(collection)) {
       const local = this.getLocal(collection);
       return filterFn ? local.filter(filterFn) : [...local];
+    }
+    if (this._unauthorizedCollections && this._unauthorizedCollections.has(collection)) {
+      const local = this.getLocal(collection);
+      return filterFn ? local.filter(filterFn) : [...local];
+    }
+    // Avoid 401 noise on authenticated-only views when no JWT session exists
+    if (collection === 'staff_directory' && this.client && this.isOnline) {
+      const hasSession = await this._hasActiveAuthSession();
+      if (!hasSession) {
+        const local = this.getLocal(collection);
+        return filterFn ? local.filter(filterFn) : [...local];
+      }
     }
     const now = Date.now();
 
@@ -253,8 +285,12 @@ class SupabaseDataService {
       if (this.client && this.isOnline && !this._missingTables.has(collection)) {
         this.client.from(collection).select('*').then(({ data, error }) => {
           if (error) {
-            if (error.code === '42P01' || error.status === 404 || String(error.message || '').includes('does not exist')) {
-              this._missingTables.add(collection);
+            if (this._isMissingTableError(error)) {
+              this._markMissingTable(collection);
+            } else if (this._isAuthError(error)) {
+              if (!this._unauthorizedCollections) this._unauthorizedCollections = new Set();
+              this._unauthorizedCollections.add(collection);
+              console.info(`[TGCIS DB] Auth session required for "${collection}" — using local cache until signed in.`);
             }
             return;
           }
@@ -298,6 +334,10 @@ class SupabaseDataService {
       } catch (err) {
         if (this._isMissingTableError(err)) {
           this._markMissingTable(collection);
+        } else if (this._isAuthError(err)) {
+          if (!this._unauthorizedCollections) this._unauthorizedCollections = new Set();
+          this._unauthorizedCollections.add(collection);
+          console.info(`[TGCIS DB] Auth session required for "${collection}" — using local cache until signed in.`);
         } else {
           console.warn(`Supabase select failed for ${collection}, using local cache:`, err.message);
         }

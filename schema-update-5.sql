@@ -240,4 +240,15 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
+-- 5. Keep staff_directory private (authenticated-only) and include accountant / central_admin / super_admin
+DROP VIEW IF EXISTS public.staff_directory;
+CREATE VIEW public.staff_directory AS
+  SELECT id, emp_id, name, email, role, department, designation, phone,
+         joining_date, status, assigned_class, assigned_section, assigned_subject
+  FROM public.staff
+  WHERE public.has_role(ARRAY['admin','super_admin','central_admin','principal','coordinator','teacher','finance','accountant','hr','librarian','operations','office_boy']);
+
+REVOKE ALL ON public.staff_directory FROM anon;
+GRANT SELECT ON public.staff_directory TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
