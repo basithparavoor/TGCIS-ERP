@@ -44,6 +44,20 @@ export class StudentModule {
     const students = institutionService.filterByActiveSchool(allStudents);
     const esc = (v) => UIComponents.escapeHtml(v);
     const canManage = PermissionEngine.can(CAPABILITIES.MANAGE_STUDENTS);
+    const getBioStatus = (s) => {
+      const hasFace = Boolean(s.faceIdEnrolled || s.faceToken || s.face_token);
+      const hasNfc = Boolean(s.rfidCardId || s.rfid_uid || s.nfcUid || s.nfc_uid);
+      const hasFp = Boolean(s.fingerprintEnrolled || s.fingerprintToken || s.fingerprint_token);
+      return { hasFace, hasNfc, hasFp, count: (hasFace ? 1 : 0) + (hasNfc ? 1 : 0) + (hasFp ? 1 : 0) };
+    };
+    const renderBioMiniChips = (s) => {
+      const b = getBioStatus(s);
+      if (b.count === 0) return '';
+      const chip = (label, ok, bg, col) => ok
+        ? `<span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:0.62rem;font-weight:800;letter-spacing:0.03em;background:${bg};color:${col};">${label}</span>`
+        : '';
+      return `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${chip('FACE', b.hasFace, '#E0F2FE', '#0369A1')}${chip('NFC', b.hasNfc, '#DCFCE7', '#15803D')}${chip('FP', b.hasFp, '#EDE9FE', '#6D28D9')}</div>`;
+    };
 
     const applications = await dbService.select('admissions_applications');
     const invoices = await dbService.select('invoices');
@@ -61,6 +75,7 @@ export class StudentModule {
           badge: `${students.length} Enrolled`,
           actionsHtml: `
             <button class="btn btn-secondary" id="btn-infirmary-roster"><i data-lucide="cross"></i> Medical Roster</button>
+            <button class="btn btn-secondary" id="btn-students-collect-biometrics" style="color:#1A659F; border-color:#BAE6FD; background:#EFF6FF; font-weight:700;"><i data-lucide="scan-face"></i> Collect Biometrics &amp; Face</button>
             <button class="btn btn-secondary" id="btn-bulk-print-id-cards"><i data-lucide="printer"></i> Bulk Print PVC ID</button>
             <a href="/admission" target="_blank" class="btn btn-secondary"><i data-lucide="file-text"></i> Admission Form (A4)</a>
             ${canManage ? `
@@ -159,6 +174,7 @@ export class StudentModule {
                   <div>
                     <div class="tms-data-card-title">${esc(s.fullName)}</div>
                     <div class="tms-data-card-subtitle font-mono">${esc(s.admissionNo)} • Roll: ${esc(s.rollNo || '—')}</div>
+                    ${renderBioMiniChips(s)}
                   </div>
                 </div>
                 <span class="badge ${s.status === 'Active' ? 'badge-success' : 'badge-warning'}">${esc(s.status)}</span>
@@ -243,6 +259,7 @@ export class StudentModule {
                         <div style="font-size:0.78rem; color:#64748B; margin-top:2px;">
                           ${esc(s.gender || 'Student')} • DOB: ${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}
                         </div>
+                        ${renderBioMiniChips(s)}
                       </div>
                     </div>
                   </td>
@@ -275,6 +292,9 @@ export class StudentModule {
                   </td>
                   <td style="padding:14px 16px; text-align:right;">
                     <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center;">
+                      <button type="button" class="tms-table-action-btn btn-record-biometrics" data-id="${esc(s.id)}" title="Collect Biometrics, Face &amp; NFC" style="color:#1A659F;">
+                        <i data-lucide="scan-face" style="width:16px;height:16px;"></i>
+                      </button>
                       <button type="button" class="tms-table-action-btn btn-view-profile" data-id="${esc(s.id)}" title="View Profile">
                         <i data-lucide="eye" style="width:16px;height:16px;"></i>
                       </button>
@@ -308,6 +328,7 @@ export class StudentModule {
                     <div class="ind-mobile-row-sub">
                       ${s.level ? esc(s.level) : 'No Level'} · ${(s.grade || s.class) ? 'Class: ' + esc(s.grade || s.class) : 'Class: Not assigned'} · ${esc(s.residentialStatus || s.residential_status || 'Hosteller')}${s.dob ? ' · DOB ' + esc(formatDateDDMMYYYY(s.dob)) : ''}${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? ' · <strong style="color:#dc2626;">ORPHAN</strong>' : ''}
                     </div>
+                    ${renderBioMiniChips(s)}
                   </div>
                 </div>
                 <span class="tms-id-badge" style="flex-shrink:0;">${esc(s.admissionNo || '—')}</span>
@@ -339,6 +360,155 @@ export class StudentModule {
   `;
 
     this.bindEvents(container);
+    UIComponents.refreshIcons();
+  }
+
+  static openBiometricsCollectionHub(container) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const students = this._students || [];
+    const bioState = (s) => ({
+      face: Boolean(s.faceIdEnrolled || s.faceToken || s.face_token),
+      nfc: Boolean(s.rfidCardId || s.rfid_uid || s.nfcUid || s.nfc_uid),
+      fp: Boolean(s.fingerprintEnrolled || s.fingerprintToken || s.fingerprint_token)
+    });
+    const faceCount = students.filter(s => bioState(s).face).length;
+    const nfcCount = students.filter(s => bioState(s).nfc).length;
+    const fpCount = students.filter(s => bioState(s).fp).length;
+    const fullCount = students.filter(s => { const b = bioState(s); return b.face && b.nfc && b.fp; }).length;
+    const levels = Array.from(new Set([
+      ...(TMS_CONFIG?.academic?.levels || []),
+      ...students.map(s => s.level).filter(Boolean)
+    ])).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 115px), 1fr)); gap:8px; text-align:center;">
+          <div style="background:rgba(14,165,233,0.1); border:1px solid rgba(14,165,233,0.3); border-radius:11px; padding:8px;">
+            <div style="font-size:0.66rem; font-weight:800; color:#0369A1; text-transform:uppercase;">Face ID</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#0284C7;">${faceCount}/${students.length}</div>
+          </div>
+          <div style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:11px; padding:8px;">
+            <div style="font-size:0.66rem; font-weight:800; color:#047857; text-transform:uppercase;">NFC Card</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#059669;">${nfcCount}/${students.length}</div>
+          </div>
+          <div style="background:rgba(139,92,246,0.1); border:1px solid rgba(139,92,246,0.3); border-radius:11px; padding:8px;">
+            <div style="font-size:0.66rem; font-weight:800; color:#6D28D9; text-transform:uppercase;">Fingerprint</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#7C3AED;">${fpCount}/${students.length}</div>
+          </div>
+          <div style="background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.28); border-radius:11px; padding:8px;">
+            <div style="font-size:0.66rem; font-weight:800; color:#1A659F; text-transform:uppercase;">All Done</div>
+            <div style="font-size:1.25rem; font-weight:900; color:#1A659F;">${fullCount}/${students.length}</div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:minmax(180px, 1.5fr) minmax(120px, 1fr) minmax(140px, 1fr); gap:8px;">
+          <input type="search" id="bio-hub-search" class="form-input" placeholder="Search name or Reg ID..." style="height:40px; border-radius:10px; margin:0;">
+          <select id="bio-hub-level" class="form-select" style="height:40px; border-radius:10px; margin:0;">
+            <option value="all">All Levels</option>
+            ${levels.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
+          </select>
+          <select id="bio-hub-status" class="form-select" style="height:40px; border-radius:10px; margin:0;">
+            <option value="all">All Status</option>
+            <option value="missing_face">Missing Face ID</option>
+            <option value="missing_nfc">Missing NFC Card</option>
+            <option value="missing_fp">Missing Fingerprint</option>
+            <option value="complete">Fully Enrolled</option>
+          </select>
+        </div>
+
+        <div id="bio-hub-list" style="max-height:380px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:2px;"></div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: 'Collect Student Biometrics, Face & NFC',
+      bodyHtml,
+      maxWidth: '760px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-secondary" id="btn-bio-hub-bulk-nfc" style="color:#1A659F;"><i data-lucide="radio"></i> Batch NFC Enroller</button>
+      `
+    });
+
+    const listEl = document.getElementById('bio-hub-list');
+    const searchEl = document.getElementById('bio-hub-search');
+    const levelEl = document.getElementById('bio-hub-level');
+    const statusEl = document.getElementById('bio-hub-status');
+
+    const pill = (lbl, ok) => ok
+      ? `<span style="padding:2px 7px; border-radius:999px; font-size:0.65rem; font-weight:800; background:#DCFCE7; color:#15803D; border:1px solid #86EFAC;">${lbl} ✓</span>`
+      : `<span style="padding:2px 7px; border-radius:999px; font-size:0.65rem; font-weight:700; background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1;">${lbl} —</span>`;
+
+    const renderRows = () => {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const lv = levelEl?.value || 'all';
+      const st = statusEl?.value || 'all';
+      const filtered = students.filter(s => {
+        if (lv !== 'all' && (s.level || '') !== lv) return false;
+        if (q && !`${s.fullName || ''} ${s.admissionNo || ''} ${s.level || ''}`.toLowerCase().includes(q)) return false;
+        const b = bioState(s);
+        if (st === 'missing_face' && b.face) return false;
+        if (st === 'missing_nfc' && b.nfc) return false;
+        if (st === 'missing_fp' && b.fp) return false;
+        if (st === 'complete' && !(b.face && b.nfc && b.fp)) return false;
+        return true;
+      });
+      if (!listEl) return;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:28px; text-align:center; color:var(--text-muted, #64748B); font-size:0.86rem;">No matching students found.</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(s => {
+        const b = bioState(s);
+        const photo = s.photo || s.photoUrl || s.photoDataUrl || s.avatar || '';
+        const initials = String(s.fullName || 'S').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid var(--border-color, #E2E8F0); border-radius:12px; background:var(--card-bg, #FFFFFF); flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 200px;">
+              <div style="width:40px; height:40px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.78rem; display:flex; align-items:center; justify-content:center; border:2px solid ${b.face ? '#0EA5E9' : '#CBD5E1'};">
+                ${photo ? `<img src="${esc(photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';">` : esc(initials)}
+              </div>
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; font-size:0.86rem; color:var(--text-primary, #0F172A); overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary, #64748B);">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
+                <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px;">
+                  ${pill('Face', b.face)}${pill('NFC', b.nfc)}${pill('Fingerprint', b.fp)}
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm btn-bio-hub-enroll" data-id="${esc(s.id)}" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:10px; font-weight:700; white-space:nowrap;">
+              <i data-lucide="scan-face" style="width:14px;height:14px;"></i> Enroll
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.btn-bio-hub-enroll').forEach(btn => btn.addEventListener('click', () => {
+        const s = students.find(x => x.id === btn.dataset.id);
+        if (!s) return;
+        UIComponents.closeModal();
+        BiometricCredentialModal.open({
+          person: s,
+          type: 'student',
+          onSave: () => this.render(container)
+        });
+      }));
+      UIComponents.refreshIcons();
+    };
+
+    searchEl?.addEventListener('input', renderRows);
+    levelEl?.addEventListener('change', renderRows);
+    statusEl?.addEventListener('change', renderRows);
+    document.getElementById('btn-bio-hub-bulk-nfc')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      NfcEnrollerModal.open({
+        students,
+        defaultMode: 'bulk',
+        onUpdate: () => this.render(container)
+      });
+    });
+
+    renderRows();
     UIComponents.refreshIcons();
   }
 
@@ -791,6 +961,10 @@ export class StudentModule {
         UIComponents.showToast('Selected students exported.', 'success');
       });
     }
+    container.querySelector('#btn-students-collect-biometrics')?.addEventListener('click', () => {
+      this.openBiometricsCollectionHub(container);
+    });
+
     container.querySelectorAll('.btn-record-biometrics').forEach((b) =>
       b.addEventListener('click', () => {
         const s = students.find((x) => x.id === b.dataset.id);
