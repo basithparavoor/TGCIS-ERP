@@ -42,10 +42,13 @@ class AuthService {
     try {
       const { data: { session } } = await client.auth.getSession();
       if (!session || !session.user) {
-        const cached = this.readCache();
-        if (cached && cached.role) {
-          this.currentUser = cached;
-          return cached;
+        // Offline-only UI hydration fallback; online requests MUST hold a valid Supabase JWT.
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          const cached = this.readCache();
+          if (cached && cached.role) {
+            this.currentUser = cached;
+            return cached;
+          }
         }
         this.currentUser = null;
         this.clearCache();

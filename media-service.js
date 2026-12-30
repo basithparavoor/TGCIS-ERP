@@ -147,10 +147,18 @@ export const mediaService = {
   async openDocument(doc) {
     if (!doc) return;
     if (doc.dataUrl && String(doc.dataUrl).startsWith('data:')) {
-      const w = window.open('', '_blank');
-      if (w) {
-        w.document.write(`<title>${doc.name || 'Document'}</title><iframe src="${doc.dataUrl}" style="border:0;width:100vw;height:100vh;"></iframe>`);
+      const { mimeType, base64 } = splitDataUrl(doc.dataUrl);
+      const allowedMime = /^(image\/(jpeg|jpg|png|webp|gif)|application\/pdf)$/i;
+      if (!allowedMime.test(mimeType) || !base64) {
+        throw new Error('Blocked unsupported or unsafe document format.');
       }
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: mimeType });
+      const objUrl = URL.createObjectURL(blob);
+      window.open(objUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
       return;
     }
     const targetUrl = doc.url || doc.dataUrl;
