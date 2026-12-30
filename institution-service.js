@@ -40,7 +40,7 @@ const DEFAULT_PROFILE = {
 
 const DEFAULT_GROUP_PROFILE = {
   name: 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES',
-  shortName: 'Thaiba Garden College',
+  shortName: 'TGCIS',
   trust: 'Thaiba Heritage, Kolkata',
   regNo: 'Regd. No. IV 01894/2011',
   tagline: 'Central Educational Trust & Group Governance',
@@ -92,7 +92,7 @@ class InstitutionService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (/thaiba heritage group/i.test(parsed.name || '')) parsed.name = DEFAULT_GROUP_PROFILE.name;
-        if (/thaiba heritage group/i.test(parsed.shortName || '')) parsed.shortName = DEFAULT_GROUP_PROFILE.shortName;
+        if (/thaiba heritage group|thaiba garden college/i.test(parsed.shortName || '')) parsed.shortName = DEFAULT_GROUP_PROFILE.shortName;
         return { ...DEFAULT_GROUP_PROFILE, ...parsed };
       }
     } catch (e) { /* ignore */ }

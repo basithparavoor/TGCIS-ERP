@@ -7,7 +7,7 @@ export const TMS_CONFIG = {
   // Central Group of Institutions Hierarchy
   group: {
     name: "THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES",
-    shortName: "Thaiba Garden College",
+    shortName: "TGCIS",
     trust: "Thaiba Heritage, Kolkata",
     regNo: "IV 01894/2011",
     tagline: "Central Educational Trust & Group Governance",

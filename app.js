@@ -130,8 +130,8 @@ export class AppController {
     }
     const isCentral = institutionService.isCentralManagementMode();
     const activeSchool = institutionService.getActiveSchool();
-    const brandTitle = isCentral ? 'THAIBA GARDEN COLLEGE' : (activeSchool.shortName || activeSchool.name || 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES');
-    const brandSub = isCentral ? 'of Integrated Studies' : (activeSchool.code ? `Campus ERP • ${activeSchool.code}` : 'Campus ERP');
+    const brandTitle = isCentral ? 'TGCIS' : (activeSchool.shortName || activeSchool.name || 'TGCIS');
+    const brandSub = isCentral ? 'Central ERP' : (activeSchool.code ? `Campus ERP • ${activeSchool.code}` : 'Campus ERP');
     const root = document.getElementById('app-root');
     if (!root) return;
 
@@ -488,7 +488,7 @@ if (!window._tgcisPresenceTimer) {
                 <div>
                   <div style="font-size: 1rem; font-weight: 800;">Central Group HQ — Consolidated Overview</div>
                   <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
-                    ${esc(groupProfile.name)} &bull; ${esc(groupProfile.trust)}
+                    ${esc(groupProfile.shortName || 'TGCIS')} &bull; ${esc(groupProfile.trust)}
                   </div>
                 </div>
               </div>
@@ -628,8 +628,8 @@ if (!window._tgcisPresenceTimer) {
       const brandP = document.querySelector('#sidebar-brand-box p');
       const isCentralNow = institutionService.isCentralManagementMode();
       const currentSchool = institutionService.getActiveSchool();
-      const newTitle = isCentralNow ? 'THAIBA GARDEN COLLEGE' : (currentSchool.shortName || currentSchool.name);
-      const newSub = isCentralNow ? 'of Integrated Studies' : (currentSchool.code ? `Campus ERP • ${currentSchool.code}` : 'Campus ERP');
+      const newTitle = isCentralNow ? 'TGCIS' : (currentSchool.shortName || currentSchool.name);
+      const newSub = isCentralNow ? 'Central ERP' : (currentSchool.code ? `Campus ERP • ${currentSchool.code}` : 'Campus ERP');
       if (brandH2) {
         brandH2.innerText = newTitle;
         brandH2.title = newTitle;
@@ -1750,7 +1750,7 @@ if (!window._tgcisPresenceTimer) {
               <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,0.1); border:1px solid rgba(186,230,253,0.35); padding:5px 14px; border-radius:999px; font-size:0.7rem; font-weight:700; color:#bae6fd; text-transform:uppercase; letter-spacing:0.14em; margin-bottom:12px;">
                 <i data-lucide="shield-check" style="width:13px;height:13px;color:#bae6fd;"></i> Central Management Directorate &bull; Controlling Authority
               </div>
-              <h2 style="font-size:1.75rem; font-weight:800; margin:0 0 6px 0; color:#ffffff; letter-spacing:-0.02em;">
+              <h2 style="font-size:clamp(1.18rem, 2.5vw, 1.65rem); font-weight:800; margin:0 0 6px 0; color:#ffffff; letter-spacing:-0.02em; line-height:1.2;">
                 ${esc(groupProfile.name)}
               </h2>
               <p style="font-size:0.88rem; color:rgba(255,255,255,0.78); margin:0 0 14px 0; max-width:680px; line-height:1.55;">
