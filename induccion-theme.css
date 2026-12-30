@@ -4420,6 +4420,129 @@ body.induccion-ui #act-search {
     height: 16px !important;
     margin: 0 !important;
   }
+
+  /* Dashboard Central Hero Banner & Campus Cards on Phone */
+  .group-central-banner {
+    padding: 18px 16px !important;
+    margin-bottom: 16px !important;
+    border-radius: 16px !important;
+  }
+  .group-central-banner h2 {
+    font-size: 1.24rem !important;
+    line-height: 1.22 !important;
+  }
+  .group-central-banner p {
+    font-size: 0.8rem !important;
+    margin-bottom: 10px !important;
+  }
+  .group-central-banner .ind-hero-meta-chip {
+    font-size: 0.68rem !important;
+    padding: 4px 10px !important;
+  }
+  .group-central-banner > div:last-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding-top: 14px !important;
+  }
+  .group-central-banner > div:last-child > div {
+    padding: 10px 12px !important;
+  }
+  .group-central-banner > div:last-child > div > div:last-child {
+    font-size: 1.18rem !important;
+  }
+
+  /* Campuses Matrix Card */
+  .campus-matrix-body {
+    padding: 12px !important;
+  }
+  #campus-cards-view,
+  .dash-campus-cards-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  .dash-campus-cards-grid > div {
+    padding: 14px !important;
+    min-width: 0 !important;
+  }
+  .dash-campus-cards-grid strong {
+    font-size: 0.9rem !important;
+    overflow-wrap: anywhere;
+  }
+  .dash-campus-metrics > div > div:last-child {
+    font-size: 0.96rem !important;
+  }
+
+  /* Executive Live Hero Card */
+  .m-hero-card {
+    padding: 16px 14px !important;
+    border-radius: 16px !important;
+  }
+  .m-hero-brand-pill {
+    max-width: calc(100% - 46px) !important;
+    padding: 5px 10px !important;
+  }
+  .m-hero-brand-text {
+    font-size: 0.66rem !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .m-hero-big-number {
+    font-size: 2rem !important;
+  }
+  .m-hero-footer-stats {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  .m-hero-f-stat {
+    min-width: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+  .m-hero-f-val {
+    font-size: 0.92rem !important;
+  }
+
+  /* Presence Gauge Card */
+  .m-gauge-card {
+    padding: 16px 14px !important;
+  }
+  .m-gauge-legend-row {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .m-gauge-leg-item {
+    padding: 7px 4px !important;
+    text-align: center;
+  }
+
+  /* Quick Actions 2x2 Tile Bento — Native App Feel on Mobile */
+  .m-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .m-action-tile {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 9px !important;
+    padding: 13px 12px !important;
+    min-width: 0 !important;
+  }
+  .m-action-icon-wrap {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 11px !important;
+  }
+  .m-action-name {
+    font-size: 0.86rem !important;
+  }
+  .m-action-desc {
+    font-size: 0.71rem !important;
+    line-height: 1.25 !important;
+  }
 }
 
 /* ==========================================================================

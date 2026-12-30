@@ -1814,9 +1814,9 @@ if (!window._tgcisPresenceTimer) {
             </div>
           </div>
 
-          <div style="padding: 20px 22px;">
+          <div class="campus-matrix-body" style="padding: 20px 22px;">
             <!-- 1. Executive Campus Cards Grid View -->
-            <div id="campus-cards-view" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px;">
+            <div id="campus-cards-view" class="dash-campus-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px;">
               ${schools.map(sch => {
                 const schStudents = rawStudents.filter(s => (s.school_id || s.schoolId || 'tgcis').toLowerCase() === sch.id.toLowerCase());
                 const schStaff = rawStaff.filter(s => (s.school_id || s.schoolId || 'tgcis').toLowerCase() === sch.id.toLowerCase());
@@ -1866,7 +1866,7 @@ if (!window._tgcisPresenceTimer) {
                       </div>
 
                       <!-- 3-Pillar Metrics Strip -->
-                      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #ffffff; border: 1.5px solid #edf2f7; border-radius: 10px; padding: 10px 8px; margin-bottom: 16px; text-align: center;">
+                      <div class="dash-campus-metrics" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: #ffffff; border: 1.5px solid #edf2f7; border-radius: 10px; padding: 10px 6px; margin-bottom: 16px; text-align: center;">
                         <div>
                           <div style="font-size: 0.68rem; text-transform: uppercase; font-weight: 700; color: #64748b;">Scholars</div>
                           <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 1px;">${schStudents.length}</div>
@@ -2163,7 +2163,7 @@ if (!window._tgcisPresenceTimer) {
           </div>
 
           ${activeStatusStudents.length === 0 ? `
-            <div style="padding: 14px 18px; background: #eef5fa; border: 1.5px solid #F7E8B5; border-radius: 14px; color: #134e7a; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; gap: 10px; width: 100%;">
+            <div style="padding: 14px 16px; background: #eef5fa; border: 1.5px solid #bfdbfe; border-radius: 14px; color: #134e7a; font-size: 0.84rem; font-weight: 600; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;">
               <i data-lucide="check-circle-2" style="width: 20px; height: 20px; color: #1A659F; flex-shrink: 0;"></i>
               <span>All campus learners accounted for today. Zero unexcused absentees.</span>
             </div>
