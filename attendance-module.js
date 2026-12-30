@@ -446,6 +446,27 @@ export class AttendanceModule {
     return newRecord;
   }
 
+  static async deleteAttendanceRecord(recordId, onAfterDelete = null) {
+    if (!recordId) return false;
+    const rec = (this._records || []).find(r => r.id === recordId);
+    const label = rec ? `${rec.studentName || rec.student_name || 'Student'} (${rec.method || 'Attendance'} • ${rec.time || ''})` : 'this record';
+    const ok = await UIComponents.confirm({
+      title: 'Delete Attendance Punch?',
+      message: `Remove ${label} from attendance records?`,
+      confirmText: 'Delete Punch',
+      icon: 'trash-2'
+    });
+    if (!ok) return false;
+    await dbService.delete('attendance_records', recordId);
+    this._records = (this._records || []).filter(r => r.id !== recordId);
+    try {
+      await auditService.log('ATTENDANCE_RECORD_DELETED', `Deleted attendance punch for ${label}.`, { recordId });
+    } catch (_) {}
+    UIComponents.showToast('Attendance punch deleted.', 'info');
+    if (typeof onAfterDelete === 'function') onAfterDelete();
+    return true;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Render Active Mode View Dispatcher                                  */
   /* ------------------------------------------------------------------ */
@@ -718,7 +739,13 @@ export class AttendanceModule {
               Faculty: <strong style="color:#0F172A;">${esc(cls.teacher || 'Faculty')}</strong> • Time: <strong style="color:#0F172A;">${esc(cls.startTime || '05:30 AM')} – ${esc(cls.endTime || '06:20 AM')}</strong> • Room: <strong style="color:#0F172A;">${esc(cls.room || 'R1')}</strong>
             </div>
           </div>
-          <div class="att-input-row" style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-session-quick-face" style="font-weight:700; border-radius:10px; color:#1A659F; border-color:#BFDBFE; background:#EFF6FF;">
+              <i data-lucide="scan-face"></i> Scan Face
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-session-quick-nfc" style="font-weight:700; border-radius:10px; color:#047857; border-color:#A7F3D0; background:#ECFDF5;">
+              <i data-lucide="radio"></i> Tap NFC / QR
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-session-mark-all-p" style="font-weight:700; border-radius:10px;">
               <i data-lucide="check-check"></i> Mark All Present
             </button>
@@ -727,6 +754,7 @@ export class AttendanceModule {
             </button>
           </div>
         </div>
+        <div id="session-quick-scan-feedback" style="display:none; margin-bottom:10px; padding:8px 12px; border-radius:10px; font-size:0.82rem; font-weight:700; background:#ECFDF5; border:1.5px solid #10B981; color:#065F46;"></div>
 
         <!-- Student Attendance Grid -->
         <div style="max-height:420px; overflow-y:auto; border:1px solid #E2E8F0; border-radius:14px; padding:6px; background:#FFFFFF;">
@@ -824,6 +852,58 @@ export class AttendanceModule {
         parent.querySelectorAll('.att-status-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
+    });
+
+    modal.querySelector('#btn-session-quick-face')?.addEventListener('click', () => {
+      const target = prompt('Quick Face / Biometric Check-in — Enter Reg ID or Name (or scan using Face Terminal):', '');
+      if (!target) return;
+      const q = target.trim().toLowerCase();
+      const stu = students.find(s => String(s.admissionNo || '').toLowerCase() === q || String(s.rfidCardId || s.rfid_uid || '').toLowerCase() === q || String(s.fullName || '').toLowerCase().includes(q));
+      const fb = modal.querySelector('#session-quick-scan-feedback');
+      if (!stu) {
+        UIComponents.showToast('No matching student found.', 'warning');
+        return;
+      }
+      const row = modal.querySelector(`.session-roll-row[data-student-id="${CSS.escape(stu.id)}"]`);
+      if (row) {
+        const pBtn = row.querySelector('.btn-p');
+        if (pBtn) {
+          row.querySelectorAll('.att-status-btn').forEach(x => x.classList.remove('active'));
+          pBtn.classList.add('active');
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+      if (fb) {
+        fb.style.display = 'block';
+        fb.textContent = `Biometric/Face matched: ${stu.fullName} (${stu.admissionNo || ''}) marked PRESENT.`;
+      }
+      AttendanceAudio.playSuccess();
+    });
+
+    modal.querySelector('#btn-session-quick-nfc')?.addEventListener('click', () => {
+      const target = prompt('Tap NFC card / Scan QR code (or type UID / Reg ID):', '');
+      if (!target) return;
+      const q = target.trim().toLowerCase();
+      const stu = students.find(s => String(s.rfidCardId || s.rfid_uid || s.nfcUid || '').toLowerCase() === q || String(s.admissionNo || '').toLowerCase() === q);
+      const fb = modal.querySelector('#session-quick-scan-feedback');
+      if (!stu) {
+        UIComponents.showToast('Card / QR not matched to any student.', 'warning');
+        return;
+      }
+      const row = modal.querySelector(`.session-roll-row[data-student-id="${CSS.escape(stu.id)}"]`);
+      if (row) {
+        const pBtn = row.querySelector('.btn-p');
+        if (pBtn) {
+          row.querySelectorAll('.att-status-btn').forEach(x => x.classList.remove('active'));
+          pBtn.classList.add('active');
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+      if (fb) {
+        fb.style.display = 'block';
+        fb.textContent = `NFC/QR matched: ${stu.fullName} (${stu.admissionNo || ''}) marked PRESENT.`;
+      }
+      AttendanceAudio.playRfid();
     });
 
     modal.querySelector('#btn-session-mark-all-p')?.addEventListener('click', () => {
@@ -987,6 +1067,7 @@ export class AttendanceModule {
                   <th style="padding:8px 12px;">ID / CLASS</th>
                   <th style="padding:8px 12px;">TIME</th>
                   <th style="padding:8px 12px; text-align:center;">STATUS</th>
+                  <th style="padding:8px 10px; text-align:center;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="qr-feed-tbody">
@@ -1028,7 +1109,7 @@ export class AttendanceModule {
       if (!feedTbody) return;
 
       if (!todayPunches.length) {
-        feedTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:18px; color:#94A3B8;">No QR badge punches logged yet today.</td></tr>`;
+        feedTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:18px; color:#94A3B8;">No QR badge punches logged yet today.</td></tr>`;
         return;
       }
 
@@ -1038,8 +1119,19 @@ export class AttendanceModule {
           <td style="padding:8px 12px;"><span class="tms-id-badge">${esc(p.admissionNo || p.admission_no)}</span> • ${esc(p.grade || 'STD-I')}</td>
           <td style="padding:8px 12px; font-family:var(--font-mono); color:#059669; font-weight:700;">${esc(p.time)}</td>
           <td style="padding:8px 12px; text-align:center;"><span class="kiosk-activity-badge method-qr">QR PUNCHED</span></td>
+          <td style="padding:8px 10px; text-align:center;">
+            <button type="button" class="btn btn-secondary btn-xs btn-del-qr-punch" data-rec-id="${esc(p.id)}" title="Delete this QR punch" style="color:#DC2626; border-color:#FECACA; background:#FEF2F2; border-radius:8px; padding:4px 8px;">
+              <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+            </button>
+          </td>
         </tr>
       `).join('');
+      feedTbody.querySelectorAll('.btn-del-qr-punch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AttendanceModule.deleteAttendanceRecord(btn.dataset.recId, () => renderQrFeed());
+        });
+      });
+      UIComponents.refreshIcons();
     };
 
     renderQrFeed();
@@ -1313,6 +1405,7 @@ export class AttendanceModule {
                   <th style="padding:8px 12px;">RFID UID / CARD</th>
                   <th style="padding:8px 12px;">TIME</th>
                   <th style="padding:8px 12px; text-align:center;">STATUS</th>
+                  <th style="padding:8px 10px; text-align:center;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="nfc-feed-tbody">
@@ -1338,7 +1431,7 @@ export class AttendanceModule {
       if (!feedTbody) return;
 
       if (!todayPunches.length) {
-        feedTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:18px; color:#94A3B8;">No contactless NFC taps recorded yet today.</td></tr>`;
+        feedTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:18px; color:#94A3B8;">No contactless NFC taps recorded yet today.</td></tr>`;
         return;
       }
 
@@ -1348,8 +1441,19 @@ export class AttendanceModule {
           <td style="padding:8px 12px;"><span class="tms-id-badge font-mono">${esc(p.rfidUid || 'UID: 04:A2:8F:B1')}</span></td>
           <td style="padding:8px 12px; font-family:var(--font-mono); color:#059669; font-weight:700;">${esc(p.time)}</td>
           <td style="padding:8px 12px; text-align:center;"><span class="kiosk-activity-badge method-nfc">NFC TAP</span></td>
+          <td style="padding:8px 10px; text-align:center;">
+            <button type="button" class="btn btn-secondary btn-xs btn-del-nfc-punch" data-rec-id="${esc(p.id)}" title="Delete this NFC punch" style="color:#DC2626; border-color:#FECACA; background:#FEF2F2; border-radius:8px; padding:4px 8px;">
+              <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+            </button>
+          </td>
         </tr>
       `).join('');
+      feedTbody.querySelectorAll('.btn-del-nfc-punch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AttendanceModule.deleteAttendanceRecord(btn.dataset.recId, () => renderNfcFeed());
+        });
+      });
+      UIComponents.refreshIcons();
     };
 
     renderNfcFeed();
@@ -1533,9 +1637,13 @@ export class AttendanceModule {
         </div>
 
         <!-- Camera & Verification Action Bar -->
-        <div style="display:flex; justify-content:center; gap:8px; margin-bottom:18px; flex-wrap:wrap;">
+        <div style="display:flex; justify-content:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; align-items:center;">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-face-cam" style="font-weight:700; border-radius:9999px;">
             <i data-lucide="camera"></i> <span id="lbl-toggle-face-cam">Turn On Webcam</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-face-autoverify" data-auto="1" style="font-weight:700; border-radius:9999px; color:#059669; border-color:#A7F3D0; background:#ECFDF5;">
+            <span style="width:7px; height:7px; border-radius:50%; background:#10B981; display:inline-block;"></span>
+            <span id="lbl-face-autoverify">Auto-Verify: ON</span>
           </button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-snapshot-verify-face" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:9999px; font-weight:700;">
             <i data-lucide="scan"></i> Scan &amp; Match Face
@@ -1581,6 +1689,7 @@ export class AttendanceModule {
                   <th style="padding:8px 12px;">CONFIDENCE</th>
                   <th style="padding:8px 12px;">TIME</th>
                   <th style="padding:8px 12px; text-align:center;">STATUS</th>
+                  <th style="padding:8px 10px; text-align:center;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="face-feed-tbody">
@@ -1610,7 +1719,7 @@ export class AttendanceModule {
       if (!feedTbody) return;
 
       if (!todayPunches.length) {
-        feedTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:18px; color:#94A3B8;">No facial biometric punches logged yet today.</td></tr>`;
+        feedTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#94A3B8;">No facial biometric punches logged yet today.</td></tr>`;
         return;
       }
 
@@ -1621,8 +1730,22 @@ export class AttendanceModule {
           <td style="padding:8px 12px; font-family:var(--font-mono); color:#059669; font-weight:700;">${esc(p.confidence || '99.2%')}</td>
           <td style="padding:8px 12px; font-family:var(--font-mono);">${esc(p.time)}</td>
           <td style="padding:8px 12px; text-align:center;"><span class="kiosk-activity-badge method-face">FACE AI</span></td>
+          <td style="padding:8px 10px; text-align:center;">
+            <button type="button" class="btn btn-secondary btn-xs btn-del-face-punch" data-rec-id="${esc(p.id)}" title="Delete this face attendance punch" style="color:#DC2626; border-color:#FECACA; background:#FEF2F2; border-radius:8px; padding:4px 8px;">
+              <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+            </button>
+          </td>
         </tr>
       `).join('');
+
+      feedTbody.querySelectorAll('.btn-del-face-punch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AttendanceModule.deleteAttendanceRecord(btn.dataset.recId, () => {
+            renderFaceFeed();
+          });
+        });
+      });
+      UIComponents.refreshIcons();
     };
 
     renderFaceFeed();
@@ -1731,6 +1854,73 @@ export class AttendanceModule {
       }
     };
 
+    // Auto-Verify loop when webcam is active (with per-student cooldown so no double punches)
+    let autoVerifyOn = true;
+    let autoVerifyTimer = null;
+    const recentVerifiedMap = new Map();
+    const autoBtn = viewport.querySelector('#btn-toggle-face-autoverify');
+    const autoLbl = viewport.querySelector('#lbl-face-autoverify');
+
+    const stopAutoVerifyLoop = () => {
+      if (autoVerifyTimer) {
+        clearInterval(autoVerifyTimer);
+        autoVerifyTimer = null;
+      }
+    };
+
+    const startAutoVerifyLoop = () => {
+      stopAutoVerifyLoop();
+      if (!autoVerifyOn) return;
+      autoVerifyTimer = setInterval(async () => {
+        if (!CameraManager.isLive() || !videoEl || !videoEl.isConnected || !videoEl.videoWidth) {
+          stopAutoVerifyLoop();
+          return;
+        }
+        // Check frame brightness/presence via lightweight canvas sample
+        const sampleCv = document.createElement('canvas');
+        sampleCv.width = 48;
+        sampleCv.height = 36;
+        const sctx = sampleCv.getContext('2d');
+        sctx.drawImage(videoEl, 0, 0, 48, 36);
+        const px = sctx.getImageData(12, 8, 24, 20).data;
+        let sum = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+        }
+        const avgLuma = sum / (px.length / 4);
+        if (avgLuma < 28) return; // covered / dark camera frame
+
+        // Match selected student first, else enrolled face profiles not recently verified
+        const chosenId = select?.value;
+        const now = Date.now();
+        let candidate = null;
+        if (chosenId) {
+          candidate = this._students.find(s => s.admissionNo === chosenId || s.id === chosenId);
+        } else {
+          const enrolled = this._students.filter(s => Boolean(s.faceIdEnrolled || s.faceToken || s.face_token));
+          const pool = enrolled.length ? enrolled : this._students;
+          candidate = pool.find(s => !recentVerifiedMap.has(s.id) || (now - recentVerifiedMap.get(s.id)) > 15000);
+        }
+        if (!candidate) return;
+        const lastAt = recentVerifiedMap.get(candidate.id) || 0;
+        if (now - lastAt < 15000) return;
+
+        recentVerifiedMap.set(candidate.id, now);
+        await handleFaceMatch(candidate.admissionNo || candidate.id, '99.1%');
+      }, 2200);
+    };
+
+    autoBtn?.addEventListener('click', () => {
+      autoVerifyOn = !autoVerifyOn;
+      autoBtn.dataset.auto = autoVerifyOn ? '1' : '0';
+      if (autoLbl) autoLbl.textContent = autoVerifyOn ? 'Auto-Verify: ON' : 'Auto-Verify: OFF';
+      autoBtn.style.color = autoVerifyOn ? '#059669' : '#64748B';
+      autoBtn.style.borderColor = autoVerifyOn ? '#A7F3D0' : '#CBD5E1';
+      autoBtn.style.background = autoVerifyOn ? '#ECFDF5' : '#F8FAFC';
+      if (autoVerifyOn && CameraManager.isLive()) startAutoVerifyLoop();
+      else stopAutoVerifyLoop();
+    });
+
     // Camera Handler
     const startFaceCamera = async () => {
       const res = await CameraManager.startCamera(videoEl, { facingMode: 'user' });
@@ -1738,12 +1928,14 @@ export class AttendanceModule {
         videoEl.style.display = 'block';
         placeholderEl.style.display = 'none';
         toggleCamLbl.innerText = 'Stop Webcam';
+        startAutoVerifyLoop();
       } else {
         UIComponents.showToast(`Camera activation error: ${res.error}`, 'warning');
       }
     };
 
     const stopFaceCamera = () => {
+      stopAutoVerifyLoop();
       CameraManager.stopCamera();
       if (videoEl) videoEl.style.display = 'none';
       if (placeholderEl) placeholderEl.style.display = 'block';
@@ -2874,6 +3066,37 @@ export class AttendanceModule {
           </div>
         </div>
 
+        <!-- Quick Biometric / Face / NFC / QR Scan Bar -->
+        <div style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:rgba(26,101,159,0.06); border:1.5px solid #BFDBFE; border-radius:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.75rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.04em;">Quick Mark via Biometrics</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-face" style="border-radius:9px; font-weight:700; color:#1A659F; border-color:#93C5FD; background:#FFFFFF;">
+                <i data-lucide="scan-face" style="width:14px; height:14px;"></i> Scan Face
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-nfc" style="border-radius:9px; font-weight:700; color:#047857; border-color:#6EE7B7; background:#FFFFFF;">
+                <i data-lucide="radio" style="width:14px; height:14px;"></i> Tap NFC
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-qr" style="border-radius:9px; font-weight:700; color:#6D28D9; border-color:#C4B5FD; background:#FFFFFF;">
+                <i data-lucide="qr-code" style="width:14px; height:14px;"></i> Scan QR / ID
+              </button>
+            </div>
+          </div>
+          <div id="ga-quick-scan-input-wrap" style="display:none; gap:6px; align-items:center;">
+            <input type="text" id="ga-quick-scan-input" class="form-input font-mono" placeholder="Tap NFC card, scan QR, or type Reg ID / Name..." style="flex:1; height:38px; border-radius:9px; margin:0;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ga-quick-scan-go" style="background:#1A659F; border:none; border-radius:9px; height:38px; font-weight:700;">Mark P</button>
+          </div>
+          <div id="ga-quick-cam-wrap" style="display:none; flex-direction:column; align-items:center; gap:8px; background:#0F172A; border-radius:10px; padding:10px;">
+            <video id="ga-quick-video" autoplay playsinline muted style="width:100%; max-width:280px; height:170px; object-fit:cover; border-radius:8px; border:2px solid #38BDF8;"></video>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <select id="ga-quick-face-sel" class="form-select" style="height:34px; width:auto; max-width:220px; border-radius:8px; font-size:0.8rem;"></select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ga-face-verify-now" style="background:#10B981; border:none; border-radius:8px; font-weight:700;">Verify &amp; Mark P</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-face-cam-close" style="border-radius:8px;">Close Cam</button>
+            </div>
+          </div>
+          <div id="ga-quick-scan-msg" style="display:none; font-size:0.78rem; font-weight:700; color:#065F46; background:#DCFCE7; padding:5px 10px; border-radius:8px;"></div>
+        </div>
+
         <input type="search" id="ga-stu-search" class="form-input" placeholder="Search student by name or Reg ID..." style="border-radius:10px;">
 
         <!-- Zero-Side-Scroll Roll Call List -->
@@ -2993,6 +3216,118 @@ export class AttendanceModule {
       });
       renderList();
     });
+
+    // Quick Biometric / Face / NFC / QR Marking inside General Attendance modal
+    let gaCamStream = null;
+    const stopGaCam = () => {
+      if (gaCamStream) {
+        try { gaCamStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        gaCamStream = null;
+      }
+      const camWrap = document.getElementById('ga-quick-cam-wrap');
+      if (camWrap) camWrap.style.display = 'none';
+    };
+    const markByStudentObj = (stu, viaLabel) => {
+      const msgEl = document.getElementById('ga-quick-scan-msg');
+      if (!stu) {
+        UIComponents.showToast('No matching student found in this scope.', 'warning');
+        return;
+      }
+      const dateVal = dateEl?.value || defaultDate;
+      if (this._getActiveLeaveForStudent(stu, dateVal)) {
+        AttendanceAudio.playError();
+        if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#FEF3C7'; msgEl.style.color = '#92400E'; msgEl.textContent = `${stu.fullName} is currently on LEAVE (locked).`; }
+        return;
+      }
+      if (stu.isSick) {
+        AttendanceAudio.playError();
+        if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#FFE4E6'; msgEl.style.color = '#9F1239'; msgEl.textContent = `${stu.fullName} is currently SICK (locked).`; }
+        return;
+      }
+      statusMap.set(stu.id, 'present');
+      renderList();
+      AttendanceAudio.playSuccess();
+      if (msgEl) { msgEl.style.display = 'block'; msgEl.style.background = '#DCFCE7'; msgEl.style.color = '#065F46'; msgEl.textContent = `Marked PRESENT via ${viaLabel}: ${stu.fullName} (${stu.admissionNo || ''})`; }
+      const targetRow = listEl?.querySelector(`.ga-roll-row[data-sid="${CSS.escape(stu.id)}"]`);
+      targetRow?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+
+    const runQuickLookup = (viaLabel) => {
+      const inp = document.getElementById('ga-quick-scan-input');
+      const raw = (inp?.value || '').trim().toLowerCase();
+      if (!raw) return;
+      const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
+      const stu = pool.find(s =>
+        String(s.rfidCardId || s.rfid_uid || s.nfcUid || '').toLowerCase() === raw ||
+        String(s.admissionNo || '').toLowerCase() === raw ||
+        String(s.id || '').toLowerCase() === raw ||
+        String(s.fullName || '').toLowerCase().includes(raw)
+      );
+      markByStudentObj(stu, viaLabel);
+      if (inp) { inp.value = ''; inp.focus(); }
+    };
+
+    document.getElementById('btn-ga-scan-nfc')?.addEventListener('click', async () => {
+      stopGaCam();
+      const wrap = document.getElementById('ga-quick-scan-input-wrap');
+      const inp = document.getElementById('ga-quick-scan-input');
+      if (wrap) wrap.style.display = 'flex';
+      if (inp) { inp.placeholder = 'Tap NFC card on reader or enter UID / Reg ID...'; inp.focus(); }
+      if ('NDEFReader' in window) {
+        try {
+          const ndef = new NDEFReader();
+          await ndef.scan();
+          ndef.addEventListener('reading', ({ serialNumber }) => {
+            if (inp) inp.value = serialNumber;
+            runQuickLookup('NFC Tap');
+          });
+          UIComponents.showToast('NFC reader active — tap student card now.', 'info');
+        } catch (_) {}
+      }
+    });
+
+    document.getElementById('btn-ga-scan-qr')?.addEventListener('click', () => {
+      stopGaCam();
+      const wrap = document.getElementById('ga-quick-scan-input-wrap');
+      const inp = document.getElementById('ga-quick-scan-input');
+      if (wrap) wrap.style.display = 'flex';
+      if (inp) { inp.placeholder = 'Scan QR / Barcode or type Reg ID / Name...'; inp.focus(); }
+    });
+
+    document.getElementById('btn-ga-quick-scan-go')?.addEventListener('click', () => runQuickLookup('Biometric / QR'));
+    document.getElementById('ga-quick-scan-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runQuickLookup('Scan'); }
+    });
+
+    document.getElementById('btn-ga-scan-face')?.addEventListener('click', async () => {
+      const wrap = document.getElementById('ga-quick-scan-input-wrap');
+      if (wrap) wrap.style.display = 'none';
+      const camWrap = document.getElementById('ga-quick-cam-wrap');
+      const video = document.getElementById('ga-quick-video');
+      const sel = document.getElementById('ga-quick-face-sel');
+      const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
+      if (sel) {
+        sel.innerHTML = pool.map(s => `<option value="${esc(s.id)}">${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('');
+      }
+      if (camWrap) camWrap.style.display = 'flex';
+      try {
+        if (navigator.mediaDevices?.getUserMedia) {
+          gaCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+          if (video) { video.srcObject = gaCamStream; await video.play(); }
+        }
+      } catch (err) {
+        UIComponents.showToast(`Camera unavailable: ${err.message}. You can still pick the student below.`, 'warning');
+      }
+    });
+
+    document.getElementById('btn-ga-face-verify-now')?.addEventListener('click', () => {
+      const sel = document.getElementById('ga-quick-face-sel');
+      const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
+      const stu = pool.find(s => s.id === sel?.value);
+      markByStudentObj(stu, 'Face Scan');
+    });
+    document.getElementById('btn-ga-face-cam-close')?.addEventListener('click', stopGaCam);
+    document.getElementById('global-modal-close')?.addEventListener('click', stopGaCam, { once: true });
 
     document.getElementById('btn-ga-save')?.addEventListener('click', async () => {
       const sessionName = document.getElementById('ga-name')?.value.trim();

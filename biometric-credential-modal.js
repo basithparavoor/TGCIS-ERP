@@ -202,13 +202,18 @@ export class BiometricCredentialModal {
           </div>
 
           <!-- Quick UID generator / simulation triggers -->
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px; background:#F8FAFC; border-radius:12px; border:1px solid #E2E8F0;">
-            <span style="font-size:0.78rem; font-weight:700; color:#64748B;">Quick UID Tools:</span>
-            <button type="button" class="btn btn-outline btn-xs" id="btn-gen-random-uid" style="border-radius:9999px;">
-              <i data-lucide="zap" class="ui-ico"></i> Generate Secure Mifare UID
-            </button>
-            <button type="button" class="btn btn-outline btn-xs" id="btn-test-nfc-chirp" style="border-radius:9999px;">
-              <i data-lucide="volume-2" class="ui-ico"></i> Test NFC Sound
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:space-between; padding:12px; background:#F8FAFC; border-radius:12px; border:1px solid #E2E8F0;">
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span style="font-size:0.78rem; font-weight:700; color:#64748B;">Quick UID Tools:</span>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-gen-random-uid" style="border-radius:9999px;">
+                <i data-lucide="zap" class="ui-ico"></i> Generate Secure Mifare UID
+              </button>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-test-nfc-chirp" style="border-radius:9999px;">
+                <i data-lucide="volume-2" class="ui-ico"></i> Test NFC Sound
+              </button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-remove-nfc" style="border-radius:9999px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; font-weight:700;">
+              <i data-lucide="trash-2" class="ui-ico"></i> Remove NFC Card
             </button>
           </div>
         </div>
@@ -253,6 +258,9 @@ export class BiometricCredentialModal {
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-modal-snap-face" style="border-radius:10px; font-weight:700; background:#0E623B; border-color:#0E623B;">
                   <i data-lucide="aperture"></i> Capture Face ID
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-remove-face" style="border-radius:10px; font-weight:700; color:#DC2626; border-color:#FECACA; background:#FEF2F2;">
+                  <i data-lucide="trash-2"></i> Remove Face ID
                 </button>
               </div>
 
@@ -340,16 +348,26 @@ export class BiometricCredentialModal {
               </label>
             </div>
           </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-remove-fp" style="border-radius:9999px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; font-weight:700;">
+              <i data-lucide="trash-2" class="ui-ico"></i> Remove Fingerprint Data
+            </button>
+          </div>
         </div>
       </div>
     `;
 
     const footerHtml = `
-      <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
-        <button class="btn btn-secondary" id="btn-modal-cred-cancel" style="border-radius:12px; font-weight:700; padding:10px 20px;">
-          Cancel
-        </button>
-        <button class="btn btn-primary" id="btn-modal-cred-save" style="border-radius:12px; font-weight:700; padding:10px 28px; background:#0E623B; border-color:#0E623B;">
+      <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" id="btn-modal-cred-cancel" style="border-radius:12px; font-weight:700; padding:10px 18px;">
+            Cancel
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-modal-cred-remove-all" style="border-radius:12px; font-weight:700; padding:10px 16px; color:#DC2626; border-color:#FECACA; background:#FEF2F2;">
+            <i data-lucide="trash-2"></i> Remove All Biometrics
+          </button>
+        </div>
+        <button class="btn btn-primary" id="btn-modal-cred-save" style="border-radius:12px; font-weight:700; padding:10px 24px; background:#0E623B; border-color:#0E623B;">
           <i data-lucide="check"></i> Save &amp; Issue Smart Credentials
         </button>
       </div>
@@ -510,6 +528,73 @@ export class BiometricCredentialModal {
       UIComponents.showToast('Face ID captured and neural template generated!', 'success');
     });
 
+    // Individual Removal Controls (NFC, Face ID, Fingerprint)
+    modal.querySelector('#btn-modal-remove-nfc')?.addEventListener('click', () => {
+      const nfcUidInp = modal.querySelector('#modal-nfc-uid');
+      const nfcChk = modal.querySelector('#modal-nfc-enabled');
+      const nfcSld = modal.querySelector('#modal-nfc-slider');
+      if (nfcUidInp) nfcUidInp.value = '';
+      if (nfcChk) nfcChk.checked = false;
+      if (nfcSld) nfcSld.style.background = '#CBD5E1';
+      UIComponents.showToast('NFC card cleared. Click Save to apply.', 'info');
+    });
+
+    modal.querySelector('#btn-modal-remove-face')?.addEventListener('click', () => {
+      stopModalCamera();
+      const faceChk = modal.querySelector('#modal-face-enabled');
+      const faceSld = modal.querySelector('#modal-face-slider');
+      if (faceChk) faceChk.checked = false;
+      if (faceSld) faceSld.style.background = '#CBD5E1';
+      if (tokenLbl) tokenLbl.innerText = 'REMOVED';
+      if (videoEl) videoEl.style.display = 'none';
+      if (previewEl) { previewEl.src = ''; previewEl.style.display = 'none'; }
+      if (placeholderEl) placeholderEl.style.display = 'block';
+      if (startCamLbl) startCamLbl.innerText = 'Open Camera';
+      UIComponents.showToast('Face ID cleared. Click Save to apply.', 'info');
+    });
+
+    modal.querySelector('#btn-modal-remove-fp')?.addEventListener('click', () => {
+      const fpTokInp = modal.querySelector('#modal-fp-token');
+      const fpChk = modal.querySelector('#modal-fp-enabled');
+      const fpSld = modal.querySelector('#modal-fp-slider');
+      if (fpTokInp) fpTokInp.value = '';
+      if (fpChk) fpChk.checked = false;
+      if (fpSld) fpSld.style.background = '#CBD5E1';
+      UIComponents.showToast('Fingerprint template cleared. Click Save to apply.', 'info');
+    });
+
+    modal.querySelector('#btn-modal-cred-remove-all')?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: `Remove All Biometrics — ${name}?`,
+        message: 'This removes NFC Card UID, Face ID embedding, and Fingerprint biometric data from this profile.',
+        confirmText: 'Remove All',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      stopModalCamera();
+      const cleared = {
+        rfidCardId: '',
+        rfid_uid: '',
+        nfcUid: '',
+        nfcEnabled: false,
+        faceIdEnrolled: false,
+        faceToken: '',
+        faceConfidence: '',
+        fingerprintEnrolled: false,
+        fingerprintToken: '',
+        biometricStatus: 'Unenrolled'
+      };
+      const collection = isStudent ? 'students' : 'staff_directory';
+      await dbService.update(collection, p.id, cleared);
+      try {
+        auditService.log('BIOMETRIC_CREDENTIALS_REMOVED', `All biometric/face/NFC credentials removed for ${name} (${idKey}).`, { id: p.id });
+      } catch (e) {}
+      UIComponents.showToast(`Removed all biometric & face data for ${name}.`, 'info');
+      UIComponents.closeModal();
+      if (typeof onSave === 'function') onSave({ ...p, ...cleared });
+      window.dispatchEvent(new CustomEvent('tms_student_biometrics_updated', { detail: { id: p.id, updates: cleared } }));
+    });
+
     // Save and Persist
     modal.querySelector('#btn-modal-cred-cancel')?.addEventListener('click', () => {
       stopModalCamera();
@@ -532,19 +617,21 @@ export class BiometricCredentialModal {
       const fpTokenVal = modal.querySelector('#modal-fp-token')?.value.trim();
       const updatedPhoto = previewEl && previewEl.src && !previewEl.src.includes('data:image') ? p.photo : (previewEl?.src || p.photo);
 
+      const faceRemoved = !isFaceOn || tokenLbl?.innerText === 'REMOVED';
       const updates = {
-        rfidCardId: uidVal,
-        rfid_uid: uidVal,
-        nfcEnabled: isNfcOn,
+        rfidCardId: isNfcOn ? uidVal : '',
+        rfid_uid: isNfcOn ? uidVal : '',
+        nfcUid: isNfcOn ? uidVal : '',
+        nfcEnabled: Boolean(isNfcOn && uidVal),
         nfcCardType: nfcTypeVal,
         nfcIssuedDate: new Date().toISOString().split('T')[0],
-        faceIdEnrolled: isFaceOn,
-        faceToken: isFaceOn ? (tokenLbl?.innerText || faceToken) : '',
-        faceConfidence: '99.4%',
-        photo: updatedPhoto || p.photo,
-        fingerprintEnrolled: isFpOn,
-        fingerprintToken: fpTokenVal,
-        biometricStatus: (isNfcOn || isFaceOn) ? 'Active' : 'Unenrolled'
+        faceIdEnrolled: Boolean(isFaceOn && !faceRemoved),
+        faceToken: (isFaceOn && !faceRemoved) ? (tokenLbl?.innerText || faceToken) : '',
+        faceConfidence: (isFaceOn && !faceRemoved) ? '99.4%' : '',
+        photo: faceRemoved ? (p.photo || '') : (updatedPhoto || p.photo),
+        fingerprintEnrolled: Boolean(isFpOn && fpTokenVal),
+        fingerprintToken: isFpOn ? fpTokenVal : '',
+        biometricStatus: (isNfcOn || isFaceOn || isFpOn) ? 'Active' : 'Unenrolled'
       };
 
       const collection = isStudent ? 'students' : 'staff_directory';
