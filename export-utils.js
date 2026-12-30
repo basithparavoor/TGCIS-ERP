@@ -20,14 +20,100 @@ function csvCell(value) {
 }
 
 /**
+ * Official TGCIS Document Categories for separate sequential serial numbering.
+ */
+export const DOC_CATEGORIES = {
+  ADM: { code: 'ADM', label: 'Admissions', pattern: /admission|affidavit|merit|intake|transfer|enroll/i },
+  EXM: { code: 'EXM', label: 'Examinations', pattern: /exam|hall\s*ticket|door\s*sheet|sign\s*sheet|marklist|progress\s*report|result|timetable|notice\s*board|invigilat/i },
+  FIN: { code: 'FIN', label: 'Finance & Accounts', pattern: /invoice|challan|defaulter|aging|fee\s*receipt|bursar|finance|payroll|salary/i },
+  PKM: { code: 'PKM', label: 'Pocket Money', pattern: /pocket\s*money|pocketmoney|wallet|allowance/i },
+  ATT: { code: 'ATT', label: 'Attendance & Leave', pattern: /attendance|gate\s*pass|leave|outpass|roll\s*call|sickbay/i },
+  CRT: { code: 'CRT', label: 'Certificates', pattern: /certificate|bonafide|character|conduct|\btc\b/i },
+  IDC: { code: 'IDC', label: 'ID Cards', pattern: /id\s*card|pvc\s*card|badge/i },
+  STF: { code: 'STF', label: 'Staff & HR', pattern: /staff|appointment|faculty|credential|teacher/i },
+  COM: { code: 'COM', label: 'Circulars & Notices', pattern: /circular|bulletin|announcement|dispatch|notice/i },
+  RPT: { code: 'RPT', label: 'Reports & Analytics', pattern: /report|brief|summary|snapshot|directory|register|ledger|audit|dormitor/i },
+  DOC: { code: 'DOC', label: 'General Document', pattern: /.*/ }
+};
+
+/**
+ * Infer a TGCIS document category code from explicit code or document metadata text.
+ */
+export function resolveDocCategory(explicitCode, ...hints) {
+  const raw = String(explicitCode || '').trim().toUpperCase();
+  if (raw && DOC_CATEGORIES[raw]) return DOC_CATEGORIES[raw];
+
+  const hay = hints.filter(Boolean).join(' ');
+  const order = ['PKM', 'EXM', 'ADM', 'FIN', 'ATT', 'CRT', 'IDC', 'STF', 'COM', 'RPT'];
+  for (const key of order) {
+    if (DOC_CATEGORIES[key].pattern.test(hay)) return DOC_CATEGORIES[key];
+  }
+  return DOC_CATEGORIES.DOC;
+}
+
+/**
+ * Allocate the next sequential document serial number for a given category & year.
+ * Format: TGCIS-<CAT>-<YYYY>-<0001>
+ * Stored separately per category per year in localStorage (`tgcis_doc_serials_<YYYY>`).
+ */
+export function nextDocumentSerial(categoryOrHint = 'DOC', options = {}) {
+  const cat = resolveDocCategory(categoryOrHint, categoryOrHint);
+  const year = String(options.year || TMS_CONFIG?.academic?.currentYear || new Date().getFullYear());
+  const storageKey = `tgcis_doc_serials_${year}`;
+  let counters = {};
+  try {
+    counters = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+  } catch (_) {
+    counters = {};
+  }
+  const current = Math.max(0, parseInt(counters[cat.code] || 0, 10) || 0);
+  const next = options.peek ? current + 1 : current + 1;
+  if (!options.peek) {
+    counters[cat.code] = next;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(counters));
+    } catch (_) { /* storage unavailable */ }
+  }
+  const seq = String(next).padStart(4, '0');
+  return {
+    serialNo: `TGCIS-${cat.code}-${year}-${seq}`,
+    categoryCode: cat.code,
+    categoryLabel: cat.label,
+    sequence: seq,
+    year
+  };
+}
+
+/**
+ * Return current per-category serial counters for the active year.
+ */
+export function getDocumentSerialSummary(year = null) {
+  const y = String(year || TMS_CONFIG?.academic?.currentYear || new Date().getFullYear());
+  let counters = {};
+  try {
+    counters = JSON.parse(localStorage.getItem(`tgcis_doc_serials_${y}`) || '{}') || {};
+  } catch (_) {
+    counters = {};
+  }
+  return Object.values(DOC_CATEGORIES).map((cat) => ({
+    code: cat.code,
+    label: cat.label,
+    count: parseInt(counters[cat.code] || 0, 10) || 0,
+    lastSerial: counters[cat.code] ? `TGCIS-${cat.code}-${y}-${String(counters[cat.code]).padStart(4, '0')}` : null
+  }));
+}
+
+/**
  * Standardize and sanitize a clean, safe filename for PDF & CSV downloads.
- * Default format: TMS_<DocType>_<Identifier>_<Date>
+ * Always starts with TGCIS_. Legacy TMS_/TMS- prefixes are replaced automatically.
+ * Format: TGCIS_<CategoryCode>_<Serial>_<DocType>_<Identifier>_<Date>
  * @param {string} docType - e.g. 'Admission_Form', 'Fee_Receipt', 'Report_Card'
  * @param {string} [identifier=''] - e.g. 'APP-2027-0104', 'INV-102', 'Grade-5'
  * @param {string} [extraDate=''] - e.g. '2027-03-15'
+ * @param {object} [options] - Optional { category, serialNo }
  * @returns {string} Clean, safe filename without illegal filesystem characters
  */
-export function formatPdfFilename(docType, identifier = '', extraDate = '') {
+export function formatPdfFilename(docType, identifier = '', extraDate = '', options = {}) {
   const sanitize = (s) => String(s || '')
     .trim()
     .replace(/[\\/:*?"<>|#%&{}\\$!'@`=+~]/g, '-')
@@ -36,13 +122,23 @@ export function formatPdfFilename(docType, identifier = '', extraDate = '') {
     .replace(/^-+|-+$/g, '')
     .replace(/^_+|_+$/g, '');
 
-  let baseType = sanitize(docType || 'Document');
-  if (!baseType.toLowerCase().startsWith('tms')) {
-    baseType = `TMS_${baseType}`;
+  // Strip any legacy TMS_ / TMS- / TGCIS_ / TGCIS- prefix so output always begins cleanly with TGCIS_
+  let baseType = sanitize(docType || 'Document').replace(/^(tms|tgcis)[_-]+/i, '');
+  if (!baseType) baseType = 'Document';
+
+  const parts = ['TGCIS'];
+  const catCode = options?.category ? String(options.category).trim().toUpperCase() : '';
+  if (catCode && DOC_CATEGORIES[catCode] && !baseType.toUpperCase().startsWith(`${catCode}_`)) {
+    parts.push(catCode);
+  }
+  if (options?.serialNo) {
+    const cleanSer = sanitize(options.serialNo).replace(/^TGCIS[_-]+/i, '');
+    if (cleanSer) parts.push(cleanSer);
   }
 
-  const parts = [baseType];
-  const cleanId = sanitize(identifier);
+  parts.push(baseType);
+
+  const cleanId = sanitize(identifier).replace(/^(tms|tgcis)[_-]+/i, '');
   if (cleanId && !baseType.toLowerCase().includes(cleanId.toLowerCase())) {
     parts.push(cleanId);
   }
@@ -52,7 +148,7 @@ export function formatPdfFilename(docType, identifier = '', extraDate = '') {
     parts.push(cleanDate);
   }
 
-  return parts.join('_').replace(/_+/g, '_').slice(0, 100);
+  return parts.join('_').replace(/_+/g, '_').slice(0, 120);
 }
 
 /**
@@ -205,10 +301,12 @@ export function renderPdfMiniFooter(opts = {}) {
  */
 export function renderDocumentHeader(opts = {}) {
   const meta = getPdfInstitutionMeta(opts);
-  const badge = opts.badge || 'Official Record';
+  const badge = opts.badge || opts.categoryLabel || 'Official Record';
   const title = opts.title || '';
   const subtitle = opts.subtitle || '';
   const docRef = opts.documentId || opts.refNo || '';
+  const serialNo = opts.serialNo || '';
+  const categoryLabel = opts.categoryLabel || '';
   const currentDate = opts.date || formatDateDDMMYYYY(new Date());
   const logoSrc = resolvePdfLogoUrl();
 
@@ -229,10 +327,12 @@ export function renderDocumentHeader(opts = {}) {
             ${attrEsc(meta.contact)} • Web: <strong>${attrEsc(meta.website)}</strong>
           </div>
         </div>
-        <div class="tms-header-badge-col">
+        <div class="tms-header-badge-col" style="width:142px;">
           <div class="tms-doc-badge">${attrEsc(badge)}</div>
+          ${categoryLabel && categoryLabel !== badge ? `<div class="tms-meta-date" style="font-size:7.6px;color:#1A659F;font-weight:700;">Category: ${attrEsc(categoryLabel)}</div>` : ''}
+          ${serialNo ? `<div class="tms-meta-ref" style="font-size:7.8px;color:#0b2239;">Serial: <strong>${attrEsc(serialNo)}</strong></div>` : ''}
           <div class="tms-meta-date">Date: <strong>${attrEsc(currentDate)}</strong></div>
-          ${docRef ? `<div class="tms-meta-ref">Ref: <span class="font-mono"><strong>${attrEsc(docRef)}</strong></span></div>` : ''}
+          ${docRef && docRef !== serialNo ? `<div class="tms-meta-ref">Ref: <span class="font-mono"><strong>${attrEsc(docRef)}</strong></span></div>` : ''}
         </div>
       </div>
 
@@ -263,6 +363,7 @@ export function renderDocumentFooter(opts = {}) {
   const meta = getPdfInstitutionMeta(opts);
   const logoSrc = resolvePdfLogoUrl();
   const issuedStamp = formatDateTime12h(new Date());
+  const serialNo = opts.serialNo || '';
 
   const sigsHtml = signatures.length ? `
     <div class="tms-signatures-row">
@@ -282,10 +383,10 @@ export function renderDocumentFooter(opts = {}) {
         <div class="tms-footer-left" style="display:flex; align-items:center; gap:6px;">
           <img src="${attrEsc(logoSrc)}" alt="" style="width:15px; height:15px; object-fit:contain; opacity:0.85;" onerror="this.style.display='none'">
           <strong>${attrEsc(meta.name)} (${attrEsc(meta.campusLabel)})</strong>
-          <span class="tms-footer-dim">• Official Computer Generated Record</span>
+          <span class="tms-footer-dim">• Official Record</span>
         </div>
         <div class="tms-footer-center">
-          <span>Verify: <strong style="color:#1A659F;">${attrEsc(meta.website)}</strong></span>
+          <span>${serialNo ? `Serial: <strong style="color:#0b2239;">${attrEsc(serialNo)}</strong> • ` : ''}Verify: <strong style="color:#1A659F;">${attrEsc(meta.website)}</strong></span>
         </div>
         <div class="tms-footer-right">
           <span>Issued: <strong>${attrEsc(issuedStamp)}</strong></span>
@@ -366,10 +467,22 @@ export function exportPdf(title, bodyHtml, options = {}) {
   const showFooter = options.showFooter !== false;
   const autoPrint = options.autoPrint !== false;
 
-  // Resolve sanitized filename (this becomes document.title -> default PDF file name)
+  // Determine category & allocate sequential serial number (separate per category & year)
+  const resolvedCat = resolveDocCategory(options.category, options.badge, title, options.filename);
+  const serialMeta = options.serialNo
+    ? {
+        serialNo: options.serialNo,
+        categoryCode: resolvedCat.code,
+        categoryLabel: resolvedCat.label,
+        sequence: String(options.serialNo).split('-').pop() || '0001'
+      }
+    : nextDocumentSerial(resolvedCat.code);
+
+  // Resolve sanitized filename starting with TGCIS_<CAT>_<YEAR-SEQ>_<Name>
+  const yearSeqToken = `${serialMeta.year || TMS_CONFIG?.academic?.currentYear || new Date().getFullYear()}-${serialMeta.sequence}`;
   const defaultFilename = options.filename
-    ? formatPdfFilename(options.filename)
-    : formatPdfFilename(title, options.documentId || options.id);
+    ? formatPdfFilename(options.filename, '', '', { category: serialMeta.categoryCode, serialNo: yearSeqToken })
+    : formatPdfFilename(title, options.documentId || options.id, '', { category: serialMeta.categoryCode, serialNo: yearSeqToken });
 
   // Resolve application stylesheet & local Anek Malayalam font against current origin
   let cssHref = '';
@@ -387,15 +500,25 @@ export function exportPdf(title, bodyHtml, options = {}) {
     ? renderDocumentHeader({
         title: title || '',
         subtitle: options.subtitle || '',
-        badge: options.badge || 'Official Record',
+        badge: options.badge || serialMeta.categoryLabel,
+        categoryLabel: serialMeta.categoryLabel,
+        serialNo: serialMeta.serialNo,
         documentId: options.documentId || options.refNo || '',
         date: options.date
       })
     : '';
 
+  const customSerialStripHtml = !showHeader && options.showSerialStrip !== false
+    ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding:4px 10px; background:#f4f8fc; border:1px solid #bfdbfe; border-radius:6px; font-size:8.5px; color:#0b2239; font-family:'Anek Malayalam',system-ui,sans-serif;">
+         <div><strong style="color:#1A659F; text-transform:uppercase; letter-spacing:0.05em;">Category:</strong> <strong>${attrEsc(serialMeta.categoryLabel)} (${attrEsc(serialMeta.categoryCode)})</strong></div>
+         <div><strong style="color:#1A659F; text-transform:uppercase; letter-spacing:0.05em;">Doc Serial No:</strong> <strong>${attrEsc(serialMeta.serialNo)}</strong></div>
+       </div>`
+    : '';
+
   const footerHtml = showFooter
     ? renderDocumentFooter({
-        signatures: options.signatures || []
+        signatures: options.signatures || [],
+        serialNo: serialMeta.serialNo
       })
     : '';
 
@@ -869,9 +992,10 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <div class="tms-pdf-toolbar no-print">
     <div class="tms-toolbar-info">
       <img src="${attrEsc(logoSrc)}" alt="TGCIS" style="width:28px; height:28px; object-fit:contain; background:#ffffff; border-radius:7px; padding:2px; flex-shrink:0;" onerror="this.style.display='none'">
-      <span class="tms-toolbar-badge">TGCIS ERP • A4 ${orientation.toUpperCase()}</span>
+      <span class="tms-toolbar-badge">TGCIS ERP • ${attrEsc(serialMeta.categoryCode)} • A4 ${orientation.toUpperCase()}</span>
       <div>
         <div class="tms-toolbar-title">${attrEsc(defaultFilename)}</div>
+        <div style="font-size:10.5px; color:#bae6fd; font-weight:600; margin-top:1px;">Category: ${attrEsc(serialMeta.categoryLabel)} &nbsp;•&nbsp; Serial: ${attrEsc(serialMeta.serialNo)}</div>
       </div>
     </div>
     <div class="tms-toolbar-actions">
@@ -890,6 +1014,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
 
   <main class="tms-pdf-sheet">
     ${watermarkHtml}
+    ${customSerialStripHtml}
     ${headerHtml}
     ${bodyHtml}
     ${footerHtml}
@@ -940,4 +1065,16 @@ export async function shareContent({ title, text, url }) {
   return false;
 }
 
-export default { downloadCsv, exportPdf, formatPdfFilename, renderDocumentHeader, renderDocumentFooter, kvTable, shareContent };
+export default {
+  downloadCsv,
+  exportPdf,
+  formatPdfFilename,
+  renderDocumentHeader,
+  renderDocumentFooter,
+  kvTable,
+  shareContent,
+  DOC_CATEGORIES,
+  resolveDocCategory,
+  nextDocumentSerial,
+  getDocumentSerialSummary
+};

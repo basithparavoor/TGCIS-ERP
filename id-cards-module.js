@@ -651,12 +651,12 @@ export class IdCardsModule {
     });
 
     document.querySelector('#btn-print-single-card')?.addEventListener('click', () => {
-      exportPdf(`TMS-PVC-Card-${p.admissionNo || p.staffId || 'ID'}`, `
+      exportPdf(`TGCIS-PVC-Card-${p.admissionNo || p.staffId || 'ID'}`, `
         <div style="display:flex; gap:20px; justify-content:center; padding:40px;">
           ${frontHtml}
           ${backHtml}
         </div>
-      `, { orientation: 'landscape' });
+      `, { orientation: 'landscape', category: 'IDC' });
     });
 
     // Render Large, Ultra-Scannable QR in 3D modal
