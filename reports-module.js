@@ -69,7 +69,7 @@ export class ReportsModule {
       { key: 'exam-results', title: 'Exam Marks & Results Ledger', category: 'Exams', count: `${assessments.length} records`, icon: 'award', color: 'purple', desc: 'Subject scores, percentages, grades, pass/remedial breakdown across assessments.' },
       { key: 'attendance', title: 'Attendance Register Summary', category: 'Attendance', count: `${attendance.length} logs`, icon: 'clipboard-check', color: 'emerald', desc: 'Timestamped attendance records, methods, sessions, and marked-by staff.' },
       { key: 'finance', title: 'Fee Collection & Defaulters', category: 'Finance', count: `${invoices.length} invoices`, icon: 'indian-rupee', color: 'amber', desc: 'Invoice-level billed amount, paid amount, pending balance & term breakdown.' },
-      { key: 'pocket-money', title: 'Pocket Money Ledger & Balances', category: 'Finance', count: `${pocketTxs.length} entries`, icon: 'wallet', color: 'emerald', desc: 'Parent deposits, student need payouts, categories, modes & pending queue.' },
+      { key: 'pocket-money', title: 'Pocket Money Ledger & Balances', category: 'Student Welfare', count: `${pocketTxs.length} entries`, icon: 'wallet', color: 'emerald', desc: 'Student trust deposits & need payouts (separate from School Fees & Finance).' },
       { key: 'staff', title: 'Staff & HR Directory', category: 'HR', count: `${staff.length} staff`, icon: 'users', color: 'blue', desc: 'Faculty & non-teaching directory with designations, departments & contacts.' },
       { key: 'audit-logs', title: 'Activity, Presence & Audit Logs', category: 'Security', count: `${auditLogs.length} logs`, icon: 'shield-check', color: 'rose', desc: 'System audit actions, user presence snapshot (`last_seen_at`), and security trail.' }
     ];

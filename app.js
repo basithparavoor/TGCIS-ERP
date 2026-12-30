@@ -352,6 +352,7 @@ if (!window._tgcisPresenceTimer) {
           { id: 'students', label: 'Student Directory', icon: 'graduation-cap', module: 'students' },
           { id: 'dormitories', label: 'Dormitories & Seats', icon: 'bed-double', module: 'dormitories' },
           { id: 'sickbay', label: 'Sickbay & Health', icon: 'heart-pulse', module: 'sickbay' },
+          { id: 'pocket-money', label: 'Pocket Money', icon: 'wallet', module: 'pocket-money' },
           { id: 'id-cards', label: 'ID Cards & Badges', icon: 'contact-2', module: 'id-cards' },
           { id: 'attendance', label: 'Attendance & Radar', icon: 'user-check', module: 'attendance' }
         ]
@@ -372,7 +373,6 @@ if (!window._tgcisPresenceTimer) {
         title: 'Finance & Administration',
         items: [
           { id: 'finance', label: 'Finance & Accounts', icon: 'credit-card', module: 'finance' },
-          { id: 'pocket-money', label: 'Pocket Money', icon: 'wallet', module: 'pocket-money' },
           { id: 'staff', label: 'Staff & HR', icon: 'users', module: 'staff' },
           { id: 'communication', label: 'Notice & Bulletins', icon: 'message-square', module: 'communication' },
           { id: 'reports', label: 'Analytics & Reports', icon: 'bar-chart-3', module: 'reports' },

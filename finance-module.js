@@ -35,7 +35,7 @@ export class FinanceModule {
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
           title: 'Fees & Financial Operations',
-          subtitle: 'Tuition fee structures, invoicing engine, cash counter receipts, and student ledger for THAIBA COLLEGE OF INTEGRATED STUDIES.',
+          subtitle: 'School Fees Only: Admission Fee, Monthly Tuition Fee, Exam Fee, invoicing & receipts (separate from Student Pocket Money).',
           breadcrumbs: [{ label: 'Finance & Accounts' }],
           badge: 'Accounts Active',
           actionsHtml: `

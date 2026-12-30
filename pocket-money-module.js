@@ -183,7 +183,7 @@ export class PocketMoneyModule {
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
           title: 'Pocket Money & Staff Wallets',
-          subtitle: 'Collect deposits, track which staff holds student money, record who issued cash for needs, assign Levels (1–8) to staff, and write full NFC student cards.',
+          subtitle: 'Student trust money only (separate from School Admission / Monthly / Exam Fees). Track Staff Wallets, Level custodians & student needs.',
           breadcrumbs: [{ label: 'Pocket Money' }],
           badge: `${fmtMoney(netBalance)} Total Held`,
           actionsHtml: `
