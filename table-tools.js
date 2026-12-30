@@ -425,6 +425,48 @@ export function enhanceTableWithTools(table) {
   applyColumns();
 }
 
+export function stampTableDataLabels(table) {
+  if (!table || !table.querySelector) return;
+  if (table.closest('#apt-printable-document, .print-sheet, .pvc-card-side')) return;
+  if (table.id === 'timetable-matrix-table') return;
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+  if (!thead || !tbody) return;
+  const ths = Array.from(thead.querySelectorAll('tr th'));
+  if (!ths.length) return;
+  const labels = ths.map((th) => {
+    if (th.querySelector('input[type="checkbox"]')) return '__CHECK__';
+    const raw = (th.textContent || '').replace(/\s+/g, ' ').trim();
+    return raw || '';
+  });
+  // Stamp table class for 2-col compact snapshots (no need to stack a 2-col table)
+  if (ths.length <= 2) {
+    table.classList.add('tms-table-compact');
+  } else {
+    table.classList.add('ind-auto-card-table');
+  }
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  rows.forEach((tr) => {
+    const tds = Array.from(tr.children);
+    if (tds.length === 1 && tds[0].hasAttribute('colspan')) return;
+    tds.forEach((td, i) => {
+      const lbl = labels[i] ?? '';
+      if (lbl === '__CHECK__') {
+        td.setAttribute('data-cell-role', 'check');
+        td.removeAttribute('data-label');
+      } else if (/^actions?$|^1-click action$|^operate$|^manage$/i.test(lbl)) {
+        td.setAttribute('data-cell-role', 'actions');
+        td.setAttribute('data-label', lbl);
+      } else {
+        td.setAttribute('data-label', lbl);
+        if (i === 0 || (i === 1 && labels[0] === '__CHECK__')) {
+          td.setAttribute('data-cell-role', 'primary');
+        }
+      }
+    });
+  });
+}
+
 export function startAutoTableTools(root = document.body) {
   if (typeof window === 'undefined' || window._indTableToolsStarted) return;
   window._indTableToolsStarted = true;
@@ -432,14 +474,15 @@ export function startAutoTableTools(root = document.body) {
   let timer = null;
   const scan = () => {
     document.querySelectorAll('table.tms-table').forEach((tbl) => {
+      stampTableDataLabels(tbl);
       enhanceTableWithTools(tbl);
     });
   };
 
   const mo = new MutationObserver(() => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(scan, 220);
+    timer = setTimeout(scan, 200);
   });
   mo.observe(root, { childList: true, subtree: true });
-  setTimeout(scan, 320);
+  setTimeout(scan, 260);
 }

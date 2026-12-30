@@ -122,7 +122,7 @@ export class MyWorkModule {
         </div>
       `).join('');
       content.innerHTML = `
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+        <div class="mywork-overview-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
           <div>
             <div class="card" style="margin-bottom: 24px;">
               <div class="card-header">

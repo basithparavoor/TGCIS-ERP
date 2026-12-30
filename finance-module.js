@@ -531,7 +531,7 @@ export class FinanceModule {
     const bodyHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
         <!-- Header KPI Cards -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px;">
+        <div class="defaulters-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px;">
           <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center;">
             <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Total Delinquent</div>
             <div style="font-size: 1.3rem; font-weight: 800; color: #dc2626; margin: 4px 0;">₹ ${totalOverdue.toLocaleString()}</div>
@@ -846,7 +846,7 @@ export class FinanceModule {
 
     const bodyHtml = `
       ${printStyles}
-      <div id="print-area-3part-challan" style="
+      <div id="print-area-3part-challan" class="challan-3part-wrap" style="
         background: #f8fafc;
         border: 2px solid #cbd5e1;
         border-radius: 8px;
@@ -857,15 +857,15 @@ export class FinanceModule {
         overflow-x: auto;
       ">
         ${bankCopy}
-        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
+        <div class="challan-tear-strip" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
           <span>✂</span>
-          <span style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
+          <span class="challan-tear-label" style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
           <span>✂</span>
         </div>
         ${schoolCopy}
-        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
+        <div class="challan-tear-strip" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 18px; border-left: 1.5px dashed #94a3b8; border-right: 1.5px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 8px; text-align: center; padding: 4px 0;">
           <span>✂</span>
-          <span style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
+          <span class="challan-tear-label" style="writing-mode: vertical-rl; transform: rotate(180deg); margin: 6px 0; letter-spacing: 2px;">TEAR ALONG LINE</span>
           <span>✂</span>
         </div>
         ${studentCopy}
@@ -892,7 +892,7 @@ export class FinanceModule {
 
     const bodyHtml = `
       <form id="form-custom-challan">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="challan-form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div class="form-group" style="grid-column: span 2;">
             <label class="form-label">Select Student (Or Enter Manually) *</label>
             <select class="form-select" id="challan-student-select">

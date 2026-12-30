@@ -65,14 +65,14 @@ function bindGlobalListeners() {
 
 function extractTabMeta(btn) {
   const iconEl = btn.querySelector('svg, [data-lucide]');
-  const badgeEl = btn.querySelector('.tab-badge, .badge, .pill-badge, .count-badge');
+  const badgeEl = btn.querySelector('.tab-badge, .badge, .pill-badge, .count-badge, .cal-pill-count');
   let label = '';
-  const spanLabel = btn.querySelector('span:not(.tab-badge):not(.badge):not(.pill-badge):not(.count-badge)');
+  const spanLabel = btn.querySelector('span:not(.tab-badge):not(.badge):not(.pill-badge):not(.count-badge):not(.cal-pill-count)');
   if (spanLabel) {
     label = spanLabel.textContent.trim();
   } else {
     const clone = btn.cloneNode(true);
-    clone.querySelectorAll('svg, i, .tab-badge, .badge, .pill-badge, .count-badge').forEach((n) => n.remove());
+    clone.querySelectorAll('svg, i, .tab-badge, .badge, .pill-badge, .count-badge, .cal-pill-count').forEach((n) => n.remove());
     label = clone.textContent.trim();
   }
   const badge = badgeEl ? badgeEl.textContent.trim() : '';
@@ -95,21 +95,24 @@ export function enhanceTabRailsAsDropdowns(root = document) {
   bindGlobalListeners();
 
   const rails = root.querySelectorAll(
-    '.tms-segmented-tabs, .tms-subtab-rail, .user-sub-tabs-bar, .tms-tab-scroll-rail'
+    '.tms-segmented-tabs, .tms-subtab-rail, .user-sub-tabs-bar, .tms-tab-scroll-rail, .tms-tab-bar, .cal-filters-rail'
   );
 
   rails.forEach((rail) => {
     if (rail.dataset.tmsDdEnhanced === 'true') return;
-    if (rail.closest('.tms-tab-dd-host, .tms-tab-dd-menu, .modal-window .view-toggle')) return;
+    if (rail.closest('.tms-tab-dd-host, .tms-tab-dd-menu, .modal-window .view-toggle, .tms-view-toggle')) return;
 
     const buttons = getTabButtons(rail);
-    // Keep tiny 1–2 item toggles (e.g. Cards | Table) as simple inline toggles
-    if (buttons.length < 3) return;
+    // Allow 2+ buttons for full-page tab scroll rails (e.g. Timetable Matrix | Proxy Engine),
+    // while keeping tiny inline 2-item toggles (e.g. Cards | Table) inline.
+    const isScrollTabRail = rail.classList.contains('tms-tab-scroll-rail') || rail.classList.contains('tms-tab-bar') || rail.classList.contains('cal-filters-rail');
+    const minButtons = isScrollTabRail ? 2 : 3;
+    if (buttons.length < minButtons) return;
 
     rail.dataset.tmsDdEnhanced = 'true';
 
     // Hide original rail & any scroll arrow buttons inside wrapper
-    const scrollWrap = rail.closest('.tms-tab-scroll-wrapper, .tms-subtab-container-wrap, .tms-tab-rail-wrapper');
+    const scrollWrap = rail.closest('.tms-tab-scroll-wrapper, .tms-subtab-container-wrap, .tms-tab-rail-wrapper, .cal-filter-rail-wrapper');
     const targetToHide = scrollWrap || rail;
     targetToHide.classList.add('tms-tab-rail-hidden');
     if (scrollWrap) {

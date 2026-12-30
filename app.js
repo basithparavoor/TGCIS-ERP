@@ -9,7 +9,7 @@ import { authService } from './auth-service.js';
 import { PermissionEngine } from './permission-engine.js';
 import { UIComponents } from './ui-components.js';
 import { startAutoTablePagination } from './table-pagination.js';
-import { startAutoTableTools } from './table-tools.js?v=45';
+import { startAutoTableTools } from './table-tools.js?v=51';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
 import { dbService } from './supabase-client.js';
 import { TMS_LOGO } from './logo.js';
@@ -1798,9 +1798,9 @@ if (!window._tgcisPresenceTimer) {
                 Live operational status, enrollment census, faculty deployment, and financial collections across campuses.
               </p>
             </div>
-            <div style="display:flex; align-items:center; gap:10px;">
+            <div class="campus-matrix-controls" style="display:flex; align-items:center; gap:10px;">
               <!-- View Switcher -->
-              <div style="display:inline-flex; background:#f1f5f9; padding:3px; border-radius:8px; border:1px solid #e2e8f0; gap:2px;">
+              <div class="campus-matrix-toggle" style="display:inline-flex; background:#f1f5f9; padding:3px; border-radius:8px; border:1px solid #e2e8f0; gap:2px;">
                 <button type="button" class="btn-campus-toggle active" data-view="cards" style="padding:5px 12px; font-size:0.76rem; font-weight:700; border:none; border-radius:6px; cursor:pointer; background:#1A659F; color:#ffffff; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;">
                   <i data-lucide="grid" style="width:13px;height:13px;"></i> Cards
                 </button>
@@ -1808,7 +1808,7 @@ if (!window._tgcisPresenceTimer) {
                   <i data-lucide="list" style="width:13px;height:13px;"></i> Table
                 </button>
               </div>
-              <a href="#/institution" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
+              <a href="#/institution" class="btn btn-secondary btn-sm btn-manage-campuses" style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
                 <i data-lucide="sliders" style="width:13px;height:13px;"></i> Manage Campuses &rarr;
               </a>
             </div>
@@ -1916,7 +1916,7 @@ if (!window._tgcisPresenceTimer) {
 
                       return `
                         <tr>
-                          <td style="min-width: 220px;">
+                          <td>
                             <div style="display: flex; align-items: center; gap: 12px;">
                               ${sch.logo ? `
                                 <div style="width: 42px; height: 42px; border-radius: 9px; background: #ffffff; border: 1.5px solid #e2e8f0; display: flex; align-items: center; justify-content: center; padding: 3px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">

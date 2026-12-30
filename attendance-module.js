@@ -220,9 +220,9 @@ export class AttendanceModule {
           breadcrumbs: [{ label: 'Attendance Management' }],
           badge: `${stats.presentCount} / ${stats.totalEnrolled} Present (${stats.clearanceRate})`,
           actionsHtml: `
-            <div style="display:inline-flex; align-items:center; gap:8px;">
+            <div class="att-header-actions" style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <input type="date" id="att-global-date-input" class="form-input" value="${this._selectedDate}" style="font-weight:700; border-radius:12px; padding:6px 12px; font-size:0.86rem; background:#FFFFFF; border:1.5px solid #CBD5E1; color:#0F172A; width:auto; cursor:pointer;" title="Change Attendance Date">
-              <button type="button" class="btn btn-secondary" id="btn-open-leave-desk" style="color:#B45309; border-color:#FCD34D; background:#FEF3C7; font-weight:700;">
+              <button type="button" class="btn btn-secondary" id="btn-open-leave-desk" style="color:#1A659F; border-color:#BAE6FD; background:#EFF6FF; font-weight:700;">
                 <i data-lucide="plane-takeoff"></i> Student Leave Desk
               </button>
               <button type="button" class="btn btn-secondary" id="btn-open-enrollment-kiosk">
@@ -476,10 +476,10 @@ export class AttendanceModule {
 
     viewport.innerHTML = `
       <!-- Admin Teacher Filter Bar -->
-      <div style="background:#FFFFFF; border:1.5px solid #E2E8F0; border-radius:14px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div class="att-filter-bar" style="background:#FFFFFF; border:1.5px solid #E2E8F0; border-radius:14px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:0.8rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">Filter by Faculty:</span>
-          <select class="form-select" id="att-admin-teacher-select" style="min-width:240px; border-radius:9999px;">
+          <select class="form-select" id="att-admin-teacher-select" style="min-width:190px; border-radius:9999px;">
             <option value="all">-- All Faculty Members &amp; Teachers --</option>
             <option value="muhammad mubashir" ${this._selectedTeacherFilter === 'muhammad mubashir' ? 'selected' : ''}>muhammad mubashir (Teacher)</option>
             <option value="Hafiz Tariq" ${this._selectedTeacherFilter === 'Hafiz Tariq' ? 'selected' : ''}>Hafiz Tariq (Hifz Faculty)</option>
@@ -688,7 +688,7 @@ export class AttendanceModule {
               Faculty: <strong style="color:#0F172A;">${esc(cls.teacher || 'Faculty')}</strong> • Time: <strong style="color:#0F172A;">${esc(cls.startTime || '05:30 AM')} – ${esc(cls.endTime || '06:20 AM')}</strong> • Room: <strong style="color:#0F172A;">${esc(cls.room || 'R1')}</strong>
             </div>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div class="att-input-row" style="display:flex; gap:8px;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-session-mark-all-p" style="font-weight:700; border-radius:10px;">
               <i data-lucide="check-check"></i> Mark All Present
             </button>
@@ -876,7 +876,7 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v);
 
     viewport.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto; padding:24px; text-align:center;">
+      <div class="card att-scanner-card" style="max-width:760px; margin:0 auto; padding:24px; text-align:center;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding-bottom:14px; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
           <div style="text-align:left;">
             <div style="font-size:0.75rem; text-transform:uppercase; color:#1A659F; font-weight:700; letter-spacing:1px; display:flex; align-items:center; gap:6px;">
@@ -897,7 +897,7 @@ export class AttendanceModule {
           <video id="qr-camera-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
           
           <!-- Fallback placeholder when camera is paused -->
-          <div id="qr-camera-placeholder" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#E5C158;">
+          <div id="qr-camera-placeholder" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#7DD3FC;">
             <i data-lucide="scan-barcode" style="width:64px; height:64px; margin-bottom:8px;"></i>
             <span style="font-size:0.75rem; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,0.8);">ALIGN QR BADGE IN FRAME</span>
           </div>
@@ -918,8 +918,8 @@ export class AttendanceModule {
           <label style="display:block; font-size:0.86rem; font-weight:700; color:#1E293B; margin-bottom:8px;">
             Scan Barcode / QR ID Card or Enter Admission No:
           </label>
-          <div style="display:flex; gap:8px;">
-            <input type="text" id="qr-input-scan" class="form-input font-mono" placeholder="e.g. TGCIS-2026-001" autofocus style="font-size:1.05rem; padding:10px 14px; text-align:center; border-radius:9999px;">
+          <div class="att-input-row" style="display:flex; gap:8px;">
+            <input type="text" id="qr-input-scan" class="form-input font-mono" placeholder="e.g. CIS260001" autofocus style="font-size:1.02rem; padding:10px 14px; text-align:center; border-radius:9999px;">
             <button class="btn btn-primary" id="btn-qr-punch-submit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:9999px; padding:0 22px; font-weight:700;">
               Punch IN
             </button>
@@ -1206,7 +1206,7 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v);
 
     viewport.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto; padding:28px; text-align:center;">
+      <div class="card att-scanner-card" style="max-width:760px; margin:0 auto; padding:28px; text-align:center;">
         <div style="font-size:0.75rem; text-transform:uppercase; color:#059669; font-weight:800; letter-spacing:1px; margin-bottom:6px;">
           CONTACTLESS SMART CARD &amp; RFID TERMINAL
         </div>
@@ -1244,7 +1244,7 @@ export class AttendanceModule {
         </div>
 
         <!-- Manual Card UID or Student Selector -->
-        <div style="max-width:480px; margin:0 auto 20px; display:flex; gap:8px;">
+        <div class="att-input-row" style="max-width:480px; margin:0 auto 20px; display:flex; gap:8px;">
           <select id="nfc-student-select" class="form-select font-mono" style="border-radius:9999px;">
             <option value="">-- Tap Any Enrolled Student Card --</option>
             ${this._students.map(s => `
@@ -1462,7 +1462,7 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v);
 
     viewport.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto; padding:28px; text-align:center;">
+      <div class="card att-scanner-card" style="max-width:760px; margin:0 auto; padding:28px; text-align:center;">
         <div style="font-size:0.75rem; text-transform:uppercase; color:#059669; font-weight:800; letter-spacing:1px; margin-bottom:6px;">
           BIOMETRIC VISION RADAR • NEURAL EMBEDDINGS
         </div>
@@ -1481,7 +1481,7 @@ export class AttendanceModule {
           <!-- Static Placeholder when camera is inactive -->
           <div id="face-camera-placeholder" style="text-align:center; color:#94A3B8;">
             <i data-lucide="camera" style="width:52px; height:52px; color:#10B981; margin-bottom:8px;"></i>
-            <div style="font-size:0.74rem; font-weight:700; color:#E5C158; letter-spacing:0.04em;">
+            <div style="font-size:0.74rem; font-weight:700; color:#7DD3FC; letter-spacing:0.04em;">
               AI NEURAL FACE TRACKER
             </div>
             <div style="font-size:0.7rem; color:#64748B; margin-top:4px;">Webcam Stream Ready</div>
@@ -1511,7 +1511,7 @@ export class AttendanceModule {
         </div>
 
         <!-- Select Student to Match or Fast Simulation Triggers -->
-        <div style="max-width:480px; margin:0 auto 16px; display:flex; gap:8px;">
+        <div class="att-input-row" style="max-width:480px; margin:0 auto 16px; display:flex; gap:8px;">
           <select id="face-student-select" class="form-select font-mono" style="border-radius:9999px;">
             <option value="">-- Match Specific Enrolled Profile --</option>
             ${this._students.map(s => `

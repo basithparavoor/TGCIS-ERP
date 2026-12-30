@@ -62,7 +62,7 @@ export class InstitutionModule {
         </div>
 
         <!-- Tab Navigation Bar -->
-        <div class="tms-tab-bar" style="margin-bottom: 20px; display: flex; gap: 8px; border-bottom: 2px solid var(--border-color); padding-bottom: 2px;">
+        <div class="tms-tab-bar" style="margin-bottom: 18px; display: flex; gap: 8px; flex-wrap: wrap;">
           <button class="tms-tab-pill ${this._currentTab === 'sub-managements' ? 'active' : ''}" data-tab="sub-managements" style="padding: 10px 18px; border-radius: 8px 8px 0 0; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: none; background: ${this._currentTab === 'sub-managements' ? 'var(--primary, #1A659F)' : 'transparent'}; color: ${this._currentTab === 'sub-managements' ? '#ffffff' : 'var(--text-main, #334155)'};">
             <i data-lucide="building-2"></i>
             <span>Sub-Managements &amp; Schools (${schools.length})</span>
@@ -96,7 +96,7 @@ export class InstitutionModule {
             </div>
 
             <!-- Schools Grid -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; padding: 4px;">
+            <div class="inst-schools-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; padding: 2px;">
               ${schools.map(sch => {
                 const isActiveBranch = activeSchoolId === sch.id;
                 const branchStudents = students.filter(s => (s.school_id || s.schoolId || 'tps').toLowerCase() === sch.id.toLowerCase()).length;
@@ -104,7 +104,7 @@ export class InstitutionModule {
                 const branchFacilities = facilities.filter(f => (f.school_id || f.schoolId || 'tps').toLowerCase() === sch.id.toLowerCase()).length;
 
                 return `
-                  <div class="school-branch-card" style="background: #ffffff; border: 2px solid ${isActiveBranch ? 'var(--primary, #1A659F)' : '#e2e8f0'}; border-radius: 16px; padding: 22px; position: relative; box-shadow: ${isActiveBranch ? '0 8px 24px rgba(26, 101, 159,0.14)' : '0 4px 14px rgba(15,23,42,0.03)'}; transition: all 0.2s ease;">
+                  <div class="school-branch-card ${isActiveBranch ? 'is-active-branch' : ''}" style="background: var(--bg-card, #ffffff); border: 2px solid ${isActiveBranch ? 'var(--primary, #1A659F)' : 'var(--border-color, #e2e8f0)'}; border-radius: 16px; padding: 20px; position: relative; box-shadow: ${isActiveBranch ? '0 8px 24px rgba(26, 101, 159,0.14)' : '0 4px 14px rgba(15,23,42,0.03)'}; transition: all 0.2s ease;">
                     ${isActiveBranch ? `
                       <span style="position: absolute; top: -11px; right: 20px; background: var(--primary, #1A659F); color: #ffffff; font-size: 0.72rem; font-weight: 800; padding: 3px 12px; border-radius: 999px; letter-spacing: 0.04em;">
                         CURRENT ACTIVE CONSOLE
@@ -199,9 +199,9 @@ export class InstitutionModule {
                 <h3 class="card-title">Campus Physical Spaces Directory</h3>
                 <p class="card-desc">Classrooms, science laboratories, computer wings, library, and faculty lounges across campuses.</p>
               </div>
-              <div style="display: flex; gap: 10px; align-items: center;">
-                <label style="font-size: 0.82rem; font-weight: 700; color: #64748b;">Filter by Campus:</label>
-                <select class="form-select form-select-sm" id="fac-filter-school" style="width: auto; min-width: 180px;">
+              <div class="fac-filter-controls" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <label style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted, #64748b);">Filter by Campus:</label>
+                <select class="form-select form-select-sm" id="fac-filter-school" style="width: auto; min-width: 170px;">
                   <option value="all">All Schools &amp; Campuses</option>
                   ${schools.map(s => `<option value="${esc(s.id)}">${esc(s.shortName || s.name)}</option>`).join('')}
                 </select>
@@ -243,7 +243,7 @@ export class InstitutionModule {
 
         <!-- Tab 3: Central Trust & Group Profile -->
         <div id="tab-pane-governance" style="display: ${this._currentTab === 'governance' ? 'block' : 'none'};">
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 24px;">
+          <div class="inst-governance-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px;">
             <!-- Central Group Governance Card -->
             <div class="card">
               <div class="card-header">

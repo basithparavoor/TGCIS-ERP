@@ -95,7 +95,7 @@ export class ReportsModule {
         </div>
 
         <!-- Real Data Charts Row -->
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px; margin-bottom:24px;">
+        <div class="reports-charts-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:18px; margin-bottom:22px;">
           <div class="card">
             <div class="card-header">
               <h3 class="card-title">Student Distribution by Level (1–8)</h3>
@@ -115,8 +115,8 @@ export class ReportsModule {
               <h3 class="card-title">Financial Summary Snapshot</h3>
               <span class="badge badge-success">${TMS_CONFIG.academic.currentYear}</span>
             </div>
-            <div class="table-responsive">
-              <table class="tms-table" style="width:100%;">
+            <div class="table-responsive" style="overflow-x:hidden;">
+              <table class="tms-table tms-table-compact" style="width:100%; min-width:0;">
                 <thead><tr><th>Metric</th><th style="text-align:right;">Amount (₹)</th></tr></thead>
                 <tbody>
                   <tr><td>Total Invoiced</td><td style="text-align:right; font-weight:700;">₹ ${totalBilled.toLocaleString('en-IN')}</td></tr>
@@ -137,7 +137,7 @@ export class ReportsModule {
             </div>
             <span class="badge badge-info">${catalog.length} Available</span>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:14px;">
             ${catalog.map((r) => `
               <div class="card" style="margin:0; padding:16px; border:1px solid var(--border-color); display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">

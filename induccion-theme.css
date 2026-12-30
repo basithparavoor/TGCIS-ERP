@@ -5464,3 +5464,485 @@ body.induccion-ui.dark-hall-mode .tms-custom-select-wrapper.is-open .tms-custom-
     gap: 10px !important;
   }
 }
+
+/* ==========================================================================
+   v51 — Universal Zero-Side-Scroll Tables, Tab Dropdown Spacing, Breadcrumb
+         Pill Polish, Radar/Finance/Institution/Profile/Workspace Mobile UI
+   ========================================================================== */
+
+/* Keep Calendar filter wrapper hidden cleanly when converted to dropdown */
+.cal-filter-rail-wrapper.tms-tab-rail-hidden,
+.tms-tab-bar.tms-tab-rail-hidden,
+.tms-tab-scroll-wrapper.tms-tab-rail-hidden {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+.tms-tab-dd-host {
+  margin-bottom: 16px;
+}
+
+/* Central & Schools cards Dark Hall Mode harmony */
+body.induccion-ui.dark-hall-mode .school-branch-card {
+  background: #111822 !important;
+  border-color: #263548 !important;
+  box-shadow: none !important;
+}
+body.induccion-ui.dark-hall-mode .school-branch-card.is-active-branch {
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35) !important;
+}
+body.induccion-ui.dark-hall-mode .school-branch-card h4,
+body.induccion-ui.dark-hall-mode .school-branch-card [style*="color: #0f172a"] {
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode .school-branch-card [style*="background: #f8fafc"],
+body.induccion-ui.dark-hall-mode .school-branch-card [style*="background: #ffffff"] {
+  background: #0D131C !important;
+  border-color: #1F2D3D !important;
+}
+body.induccion-ui.dark-hall-mode #tab-pane-governance [style*="background: #f8fafc"] {
+  background: #0D131C !important;
+  border-color: #1F2D3D !important;
+}
+body.induccion-ui.dark-hall-mode #tab-pane-governance [style*="color: #0f172a"] {
+  color: #F8FAFC !important;
+}
+
+/* Attendance & Radar Dark Hall Mode harmony */
+body.induccion-ui.dark-hall-mode .att-filter-bar,
+body.induccion-ui.dark-hall-mode .att-scanner-card {
+  background: #111822 !important;
+  border-color: #263548 !important;
+}
+body.induccion-ui.dark-hall-mode #att-global-date-input {
+  background: #0D131C !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+}
+body.induccion-ui.dark-hall-mode #btn-open-leave-desk {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #BAE6FD !important;
+}
+body.induccion-ui.dark-hall-mode #qr-punch-feedback,
+body.induccion-ui.dark-hall-mode #nfc-punch-feedback,
+body.induccion-ui.dark-hall-mode #face-punch-feedback {
+  background: #0D131C !important;
+  border-color: #263548 !important;
+}
+
+/* Ensure 2-col compact tables never force horizontal scrolling */
+body.induccion-ui .table-responsive > table.tms-table.tms-table-compact {
+  min-width: 0 !important;
+  width: 100% !important;
+  white-space: normal !important;
+}
+
+/* 3-Part Challan & Defaulters Aging mobile polish */
+@media screen and (max-width: 768px) {
+  /* 1. Sleek single-line scrollable Breadcrumb / Tab Path Pill (Workspace, Exams, Operations, Central & Schools) */
+  body.induccion-ui .tms-page-header-topbar {
+    margin-bottom: 10px !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+  body.induccion-ui .tms-breadcrumbs {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  body.induccion-ui .tms-breadcrumbs-list {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+  }
+  body.induccion-ui .tms-breadcrumbs-list::-webkit-scrollbar {
+    display: none !important;
+  }
+  body.induccion-ui .tms-breadcrumbs-list li,
+  body.induccion-ui .tms-breadcrumb-item {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    gap: 4px !important;
+  }
+  body.induccion-ui .tms-breadcrumb-link,
+  body.induccion-ui .tms-breadcrumb-current {
+    font-size: 0.72rem !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+  body.induccion-ui .tms-breadcrumb-current {
+    padding: 2px 8px !important;
+    border-radius: 999px !important;
+  }
+
+  /* 2. Dashboard Campus Matrix controls ("Manage Campuses ->" + Cards/Table toggle) */
+  body.induccion-ui .campus-matrix-controls {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .campus-matrix-toggle {
+    flex: 1 1 auto !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+  }
+  body.induccion-ui .campus-matrix-toggle .btn-campus-toggle {
+    justify-content: center !important;
+    padding: 8px 10px !important;
+    font-size: 0.78rem !important;
+  }
+  body.induccion-ui .btn-manage-campuses {
+    flex: 1 1 100% !important;
+    justify-content: center !important;
+    min-height: 38px !important;
+    font-size: 0.82rem !important;
+    border-radius: 10px !important;
+  }
+
+  /* 3. Universal ZERO-SIDE-SCROLL Mobile Card Stack for table.tms-table */
+  body.induccion-ui .table-responsive:has(> table.tms-table.ind-auto-card-table) {
+    overflow-x: hidden !important;
+    border: 0 !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    background: transparent !important;
+    border: 0 !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > thead {
+    display: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    background: var(--bg-card, #FFFFFF) !important;
+    border: 1px solid var(--ind-border, #E2E8F0) !important;
+    border-radius: 14px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+    position: relative !important;
+  }
+  body.induccion-ui.dark-hall-mode .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr {
+    background: #111822 !important;
+    border-color: #263548 !important;
+    box-shadow: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 6px 2px !important;
+    border: 0 !important;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.22) !important;
+    text-align: right !important;
+    font-size: 0.82rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    min-width: 0 !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td:last-child {
+    border-bottom: 0 !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted, #64748B);
+    text-align: left;
+    flex: 0 0 auto;
+    max-width: 42%;
+    line-height: 1.25;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-cell-role="check"] {
+    position: absolute !important;
+    top: 10px !important;
+    right: 12px !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-cell-role="primary"] {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding-top: 2px !important;
+    padding-bottom: 8px !important;
+    padding-right: 28px !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+    margin-bottom: 2px !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-cell-role="primary"]::before {
+    display: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-cell-role="actions"] {
+    justify-content: flex-end !important;
+    flex-wrap: wrap !important;
+    padding-top: 8px !important;
+    gap: 6px !important;
+    border-bottom: 0 !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[data-cell-role="actions"]::before {
+    display: none !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[colspan] {
+    display: block !important;
+    text-align: center !important;
+    border: 0 !important;
+    padding: 20px 12px !important;
+  }
+  body.induccion-ui .table-responsive > table.tms-table.ind-auto-card-table > tbody > tr > td[colspan]::before {
+    display: none !important;
+  }
+  /* Keep compact 2-column Finance Summary Snapshot table clean at 100% width */
+  body.induccion-ui .table-responsive > table.tms-table.tms-table-compact th,
+  body.induccion-ui .table-responsive > table.tms-table.tms-table-compact td {
+    white-space: normal !important;
+    padding: 10px 12px !important;
+    font-size: 0.84rem !important;
+  }
+  /* Keep Timetable weekly grid compact and cleanly scrollable */
+  body.induccion-ui #timetable-matrix-table {
+    min-width: 760px !important;
+  }
+
+  /* 4. Attendance & Radar Page Huge Mobile UI Overhaul */
+  body.induccion-ui .att-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .att-header-actions #att-global-date-input {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-height: 42px !important;
+    font-size: 15px !important;
+  }
+  body.induccion-ui .att-header-actions .btn {
+    width: 100% !important;
+    min-height: 40px !important;
+    padding: 8px 10px !important;
+    font-size: 0.78rem !important;
+    justify-content: center !important;
+    text-align: center !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+  }
+  body.induccion-ui .att-header-actions #btn-add-new-classroom {
+    grid-column: 1 / -1 !important;
+  }
+  body.induccion-ui .att-mode-hub-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 8px !important;
+    border-radius: 14px !important;
+    overflow: visible !important;
+  }
+  body.induccion-ui .att-mode-hub-bar .att-mode-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 10px 8px !important;
+    font-size: 0.77rem !important;
+    white-space: normal !important;
+    text-align: center !important;
+    line-height: 1.2 !important;
+    min-height: 44px !important;
+    border-radius: 10px !important;
+  }
+  body.induccion-ui .att-mode-hub-bar .att-mode-btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+  body.induccion-ui .att-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+  body.induccion-ui .att-filter-bar-left {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  body.induccion-ui .att-filter-bar-left select,
+  body.induccion-ui .att-filter-bar-left .tms-custom-select-wrapper {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  body.induccion-ui .att-scanner-card {
+    padding: 16px 14px !important;
+    border-radius: 16px !important;
+  }
+  body.induccion-ui .att-input-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  body.induccion-ui .att-input-row .form-input,
+  body.induccion-ui .att-input-row .form-select,
+  body.induccion-ui .att-input-row .tms-custom-select-wrapper,
+  body.induccion-ui .att-input-row .btn {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 44px !important;
+    font-size: 16px !important;
+    justify-content: center !important;
+  }
+  body.induccion-ui .nfc-radar-hub {
+    transform: scale(0.86);
+    margin: 6px auto !important;
+  }
+  body.induccion-ui .face-reticle-box {
+    width: min(270px, 100%) !important;
+    height: 240px !important;
+  }
+
+  /* 5. Workspace 2fr/1fr overview stacks cleanly */
+  body.induccion-ui .mywork-overview-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  /* 6. Institutional User Profile modal mobile polish */
+  body.induccion-ui .inst-profile-hero-card {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    padding: 16px 14px !important;
+    gap: 12px !important;
+  }
+  body.induccion-ui .inst-avatar-img {
+    width: 72px !important;
+    height: 72px !important;
+  }
+  body.induccion-ui .inst-hero-header-row {
+    justify-content: center !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  body.induccion-ui .inst-hero-badges {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+  }
+  body.induccion-ui .inst-hero-email {
+    justify-content: center !important;
+    word-break: break-all !important;
+    font-size: 0.8rem !important;
+  }
+  body.induccion-ui .inst-readonly-box {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 9px 12px !important;
+  }
+  body.induccion-ui .inst-input-addon-wrap {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  body.induccion-ui .inst-profile-modal-body input,
+  body.induccion-ui .inst-profile-modal-body select,
+  body.induccion-ui .inst-profile-modal-body textarea {
+    font-size: 16px !important;
+  }
+
+  /* 7. Finance 3-Part Challan & Defaulters Aging mobile polish */
+  body.induccion-ui .challan-3part-wrap {
+    flex-direction: column !important;
+    gap: 12px !important;
+    overflow-x: visible !important;
+    padding: 10px !important;
+  }
+  body.induccion-ui .challan-3part-wrap > div {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  body.induccion-ui .challan-tear-strip {
+    flex-direction: row !important;
+    width: 100% !important;
+    height: 24px !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-top: 1.5px dashed #94a3b8 !important;
+    border-bottom: 1.5px dashed #94a3b8 !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .challan-tear-label {
+    writing-mode: horizontal-tb !important;
+    transform: none !important;
+    margin: 0 !important;
+  }
+  body.induccion-ui .defaulters-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .defaulters-kpi-grid > div:first-child {
+    grid-column: 1 / -1 !important;
+  }
+  body.induccion-ui .challan-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+  body.induccion-ui .challan-form-grid > [style*="span 2"] {
+    grid-column: span 1 !important;
+  }
+
+  /* 8. Central & Schools subtabs & governance inner grids */
+  body.induccion-ui .inst-schools-grid,
+  body.induccion-ui .inst-governance-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  body.induccion-ui #tab-pane-governance [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+  body.induccion-ui .fac-filter-controls {
+    width: 100% !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  body.induccion-ui .fac-filter-controls select,
+  body.induccion-ui .fac-filter-controls .tms-custom-select-wrapper,
+  body.induccion-ui .fac-filter-controls .btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+  }
+  body.induccion-ui .reports-charts-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

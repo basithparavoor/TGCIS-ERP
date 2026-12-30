@@ -3,7 +3,7 @@
  */
 
 import { enhanceSelect, enhanceAllSelects, startGlobalSelectObserver } from './dropdown-enhancer.js?v=34';
-import { enhanceTabRailsAsDropdowns } from './tab-dropdown.js?v=35';
+import { enhanceTabRailsAsDropdowns } from './tab-dropdown.js?v=51';
 import { enhanceDatePicker, enhanceAllDatePickers, startGlobalDatePickerObserver } from './datepicker-enhancer.js';
 
 export class UIComponents {
