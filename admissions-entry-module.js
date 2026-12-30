@@ -399,7 +399,8 @@ export class AdmissionsEntryModule {
                     ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}"><i data-lucide="clipboard-pen"></i> Data Entry</button>` : ''}
                     ${desk === 'desk2' ? `
                       <button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}"><i data-lucide="camera"></i> Photo / Fee</button>
-                      <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print A4 Form + Affidavit"><i data-lucide="file-signature" style="width:15px;height:15px;"></i></button>
+                      <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print Full Form & Affidavit (5 Pages)"><i data-lucide="file-signature" style="width:15px;height:15px;"></i></button>
+                      <button type="button" class="tms-table-action-btn btn-ind-print-parent" data-id="${esc(c.id)}" title="Print Parent Copy (1 Page A4)" style="color:#065f46;"><i data-lucide="file-check-2" style="width:15px;height:15px;"></i></button>
                       ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="tms-table-action-btn btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt" style="width:15px;height:15px;"></i></button>` : ''}
                     ` : ''}
                     ${desk === 'desk3' ? `
@@ -453,7 +454,11 @@ export class AdmissionsEntryModule {
                 <div class="adm-mob-secondary">
                   <button type="button" class="btn btn-secondary btn-sm btn-ind-view" data-id="${esc(c.id)}" title="View"><i data-lucide="eye"></i><span>View</span></button>
                   <button type="button" class="btn btn-secondary btn-sm btn-ind-edit" data-id="${esc(c.id)}" title="Edit"><i data-lucide="pencil"></i><span>Edit</span></button>
-                  <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}" title="Print Form"><i data-lucide="printer"></i><span>Form</span></button>
+                  ${desk === 'desk2' ? `
+                    <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}" title="Print Form & Affidavit"><i data-lucide="printer"></i><span>Form</span></button>
+                    <button type="button" class="btn btn-secondary btn-sm btn-ind-print-parent" data-id="${esc(c.id)}" style="color:#065f46;" title="Print Parent Copy"><i data-lucide="file-check-2"></i><span>Parent</span></button>
+                    ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="btn btn-secondary btn-sm btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt"></i><span>Receipt</span></button>` : ''}
+                  ` : `<button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}" title="Print Form"><i data-lucide="printer"></i><span>Form</span></button>`}
                   <button type="button" class="btn btn-secondary btn-sm btn-ind-delete" data-id="${esc(c.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2"></i><span>Delete</span></button>
                 </div>
               </div>
@@ -726,6 +731,10 @@ export class AdmissionsEntryModule {
     container.querySelectorAll('.btn-ind-print-form').forEach((b) => b.addEventListener('click', () => {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
       if (c) this.printAdmissionAndAffidavit(c);
+    }));
+    container.querySelectorAll('.btn-ind-print-parent').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.printParentCopy(c);
     }));
     container.querySelectorAll('.btn-ind-print-receipt').forEach((b) => b.addEventListener('click', () => {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
@@ -1183,14 +1192,33 @@ export class AdmissionsEntryModule {
             <div class="form-group"><label class="form-label">Mode</label><select class="form-select" id="d2-fee-mode">${['Cash','UPI / QR','Bank Transfer','Card'].map((m) => `<option ${(c.feeMode || 'Cash') === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label">Receipt No</label><input class="form-input font-mono" id="d2-rcpt" value="${esc(defaultReceipt)}"></div>
           </div>
+
+          <!-- Desk 2 Print Station -->
+          <div style="padding:12px; border:1px solid #bfdbfe; background:#f4f8fc; border-radius:14px;">
+            <div style="font-weight:800; font-size:0.86rem; color:#0b2239; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+              <i data-lucide="printer" style="width:16px; height:16px; color:#1A659F;"></i> Desk 2 Print Station — All Admission Papers
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">
+              <button type="button" class="btn btn-secondary" id="d2-print-form" style="justify-content:flex-start; text-align:left; gap:8px; padding:10px 12px; background:#ffffff; border-color:#bfdbfe; color:#0b2239;">
+                <i data-lucide="file-signature" style="width:17px; height:17px; color:#1A659F; flex-shrink:0;"></i>
+                <span style="line-height:1.25;"><strong style="display:block; font-size:0.82rem;">Full Form &amp; Affidavit</strong><span style="font-size:0.7rem; color:#64748b;">5 A4 Pages (Office + Parent Copy)</span></span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="d2-print-parent" style="justify-content:flex-start; text-align:left; gap:8px; padding:10px 12px; background:#ffffff; border-color:#a7f3d0; color:#065f46;">
+                <i data-lucide="file-check-2" style="width:17px; height:17px; color:#059669; flex-shrink:0;"></i>
+                <span style="line-height:1.25;"><strong style="display:block; font-size:0.82rem;">Parent Copy</strong><span style="font-size:0.7rem; color:#64748b;">1 A4 Page (Hand over to Parent)</span></span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="d2-print-rcpt" style="justify-content:flex-start; text-align:left; gap:8px; padding:10px 12px; background:#ffffff; border-color:#cbd5e1; color:#0b2239;">
+                <i data-lucide="receipt" style="width:17px; height:17px; color:#134e7a; flex-shrink:0;"></i>
+                <span style="line-height:1.25;"><strong style="display:block; font-size:0.82rem;">Fee Receipt</strong><span style="font-size:0.7rem; color:#64748b;">Admission / Monthly Payment</span></span>
+              </button>
+            </div>
+            <div style="font-size:0.7rem; color:#64748b; margin-top:6px;">Clicking any print button automatically saves your latest photo, documents &amp; fee entries first.</div>
+          </div>
         </div>
       `,
       footerHtml: `
         <button type="button" class="btn btn-secondary" id="d2-back-desk1" style="color:#dc2626; margin-right:auto;"><i data-lucide="arrow-left"></i> Back to Desk 1</button>
         <button type="button" class="btn btn-secondary" id="d2-save-draft">Save Only</button>
-        <button type="button" class="btn btn-secondary" id="d2-print-rcpt"><i data-lucide="receipt"></i> Receipt</button>
-        <button type="button" class="btn btn-secondary" id="d2-print-form"><i data-lucide="printer"></i> Print Form</button>
-        <button type="button" class="btn btn-secondary" id="d2-print-parent" style="color:#065f46; border-color:#a7f3d0;"><i data-lucide="file-check-2"></i> Parent Copy</button>
         <button type="button" class="btn btn-primary" id="d2-send-principal"><i data-lucide="send"></i> Send to Principal Desk</button>
       `,
       maxWidth: '760px'
