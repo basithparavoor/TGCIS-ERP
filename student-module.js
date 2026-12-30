@@ -1523,12 +1523,15 @@ export class StudentModule {
         <button class="btn btn-primary" id="btn-modal-enroll-biometrics" style="border-radius:12px; padding:10px 22px; font-weight:700; background:#1A659F; border-color:#1A659F;">
           <i data-lucide="radio"></i> Smart Biometrics &amp; NFC
         </button>
-        <div style="display:flex; gap:10px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button class="btn btn-secondary" id="btn-modal-edit-student" style="border-radius:12px; padding:10px 20px; font-weight:700;">
             <i data-lucide="edit-3"></i> Edit Student Record
           </button>
           <button class="btn btn-secondary" id="btn-modal-print-undertaking" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#1A659F; border-color:#bfdbfe;">
             <i data-lucide="file-text"></i> Form &amp; Undertaking
+          </button>
+          <button class="btn btn-secondary" id="btn-modal-print-parent-copy" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#065f46; border-color:#a7f3d0;">
+            <i data-lucide="file-check-2"></i> Parent Copy
           </button>
           <button class="btn btn-secondary" id="btn-modal-del-student" style="border-radius:12px; padding:10px 20px; font-weight:700; color:#EF4444; border-color:#FCA5A5;">
             <i data-lucide="trash-2"></i> Delete
@@ -1576,14 +1579,13 @@ export class StudentModule {
       StudentModule.openStudentEditModal(s, container);
     });
 
-    document.getElementById('btn-modal-print-undertaking')?.addEventListener('click', async () => {
-      const { AdmissionsEntryModule } = await import('./admissions-entry-module.js');
+    const buildPrintRecord = () => {
       const primaryPhone = s.guardianPhone || s.guardian_phone || s.phone || '';
       const waSame = s.whatsappSame !== false && s.whatsapp_same !== false;
       const pinCode = s.pinCode || s.pin_code || s.pin || '';
       const fatherName = s.fatherName || s.father_name || s.guardianName || s.parentName || '';
       const motherName = s.motherName || s.mother_name || '';
-      AdmissionsEntryModule.printAdmissionAndAffidavit({
+      return {
         fullName: s.fullName,
         admissionNo: s.admissionNo,
         registrationNo: s.admissionNo,
@@ -1596,6 +1598,8 @@ export class StudentModule {
         photoDataUrl: s.photo || s.avatar || '',
         category: s.category || 'GENERAL',
         documents: profileDocs,
+        enrollmentStatus: String(s.status || '').toLowerCase() === 'active' ? 'enrolled' : undefined,
+        hostelRoom: s.hostelRoom || s.hostel_room || '',
         isOrphan: Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN'),
         campusType: String(s.schoolId || s.school_id || '').toLowerCase().includes('choumini') ? 'choumini' : 'main',
         extraData: {
@@ -1627,7 +1631,17 @@ export class StudentModule {
           category: s.category || 'GENERAL',
           isOrphan: Boolean(s.isOrphan || s.is_orphan)
         }
-      });
+      };
+    };
+
+    document.getElementById('btn-modal-print-undertaking')?.addEventListener('click', async () => {
+      const { AdmissionsEntryModule } = await import('./admissions-entry-module.js');
+      AdmissionsEntryModule.printAdmissionAndAffidavit(buildPrintRecord());
+    });
+
+    document.getElementById('btn-modal-print-parent-copy')?.addEventListener('click', async () => {
+      const { AdmissionsEntryModule } = await import('./admissions-entry-module.js');
+      AdmissionsEntryModule.printParentCopy(buildPrintRecord());
     });
 
     document.getElementById('btn-modal-del-student')?.addEventListener('click', () => {

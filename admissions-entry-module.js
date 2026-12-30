@@ -845,6 +845,7 @@ export class AdmissionsEntryModule {
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
         ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="btn btn-secondary" id="vw-ind-rcpt"><i data-lucide="receipt"></i> Receipt</button>` : ''}
         <button type="button" class="btn btn-secondary" id="vw-ind-form"><i data-lucide="printer"></i> Print Form</button>
+        <button type="button" class="btn btn-secondary" id="vw-ind-parent" style="color:#065f46; border-color:#a7f3d0;"><i data-lucide="file-check-2"></i> Parent Copy</button>
         <button type="button" class="btn btn-primary" id="vw-ind-edit"><i data-lucide="pencil"></i> Edit Candidate</button>
       `,
       maxWidth: '760px'
@@ -868,6 +869,7 @@ export class AdmissionsEntryModule {
       }
     }));
     document.getElementById('vw-ind-form')?.addEventListener('click', () => this.printAdmissionAndAffidavit(c));
+    document.getElementById('vw-ind-parent')?.addEventListener('click', () => this.printParentCopy(c));
     document.getElementById('vw-ind-edit')?.addEventListener('click', () => {
       UIComponents.closeModal();
       setTimeout(() => this.openEditCandidateModal(c, user), 60);
@@ -1188,6 +1190,7 @@ export class AdmissionsEntryModule {
         <button type="button" class="btn btn-secondary" id="d2-save-draft">Save Only</button>
         <button type="button" class="btn btn-secondary" id="d2-print-rcpt"><i data-lucide="receipt"></i> Receipt</button>
         <button type="button" class="btn btn-secondary" id="d2-print-form"><i data-lucide="printer"></i> Print Form</button>
+        <button type="button" class="btn btn-secondary" id="d2-print-parent" style="color:#065f46; border-color:#a7f3d0;"><i data-lucide="file-check-2"></i> Parent Copy</button>
         <button type="button" class="btn btn-primary" id="d2-send-principal"><i data-lucide="send"></i> Send to Principal Desk</button>
       `,
       maxWidth: '760px'
@@ -1391,6 +1394,10 @@ export class AdmissionsEntryModule {
     document.getElementById('d2-print-form')?.addEventListener('click', async () => {
       const updated = await saveDesk2(null);
       this.printAdmissionAndAffidavit(updated);
+    });
+    document.getElementById('d2-print-parent')?.addEventListener('click', async () => {
+      const updated = await saveDesk2(null);
+      this.printParentCopy(updated);
     });
     document.getElementById('d2-send-principal')?.addEventListener('click', async () => {
       await saveDesk2('principal_pending');
@@ -1936,10 +1943,10 @@ export class AdmissionsEntryModule {
             </table>
 
             <div style="border:1px solid #bfdbfe; border-left:3.5px solid #134e7a; border-radius:4px; padding:9px 12px; background:#f4f8fc; font-size:10.5px; color:#1e293b; line-height:1.5;">
-              <strong>Note / <span class="bn-txt">দ্রষ্টব্য</span>:</strong> The official bilingual (<strong>English &amp; <span class="bn-txt">বাংলা</span></strong>) <strong>Student &amp; Parent Undertaking / Affidavit</strong> is attached on Pages 2–4 and must be signed by the student, parent/guardian, two witnesses, and approved by the Principal.
+              <strong>Note / <span class="bn-txt">দ্রষ্টব্য</span>:</strong> The official bilingual (<strong>English &amp; <span class="bn-txt">বাংলা</span></strong>) <strong>Student &amp; Parent Undertaking / Affidavit</strong> is on Pages 2–4. Page 5 is the dedicated <strong>Parent Copy</strong> to hand over to the parent/guardian to keep safely.
             </div>
           </div>
-          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 1 of 4 • Main Admission Form — Student Record', marginTop: '16px' })}
+          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 1 of 5 • Main Admission Form — Student Record', marginTop: '16px' })}
         </div>
       </div>
 
@@ -1961,7 +1968,7 @@ export class AdmissionsEntryModule {
               <div style="width:104px; flex-shrink:0; text-align:right; font-size:8.6px; color:#334155; line-height:1.4; border-left:1px solid #cbd5e1; padding-left:7px;">
                 <div>Ref: <strong>${esc(regId)}</strong></div>
                 <div>Date: <strong>${esc(todayStr)}</strong></div>
-                <div>Page: <strong>2 of 4</strong></div>
+                <div>Page: <strong>2 of 5</strong></div>
               </div>
             </div>
 
@@ -2038,7 +2045,7 @@ export class AdmissionsEntryModule {
               </tbody>
             </table>
           </div>
-          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 2 of 4 • TGCIS | Student & Parent Undertaking / Affidavit (Clauses 1–4) • Continued on Page 3', marginTop: '14px' })}
+          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 2 of 5 • TGCIS | Student & Parent Undertaking / Affidavit (Clauses 1–4) • Continued on Page 3', marginTop: '14px' })}
         </div>
       </div>
 
@@ -2057,7 +2064,7 @@ export class AdmissionsEntryModule {
               <div style="text-align:right; font-size:9px; color:#334155; line-height:1.45; border-left:1px solid #cbd5e1; padding-left:10px;">
                 <div>Ref: <strong>${esc(regId)}</strong></div>
                 <div>Date: <strong>${esc(todayStr)}</strong></div>
-                <div>Page: <strong>3 of 4</strong></div>
+                <div>Page: <strong>3 of 5</strong></div>
               </div>
             </div>
 
@@ -2115,7 +2122,7 @@ export class AdmissionsEntryModule {
               </table>
             </div>
           </div>
-          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 3 of 4 • TGCIS | Undertaking Clauses (5–7) & Declaration • Continued on Page 4', marginTop: '18px' })}
+          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 3 of 5 • TGCIS | Undertaking Clauses (5–7) & Declaration • Continued on Page 4', marginTop: '18px' })}
         </div>
       </div>
 
@@ -2134,7 +2141,7 @@ export class AdmissionsEntryModule {
               <div style="text-align:right; font-size:9px; color:#334155; line-height:1.45; border-left:1px solid #cbd5e1; padding-left:10px;">
                 <div>Ref: <strong>${esc(regId)}</strong></div>
                 <div>Date: <strong>${esc(todayStr)}</strong></div>
-                <div>Page: <strong>4 of 4</strong></div>
+                <div>Page: <strong>4 of 5</strong></div>
               </div>
             </div>
 
@@ -2239,11 +2246,284 @@ export class AdmissionsEntryModule {
               </div>
             </div>
           </div>
-          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 4 of 4 • TGCIS | Official Admission Form & Bilingual Affidavit (English–বাংলা)', marginTop: '18px' })}
+          ${renderPdfMiniFooter({ refNo: regId, note: 'Page 4 of 5 • TGCIS | Signatures, Witnesses & Official Approval • Parent Copy on Page 5', marginTop: '18px' })}
         </div>
-      </div>`;
-    exportPdf(`Admission Form & Undertaking — ${studentName}`, html, {
+      </div>
+
+      <!-- PAGE 5: PARENT COPY — STUDENT ADMISSION RECORD (TO KEEP SAFELY) -->
+      ${this._buildParentCopyHtml(c, {
+        cm, studentName, regId, dobStr, bloodGroup, genderVal, categoryVal, isOrphan, residentialVal,
+        aadhaarVal, emailVal, levelVal, classVal, fatherName, motherName, guardianName, guardianRelation,
+        contactNo, altPhone, waDisplay, fullAddressStr, prevSchool, prevMadrassa, bankAcNo, bankIfsc,
+        bankName, bankBranch, todayStr, principalName, principalCampus, docChecks, isApproved, isFeeCleared,
+        pageNote: 'Page 5 of 5 • Parent Copy — To Be Kept Safely by Parent / অভিভাবকের কপি',
+        pageBreakBefore: true
+      })}`;
+    exportPdf(`Admission Form, Undertaking & Parent Copy — ${studentName}`, html, {
       filename: `Admission_Undertaking_${regId}_${studentName.replace(/\s+/g, '_')}`,
+      category: 'ADM',
+      showHeader: false,
+      showFooter: false,
+      loadBengali: true
+    });
+  }
+
+  static _extractPrintCtx(c) {
+    const extra = c.extraData || {};
+    const cm = this._campusMeta(c);
+    const docs = c.documents || {};
+    const upVal = (v) => (v && String(v).trim()) ? String(v).trim().toUpperCase() : '—';
+    const rawVal = (v) => (v && String(v).trim()) ? String(v).trim() : '—';
+
+    const studentName = upVal(c.fullName || '');
+    const regId = c.admissionNo || c.registrationNo || '—';
+    const dobVal = extra.dob || c.dob || '';
+    const dobStr = dobVal ? formatDateDDMMYYYY(dobVal) : '—';
+    const bloodGroup = rawVal(extra.bloodGroup || c.bloodGroup);
+    const genderVal = upVal(c.gender || 'MALE');
+    const aadhaarVal = rawVal(extra.aadhaar || c.aadhaar);
+    const emailVal = rawVal(extra.email || c.email);
+    const levelVal = rawVal(extra.level || c.level);
+    const classVal = rawVal(extra.schoolClass || c.classGrade);
+    const categoryVal = upVal(extra.category || c.category || 'GENERAL');
+    const isOrphan = Boolean(extra.isOrphan || c.isOrphan || categoryVal === 'ORPHAN');
+    const residentialVal = rawVal(extra.residentialStatus || c.residentialStatus || 'Hosteller (Boys)');
+    const fatherName = upVal(extra.fatherName || c.fatherName || extra.parentName || c.parentName);
+    const motherName = upVal(extra.motherName || c.motherName);
+    const guardianName = upVal(extra.parentName || c.parentName || extra.guardianName || c.guardianName || fatherName);
+    const guardianRelation = rawVal(extra.guardianRelation || c.guardianRelation);
+    const contactNo = rawVal(extra.parentPhone || c.parentPhone);
+    const altPhone = rawVal(extra.altPhone || c.altPhone);
+    const waRaw = extra.whatsappPhone || c.whatsappPhone || ((extra.whatsappSame !== false && c.whatsappSame !== false) ? (extra.parentPhone || c.parentPhone) : '');
+    const whatsappNo = rawVal(waRaw);
+    const waDisplay = whatsappNo === '—' ? '—' : ((whatsappNo === contactNo && contactNo !== '—') ? `${whatsappNo} (Same as Primary)` : whatsappNo);
+    const addressLine = upVal(extra.address || c.address);
+    const districtVal = upVal(extra.district || c.district);
+    const stateVal = upVal(extra.state || c.state);
+    const pinVal = rawVal(extra.pinCode || c.pinCode || extra.pin || c.pin);
+    const fullAddressStr = [
+      addressLine !== '—' ? addressLine : '',
+      districtVal !== '—' ? districtVal : '',
+      stateVal !== '—' ? stateVal : '',
+      pinVal !== '—' ? `PIN: ${pinVal}` : ''
+    ].filter(Boolean).join(', ') || '—';
+    const prevSchool = upVal(extra.previousSchool || c.previousSchool);
+    const prevMadrassa = upVal(extra.previousMadrassa || c.previousMadrassa);
+    const bankAcNo = rawVal(extra.bankAccountNo || c.bankAccountNo);
+    const bankIfsc = upVal(extra.bankIfsc || c.bankIfsc);
+    const bankName = upVal(extra.bankName || c.bankName);
+    const bankBranch = upVal(extra.bankBranch || c.bankBranch);
+    const todayStr = formatDateDDMMYYYY(new Date());
+    const principalName = cm.isChoumini ? 'MURSHID ALIMI' : 'NASEEB NURANI';
+    const principalCampus = cm.isChoumini ? 'TGCIS Choumini' : 'TGCIS-MAJHIKHANDA';
+
+    const docAliases = {
+      aadhaar: ['aadhaar', 'aadhaarDoc', 'aadhar', 'aadhaarCard'],
+      birthCert: ['birthCert', 'birthCertificate', 'birth_cert'],
+      tc: ['tc', 'transferCertificate', 'transferCert', 'schoolTc'],
+      other: ['other', 'marksheet', 'otherDoc', 'previousMarksheet']
+    };
+    const isDocUploaded = (slotKey) => {
+      const keys = docAliases[slotKey] || [slotKey];
+      return keys.some((k) => {
+        const entry = docs[k];
+        if (!entry) return false;
+        if (typeof entry === 'string') return entry.trim().length > 0;
+        return Boolean(entry.url || entry.dataUrl || entry.fileId || entry.driveUrl || entry.path);
+      });
+    };
+    const tickBox = (checked, label) => `
+      <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap; margin-right:10px; margin-bottom:2px; font-weight:${checked ? '700' : '500'}; color:${checked ? '#0b2239' : '#475569'};">
+        <span style="display:inline-block; width:13px; height:13px; flex-shrink:0; border:1.5px solid ${checked ? '#1A659F' : '#64748b'}; border-radius:2.5px; background:${checked ? '#1A659F' : '#ffffff'}; position:relative; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${checked ? '<svg viewBox="0 0 12 12" width="10" height="10" style="position:absolute; top:0; left:0; width:10px; height:10px;" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+        </span>
+        <span>${esc(label)}</span>
+      </span>`;
+    const uploadedDocCount = DOC_SLOTS.filter((s) => isDocUploaded(s.key)).length;
+    const docChecks = `${DOC_SLOTS.map((s) => tickBox(isDocUploaded(s.key), s.label)).join('')} <span style="display:inline-block; padding:1px 7px; border-radius:999px; font-size:9px; font-weight:800; background:${uploadedDocCount > 0 ? '#dcfce7' : '#f1f5f9'}; color:${uploadedDocCount > 0 ? '#166534' : '#64748b'}; border:1px solid ${uploadedDocCount > 0 ? '#86efac' : '#cbd5e1'}; -webkit-print-color-adjust:exact; print-color-adjust:exact;">${uploadedDocCount}/${DOC_SLOTS.length} Uploaded</span>`;
+    const isApproved = c.pipelineStage === 'approved' || c.enrollmentStatus === 'enrolled';
+    const isFeeCleared = cm.isTransfer || Number(c.feePaid || 0) > 0;
+
+    return {
+      cm, studentName, regId, dobStr, bloodGroup, genderVal, categoryVal, isOrphan, residentialVal,
+      aadhaarVal, emailVal, levelVal, classVal, fatherName, motherName, guardianName, guardianRelation,
+      contactNo, altPhone, waDisplay, fullAddressStr, prevSchool, prevMadrassa, bankAcNo, bankIfsc,
+      bankName, bankBranch, todayStr, principalName, principalCampus, docChecks, isApproved, isFeeCleared
+    };
+  }
+
+  static _buildParentCopyHtml(c, ctx) {
+    const {
+      cm, studentName, regId, dobStr, bloodGroup, genderVal, categoryVal, isOrphan, residentialVal,
+      aadhaarVal, emailVal, levelVal, classVal, fatherName, motherName, guardianName, guardianRelation,
+      contactNo, altPhone, waDisplay, fullAddressStr, prevSchool, prevMadrassa, bankAcNo, bankIfsc,
+      bankName, bankBranch, todayStr, principalName, principalCampus, docChecks, isApproved, isFeeCleared,
+      pageNote = 'Parent Copy — To Be Kept Safely by Parent / অভিভাবকের কপি',
+      pageBreakBefore = false
+    } = ctx;
+
+    const cleanReg = String(regId || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tdL = 'background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px; font-size:9.8px;';
+    const tdV = 'color:#0f172a; border:1px solid #cbd5e1; padding:5px 7px; font-size:10.4px;';
+    const thS = 'background:#0b2239; color:#ffffff; text-align:left; font-size:10px; font-weight:700; letter-spacing:0.04em; padding:5px 8px; border:1px solid #0b2239; text-transform:uppercase;';
+    const statusLabel = isApproved ? 'ENROLLED / ADMITTED' : (isFeeCleared ? 'PROVISIONALLY ADMITTED' : 'PENDING VERIFICATION');
+    const feeText = cm.isTransfer
+      ? 'WAIVED (₹0 — Choumini → Main Transfer) • Monthly Fee Applicable'
+      : (Number(c.feePaid || 0) > 0
+        ? `${fmtInr(c.feePaid || 0)} PAID (Receipt: ${esc(c.receiptNo || '—')} • Mode: ${esc(c.feeMode || '—')})`
+        : 'Pending / Recorded at Office');
+
+    return `
+      <div style="position:relative; overflow:hidden; ${pageBreakBefore ? 'page-break-before:always;' : ''} font-family:'Anek Malayalam','Noto Sans Bengali',system-ui,sans-serif; color:#0f172a; background:#ffffff; padding:2px 2px 4px;">
+        ${renderPdfWatermarkImg(0.035, 300)}
+        <div style="position:relative; z-index:1;">
+          ${renderPdfBrandHeader({
+            logoSize: 60,
+            compact: true,
+            rightHtml: `<div style="width:104px; height:128px; border:1.5px solid #0b2239; border-radius:4px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9px; font-weight:700; color:#64748b; text-align:center; line-height:1.35; background:#f8fafc;">${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : 'STUDENT<br>PHOTO'}</div>`,
+            docTitle: 'Student Admission Record — Parent Copy',
+            docSubtitle: `Please keep this official record safely • এই কপিটি যত্নসহকারে সংরক্ষণ করুন`
+          })}
+
+          <!-- PARENT COPY BADGE + HIGHLIGHTED REG ID BAR -->
+          <div style="display:flex; align-items:stretch; justify-content:space-between; gap:10px; background:#eef5fa; border:1.5px solid #1A659F; border-radius:6px; padding:9px 12px; margin-bottom:10px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            <div style="flex:1;">
+              <div style="display:inline-block; background:#0b2239; color:#ffffff; font-size:8.6px; font-weight:800; letter-spacing:0.06em; padding:2px 8px; border-radius:999px; text-transform:uppercase; margin-bottom:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">PARENT COPY &bull; <span class="bn-txt" style="text-transform:none;">অভিভাবকের কপি</span></div>
+              <div style="font-size:15px; font-weight:900; color:#0b2239; line-height:1.2;">${esc(studentName)}</div>
+              <div style="font-size:9.8px; color:#334155; margin-top:2px;"><strong>${esc(cm.label)}</strong> &bull; ${esc(levelVal)} / ${esc(classVal)} &bull; ${esc(residentialVal)}</div>
+            </div>
+            <div style="text-align:right; border-left:1.5px solid #bfdbfe; padding-left:12px; display:flex; flex-direction:column; justify-content:center; flex-shrink:0;">
+              <div style="font-size:8.4px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.05em;">Registration No. / <span class="bn-txt">রেজি. নং</span></div>
+              <div style="font-size:19px; font-weight:900; color:#1A659F; letter-spacing:0.03em; line-height:1.15;">${esc(regId)}</div>
+              <div style="font-size:8.5px; font-weight:800; color:${isApproved ? '#166534' : '#0b2239'}; margin-top:2px;">${esc(statusLabel)} &bull; ${esc(todayStr)}</div>
+            </div>
+          </div>
+
+          <!-- STUDENT & GUARDIAN SUMMARY -->
+          <table style="width:100%; border-collapse:collapse; margin-bottom:9px;">
+            <tr><th colspan="4" style="${thS}">Student, Family &amp; Contact Summary / <span class="bn-txt" style="text-transform:none; letter-spacing:0;">শিক্ষার্থী ও অভিভাবকের তথ্য</span></th></tr>
+            <tr>
+              <td style="width:20%; ${tdL}">Date of Birth</td>
+              <td style="width:30%; ${tdV}">${esc(dobStr)}</td>
+              <td style="width:20%; ${tdL}">Blood / Gender</td>
+              <td style="width:30%; ${tdV}"><strong>${esc(bloodGroup)}</strong> / ${esc(genderVal)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Category / Orphan</td>
+              <td style="${tdV}">${esc(categoryVal)}${isOrphan ? ' • <strong>ORPHAN</strong>' : ''}</td>
+              <td style="${tdL}">Aadhaar Number</td>
+              <td style="${tdV} font-weight:700;">${esc(aadhaarVal)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Father's Name</td>
+              <td style="${tdV} font-weight:700;">${esc(fatherName)}</td>
+              <td style="${tdL}">Mother's Name</td>
+              <td style="${tdV} font-weight:700;">${esc(motherName)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Guardian &amp; Relation</td>
+              <td style="${tdV}">${esc(guardianName)}${guardianRelation !== '—' ? ` (${esc(guardianRelation)})` : ''}</td>
+              <td style="${tdL}">Student Email</td>
+              <td style="${tdV}">${esc(emailVal)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Primary / Alt Phone</td>
+              <td style="${tdV} font-weight:700;">${esc(contactNo)}${altPhone !== '—' ? ` / ${esc(altPhone)}` : ''}</td>
+              <td style="${tdL}">WhatsApp Number</td>
+              <td style="${tdV} font-weight:700;">${esc(waDisplay)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Permanent Address</td>
+              <td colspan="3" style="${tdV}">${esc(fullAddressStr)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Previous School</td>
+              <td style="${tdV}">${esc(prevSchool)}</td>
+              <td style="${tdL}">Previous Madrassa</td>
+              <td style="${tdV}">${esc(prevMadrassa)}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Bank Details</td>
+              <td colspan="3" style="${tdV}">A/C: <strong>${esc(bankAcNo)}</strong> &nbsp;|&nbsp; IFSC: <strong>${esc(bankIfsc)}</strong> &nbsp;|&nbsp; Bank: ${esc(bankName)}${bankBranch !== '—' ? ` (${esc(bankBranch)})` : ''}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Documents Received</td>
+              <td colspan="3" style="${tdV} line-height:1.55;">${docChecks}</td>
+            </tr>
+            <tr>
+              <td style="${tdL}">Admission Fee Status</td>
+              <td colspan="3" style="${tdV} font-weight:700;">${feeText}</td>
+            </tr>
+          </table>
+
+          <!-- PORTAL ACCESS CARD -->
+          <div style="border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:5px; padding:8px 11px; background:#f8fbff; margin-bottom:9px; font-size:9.8px; line-height:1.45; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            <div style="font-weight:800; color:#0b2239; margin-bottom:2px;">Online Parent &amp; Student Portals / <span class="bn-txt">অনলাইন অভিভাবক ও শিক্ষার্থী পোর্টাল</span></div>
+            <div>
+              <strong>Parent Portal:</strong> <span>/parent</span> (Username: <strong>${esc(cleanReg ? `par.${cleanReg}` : 'Issued by Office')}</strong>) &nbsp;&bull;&nbsp;
+              <strong>Student Portal:</strong> <span>/student</span> (Username: <strong>${esc(cleanReg ? `stu.${cleanReg}` : 'Issued by Office')}</strong>)
+            </div>
+            <div style="font-size:8.8px; color:#475569; margin-top:2px;">Login password is issued separately by the Admission Office for security. Keep your Registration No. (<strong>${esc(regId)}</strong>) ready for all fees, leave requests, hall tickets &amp; enquiries.</div>
+          </div>
+
+          <!-- QUICK RULES REMINDER (ENGLISH + BANGLA) -->
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
+            <tr><th colspan="2" style="${thS}">Important Reminders for Parents / <span class="bn-txt" style="text-transform:none; letter-spacing:0;">অভিভাবকদের জন্য গুরুত্বপূর্ণ নির্দেশনা</span></th></tr>
+            <tr>
+              <td style="width:50%; border:1px solid #cbd5e1; padding:7px 9px; font-size:9.1px; line-height:1.45; vertical-align:top; background:#ffffff;">
+                &bull; <strong>Fees:</strong> Monthly ₹1,000; Exam ₹50/exam; >80% semester score = 100% next semester fee scholarship.<br>
+                &bull; <strong>Leave:</strong> Max 4 occasions / 44 days per year. Written application <strong>48 hrs in advance</strong>.<br>
+                &bull; <strong>Calls &amp; Visits:</strong> 1 weekly call (up to 7 min), 2:00 PM – Maghrib via office number. Friday visits (inform Thursday).
+              </td>
+              <td class="bn-txt" style="width:50%; border:1px solid #cbd5e1; padding:7px 9px; font-size:9.4px; line-height:1.54; vertical-align:top; background:#ffffff;">
+                &bull; <strong>ফি:</strong> মাসিক ₹১,০০০; পরীক্ষা ₹৫০/পরীক্ষা; ৮০%-এর বেশি নম্বরে পরবর্তী সেমিস্টারে ১০০% বৃত্তি।<br>
+                &bull; <strong>ছুটি:</strong> বছরে সর্বোচ্চ ৪ বার / ৪৪ দিন। পরিকল্পিত ছুটির জন্য <strong>৪৮ ঘণ্টা আগে</strong> লিখিত আবেদন।<br>
+                &bull; <strong>কল ও সাক্ষাৎ:</strong> সপ্তাহে ১ বার (৭ মিনিট), দুপুর ২টা–মাগরিব অফিস নম্বরে। শুক্রবার সাক্ষাৎ (বৃহস্পতিবার জানিয়ে)।
+              </td>
+            </tr>
+          </table>
+
+          <!-- AUTHORISED SIGNATURES -->
+          <table style="width:100%; border-collapse:collapse; margin-top:16px; font-size:9.8px;">
+            <tr>
+              <td style="width:38%; vertical-align:bottom;">
+                <div style="height:44px; border-bottom:1px solid #475569; margin-bottom:4px;"></div>
+                <div style="font-weight:800; color:#0b2239;">ADMISSION OFFICE / ISSUED BY</div>
+                <div style="font-size:8.8px; color:#475569;">Date: <strong>${esc(todayStr)}</strong> &bull; Ref: <strong>${esc(regId)}</strong></div>
+              </td>
+              <td style="width:24%; text-align:center; vertical-align:middle;">
+                <div style="display:inline-flex; width:74px; height:74px; border:1.5px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; flex-direction:column; color:#64748b; font-size:7px; font-weight:700; text-align:center; line-height:1.25;">
+                  <span>OFFICE<br>SEAL</span>
+                  <span class="bn-txt" style="margin-top:1px;">সিলমোহর</span>
+                </div>
+              </td>
+              <td style="width:38%; vertical-align:bottom; text-align:right;">
+                <div style="height:44px; border-bottom:1px solid #0b2239; margin-bottom:4px;"></div>
+                <div style="font-weight:800; color:#0b2239;">PRINCIPAL'S SIGNATURE &amp; SEAL</div>
+                <div style="font-size:8.8px; font-weight:700; color:#134e7a;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+        ${renderPdfMiniFooter({ refNo: regId, note: pageNote, marginTop: '12px' })}
+      </div>`;
+  }
+
+  static printParentCopy(c) {
+    const ctx = this._extractPrintCtx(c);
+    const html = `
+      <style>
+        .bn-txt, .bn-txt * {
+          font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', 'Lohit Bengali', sans-serif !important;
+        }
+      </style>
+      ${this._buildParentCopyHtml(c, {
+        ...ctx,
+        pageNote: 'TGCIS | Official Parent Copy — Keep Safely / অভিভাবকের কপি',
+        pageBreakBefore: false
+      })}`;
+    exportPdf(`Parent Copy — ${ctx.studentName}`, html, {
+      filename: `Parent_Copy_${ctx.regId}_${ctx.studentName.replace(/\s+/g, '_')}`,
       category: 'ADM',
       showHeader: false,
       showFooter: false,
