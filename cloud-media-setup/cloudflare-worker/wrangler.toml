@@ -1,10 +1,22 @@
 name = "tgcis-media-proxy"
 main = "worker.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-12-30"
 
-# Attach your custom domain in Cloudflare Dashboard → Workers → Triggers → Custom Domains
-# e.g. files.tgcis.clubad.space
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
+# Note: Custom domains require the domain's DNS zone to be on Cloudflare.
+# clubad.space currently uses GoDaddy DNS (ns47/ns48.domaincontrol.com),
+# so use the default *.workers.dev URL unless clubad.space is moved to Cloudflare.
 
 [vars]
-ALLOWED_ORIGINS = "https://tgcis.clubad.space,http://localhost:3000,http://127.0.0.1:5500"
+ALLOWED_ORIGINS = "https://tgcis.clubad.space,https://basithparavoor.github.io,http://localhost:3000,http://127.0.0.1:5500"
 SUPABASE_URL = "https://oyttyawpiqdfdzaasvvr.supabase.co"

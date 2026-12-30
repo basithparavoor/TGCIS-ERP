@@ -27,8 +27,9 @@ Keeps **all student photos & private documents (Aadhaar, Birth Certificate, TC)*
 4. Go to **Settings → Domains & Routes → Add Custom Domain**:
    - e.g. `files.tgcis.clubad.space`
 
-## Step 3 — Connect TGCIS ERP (30 sec)
-In the browser console (or set `TMS_CONFIG.media.workerUrl` in `config.js`):
+## Step 3 — Connect TGCIS ERP (Already Wired!)
+The live Worker URL (`https://tgcis-media-proxy.cmbasith786.workers.dev`) is already configured in `config.js` (`TMS_CONFIG.media.workerUrl`).
+You can optionally override it per browser via:
 ```js
 localStorage.setItem('tgcis_media_worker_url', 'https://files.tgcis.clubad.space');
 ```

@@ -265,7 +265,7 @@ export const TMS_CONFIG = {
   // Leave blank for auto-compressed inline fallback; set to e.g. "https://files.tgcis.clubad.space"
   // (or override per browser via localStorage.setItem('tgcis_media_worker_url', 'https://...'))
   media: {
-    workerUrl: ""
+    workerUrl: "https://tgcis-media-proxy.cmbasith786.workers.dev"
   },
 
   version: "4.0.0-Strict",

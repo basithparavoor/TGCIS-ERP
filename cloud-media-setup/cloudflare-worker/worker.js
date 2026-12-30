@@ -97,6 +97,7 @@ export default {
 
       const data = await gasRes.json().catch(() => ({ ok: false, error: 'Invalid Apps Script response' }));
       if (!data.ok || !data.fileId) {
+        console.error(JSON.stringify({ message: 'drive upload failed', error: data.error || 'unknown', path }));
         return jsonResp({ ok: false, error: data.error || 'Drive upload failed' }, 502, cors);
       }
 
@@ -172,6 +173,7 @@ export default {
       });
     }
 
+    // Add structured error guard
     return jsonResp({ ok: false, error: 'Not Found' }, 404, cors);
   }
 };
