@@ -14,6 +14,18 @@ import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
+const CIS_JAN_2027_TERM = 'CIS Final Examination, Jan - 2027';
+const CIS_JAN_2027_SEED_KEY = 'tgcis_seeded_cis_jan_2027_v1';
+
+const CIS_JAN_2027_SCHEDULE = [
+  { date: '2027-01-03', start: '07:00', end: '09:00', papers: { 'Level 1': ['QURAN'], 'Level 2': ['QURAN'], 'Level 3': ['QURAN'], 'Level 4': ['QURAN'], 'Level 5': ['QURAN'] } },
+  { date: '2027-01-05', start: '07:00', end: '09:00', papers: { 'Level 1': ['MINHAJ'], 'Level 2': ['FIQH'], 'Level 3': ['THAZKIYA'], 'Level 4': ['FIQH'], 'Level 5': ['FIQH'] } },
+  { date: '2027-01-07', start: '07:00', end: '09:00', papers: { 'Level 1': ['FIQH'], 'Level 2': ['AQAID'], 'Level 3': ['RIYAZ SALIHIN'], 'Level 4': ['THAFSEER'], 'Level 5': ['MISHKATH'] } },
+  { date: '2027-01-09', start: '07:00', end: '09:00', papers: { 'Level 1': ['SARF'], 'Level 2': ['SARF'], 'Level 3': ['SARF'], 'Level 4': ['THAQWEEM'], 'Level 5': ['NAHV'] } },
+  { date: '2027-01-11', start: '07:00', end: '09:00', papers: { 'Level 1': ['AKHLAKH'], 'Level 2': ['ENGLISH'], 'Level 3': ['FIQH'], 'Level 4': ['MUQADDIMA', 'ARABIC'], 'Level 5': ['TAFSEER'] } },
+  { date: '2027-01-13', start: '07:00', end: '09:00', papers: { 'Level 1': ['ENGLISH'], 'Level 2': ['ARABIC'], 'Level 3': ['NAHV'], 'Level 4': ['MISHKATH'], 'Level 5': ['MANTIQ'] } },
+  { date: '2027-01-14', start: '07:00', end: '09:00', papers: { 'Level 1': ['AQEEDA'], 'Level 2': ['MINHAJ'], 'Level 3': ['ARB & ENG'], 'Level 4': ['QAWAID'], 'Level 5': ['ARABIC'] } }
+];
 
 export function benchIndexToCode(benchNo) {
   let n = Math.max(1, Number(benchNo) || 1);
@@ -85,9 +97,47 @@ export class ExamLogisticsModule {
   static _students = [];
   static _staff = [];
 
+  static async _ensureCisJan2027Seeded(force = false) {
+    if (!force) {
+      try {
+        if (localStorage.getItem(CIS_JAN_2027_SEED_KEY) === '1') return;
+      } catch (_) {}
+    }
+    const existing = await dbService.select('exam_timetable').catch(() => []);
+    const hasSeed = (existing || []).some((t) => t.term === CIS_JAN_2027_TERM);
+    if (hasSeed && !force) {
+      try { localStorage.setItem(CIS_JAN_2027_SEED_KEY, '1'); } catch (_) {}
+      return;
+    }
+    const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+    for (const day of CIS_JAN_2027_SCHEDULE) {
+      for (const [level, subjects] of Object.entries(day.papers)) {
+        for (const subject of subjects) {
+          const slug = `${day.date}_${level}_${subject}`.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase();
+          await dbService.upsert('exam_timetable', {
+            id: `cis27_${slug}`,
+            schoolId,
+            examDate: day.date,
+            startTime: day.start,
+            endTime: day.end,
+            examStream: 'Hostel / Madrassa Exam',
+            term: CIS_JAN_2027_TERM,
+            levelOrClass: level,
+            subject,
+            maxMarks: 100,
+            passMarks: 33
+          });
+        }
+      }
+    }
+    try { localStorage.setItem(CIS_JAN_2027_SEED_KEY, '1'); } catch (_) {}
+  }
+
   static async render(container, initialSubTab = null) {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
+
+    await this._ensureCisJan2027Seeded(false);
 
     let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
@@ -339,6 +389,8 @@ export class ExamLogisticsModule {
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                       <button type="button" class="btn btn-secondary btn-sm btn-tt-day-add-paper" data-date="${esc(dKey)}"><i data-lucide="plus"></i> Add Subject</button>
+                      <button type="button" class="btn btn-secondary btn-sm btn-tt-day-edit" data-date="${esc(dKey)}"><i data-lucide="pencil"></i> Edit Day</button>
+                      <button type="button" class="btn btn-secondary btn-sm btn-tt-day-del" data-date="${esc(dKey)}" style="color:#ef4444;" title="Delete all papers on this day"><i data-lucide="trash-2"></i> Delete Day</button>
                       <button type="button" class="btn btn-primary btn-sm btn-tt-day-arrange" data-date="${esc(dKey)}"><i data-lucide="layout-grid"></i> Hall Arrangement</button>
                     </div>
                   </div>
@@ -380,8 +432,11 @@ export class ExamLogisticsModule {
           </div>
         ` : `
           <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
-            <p style="margin:0 0 12px;">No exam days scheduled yet. Click <strong>Add Exam Day (Multi-Level)</strong> to add a date, select levels, and enter each level's subject.</p>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-tt-empty-day"><i data-lucide="calendar-plus"></i> Schedule First Exam Day</button>
+            <p style="margin:0 0 12px;">No exam days scheduled yet. Click <strong>Add Exam Day (Multi-Level)</strong> to add a date, or re-import the CIS Jan 2027 timetable.</p>
+            <div style="display:inline-flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-seed-cis27"><i data-lucide="download-cloud"></i> Load CIS Jan 2027 (36 Papers)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-tt-empty-day"><i data-lucide="calendar-plus"></i> Schedule First Exam Day</button>
+            </div>
           </div>
         `}
       </div>
@@ -844,7 +899,27 @@ export class ExamLogisticsModule {
     container.querySelector('#btn-tt-add')?.addEventListener('click', () => this.openTimetableModal(null));
     container.querySelector('#btn-tt-add-day')?.addEventListener('click', () => this.openAddExamDayModal());
     container.querySelector('#btn-tt-empty-day')?.addEventListener('click', () => this.openAddExamDayModal());
+    container.querySelector('#btn-tt-seed-cis27')?.addEventListener('click', async () => {
+      await this._ensureCisJan2027Seeded(true);
+      UIComponents.showToast('Loaded CIS Final Examination, Jan - 2027 (36 papers)!', 'success');
+      await this.render(container);
+    });
     container.querySelectorAll('.btn-tt-day-add-paper').forEach((b) => b.addEventListener('click', () => this.openTimetableModal({ examDate: b.dataset.date })));
+    container.querySelectorAll('.btn-tt-day-edit').forEach((b) => b.addEventListener('click', () => this.openEditExamDayModal(b.dataset.date)));
+    container.querySelectorAll('.btn-tt-day-del').forEach((b) => b.addEventListener('click', async () => {
+      const dKey = b.dataset.date;
+      const dayPapers = this._timetable.filter((t) => t.examDate === dKey);
+      const ok = await UIComponents.confirm({
+        title: `Delete Entire Exam Day (${formatDateDDMMYYYY(dKey)})?`,
+        message: `This will remove all ${dayPapers.length} scheduled paper(s) on ${fmtDateFull(dKey)}.`
+      });
+      if (!ok) return;
+      for (const p of dayPapers) {
+        await dbService.delete('exam_timetable', p.id);
+      }
+      UIComponents.showToast(`Deleted ${dayPapers.length} paper(s) for ${formatDateDDMMYYYY(dKey)}.`, 'info');
+      await this.render(container);
+    }));
     container.querySelectorAll('.btn-tt-day-arrange').forEach((b) => b.addEventListener('click', () => {
       this._selectedDate = b.dataset.date;
       this._subTab = 'seating';
@@ -2133,6 +2208,64 @@ export class ExamLogisticsModule {
       else await dbService.insert('exam_halls', payload);
       UIComponents.closeModal();
       UIComponents.showToast(`Saved hall "${hallName}" (${benchCount} benches A–${benchIndexToCode(benchCount)}).`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  static openEditExamDayModal(examDate) {
+    const papers = this._timetable.filter((t) => t.examDate === examDate);
+    if (!papers.length) return;
+    const first = papers[0];
+    const bodyHtml = `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">New Exam Date *</label>
+          <input type="date" class="form-input" id="edy-date" value="${esc(examDate)}">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Exam Stream</label>
+          <select class="form-select" id="edy-stream">
+            ${['Hostel / Madrassa Exam', 'School Exam'].map((s) => `<option value="${esc(s)}" ${(first.examStream || 'Hostel / Madrassa Exam') === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1; margin:0;">
+          <label class="form-label" style="font-weight:700;">Exam Term / Title</label>
+          <input type="text" class="form-input" id="edy-term" value="${esc(first.term || '')}">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Start Time</label>
+          <input type="time" class="form-input" id="edy-start" value="${esc(first.startTime || '07:00')}">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">End Time</label>
+          <input type="time" class="form-input" id="edy-end" value="${esc(first.endTime || '09:00')}">
+        </div>
+      </div>
+      <p style="font-size:0.78rem; color:var(--text-muted); margin:10px 0 0;">Applies to all <strong>${papers.length}</strong> subject(s) scheduled on ${esc(fmtDateFull(examDate))}.</p>
+    `;
+    UIComponents.openModal({
+      title: `Edit Exam Day — ${formatDateDDMMYYYY(examDate)}`,
+      bodyHtml,
+      maxWidth: '520px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-edy-save">Save Day Changes</button>
+      `
+    });
+    document.getElementById('btn-edy-save')?.addEventListener('click', async () => {
+      const newDate = document.getElementById('edy-date')?.value || examDate;
+      const newStream = document.getElementById('edy-stream')?.value || first.examStream;
+      const newTerm = document.getElementById('edy-term')?.value.trim() || first.term;
+      const newStart = document.getElementById('edy-start')?.value || first.startTime;
+      const newEnd = document.getElementById('edy-end')?.value || first.endTime;
+      for (const p of papers) {
+        await dbService.update('exam_timetable', p.id, {
+          examDate: newDate, examStream: newStream, term: newTerm, startTime: newStart, endTime: newEnd
+        });
+      }
+      this._selectedDate = newDate;
+      UIComponents.closeModal();
+      UIComponents.showToast(`Updated ${papers.length} paper(s) to ${formatDateDDMMYYYY(newDate)}.`, 'success');
       await this.render(this._container);
     });
   }
