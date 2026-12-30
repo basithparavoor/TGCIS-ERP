@@ -190,6 +190,7 @@ export class AdmissionsEntryModule {
                   </p>
                 </div>
                 <div class="ind-roster-controls">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-ind-add-candidate"><i data-lucide="user-plus"></i> Add Candidate</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-ind-export-csv"><i data-lucide="download"></i> Export CSV</button>
                 </div>
               </div>
@@ -252,7 +253,8 @@ export class AdmissionsEntryModule {
                   </td>
                   <td>
                     <span class="tms-id-badge">${esc(c.registrationNo)}</span>
-                    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:3px;">${esc(c.assignedCampusLocation || 'Unassigned')} · ${esc(c.classGrade || '')}</div>
+                    ${c.admissionNo ? `<div style="font-size:0.72rem; color:#059669; font-weight:700; margin-top:2px;">ID: ${esc(c.admissionNo)}</div>` : ''}
+                    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${esc(c.assignedCampusLocation || 'Unassigned')} · ${esc(c.classGrade || '')}</div>
                   </td>
                   <td>
                     <div>${c.photoDataUrl ? '<span class="badge badge-success">Photo OK</span>' : '<span class="badge badge-secondary">No Photo</span>'}</div>
@@ -266,9 +268,11 @@ export class AdmissionsEntryModule {
                     ${c.principalRemarks && st === 'returned' ? `<div style="font-size:0.72rem; color:#dc2626; margin-top:2px;">${esc(c.principalRemarks)}</div>` : ''}
                   </td>
                   <td style="text-align:right; white-space:nowrap;">
+                    <button type="button" class="tms-table-action-btn btn-ind-view" data-id="${esc(c.id)}" title="View Full Candidate Details"><i data-lucide="eye" style="width:15px;height:15px;"></i></button>
+                    <button type="button" class="tms-table-action-btn btn-ind-edit" data-id="${esc(c.id)}" title="Edit Candidate"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
                     ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}"><i data-lucide="clipboard-pen"></i> Data Entry</button>` : ''}
                     ${desk === 'desk2' ? `
-                      <button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}"><i data-lucide="camera"></i> Photo / Docs / Fee</button>
+                      <button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}"><i data-lucide="camera"></i> Photo / Fee</button>
                       <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print A4 Form + Affidavit"><i data-lucide="file-signature" style="width:15px;height:15px;"></i></button>
                       ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="tms-table-action-btn btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt" style="width:15px;height:15px;"></i></button>` : ''}
                     ` : ''}
@@ -279,6 +283,7 @@ export class AdmissionsEntryModule {
                         <button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}"><i data-lucide="check-circle-2"></i> Approve</button>
                       ` : '<span class="badge badge-success">Done</span>'}
                     ` : ''}
+                    <button type="button" class="tms-table-action-btn btn-ind-delete" data-id="${esc(c.id)}" title="Delete Candidate" style="color:#ef4444;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
                   </td>
                 </tr>
               `;
@@ -300,10 +305,13 @@ export class AdmissionsEntryModule {
                 <span class="badge ${meta.cls}">${meta.label}</span>
               </div>
               <div class="ind-mobile-row-actions">
+                <button type="button" class="btn btn-secondary btn-sm btn-ind-view" data-id="${esc(c.id)}">View</button>
+                <button type="button" class="btn btn-secondary btn-sm btn-ind-edit" data-id="${esc(c.id)}">Edit</button>
                 <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}">Form</button>
                 ${desk === 'desk1' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk1" data-id="${esc(c.id)}">Data Entry</button>` : ''}
                 ${desk === 'desk2' ? `<button type="button" class="btn btn-primary btn-sm btn-open-desk2" data-id="${esc(c.id)}">Photo / Fee</button>` : ''}
                 ${desk === 'desk3' && st !== 'approved' ? `<button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}">Approve</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm btn-ind-delete" data-id="${esc(c.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
               </div>
             </div>
           `;
@@ -401,6 +409,21 @@ export class AdmissionsEntryModule {
       UIComponents.showToast('Pipeline exported to CSV.', 'success');
     });
 
+    container.querySelector('#btn-ind-add-candidate')?.addEventListener('click', () => {
+      this.openEditCandidateModal(null, user);
+    });
+    container.querySelectorAll('.btn-ind-view').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.openViewCandidateModal(c, user);
+    }));
+    container.querySelectorAll('.btn-ind-edit').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.openEditCandidateModal(c, user);
+    }));
+    container.querySelectorAll('.btn-ind-delete').forEach((b) => b.addEventListener('click', () => {
+      const c = this._candidates.find((x) => x.id === b.dataset.id);
+      if (c) this.deleteCandidate(c);
+    }));
     container.querySelectorAll('.btn-open-desk1').forEach((b) => b.addEventListener('click', () => {
       const c = this._candidates.find((x) => x.id === b.dataset.id);
       if (c) this.openDesk1Modal(c, user);
@@ -431,6 +454,302 @@ export class AdmissionsEntryModule {
       UIComponents.showToast('Desk duty removed.', 'success');
       await this.render(container);
     }));
+  }
+
+  /* ── VIEW FULL CANDIDATE DETAILS ── */
+  static openViewCandidateModal(c, user) {
+    const extra = c.extraData || {};
+    const docs = c.documents || {};
+    const st = c.pipelineStage || (c.enrollmentStatus === 'enrolled' ? 'approved' : 'desk1_pending');
+    const meta = STAGE_META[st] || STAGE_META.desk1_pending;
+    const bal = Math.max(0, Number(c.feeAmount || 0) - Number(c.feePaid || 0));
+
+    const row = (label, val) => `
+      <div style="padding:7px 10px; border:1px solid var(--border-color); border-radius:10px;">
+        <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); font-weight:700;">${esc(label)}</div>
+        <div style="font-size:0.86rem; font-weight:600; margin-top:2px; word-break:break-word;">${val ? esc(val) : '—'}</div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Candidate Profile — ${c.fullName}`,
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding:12px; border:1px solid var(--border-color); border-radius:14px; background:var(--bg-subtle, #f8fafc);">
+            <div style="width:76px; height:100px; border-radius:10px; overflow:hidden; background:#e2e8f0; border:2px solid #93c5fd; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+              ${c.photoDataUrl ? `<img src="${esc(c.photoDataUrl)}" style="width:100%;height:100%;object-fit:cover;">` : '<span style="font-size:10px; color:#64748b; text-align:center;">No<br>Photo</span>'}
+            </div>
+            <div style="flex:1; min-width:200px;">
+              <div style="font-size:1.1rem; font-weight:800;">${esc(c.fullName)}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;">
+                <span class="tms-id-badge">${esc(c.registrationNo)}</span>
+                ${c.admissionNo ? `<span class="badge badge-success">Reg ID: ${esc(c.admissionNo)}</span>` : ''}
+                <span class="badge ${meta.cls}">${meta.label}</span>
+                <span class="badge badge-secondary" style="text-transform:capitalize;">${esc(c.finalPassStatus || c.eligibilityStatus || 'passed')}</span>
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted);">
+                Campus: <strong>${esc(c.assignedCampusLocation || 'Unassigned')}</strong> · Intake: <strong>${esc(c.intakeBatch || '4 Jan 2027')}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-weight:800; font-size:0.82rem; margin-bottom:8px; color:var(--text-muted); text-transform:uppercase;">Personal, Academic &amp; Guardian Details</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+              ${row('Level (1–8)', extra.level)}
+              ${row('School Class / Grade', extra.schoolClass || c.classGrade)}
+              ${row('Division / Zone', [c.division, c.zone].filter(Boolean).join(' · '))}
+              ${row('Gender / Blood', [c.gender, extra.bloodGroup].filter(Boolean).join(' · '))}
+              ${row('Date of Birth', (extra.dob || c.dob || '').slice(0, 10))}
+              ${row('Residential Status', extra.residentialStatus || 'Hosteller')}
+              ${row('Guardian Name', extra.parentName || c.parentName)}
+              ${row('Guardian Phone', extra.parentPhone || c.parentPhone)}
+              ${row('Emergency Phone', c.emergencyPhone)}
+              ${row('Aadhaar / ID', extra.aadhaar)}
+              ${row('Previous School', extra.prevSchool || c.institution)}
+              ${row('District', c.district)}
+            </div>
+            <div style="margin-top:8px;">${row('Full Address', extra.address || c.address)}</div>
+          </div>
+
+          <div>
+            <div style="font-weight:800; font-size:0.82rem; margin-bottom:8px; color:var(--text-muted); text-transform:uppercase;">INDUCCION Exam Marks &amp; Fee Summary</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px;">
+              ${row('Written Marks', c.writtenMarks ?? '—')}
+              ${row('Viva Marks', c.vivaMarks ?? '—')}
+              ${row('Total Marks', c.totalMarks ?? '—')}
+              ${row('Total Fee', fmtInr(c.feeAmount || 0))}
+              ${row('Paid Amount', fmtInr(c.feePaid || 0))}
+              ${row('Balance Due', fmtInr(bal))}
+              ${row('Payment Mode', c.feeMode)}
+              ${row('Receipt No', c.receiptNo)}
+            </div>
+          </div>
+
+          <div>
+            <div style="font-weight:800; font-size:0.82rem; margin-bottom:8px; color:var(--text-muted); text-transform:uppercase;">Uploaded Documents</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;">
+              ${DOC_SLOTS.map((s) => {
+                const d = docs[s.key];
+                return `
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color); border-radius:10px;">
+                    <div style="min-width:0;">
+                      <div style="font-size:0.8rem; font-weight:700;">${esc(s.label)}</div>
+                      <div style="font-size:0.72rem; color:${d?.dataUrl ? '#059669' : 'var(--text-muted)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${d?.dataUrl ? esc(d.name || 'Attached') : 'Not uploaded'}</div>
+                    </div>
+                    ${d?.dataUrl ? `<a href="${esc(d.dataUrl)}" download="${esc(d.name || s.key)}" class="btn btn-secondary btn-sm" style="padding:4px 8px; font-size:0.74rem; text-decoration:none;">Open</a>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem; color:var(--text-muted); padding:10px 12px; border:1px dashed var(--border-color); border-radius:10px; line-height:1.6;">
+            <strong>Workflow Log:</strong>
+            Desk 1: ${esc(c.desk1By || 'Pending')} ${c.desk1At ? `(${fmtDate(c.desk1At)})` : ''} &nbsp;|&nbsp;
+            Desk 2: ${esc(c.desk2By || 'Pending')} ${c.desk2At ? `(${fmtDate(c.desk2At)})` : ''} &nbsp;|&nbsp;
+            Principal: ${esc(c.principalApprovedBy || 'Pending')} ${c.principalApprovedAt ? `(${fmtDate(c.principalApprovedAt)})` : ''}
+            ${c.principalRemarks ? `<div style="color:#dc2626; margin-top:4px;"><strong>Principal Remarks:</strong> ${esc(c.principalRemarks)}</div>` : ''}
+            ${c.eligibilityRemarks ? `<div style="margin-top:4px;"><strong>Eligibility Remarks:</strong> ${esc(c.eligibilityRemarks)}</div>` : ''}
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="btn btn-secondary" id="vw-ind-rcpt"><i data-lucide="receipt"></i> Receipt</button>` : ''}
+        <button type="button" class="btn btn-secondary" id="vw-ind-form"><i data-lucide="printer"></i> Print Form</button>
+        <button type="button" class="btn btn-primary" id="vw-ind-edit"><i data-lucide="pencil"></i> Edit Candidate</button>
+      `,
+      maxWidth: '760px'
+    });
+
+    document.getElementById('vw-ind-rcpt')?.addEventListener('click', () => this.printFeeReceipt(c));
+    document.getElementById('vw-ind-form')?.addEventListener('click', () => this.printAdmissionAndAffidavit(c));
+    document.getElementById('vw-ind-edit')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      setTimeout(() => this.openEditCandidateModal(c, user), 60);
+    });
+    UIComponents.refreshIcons();
+  }
+
+  /* ── EDIT / ADD CANDIDATE ── */
+  static openEditCandidateModal(c, user) {
+    const isNew = !c;
+    const item = c || {};
+    const extra = item.extraData || {};
+    const curStage = item.pipelineStage || (item.enrollmentStatus === 'enrolled' ? 'approved' : 'desk1_pending');
+
+    UIComponents.openModal({
+      title: isNew ? 'Add Selected Candidate (4 Jan 2027 Intake)' : `Edit Candidate — ${item.fullName}`,
+      bodyHtml: `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:11px;">
+          <div class="form-group"><label class="form-label">Exam Reg No *</label><input class="form-input font-mono" id="ec-reg" value="${esc(item.registrationNo || '')}" placeholder="e.g. IND26-B0100"></div>
+          <div class="form-group"><label class="form-label">Full Name *</label><input class="form-input" id="ec-name" value="${esc(item.fullName || '')}"></div>
+          <div class="form-group"><label class="form-label">Assigned Campus</label>
+            <select class="form-select" id="ec-campus">
+              ${['MAJHIKHANDA', 'CHOUMINI', 'Unassigned'].map((cm) => `<option value="${cm}" ${(item.assignedCampusLocation || 'MAJHIKHANDA') === cm ? 'selected' : ''}>${cm}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Pipeline Stage</label>
+            <select class="form-select" id="ec-stage">
+              <option value="desk1_pending" ${curStage === 'desk1_pending' ? 'selected' : ''}>Desk 1 · Data Pending</option>
+              <option value="desk2_pending" ${curStage === 'desk2_pending' ? 'selected' : ''}>Desk 2 · Photo / Docs / Fee</option>
+              <option value="principal_pending" ${curStage === 'principal_pending' ? 'selected' : ''}>Desk 3 · Principal Approval</option>
+              <option value="returned" ${curStage === 'returned' ? 'selected' : ''}>Returned to Desk 2</option>
+              <option value="approved" ${curStage === 'approved' ? 'selected' : ''}>Approved &amp; Enrolled</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Pass Status</label>
+            <select class="form-select" id="ec-pass">
+              ${['passed', 'waitlisted', 'pending', 'rejected'].map((ps) => `<option value="${ps}" ${(item.finalPassStatus || 'passed').toLowerCase() === ps ? 'selected' : ''}>${ps.toUpperCase()}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Gender</label>
+            <select class="form-select" id="ec-gender">
+              <option value="MALE" ${(item.gender || 'MALE').toUpperCase() === 'MALE' ? 'selected' : ''}>MALE</option>
+              <option value="FEMALE" ${(item.gender || '').toUpperCase() === 'FEMALE' ? 'selected' : ''}>FEMALE</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" class="form-input" id="ec-dob" value="${esc((extra.dob || item.dob || '').slice(0, 10))}"></div>
+          <div class="form-group"><label class="form-label">Blood Group</label><input class="form-input" id="ec-blood" value="${esc(extra.bloodGroup || '')}" placeholder="O+, B+"></div>
+          <div class="form-group"><label class="form-label">Level (1–8)</label>
+            <select class="form-select" id="ec-level">
+              <option value="">Not Set</option>
+              ${(TMS_CONFIG.academic.levels || []).map((l) => `<option value="${esc(l)}" ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Class / Grade</label><input class="form-input" id="ec-class" value="${esc(extra.schoolClass || item.classGrade || '')}" placeholder="e.g. 6TH / 8TH"></div>
+          <div class="form-group"><label class="form-label">Division</label><input class="form-input" id="ec-div" value="${esc(item.division || '')}"></div>
+          <div class="form-group"><label class="form-label">Zone</label><input class="form-input" id="ec-zone" value="${esc(item.zone || '')}"></div>
+          <div class="form-group"><label class="form-label">Guardian Name</label><input class="form-input" id="ec-parent" value="${esc(extra.parentName || item.parentName || '')}"></div>
+          <div class="form-group"><label class="form-label">Guardian Phone</label><input class="form-input font-mono" id="ec-phone" value="${esc(extra.parentPhone || item.parentPhone || '')}"></div>
+          <div class="form-group"><label class="form-label">Emergency Phone</label><input class="form-input font-mono" id="ec-ephone" value="${esc(item.emergencyPhone || '')}"></div>
+          <div class="form-group"><label class="form-label">Aadhaar / ID No</label><input class="form-input font-mono" id="ec-aadhaar" value="${esc(extra.aadhaar || '')}"></div>
+          <div class="form-group"><label class="form-label">Residential Status</label>
+            <select class="form-select" id="ec-res">
+              <option value="Hosteller" ${(extra.residentialStatus || 'Hosteller') === 'Hosteller' ? 'selected' : ''}>Hosteller</option>
+              <option value="Day Scholar" ${extra.residentialStatus === 'Day Scholar' ? 'selected' : ''}>Day Scholar</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">District</label><input class="form-input" id="ec-district" value="${esc(item.district || '')}"></div>
+          <div class="form-group"><label class="form-label">Written Marks</label><input type="number" step="0.5" class="form-input" id="ec-wm" value="${esc(item.writtenMarks ?? '')}"></div>
+          <div class="form-group"><label class="form-label">Viva Marks</label><input type="number" step="0.5" class="form-input" id="ec-vm" value="${esc(item.vivaMarks ?? '')}"></div>
+          <div class="form-group"><label class="form-label">Total Marks</label><input type="number" step="0.5" class="form-input" id="ec-tm" value="${esc(item.totalMarks ?? '')}"></div>
+          <div class="form-group"><label class="form-label">Total Fee (₹)</label><input type="number" class="form-input" id="ec-ftot" value="${Number(item.feeAmount || 0)}"></div>
+          <div class="form-group"><label class="form-label">Paid Fee (₹)</label><input type="number" class="form-input" id="ec-fpaid" value="${Number(item.feePaid || 0)}"></div>
+          <div class="form-group"><label class="form-label">Payment Mode</label>
+            <select class="form-select" id="ec-fmode">
+              ${['Cash', 'UPI / QR', 'Bank Transfer', 'Card'].map((m) => `<option ${(item.feeMode || 'Cash') === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Receipt No</label><input class="form-input font-mono" id="ec-rcpt" value="${esc(item.receiptNo || '')}"></div>
+          <div class="form-group"><label class="form-label">Enrolled Reg ID (CIS...)</label><input class="form-input font-mono" id="ec-admno" value="${esc(item.admissionNo || '')}" placeholder="Auto-assigned on approval"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Previous School / Institution</label><input class="form-input" id="ec-inst" value="${esc(extra.prevSchool || item.institution || '')}"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Full Address</label><input class="form-input" id="ec-addr" value="${esc(extra.address || item.address || '')}"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Remarks / Notes</label><input class="form-input" id="ec-remarks" value="${esc(item.eligibilityRemarks || '')}"></div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-ec-save"><i data-lucide="save"></i> ${isNew ? 'Add Candidate' : 'Save Changes'}</button>
+      `,
+      maxWidth: '780px'
+    });
+
+    document.getElementById('btn-ec-save')?.addEventListener('click', async () => {
+      const regNo = document.getElementById('ec-reg')?.value.trim();
+      const fullName = document.getElementById('ec-name')?.value.trim();
+      if (!regNo || !fullName) {
+        UIComponents.showToast('Exam Reg No and Full Name are required.', 'warning');
+        return;
+      }
+      const wmRaw = document.getElementById('ec-wm')?.value;
+      const vmRaw = document.getElementById('ec-vm')?.value;
+      const tmRaw = document.getElementById('ec-tm')?.value;
+      const campusLoc = document.getElementById('ec-campus')?.value || 'Unassigned';
+      const stage = document.getElementById('ec-stage')?.value || 'desk1_pending';
+      const extraData = {
+        ...extra,
+        level: document.getElementById('ec-level')?.value || null,
+        schoolClass: document.getElementById('ec-class')?.value.trim() || null,
+        dob: document.getElementById('ec-dob')?.value || null,
+        bloodGroup: document.getElementById('ec-blood')?.value.trim() || null,
+        parentName: document.getElementById('ec-parent')?.value.trim() || null,
+        parentPhone: document.getElementById('ec-phone')?.value.trim() || null,
+        aadhaar: document.getElementById('ec-aadhaar')?.value.trim() || null,
+        residentialStatus: document.getElementById('ec-res')?.value || 'Hosteller',
+        prevSchool: document.getElementById('ec-inst')?.value.trim() || null,
+        address: document.getElementById('ec-addr')?.value.trim() || null
+      };
+      const payload = {
+        registrationNo: regNo,
+        fullName,
+        assignedCampusLocation: campusLoc === 'Unassigned' ? null : campusLoc,
+        pipelineStage: stage,
+        enrollmentStatus: stage === 'approved' ? 'enrolled' : (item.enrollmentStatus || 'pending'),
+        finalPassStatus: document.getElementById('ec-pass')?.value || 'passed',
+        gender: document.getElementById('ec-gender')?.value || 'MALE',
+        dob: extraData.dob,
+        classGrade: extraData.schoolClass,
+        division: document.getElementById('ec-div')?.value.trim() || null,
+        zone: document.getElementById('ec-zone')?.value.trim() || null,
+        parentName: extraData.parentName,
+        parentPhone: extraData.parentPhone,
+        emergencyPhone: document.getElementById('ec-ephone')?.value.trim() || null,
+        district: document.getElementById('ec-district')?.value.trim() || null,
+        institution: extraData.prevSchool,
+        address: extraData.address,
+        writtenMarks: wmRaw === '' ? null : Number(wmRaw),
+        vivaMarks: vmRaw === '' ? null : Number(vmRaw),
+        totalMarks: tmRaw === '' ? null : Number(tmRaw),
+        feeAmount: Number(document.getElementById('ec-ftot')?.value || 0),
+        feePaid: Number(document.getElementById('ec-fpaid')?.value || 0),
+        feeMode: document.getElementById('ec-fmode')?.value || 'Cash',
+        receiptNo: document.getElementById('ec-rcpt')?.value.trim() || null,
+        admissionNo: document.getElementById('ec-admno')?.value.trim() || null,
+        eligibilityRemarks: document.getElementById('ec-remarks')?.value.trim() || null,
+        extraData
+      };
+
+      if (isNew) {
+        const created = await dbService.insert('induccion_passed_candidates', {
+          id: `IND-${Date.now().toString(36).toUpperCase()}`,
+          intakeBatch: '4 Jan 2027',
+          ...payload
+        });
+        if (created?._syncError) {
+          UIComponents.showToast('Failed to add candidate: ' + created._syncError, 'danger');
+          return;
+        }
+        await auditService.log('ADMISSION_CANDIDATE_ADDED', 'ADMISSIONS', { reg: regNo, name: fullName }, created?.id);
+        UIComponents.showToast(`Added ${fullName} to the intake queue.`, 'success');
+      } else {
+        await dbService.update('induccion_passed_candidates', item.id, payload);
+        await auditService.log('ADMISSION_CANDIDATE_UPDATED', 'ADMISSIONS', { reg: regNo, name: fullName, stage }, item.id);
+        UIComponents.showToast(`Updated ${fullName}.`, 'success');
+      }
+      UIComponents.closeModal();
+      await this.render(this._container);
+    });
+    UIComponents.refreshIcons();
+  }
+
+  /* ── DELETE CANDIDATE ── */
+  static async deleteCandidate(c) {
+    const enrolledNote = c.admittedStudentId
+      ? ' (Note: Their enrolled profile in Student Directory will NOT be deleted — only this intake record.)'
+      : '';
+    const ok = await UIComponents.confirm({
+      title: `Delete ${c.fullName}?`,
+      message: `Remove ${c.registrationNo} (${c.fullName}) from Selected INDUCCION 5.0 Candidates?${enrolledNote}`,
+      confirmText: 'Delete Candidate',
+      icon: 'trash-2'
+    });
+    if (!ok) return;
+    await dbService.delete('induccion_passed_candidates', c.id);
+    await auditService.log('ADMISSION_CANDIDATE_DELETED', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+    UIComponents.showToast(`Deleted ${c.fullName} from the intake list.`, 'info');
+    await this.render(this._container);
   }
 
   /* ── DESK 1: Data Collection ── */
