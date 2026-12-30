@@ -4,7 +4,7 @@
  * Strict Authentication Mode & Official TMS Branding
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h, formatDateTime12h } from './config.js';
 import { authService } from './auth-service.js';
 import { PermissionEngine } from './permission-engine.js';
 import { UIComponents } from './ui-components.js';
@@ -13,6 +13,7 @@ import { startAutoTableTools } from './table-tools.js?v=70';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
 import { dbService } from './supabase-client.js';
 import { TMS_LOGO } from './logo.js';
+import { exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 
 // Import Functional Modules
 import { UsersModule } from './users-module.js';
@@ -2616,85 +2617,200 @@ if (!window._tgcisPresenceTimer) {
       });
     });
 
-    // Principal Executive Pulse Print Modal
+    // Principal Executive Pulse Briefing Modal (Live ERP Data • Anek Malayalam • Exportable PDF)
     const pulseBtn = container.querySelector('#btn-print-morning-pulse');
     if (pulseBtn) {
-      pulseBtn.addEventListener('click', () => {
-        const printStyles = `
-          <style>
-            @media print {
-              @page { size: A4 portrait; margin: 12mm; }
-              body * { visibility: hidden !important; }
-              #morning-pulse-print, #morning-pulse-print * { visibility: visible !important; }
-              #morning-pulse-print { position: absolute; left: 0; top: 0; width: 100% !important; border: 2px solid #064e3b !important; }
-              .tms-modal-overlay, .tms-modal, .tms-modal-content { background: transparent !important; border: none !important; box-shadow: none !important; }
-              .tms-modal-header, .tms-modal-footer, #app-sidebar, header { display: none !important; }
-            }
-          </style>
+      pulseBtn.addEventListener('click', async () => {
+        const now = new Date();
+        const hr = now.getHours();
+        const periodLabel = hr < 12 ? 'Morning' : (hr < 17 ? 'Afternoon' : 'Evening');
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const dateStr = formatDateDDMMYYYY(now);
+        const timeStr = formatTime12h(now);
+        const activeSchool = institutionService.getActiveSchool?.() || {};
+        const campusName = institutionService.isCentralManagementMode?.()
+          ? 'TGCIS Central Directorate'
+          : (activeSchool.shortName || activeSchool.name || 'TGCIS Majhikhanda');
+        const principalName = activeSchool.principal || 'Principal';
+
+        const [
+          liveLeaves,
+          liveGenSessions,
+          liveAdmissions,
+          liveExams,
+          livePmTx
+        ] = await Promise.all([
+          dbService.select('student_leaves').catch(() => []),
+          dbService.select('general_attendance_sessions').catch(() => []),
+          dbService.select('induccion_passed_candidates').catch(() => []),
+          dbService.select('exam_timetable').catch(() => []),
+          dbService.select('pocket_money_transactions').catch(() => [])
+        ]);
+
+        const totalStu = (students || []).length;
+        const activeLeaves = (liveLeaves || []).filter((l) => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
+        const sickStudents = (students || []).filter((s) => Boolean(s.isSick));
+        const faceEnrolled = (students || []).filter((s) => Boolean(s.faceIdEnrolled || s.faceToken || s.face_token)).length;
+        const nfcEnrolled = (students || []).filter((s) => Boolean(s.rfidCardId || s.rfid_uid || s.nfcUid || s.nfc_uid)).length;
+        const orphansCount = (students || []).filter((s) => Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN')).length;
+
+        const todayGen = (liveGenSessions || []).filter((g) => g.date === todayIso);
+        const pendingAdm = (liveAdmissions || []).filter((c) => !['approved', 'rejected'].includes(String(c.pipelineStage || '').toLowerCase()));
+        const upcomingExams = (liveExams || [])
+          .filter((e) => e.examDate && e.examDate >= todayIso)
+          .sort((a, b) => String(a.examDate).localeCompare(String(b.examDate)));
+        const nextExamDate = upcomingExams[0]?.examDate || null;
+        const nextExamPapers = nextExamDate ? upcomingExams.filter((e) => e.examDate === nextExamDate) : [];
+
+        let pmIn = 0, pmOut = 0;
+        (livePmTx || []).forEach((tx) => {
+          if (tx.status && tx.status !== 'verified') return;
+          if (tx.txType === 'credit') pmIn += Number(tx.amount || 0);
+          else if (tx.txType === 'debit') pmOut += Number(tx.amount || 0);
+        });
+        const pmNet = pmIn - pmOut;
+
+        const absentCount = Math.max(0, totalStu - presentStudents - activeLeaves.length - sickStudents.length);
+        const directives = [];
+        if (activeLeaves.length > 0) directives.push(`${activeLeaves.length} student(s) currently out on approved Gate Pass / Leave — pending return verification.`);
+        if (sickStudents.length > 0) directives.push(`${sickStudents.length} student(s) currently registered in Sickbay / Infirmary requiring follow-up.`);
+        if (pendingAdm.length > 0) directives.push(`${pendingAdm.length} admission intake candidate(s) awaiting completion across Desk 1–3.`);
+        const missingBio = Math.max(0, totalStu - faceEnrolled);
+        if (missingBio > 0) directives.push(`${missingBio} of ${totalStu} student(s) pending Face ID / biometric enrollment.`);
+        if (totalDue > 0) directives.push(`Outstanding academic fee dues stand at ₹${Number(totalDue).toLocaleString('en-IN')} — follow up via Finance & Accounts.`);
+        else directives.push(`All academic fee invoices are currently settled with zero pending balance.`);
+        if (nextExamDate) directives.push(`Next examination scheduled on ${formatDateDDMMYYYY(nextExamDate)} (${nextExamPapers.length} paper(s)).`);
+        if (todayGen.length > 0) directives.push(`${todayGen.length} General Attendance session(s) completed today.`);
+        else directives.push(`No General Attendance session logged yet today — use Attendance → General Attendance.`);
+
+        const pulseDocHtml = `
+          <div id="morning-pulse-print" style="position:relative; overflow:hidden; background:#ffffff; color:#0f172a; padding:22px; border:2px solid #1A659F; border-radius:14px; font-family:'Anek Malayalam',system-ui,-apple-system,sans-serif !important;">
+            ${renderPdfWatermarkImg(0.04, 280)}
+            ${renderPdfBrandHeader({
+              compact: true,
+              logoSize: 54,
+              badge: `${periodLabel} Pulse`,
+              date: dateStr,
+              refNo: `${timeStr}`,
+              campusLabel: campusName,
+              docTitle: `${periodLabel} Executive Campus Pulse Briefing`,
+              docSubtitle: `${campusName} • Office of the Principal • Generated ${dateStr}, ${timeStr}`
+            })}
+
+            <!-- Primary KPI Grid -->
+            <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap:10px; margin-bottom:14px;">
+              <div style="background:linear-gradient(135deg, #0B2239 0%, #1A659F 100%); color:#ffffff; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:700; color:#BAE6FD; text-transform:uppercase; letter-spacing:0.06em;">Student Muster</div>
+                <div style="font-size:1.45rem; font-weight:900; line-height:1.15; margin:2px 0;">${attPercent}% Present</div>
+                <div style="font-size:0.74rem; color:#E0F2FE;">${presentStudents} / ${totalStu} Enrolled</div>
+                <div style="height:5px; background:rgba(255,255,255,0.2); border-radius:999px; margin-top:7px; overflow:hidden;">
+                  <div style="height:100%; width:${Math.min(100, Number(attPercent) || 0)}%; background:#38BDF8; border-radius:999px;"></div>
+                </div>
+              </div>
+
+              <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:800; color:#64748B; text-transform:uppercase; letter-spacing:0.05em;">Status Breakdown</div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-top:6px; text-align:center;">
+                  <div style="background:#FEF2F2; border-radius:8px; padding:4px 2px;"><div style="font-size:0.58rem; font-weight:800; color:#B91C1C;">UNMARK</div><div style="font-size:0.98rem; font-weight:900; color:#DC2626;">${absentCount}</div></div>
+                  <div style="background:#FFFBEB; border-radius:8px; padding:4px 2px;"><div style="font-size:0.58rem; font-weight:800; color:#B45309;">LEAVE</div><div style="font-size:0.98rem; font-weight:900; color:#D97706;">${activeLeaves.length}</div></div>
+                  <div style="background:#FFF1F2; border-radius:8px; padding:4px 2px;"><div style="font-size:0.58rem; font-weight:800; color:#BE123C;">SICK</div><div style="font-size:0.98rem; font-weight:900; color:#E11D48;">${sickStudents.length}</div></div>
+                </div>
+              </div>
+
+              <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:800; color:#64748B; text-transform:uppercase; letter-spacing:0.05em;">Faculty &amp; Staff</div>
+                <div style="font-size:1.38rem; font-weight:900; color:#1A659F; line-height:1.15; margin:2px 0;">${(staff || []).length} Active</div>
+                <div style="font-size:0.74rem; color:#475569;">${orphansCount} orphan-support students</div>
+              </div>
+
+              <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:800; color:#64748B; text-transform:uppercase; letter-spacing:0.05em;">Academic Fees</div>
+                <div style="font-size:1.38rem; font-weight:900; color:#059669; line-height:1.15; margin:2px 0;">₹${Number(totalCollected || 0).toLocaleString('en-IN')}</div>
+                <div style="font-size:0.74rem; color:#475569;">₹${Number(totalDue || 0).toLocaleString('en-IN')} pending dues</div>
+              </div>
+
+              <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:800; color:#64748B; text-transform:uppercase; letter-spacing:0.05em;">Biometrics &amp; IDs</div>
+                <div style="font-size:1.25rem; font-weight:900; color:#0B2239; line-height:1.2; margin:2px 0;">Face: ${faceEnrolled}/${totalStu}</div>
+                <div style="font-size:0.74rem; color:#475569;">NFC Bound: <strong>${nfcEnrolled}</strong></div>
+              </div>
+
+              <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; padding:13px 14px; border-radius:12px;">
+                <div style="font-size:0.65rem; font-weight:800; color:#64748B; text-transform:uppercase; letter-spacing:0.05em;">Intake &amp; Exams</div>
+                <div style="font-size:1.22rem; font-weight:900; color:#1A659F; line-height:1.2; margin:2px 0;">${pendingAdm.length} Pending Intake</div>
+                <div style="font-size:0.74rem; color:#475569;">${nextExamDate ? `Next Exam: ${esc(formatDateDDMMYYYY(nextExamDate))}` : 'No upcoming exams'}</div>
+              </div>
+            </div>
+
+            <!-- Today's General Attendance Sessions -->
+            ${todayGen.length ? `
+              <div style="position:relative; z-index:1; border:1px solid #BFDBFE; background:#F4F8FC; border-radius:10px; padding:11px 14px; margin-bottom:12px;">
+                <div style="font-size:0.72rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;">Today's General Attendance Sessions (${todayGen.length})</div>
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                  ${todayGen.slice(0, 5).map((g) => {
+                    const c = g.counts || { present: 0, absent: 0, leave: 0, sick: 0, total: 0 };
+                    return `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.78rem; padding:4px 8px; background:#FFFFFF; border:1px solid #DBEAFE; border-radius:7px;">
+                      <strong>${esc(g.sessionName)}</strong>
+                      <span style="color:#475569;">${esc(g.levelScope === 'ALL' ? 'All Students' : (g.levelScope || ''))} • ${esc(g.time ? formatTime12h(g.time) : '')}</span>
+                      <span style="font-weight:800; color:#059669;">P:${c.present} <span style="color:#DC2626;">A:${c.absent}</span> <span style="color:#D97706;">L:${c.leave || 0}</span> <span style="color:#E11D48;">S:${c.sick || 0}</span></span>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Separate Pocket Money Custody Strip -->
+            ${pmIn > 0 || pmOut > 0 ? `
+              <div style="position:relative; z-index:1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 13px; background:#EEF5FA; border:1px solid #CBD5E1; border-radius:9px; font-size:0.76rem; margin-bottom:12px;">
+                <strong style="color:#0B2239;">Pocket Money Custody (Separate from Fees)</strong>
+                <span>Collected: <strong>₹${pmIn.toLocaleString('en-IN')}</strong> • Issued: <strong>₹${pmOut.toLocaleString('en-IN')}</strong> • Balance Held: <strong style="color:#1A659F;">₹${pmNet.toLocaleString('en-IN')}</strong></span>
+              </div>
+            ` : ''}
+
+            <!-- Live Directives -->
+            <div style="position:relative; z-index:1; border:1.5px solid #E2E8F0; border-left:4px solid #1A659F; border-radius:10px; padding:12px 15px; margin-bottom:18px; background:#FFFFFF;">
+              <strong style="color:#0B2239; font-size:0.84rem; display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;">Live Actionable Campus Directives</strong>
+              <ul style="font-size:0.8rem; color:#334155; margin:0; padding-left:18px; line-height:1.6;">
+                ${directives.map((d) => `<li>${esc(d)}</li>`).join('')}
+              </ul>
+            </div>
+
+            <!-- Signatories -->
+            <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:20px; padding-top:26px; font-size:0.8rem; text-align:center;">
+              <div style="flex:1; min-width:150px;">
+                <div style="border-bottom:1.5px solid #0B2239; margin-bottom:5px; height:24px;"></div>
+                <strong style="color:#0B2239;">Vice Principal / Coordinator</strong>
+              </div>
+              <div style="flex:1; min-width:150px;">
+                <div style="border-bottom:1.5px solid #0B2239; margin-bottom:5px; height:24px;"></div>
+                <strong style="color:#1A659F;">${esc(principalName)}</strong>
+                <div style="font-size:0.7rem; color:#64748B;">Principal / Head of Campus</div>
+              </div>
+            </div>
+
+            ${renderPdfMiniFooter({ campusLabel: campusName, note: `${periodLabel} Executive Pulse Briefing`, marginTop: '16px' })}
+          </div>
         `;
 
         UIComponents.openModal({
-          title: "Principal's Daily Morning Campus Pulse Briefing",
-          bodyHtml: `
-            ${printStyles}
-            <div id="morning-pulse-print" style="background: #ffffff; color: #0f172a; padding: 30px; border: 2px solid #1A659F; border-radius: 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-              <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #1A659F; padding-bottom: 12px; margin-bottom: 16px;">
-                <div>
-                  <h2 style="font-size: 1.45rem; font-weight: 800; color: #134e7a; margin: 0; text-transform: uppercase;">${esc(TMS_CONFIG.institution.name)}</h2>
-                  <div style="font-size: 0.8rem; color: #134e7a; font-weight: 600;">DAILY EXECUTIVE CAMPUS BRIEFING • OFFICE OF THE PRINCIPAL</div>
-                  <div style="font-size: 0.72rem; color: #64748b;">${esc(TMS_CONFIG.institution.address.campus)}, ${esc(TMS_CONFIG.institution.address.city)}</div>
-                </div>
-                <div style="text-align: right; font-size: 0.8rem;">
-                  <div>Date: <strong>${new Date().toLocaleDateString('en-GB')}</strong></div>
-                  <div>Time: <strong>${new Date().toLocaleTimeString()}</strong></div>
-                  <span class="badge badge-success" style="margin-top: 4px;">Session ${TMS_CONFIG.academic.currentYear}</span>
-                </div>
-              </div>
-
-              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 6px;">
-                  <div style="font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Student Muster</div>
-                  <div style="font-size: 1.35rem; font-weight: 800; color: #1A659F;">${attPercent}% Present</div>
-                  <div style="font-size: 0.76rem; color: #475569;">${presentStudents} Present / ${students.length} Enrolled</div>
-                </div>
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 6px;">
-                  <div style="font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Faculty &amp; Staff</div>
-                  <div style="font-size: 1.35rem; font-weight: 800; color: #2563eb;">${staff.length} Present</div>
-                  <div style="font-size: 0.76rem; color: #475569;">All academic periods covered</div>
-                </div>
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 6px;">
-                  <div style="font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Fee Collections</div>
-                  <div style="font-size: 1.35rem; font-weight: 800; color: #059669;">₹ ${totalCollected.toLocaleString()}</div>
-                  <div style="font-size: 0.76rem; color: #475569;">₹ ${totalDue.toLocaleString()} pending balance</div>
-                </div>
-              </div>
-
-              <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-bottom: 24px;">
-                <strong style="color: #0f172a; font-size: 0.88rem; display: block; margin-bottom: 6px;">Principal's Daily Campus Directives:</strong>
-                <ul style="font-size: 0.82rem; color: #475569; margin: 0 0 0 16px; line-height: 1.5;">
-                  <li>Gate 01 entry kiosk reports verified biometric / QR arrivals. Unexcused absentees escalated for SMS alert.</li>
-                  <li>Academic syllabus progress verified on track across all classes.</li>
-                  <li>Campus geofence and security protocols active.</li>
-                </ul>
-              </div>
-
-              <div style="display: flex; justify-content: space-between; align-items: flex-end; padding-top: 24px; font-size: 0.85rem; text-align: center;">
-                <div style="width: 180px;">
-                  <div style="border-bottom: 1.5px solid #0f172a; margin-bottom: 4px; height: 30px;"></div>
-                  <strong>Vice Principal / Coordinator</strong>
-                </div>
-                <div style="width: 180px;">
-                  <div style="border-bottom: 1.5px solid #0f172a; margin-bottom: 4px; height: 30px;"></div>
-                  <strong style="color: #134e7a;">Principal &amp; Headmaster</strong>
-                </div>
-              </div>
-            </div>
-          `,
+          title: `Principal's ${periodLabel} Campus Pulse Briefing`,
+          maxWidth: '780px',
+          bodyHtml: `<div style="font-family:'Anek Malayalam',system-ui,sans-serif !important;">${pulseDocHtml}</div>`,
           footerHtml: `
-            <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
-            <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print Pulse Summary (A4)</button>
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+            <button type="button" class="btn btn-primary" id="btn-pulse-export-pdf" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700;"><i data-lucide="printer"></i> Print / Save A4 PDF</button>
           `
         });
+
+        document.getElementById('btn-pulse-export-pdf')?.addEventListener('click', () => {
+          exportPdf(`${periodLabel} Campus Pulse Briefing`, pulseDocHtml, {
+            filename: `Campus-Pulse-${periodLabel}-${todayIso}`,
+            category: 'RPT',
+            showHeader: false,
+            showFooter: false
+          });
+        });
+
         UIComponents.refreshIcons();
       });
     }
