@@ -49,6 +49,12 @@ export const WINDOW_ROLES = [
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
   },
   {
+    key: "accountant",
+    label: "Accountant",
+    subtitle: "Fees, Pocket Money Collect/Give, Staff Wallet Settlements & Reports",
+    icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>'
+  },
+  {
     key: "teacher",
     label: "Teacher / Faculty",
     subtitle: "Timetable, Attendance & Marks",
@@ -109,7 +115,8 @@ export const ROLE_THEMES = {
   hostel_leader: { color: "#D97706", light: "#FFFBEB", border: "#FDE68A", badgeBg: "#FEF3C7", badgeColor: "#92400E" },
   parent: { color: "#E11D48", light: "#FFF1F2", border: "#FECDD3", badgeBg: "#FFE4E6", badgeColor: "#9F1239" },
   student: { color: "#0891B2", light: "#ECFEFF", border: "#A5F3FC", badgeBg: "#CFFAFE", badgeColor: "#155E75" },
-  finance: { color: "#1A659F", light: "#eef5fa", border: "#F7E8B5", badgeBg: "#ddebf5", badgeColor: "#134e7a" },
+  finance: { color: "#1A659F", light: "#eef5fa", border: "#BFDBFE", badgeBg: "#ddebf5", badgeColor: "#134e7a" },
+  accountant: { color: "#059669", light: "#ECFDF5", border: "#A7F3D0", badgeBg: "#D1FAE5", badgeColor: "#065F46" },
   hr: { color: "#9333EA", light: "#FAF5FF", border: "#E9D5FF", badgeBg: "#F3E8FF", badgeColor: "#7E22CE" },
   librarian: { color: "#EA580C", light: "#FFF7ED", border: "#FED7AA", badgeBg: "#FFEDD5", badgeColor: "#C2410C" },
   operations: { color: "#475569", light: "#F8FAFC", border: "#E2E8F0", badgeBg: "#F1F5F9", badgeColor: "#334155" },

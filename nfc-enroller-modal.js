@@ -544,4 +544,145 @@ export class NfcEnrollerModal {
     wireListeners();
     UIComponents.refreshIcons();
   }
+
+  /**
+   * Builds structured JSON payload containing ALL student data for NFC Card storage
+   * (ready for future Campus Store, ATM Kiosk, Library & Gate terminals).
+   */
+  static buildStudentNfcPayload(student, compact = false) {
+    if (compact) {
+      return {
+        v: 1,
+        app: 'TGCIS',
+        id: student.id,
+        adm: student.admissionNo || '',
+        name: (student.fullName || '').slice(0, 32),
+        lvl: student.level || '',
+        bal: Number(student.pocketBalance || 0),
+        ph: student.guardianPhone || ''
+      };
+    }
+    return {
+      v: 1,
+      app: 'TGCIS',
+      id: student.id,
+      adm: student.admissionNo || '',
+      name: student.fullName || '',
+      lvl: student.level || '',
+      cls: student.grade || '',
+      sec: student.section || '',
+      dob: student.dob || '',
+      gnd: student.gender || '',
+      bld: student.bloodGroup || '',
+      res: student.residentialStatus || '',
+      par: student.guardianName || '',
+      ph: student.guardianPhone || '',
+      dorm: student.dormSeatNo || '',
+      bal: Number(student.pocketBalance || 0),
+      pinSet: Boolean(student.atmPin && student.atmPin !== '0000'),
+      ts: new Date().toISOString().slice(0, 10)
+    };
+  }
+
+  /**
+   * Opens Full-Profile NFC Card Writer modal (uses Web NFC NDEFReader.write on Android Chrome
+   * and ALWAYS saves exact payload JSON + metadata into Supabase students table for Campus Store & ATM).
+   */
+  static writeStudentCard(student, onDone = null) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const fullPayload = this.buildStudentNfcPayload(student, false);
+    const compactPayload = this.buildStudentNfcPayload(student, true);
+    const fullJson = JSON.stringify(fullPayload);
+    const compactJson = JSON.stringify(compactPayload);
+    const fullBytes = new Blob([fullJson]).size;
+    const compactBytes = new Blob([compactJson]).size;
+    const hasWebNfc = typeof window !== 'undefined' && 'NDEFReader' in window;
+
+    UIComponents.openModal({
+      title: `Write Full Student Data → NFC Card`,
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="padding:12px 14px; border-radius:12px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.25);">
+            <div style="font-weight:800; font-size:0.96rem;">${esc(student.fullName)} (${esc(student.admissionNo)})</div>
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+              ${esc(student.level || 'No Level')} · ${esc(student.grade || 'No Class')} · Pocket Balance: <strong>₹${Number(student.pocketBalance || 0).toFixed(2)}</strong>
+            </div>
+          </div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">
+            Full Payload Size: <strong>${fullBytes} bytes</strong> (Recommended: <strong>NTAG215 / NTAG216</strong>) &nbsp;|&nbsp; Compact Fallback: <strong>${compactBytes} bytes</strong> (fits NTAG213).
+          </div>
+          <div class="form-group">
+            <label class="form-label">Card UID / Tag ID (optional — auto-detected on Android Chrome NFC)</label>
+            <input class="form-input font-mono" id="nfc-full-uid" value="${esc(student.nfcTagId || student.rfidCardId || student.rfidUid || '')}" placeholder="Tap card or paste USB RFID UID">
+          </div>
+          <details>
+            <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:#1A659F;">Preview JSON Payload Stored on Card (${fullBytes} bytes)</summary>
+            <pre style="margin-top:8px; padding:10px; border-radius:10px; background:#0f172a; color:#e2e8f0; font-size:0.74rem; overflow:auto; max-height:180px;">${esc(JSON.stringify(fullPayload, null, 2))}</pre>
+          </details>
+          <div id="nfc-write-status" style="font-size:0.82rem; padding:10px 12px; border-radius:10px; background:var(--bg-subtle, #f8fafc); border:1px solid var(--border-color);">
+            ${hasWebNfc ? 'Ready: Hold the NFC card against the back of your phone and click <strong>Write to Physical Card</strong>.' : 'Desktop browser detected (no Web NFC writer). You can still save the full NFC payload profile in Supabase now, then tap &amp; write from an Android Chrome phone later.'}
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-secondary" id="btn-nfc-save-db">Save Profile Only</button>
+        <button type="button" class="btn btn-primary" id="btn-nfc-write-physical"><i data-lucide="radio"></i> Write to Physical Card</button>
+      `,
+      maxWidth: '580px'
+    });
+
+    const saveToDb = async (uid, payloadObj) => {
+      const updates = {
+        nfcTagId: uid || student.nfcTagId || null,
+        nfcPayload: payloadObj,
+        nfcWrittenAt: new Date().toISOString()
+      };
+      if (uid) {
+        updates.rfidCardId = uid;
+        updates.rfidUid = uid;
+      }
+      await dbService.update('students', student.id, updates);
+      await auditService.log('NFC_FULL_DATA_SAVED', 'NFC', { student: student.fullName, uid, bytes: JSON.stringify(payloadObj).length }, student.id);
+      if (typeof onDone === 'function') onDone(updates);
+    };
+
+    document.getElementById('btn-nfc-save-db')?.addEventListener('click', async () => {
+      const uid = document.getElementById('nfc-full-uid')?.value.trim() || '';
+      await saveToDb(uid, fullPayload);
+      UIComponents.showToast(`Full NFC data profile saved for ${student.fullName}.`, 'success');
+      UIComponents.closeModal();
+    });
+
+    document.getElementById('btn-nfc-write-physical')?.addEventListener('click', async () => {
+      const statusEl = document.getElementById('nfc-write-status');
+      const uidInput = document.getElementById('nfc-full-uid')?.value.trim() || '';
+      if (!hasWebNfc) {
+        await saveToDb(uidInput, fullPayload);
+        UIComponents.showToast('Web NFC requires Android Chrome. Payload saved to Supabase — ready to flash from phone!', 'info');
+        return;
+      }
+      try {
+        if (statusEl) statusEl.innerHTML = 'Hold NFC card steady against your phone now...';
+        const writer = new window.NDEFReader();
+        let writtenPayload = fullPayload;
+        try {
+          await writer.write({
+            records: [{ recordType: 'mime', mediaType: 'application/json', data: new TextEncoder().encode(fullJson) }]
+          });
+        } catch (sizeErr) {
+          writtenPayload = compactPayload;
+          await writer.write({
+            records: [{ recordType: 'mime', mediaType: 'application/json', data: new TextEncoder().encode(compactJson) }]
+          });
+        }
+        await saveToDb(uidInput || `TAG-${student.admissionNo || student.id}`, writtenPayload);
+        EnrollerAudio.playSuccessChime();
+        if (statusEl) statusEl.innerHTML = `<strong style="color:#059669;">✓ Successfully written to NFC card (${JSON.stringify(writtenPayload).length} bytes)!</strong>`;
+        UIComponents.showToast(`Full student data written to ${student.fullName}'s NFC card!`, 'success');
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = `<strong style="color:#dc2626;">Write failed: ${esc(err.message || err)}</strong>`;
+      }
+    });
+  }
 }

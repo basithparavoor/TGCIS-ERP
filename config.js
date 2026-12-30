@@ -169,6 +169,7 @@ export const TMS_CONFIG = {
     COORDINATOR: "coordinator",
     TEACHER: "teacher",
     FINANCE: "finance",
+    ACCOUNTANT: "accountant",
     HR: "hr",
     LIBRARIAN: "librarian",
     OPERATIONS: "operations",

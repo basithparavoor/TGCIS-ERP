@@ -150,6 +150,15 @@ const ROLE_CAPABILITY_MATRIX = {
     CAPABILITIES.VIEW_NOTICES
   ],
 
+  [TMS_CONFIG.roles.ACCOUNTANT]: [
+    CAPABILITIES.VIEW_STUDENTS,
+    CAPABILITIES.MANAGE_FINANCE,
+    CAPABILITIES.COLLECT_FEES,
+    CAPABILITIES.VIEW_INVOICES,
+    CAPABILITIES.VIEW_REPORTS,
+    CAPABILITIES.VIEW_NOTICES
+  ],
+
   [TMS_CONFIG.roles.HR]: [
     CAPABILITIES.MANAGE_STAFF,
     CAPABILITIES.VIEW_STAFF,
@@ -294,9 +303,9 @@ export class PermissionEngine {
       case 'admissions-entry':
         return [TMS_CONFIG.roles.OFFICE_BOY, TMS_CONFIG.roles.COORDINATOR].includes(role);
       case 'my-work':
-        return [TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.HR, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.LIBRARIAN].includes(role);
+        return [TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.HR, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.LIBRARIAN].includes(role);
       case 'students':
-        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.LIBRARIAN].includes(role);
+        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.LIBRARIAN].includes(role);
       case 'dormitories':
         return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.TEACHER].includes(role);
       case 'sickbay':
@@ -317,15 +326,15 @@ export class PermissionEngine {
       case 'certificates':
         return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'finance':
-        return [TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
+        return [TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'pocket-money':
-        return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.HR].includes(role);
+        return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.OPERATIONS, TMS_CONFIG.roles.HR].includes(role);
       case 'operations':
         return [TMS_CONFIG.roles.ADMIN, TMS_CONFIG.roles.PRINCIPAL, TMS_CONFIG.roles.OPERATIONS].includes(role);
       case 'communication':
         return true;
       case 'reports':
-        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.FINANCE].includes(role);
+        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT].includes(role);
       case 'users':
       case 'administration':
       case 'institution':
