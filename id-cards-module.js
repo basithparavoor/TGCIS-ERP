@@ -458,7 +458,7 @@ export class IdCardsModule {
     const idNo = isStudent ? (item.admissionNo || item.id) : (item.staffId || item.id);
     const name = isStudent ? (item.fullName || 'Student Name') : (item.name || 'Faculty Member');
     const roleText = isStudent
-      ? [item.level || null, item.grade ? `Class ${item.grade}` : null, item.section ? `Sec ${item.section}` : null].filter(Boolean).join(' • ') || 'Hosteller'
+      ? [item.level || null, item.grade ? `Class ${item.grade}` : null].filter(Boolean).join(' • ') || 'Hosteller'
       : (item.designation || 'Faculty');
     const blood = item.bloodGroup || item.blood_group || '—';
     const dob = item.dob ? formatDateDDMMYYYY(item.dob) : '—';
