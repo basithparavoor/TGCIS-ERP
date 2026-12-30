@@ -68,6 +68,9 @@ export function renderTablePagination({
  */
 export function bindPaginationEvents(hostEl, { onPageChange, onPageSizeChange }) {
   if (!hostEl) return;
+  if (typeof window !== 'undefined' && window.TMSDropdownEnhancer?.enhanceAllSelects) {
+    window.TMSDropdownEnhancer.enhanceAllSelects(hostEl);
+  }
   const sel = hostEl.querySelector('[data-pg-size]');
   if (sel) {
     sel.addEventListener('change', (e) => {

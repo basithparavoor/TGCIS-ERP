@@ -35,17 +35,6 @@ function ensureDropdownStyles() {
   position: relative !important;
 }
 
-.tms-has-open-select,
-.card:has(.tms-custom-select-wrapper.is-open),
-.form-group:has(.tms-custom-select-wrapper.is-open),
-[class*="card"]:has(.tms-custom-select-wrapper.is-open),
-.modal-content:has(.tms-custom-select-wrapper.is-open),
-.modal-body:has(.tms-custom-select-wrapper.is-open) {
-  z-index: 9999 !important;
-  position: relative !important;
-  overflow: visible !important;
-}
-
 .tms-custom-select-trigger {
   width: 100% !important;
   display: flex !important;
@@ -135,7 +124,10 @@ function ensureDropdownStyles() {
 .tms-custom-select-menu.is-active-portal,
 .tms-custom-select-wrapper.is-open .tms-custom-select-menu {
   display: block !important;
-  animation: tmsSelectMenuFade 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  animation: tmsSelectMenuFade 0.14s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 @keyframes tmsSelectMenuFade {
@@ -209,19 +201,9 @@ function closeWrapper(w) {
     m.style.setProperty('display', 'none', 'important');
     m.classList.remove('is-active-portal', 'is-open-above');
     if (m.parentElement === document.body) {
-      w.appendChild(m);
+      if (document.contains(w)) w.appendChild(m);
+      else m.remove();
     }
-  }
-
-  if (w.__elevatedAncestors) {
-    w.__elevatedAncestors.forEach(({ el, prevZ, prevOverflow }) => {
-      if (prevZ) el.style.zIndex = prevZ;
-      else el.style.removeProperty('z-index');
-      if (prevOverflow) el.style.overflow = prevOverflow;
-      else el.style.removeProperty('overflow');
-      el.classList.remove('tms-has-open-select');
-    });
-    w.__elevatedAncestors = null;
   }
 }
 
@@ -431,27 +413,26 @@ export function enhanceSelect(select) {
     menu.style.setProperty('left', `${Math.round(left)}px`, 'important');
     menu.style.setProperty('right', 'auto', 'important');
 
-    // Vertical placement
+    // Vertical placement based on actual option count (never clips or shifts page)
     const viewportHeight = window.innerHeight;
     const spaceBelow = viewportHeight - rect.bottom;
     const spaceAbove = rect.top;
-
-    // Strong downward bias: only open above if space below is genuinely tiny AND space above is larger
-    const shouldOpenAbove = spaceBelow < (isCompact ? 180 : 150) && spaceAbove > (isCompact ? 180 : 220);
+    const estimatedHeight = Math.min(280, Math.max(88, menu.children.length * 40 + 16));
+    const shouldOpenAbove = spaceBelow < estimatedHeight + 12 && spaceAbove > 120;
 
     if (shouldOpenAbove) {
       wrapper.classList.add('is-open-above');
       menu.classList.add('is-open-above');
       menu.style.setProperty('top', 'auto', 'important');
-      menu.style.setProperty('bottom', `${Math.round(viewportHeight - rect.top + 6)}px`, 'important');
-      const availHeight = Math.max(140, Math.min(280, spaceAbove - 24));
+      menu.style.setProperty('bottom', `${Math.round(Math.max(8, viewportHeight - rect.top + 6))}px`, 'important');
+      const availHeight = Math.max(100, Math.min(280, spaceAbove - 18));
       menu.style.setProperty('max-height', `${Math.round(availHeight)}px`, 'important');
     } else {
       wrapper.classList.remove('is-open-above');
       menu.classList.remove('is-open-above');
       menu.style.setProperty('top', `${Math.round(rect.bottom + 6)}px`, 'important');
       menu.style.setProperty('bottom', 'auto', 'important');
-      const availHeight = Math.max(160, Math.min(280, spaceBelow - 24));
+      const availHeight = Math.max(120, Math.min(280, spaceBelow - 18));
       menu.style.setProperty('max-height', `${Math.round(availHeight)}px`, 'important');
     }
   }
@@ -469,36 +450,22 @@ export function enhanceSelect(select) {
       closeAllCustomSelects(wrapper);
 
       wrapper.classList.add('is-open');
-      wrapper.style.setProperty('z-index', '10050', 'important');
 
-      // Elevate ancestors
-      let ancestor = wrapper.parentElement;
-      const elevatedAncestors = [];
-      while (ancestor && ancestor !== document.body) {
-        const comp = window.getComputedStyle(ancestor);
-        if (comp.position === 'relative' || comp.position === 'absolute' || comp.position === 'sticky' || comp.transform !== 'none' || ancestor.classList.contains('card')) {
-          elevatedAncestors.push({ el: ancestor, prevZ: ancestor.style.zIndex, prevOverflow: ancestor.style.overflow });
-          ancestor.style.setProperty('z-index', '9999', 'important');
-          ancestor.classList.add('tms-has-open-select');
-        }
-        ancestor = ancestor.parentElement;
-      }
-      wrapper.__elevatedAncestors = elevatedAncestors;
-
-      // Portal to document.body to prevent clipping from parent overflow
+      // Portal directly to document.body (fixed z-index 999999) — zero ancestor DOM/overflow mutation so layout NEVER jumps
       menu.classList.add('is-portal', 'is-active-portal');
       document.body.appendChild(menu);
       menu.style.setProperty('display', 'block', 'important');
+      menu.style.setProperty('visibility', 'visible', 'important');
+      menu.style.setProperty('opacity', '1', 'important');
+      menu.style.setProperty('pointer-events', 'auto', 'important');
 
       repositionMenu();
       trigger.setAttribute('aria-expanded', 'true');
 
-      // Scroll selected item into view or reset to top
+      // Scroll ONLY inside the menu (never scrollIntoView, which jumps the whole page)
       const selectedItem = menu.querySelector('.tms-custom-select-option.is-selected');
       if (selectedItem) {
-        setTimeout(() => {
-          selectedItem.scrollIntoView({ block: 'nearest' });
-        }, 30);
+        menu.scrollTop = Math.max(0, selectedItem.offsetTop - (menu.clientHeight / 2) + (selectedItem.offsetHeight / 2));
       } else {
         menu.scrollTop = 0;
       }
@@ -531,7 +498,11 @@ export function enhanceSelect(select) {
       }
       items.forEach((it) => it.classList.remove('is-highlighted'));
       items[nextIdx].classList.add('is-highlighted');
-      items[nextIdx].scrollIntoView({ block: 'nearest' });
+      const it = items[nextIdx];
+      if (it.offsetTop < menu.scrollTop) menu.scrollTop = it.offsetTop;
+      else if (it.offsetTop + it.offsetHeight > menu.scrollTop + menu.clientHeight) {
+        menu.scrollTop = it.offsetTop + it.offsetHeight - menu.clientHeight;
+      }
     }
   });
 

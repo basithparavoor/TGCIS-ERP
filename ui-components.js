@@ -2,7 +2,7 @@
  * THAIBA COLLEGE OF INTEGRATED STUDIES — UI Components & Theme Engine
  */
 
-import { enhanceSelect, enhanceAllSelects, startGlobalSelectObserver } from './dropdown-enhancer.js';
+import { enhanceSelect, enhanceAllSelects, startGlobalSelectObserver } from './dropdown-enhancer.js?v=34';
 import { enhanceDatePicker, enhanceAllDatePickers, startGlobalDatePickerObserver } from './datepicker-enhancer.js';
 
 export class UIComponents {
