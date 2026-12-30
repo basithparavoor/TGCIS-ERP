@@ -8,11 +8,11 @@
  * 5. Daily Master Register (Live DB Sync, Real P/A/L/E Toggle, CSV Export, WhatsApp Alerts)
  */
 
-import { TMS_CONFIG } from './config.js';
+import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h, formatDateTime12h } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { downloadCsv } from './export-utils.js';
+import { downloadCsv, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { WhatsAppService } from './whatsapp-service.js';
 import { ClassroomModal, DAYS_CONFIG } from './classroom-modal.js?v=7';
 import { SAMPLE_STUDENTS } from './student-module.js';
@@ -185,17 +185,29 @@ export class AttendanceModule {
     this._selectedTeacherFilter = this._selectedTeacherFilter || 'all';
 
     // Fetch live datasets
-    const [allStudents, allRecords, allClassrooms, allLeaves] = await Promise.all([
+    const [allStudents, allRecords, allClassrooms, allLeaves, allGeneralSessions, allLevelAssigns, allStaffDir] = await Promise.all([
       dbService.select('students'),
       dbService.select('attendance_records'),
       dbService.select('academic_classes'),
-      StudentLeaveService.getLeaves()
+      StudentLeaveService.getLeaves(),
+      dbService.select('general_attendance_sessions').catch(() => []),
+      dbService.select('staff_level_assignments').catch(() => []),
+      dbService.select('staff_directory').catch(() => [])
     ]);
 
     const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
     const scopedStudents = window.institutionService ? window.institutionService.filterByActiveSchool(allStudents || []) : (allStudents || []);
 
     this._students = scopedStudents || [];
+    this._generalSessions = (allGeneralSessions || []).filter(s => {
+      if (activeSchoolId === 'all') return true;
+      return !s.schoolId || s.schoolId === activeSchoolId;
+    });
+    this._levelAssignments = allLevelAssigns || [];
+    this._staffDir = allStaffDir || [];
+    this._genSearch = this._genSearch || '';
+    this._genDateFilter = this._genDateFilter || '';
+    this._genLevelFilter = this._genLevelFilter || 'all';
     
     // Filter attendance records to active campus
     const studentIdSet = new Set(this._students.map(s => s.id));
@@ -245,6 +257,9 @@ export class AttendanceModule {
         <div class="att-mode-hub-bar">
           <button type="button" class="att-mode-btn ${this._activeMode === 'timetable' ? 'active' : ''}" data-mode="timetable">
             <i data-lucide="layout-grid"></i> Timetable &amp; Roll Call
+          </button>
+          <button type="button" class="att-mode-btn ${this._activeMode === 'general' ? 'active' : ''}" data-mode="general">
+            <i data-lucide="clipboard-list"></i> General Attendance
           </button>
           <button type="button" class="att-mode-btn ${this._activeMode === 'qr' ? 'active' : ''}" data-mode="qr">
             <i data-lucide="qr-code"></i> QR Scanner Kiosk
@@ -430,6 +445,8 @@ export class AttendanceModule {
 
     if (this._activeMode === 'timetable') {
       this.renderTimetableMode(viewport);
+    } else if (this._activeMode === 'general') {
+      this.renderGeneralAttendanceMode(viewport);
     } else if (this._activeMode === 'qr') {
       this.renderQrMode(viewport);
     } else if (this._activeMode === 'nfc') {
@@ -2266,6 +2283,653 @@ export class AttendanceModule {
       const data = this._classrooms.map(c => [c.name, c.section, c.teacher, c.startTime, c.endTime, (c.days || []).join('; '), c.room, c.capacity]);
       downloadCsv(`TMS-Classrooms-Schedule-${this._selectedDate}.csv`, [header, ...data]);
       UIComponents.showToast('Schedule exported to CSV.', 'success');
+    });
+  }
+
+  /* ================================================================== */
+  /* MODE 6: General Attendance (Custom Name • Level Teacher / Admin)   */
+  /* ================================================================== */
+  static _getGeneralAttendanceAccess() {
+    const user = authService.getCurrentUser() || {};
+    const role = String(user.role || '').toLowerCase();
+    const canTakeAll = Boolean(
+      user.isSuperAdmin === true ||
+      ['super_admin', 'central_admin', 'admin', 'principal', 'coordinator', 'academic_director', 'deputy_director', 'chairman', 'md', 'dmd'].includes(role)
+    );
+
+    const assignedSet = new Set();
+    const uEmail = String(user.email || '').toLowerCase().trim();
+    const uName = String(user.name || '').toLowerCase().trim();
+    const uId = String(user.id || '').trim();
+
+    // Find matching staff row(s) by email or id or name
+    const matchedStaffIds = new Set();
+    if (uId) matchedStaffIds.add(uId);
+    (this._staffDir || []).forEach(st => {
+      const sEmail = String(st.email || '').toLowerCase().trim();
+      const sName = String(st.name || '').toLowerCase().trim();
+      if ((uEmail && sEmail === uEmail) || (uName && sName === uName)) {
+        if (st.id) matchedStaffIds.add(String(st.id));
+      }
+    });
+
+    (this._levelAssignments || []).forEach(a => {
+      const aStaffId = String(a.staffId || a.staff_id || '').trim();
+      const aStaffName = String(a.staffName || a.staff_name || '').toLowerCase().trim();
+      if ((aStaffId && matchedStaffIds.has(aStaffId)) || (uName && aStaffName && aStaffName === uName)) {
+        if (a.level) assignedSet.add(String(a.level).trim());
+      }
+    });
+
+    // Fallback: if profile itself carries an assigned level
+    if (user.assignedLevel && /^level\s*\d/i.test(String(user.assignedLevel))) {
+      assignedSet.add(String(user.assignedLevel).trim());
+    }
+    if (user.assignedClass && /^level\s*\d/i.test(String(user.assignedClass))) {
+      assignedSet.add(String(user.assignedClass).trim());
+    }
+
+    const assignedLevels = Array.from(assignedSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return { user, role, canTakeAll, assignedLevels };
+  }
+
+  static _getGeneralLevelsList() {
+    const base = TMS_CONFIG?.academic?.levels || ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8'];
+    const found = new Set(base);
+    (this._students || []).forEach(s => {
+      if (s.level) found.add(String(s.level).trim());
+    });
+    return Array.from(found).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  static _getActiveLeaveForStudent(student, dateStr) {
+    return (this._leaves || []).find(l =>
+      (l.studentId === student.id || (student.admissionNo && l.admissionNo === student.admissionNo)) &&
+      l.status === 'APPROVED_ON_LEAVE' &&
+      !l.actualReturn &&
+      (!dateStr || dateStr >= l.fromDate)
+    ) || null;
+  }
+
+  static renderGeneralAttendanceMode(viewport) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const access = this._getGeneralAttendanceAccess();
+    const allLevels = this._getGeneralLevelsList();
+    const canCreate = access.canTakeAll || access.assignedLevels.length > 0;
+
+    // Sort newest first
+    const allSessions = [...(this._generalSessions || [])].sort((a, b) =>
+      String(b.recordedAt || `${b.date || ''}T${b.time || '00:00'}`).localeCompare(String(a.recordedAt || `${a.date || ''}T${a.time || '00:00'}`))
+    );
+
+    // Filter sessions user is allowed to see (admin/principal see all; teacher sees their assigned level or own sessions)
+    const visibleSessions = allSessions.filter(sess => {
+      if (access.canTakeAll) return true;
+      const scope = String(sess.levelScope || '');
+      const isMine = (access.user.id && sess.takenById === access.user.id) || (access.user.email && sess.takenByEmail === access.user.email);
+      return isMine || access.assignedLevels.includes(scope);
+    });
+
+    const filtered = visibleSessions.filter(sess => {
+      if (this._genDateFilter && sess.date !== this._genDateFilter) return false;
+      if (this._genLevelFilter !== 'all' && sess.levelScope !== this._genLevelFilter) return false;
+      if (this._genSearch) {
+        const q = this._genSearch.toLowerCase();
+        const hay = `${sess.sessionName || ''} ${sess.levelScope || ''} ${sess.takenBy || ''} ${sess.location || ''} ${sess.notes || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todaySessions = visibleSessions.filter(s => s.date === todayStr);
+    const totalMarkedToday = todaySessions.reduce((acc, s) => acc + Number(s.counts?.total || (s.entries || []).length || 0), 0);
+    const totalPresentToday = todaySessions.reduce((acc, s) => acc + Number(s.counts?.present || 0), 0);
+    const avgRate = totalMarkedToday ? `${Math.round((totalPresentToday / totalMarkedToday) * 100)}%` : '—';
+
+    viewport.innerHTML = `
+      <div class="gen-att-shell" style="display:flex; flex-direction:column; gap:16px;">
+        <!-- Hero Control Bar -->
+        <div class="card" style="padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:4px solid #1A659F;">
+          <div style="min-width:0; flex:1 1 260px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <h3 style="margin:0; font-size:1.12rem; font-weight:800; color:var(--text-primary, #0F172A);">General Attendance Sessions</h3>
+              ${access.canTakeAll
+                ? `<span class="badge" style="background:#EFF6FF; color:#1A659F; border:1px solid #BFDBFE; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">All Students Access (Admin / Principal)</span>`
+                : access.assignedLevels.length
+                  ? `<span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #93C5FD; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">Assigned: ${esc(access.assignedLevels.join(', '))}</span>`
+                  : `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">No Level Assigned Yet</span>`}
+            </div>
+            <p style="margin:0; font-size:0.84rem; color:var(--text-secondary, #64748B); line-height:1.45;">
+              Take custom-named attendance (e.g. Morning Assembly, Fajr Prayer, Night Roll Call, Study Hour, Jumuah) with automatic date, 12-hour time, and locked Leave / Sick statuses.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="btn-gen-new" ${canCreate ? '' : 'disabled title="Ask Admin/Principal to assign a level to your staff account"'} style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:12px; font-weight:700; display:inline-flex; align-items:center; gap:7px; padding:10px 18px;">
+              <i data-lucide="plus-circle" style="width:16px; height:16px;"></i> New General Attendance
+            </button>
+          </div>
+        </div>
+
+        ${!canCreate ? `
+          <div class="card" style="padding:14px 18px; background:rgba(245,158,11,0.1); border:1.5px solid #F59E0B; color:var(--text-primary, #92400E); font-size:0.84rem;">
+            <strong>Level assignment needed:</strong> Ask the Principal or Admin to assign your Level under <strong>Pocket Money → Level Assignments</strong>. Once assigned, you can take General Attendance for your level students here.
+          </div>
+        ` : ''}
+
+        <!-- KPI Summary Strip (2x2 on mobile, 4-col desktop) -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap:12px;">
+          <div class="card" style="padding:14px 16px;">
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Total Sessions</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${visibleSessions.length}</div>
+          </div>
+          <div class="card" style="padding:14px 16px;">
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today's Sessions</div>
+            <div style="font-size:1.5rem; font-weight:800; color:var(--text-primary, #0F172A); margin-top:2px;">${todaySessions.length}</div>
+          </div>
+          <div class="card" style="padding:14px 16px;">
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today Present</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#059669; margin-top:2px;">${totalPresentToday}</div>
+          </div>
+          <div class="card" style="padding:14px 16px;">
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today Rate</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${avgRate}</div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="card" style="padding:14px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <div style="position:relative; flex:1 1 220px; min-width:0;">
+            <i data-lucide="search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--text-muted, #64748B); pointer-events:none;"></i>
+            <input type="search" id="gen-filter-search" class="form-input" value="${esc(this._genSearch)}" placeholder="Search session name, staff, or location..." style="padding-left:36px; width:100%; border-radius:10px;">
+          </div>
+          <input type="date" id="gen-filter-date" class="form-input" value="${esc(this._genDateFilter)}" title="Filter by Date" style="width:auto; min-width:150px; border-radius:10px;">
+          <select id="gen-filter-level" class="form-select" style="width:auto; min-width:160px; border-radius:10px;">
+            <option value="all" ${this._genLevelFilter === 'all' ? 'selected' : ''}>All Levels / Scopes</option>
+            ${access.canTakeAll ? `<option value="ALL" ${this._genLevelFilter === 'ALL' ? 'selected' : ''}>All Students</option>` : ''}
+            ${(access.canTakeAll ? allLevels : access.assignedLevels).map(lv => `<option value="${esc(lv)}" ${this._genLevelFilter === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
+          </select>
+          ${(this._genSearch || this._genDateFilter || this._genLevelFilter !== 'all') ? `
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-clear-filters" style="border-radius:10px;">Clear</button>
+          ` : ''}
+        </div>
+
+        <!-- Sessions List (Zero Side-Scroll Cards) -->
+        ${filtered.length === 0 ? `
+          <div class="card" style="padding:42px 20px; text-align:center;">
+            <div style="width:52px; height:52px; border-radius:14px; background:#EEF5FA; color:#1A659F; display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px;">
+              <i data-lucide="clipboard-list" style="width:24px; height:24px;"></i>
+            </div>
+            <h4 style="margin:0 0 6px; font-size:1rem; font-weight:800; color:var(--text-primary, #0F172A);">No General Attendance Sessions Yet</h4>
+            <p style="margin:0 0 16px; font-size:0.84rem; color:var(--text-secondary, #64748B);">Create a session with any custom name (e.g. Morning Assembly, Night Roll Call, Study Hour) to record attendance with exact date and time.</p>
+            ${canCreate ? `<button type="button" class="btn btn-primary btn-sm" id="btn-gen-empty-new" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:10px; font-weight:700;"><i data-lucide="plus"></i> Take First Attendance</button>` : ''}
+          </div>
+        ` : `
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap:14px;">
+            ${filtered.map(sess => {
+              const c = sess.counts || { total: (sess.entries || []).length, present: 0, absent: 0, leave: 0, sick: 0 };
+              const pct = c.total ? Math.round((c.present / c.total) * 100) : 0;
+              const dateDisplay = formatDateDDMMYYYY(sess.date);
+              const timeDisplay = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
+              const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
+              const canDelete = access.canTakeAll || (access.user.id && sess.takenById === access.user.id);
+              return `
+                <div class="card gen-att-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px; border-top:3px solid #1A659F;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                    <div style="min-width:0;">
+                      <div style="font-size:1rem; font-weight:800; color:var(--text-primary, #0F172A); line-height:1.25; overflow-wrap:anywhere;">${esc(sess.sessionName || 'General Attendance')}</div>
+                      <div style="font-size:0.78rem; color:var(--text-secondary, #64748B); margin-top:3px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center;">
+                        <span style="display:inline-flex; align-items:center; gap:4px;"><i data-lucide="calendar" style="width:12px; height:12px;"></i> ${esc(dateDisplay)}</span>
+                        <span style="display:inline-flex; align-items:center; gap:4px;"><i data-lucide="clock" style="width:12px; height:12px;"></i> ${esc(timeDisplay)}</span>
+                      </div>
+                    </div>
+                    <span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #BFDBFE; font-weight:800; font-size:0.7rem; padding:3px 9px; border-radius:999px; white-space:nowrap;">${esc(scopeLabel)}</span>
+                  </div>
+
+                  <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; text-align:center;">
+                    <div style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:6px 4px;">
+                      <div style="font-size:0.65rem; font-weight:700; color:#047857; text-transform:uppercase;">Present</div>
+                      <div style="font-size:1.05rem; font-weight:800; color:#059669;">${c.present}</div>
+                    </div>
+                    <div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:10px; padding:6px 4px;">
+                      <div style="font-size:0.65rem; font-weight:700; color:#B91C1C; text-transform:uppercase;">Absent</div>
+                      <div style="font-size:1.05rem; font-weight:800; color:#DC2626;">${c.absent}</div>
+                    </div>
+                    <div style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:6px 4px;">
+                      <div style="font-size:0.65rem; font-weight:700; color:#B45309; text-transform:uppercase;">Leave</div>
+                      <div style="font-size:1.05rem; font-weight:800; color:#D97706;">${c.leave || 0}</div>
+                    </div>
+                    <div style="background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.32); border-radius:10px; padding:6px 4px;">
+                      <div style="font-size:0.65rem; font-weight:700; color:#BE123C; text-transform:uppercase;">Sick</div>
+                      <div style="font-size:1.05rem; font-weight:800; color:#E11D48;">${c.sick || 0}</div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--text-secondary, #64748B); margin-bottom:4px;">
+                      <span>Taken by: <strong style="color:var(--text-primary, #0F172A);">${esc(sess.takenBy || 'Staff')}</strong></span>
+                      <strong style="color:#1A659F;">${pct}% (${c.present}/${c.total})</strong>
+                    </div>
+                    <div style="height:6px; background:#E2E8F0; border-radius:999px; overflow:hidden;">
+                      <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #1A659F 0%, #38BDF8 100%); border-radius:999px;"></div>
+                    </div>
+                    ${(sess.location || sess.notes) ? `<div style="font-size:0.73rem; color:var(--text-muted, #64748B); margin-top:6px;">${sess.location ? `<strong>Location:</strong> ${esc(sess.location)}` : ''}${sess.location && sess.notes ? ' • ' : ''}${sess.notes ? esc(sess.notes) : ''}</div>` : ''}
+                  </div>
+
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; border-top:1px dashed var(--border-color, #E2E8F0); padding-top:10px;">
+                    <button type="button" class="btn btn-secondary btn-sm btn-gen-edit" data-id="${esc(sess.id)}" style="flex:1 1 auto; border-radius:9px; font-weight:700; font-size:0.78rem;"><i data-lucide="pencil" style="width:13px; height:13px;"></i> View / Edit</button>
+                    <button type="button" class="btn btn-secondary btn-sm btn-gen-pdf" data-id="${esc(sess.id)}" style="flex:1 1 auto; border-radius:9px; font-weight:700; font-size:0.78rem; color:#1A659F;"><i data-lucide="printer" style="width:13px; height:13px;"></i> PDF</button>
+                    <button type="button" class="btn btn-secondary btn-sm btn-gen-csv" data-id="${esc(sess.id)}" style="border-radius:9px; font-weight:700; font-size:0.78rem;" title="Export CSV"><i data-lucide="download" style="width:13px; height:13px;"></i></button>
+                    ${canDelete ? `<button type="button" class="btn btn-secondary btn-sm btn-gen-del" data-id="${esc(sess.id)}" style="border-radius:9px; color:#DC2626; border-color:#FECACA;" title="Delete Session"><i data-lucide="trash-2" style="width:13px; height:13px;"></i></button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
+
+    // Bind events
+    viewport.querySelector('#btn-gen-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
+    viewport.querySelector('#btn-gen-empty-new')?.addEventListener('click', () => this.openGeneralAttendanceModal(null));
+    viewport.querySelector('#gen-filter-search')?.addEventListener('input', (e) => {
+      this._genSearch = e.target.value;
+      clearTimeout(this._genSearchTimer);
+      this._genSearchTimer = setTimeout(() => { this.renderGeneralAttendanceMode(viewport); UIComponents.refreshIcons(); }, 180);
+    });
+    viewport.querySelector('#gen-filter-date')?.addEventListener('change', (e) => {
+      this._genDateFilter = e.target.value;
+      this.renderGeneralAttendanceMode(viewport);
+      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#gen-filter-level')?.addEventListener('change', (e) => {
+      this._genLevelFilter = e.target.value;
+      this.renderGeneralAttendanceMode(viewport);
+      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#btn-gen-clear-filters')?.addEventListener('click', () => {
+      this._genSearch = '';
+      this._genDateFilter = '';
+      this._genLevelFilter = 'all';
+      this.renderGeneralAttendanceMode(viewport);
+      UIComponents.refreshIcons();
+    });
+
+    viewport.querySelectorAll('.btn-gen-edit').forEach(btn => btn.addEventListener('click', () => {
+      const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
+      if (s) this.openGeneralAttendanceModal(s);
+    }));
+    viewport.querySelectorAll('.btn-gen-pdf').forEach(btn => btn.addEventListener('click', () => {
+      const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
+      if (s) this.printGeneralAttendancePdf(s);
+    }));
+    viewport.querySelectorAll('.btn-gen-csv').forEach(btn => btn.addEventListener('click', () => {
+      const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
+      if (!s) return;
+      const rows = (s.entries || []).map((e, i) => [i + 1, e.admissionNo || '', e.fullName || '', e.level || '', String(e.status || '').toUpperCase()]);
+      downloadCsv(`GeneralAttendance_${(s.sessionName || 'Session').replace(/\s+/g, '_')}_${s.date}.csv`, [
+        ['Sl', 'Reg ID', 'Student Name', 'Level', 'Status'],
+        ...rows
+      ]);
+      UIComponents.showToast('CSV exported.', 'success');
+    }));
+    viewport.querySelectorAll('.btn-gen-del').forEach(btn => btn.addEventListener('click', async () => {
+      const s = (this._generalSessions || []).find(x => x.id === btn.dataset.id);
+      if (!s) return;
+      const ok = await UIComponents.confirm({
+        title: `Delete "${s.sessionName}"?`,
+        message: `Remove this general attendance session (${formatDateDDMMYYYY(s.date)})?`,
+        confirmText: 'Delete',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      await dbService.delete('general_attendance_sessions', s.id);
+      this._generalSessions = (this._generalSessions || []).filter(x => x.id !== s.id);
+      UIComponents.showToast('Session deleted.', 'info');
+      this.renderGeneralAttendanceMode(viewport);
+      UIComponents.refreshIcons();
+    }));
+
+    UIComponents.enhanceAllSelects();
+    UIComponents.refreshIcons();
+  }
+
+  static openGeneralAttendanceModal(existing = null) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const access = this._getGeneralAttendanceAccess();
+    const isEdit = Boolean(existing?.id);
+
+    if (!isEdit && !access.canTakeAll && !access.assignedLevels.length) {
+      UIComponents.showToast('No level is assigned to your staff account yet.', 'warning');
+      return;
+    }
+
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const defaultDate = existing?.date || this._selectedDate || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const defaultTime = existing?.time || `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const allLevels = this._getGeneralLevelsList();
+    const allowedScopes = access.canTakeAll ? ['ALL', ...allLevels] : [...access.assignedLevels];
+    const initialScope = existing?.levelScope && allowedScopes.includes(existing.levelScope)
+      ? existing.levelScope
+      : allowedScopes[0];
+
+    const presetNames = ['Morning Assembly', 'Fajr Prayer', 'Hostel Night Roll Call', 'Study Hour', 'Masjid Attendance', 'Dining Hall', 'Sports Practice'];
+
+    const existingMap = new Map();
+    if (existing?.entries && Array.isArray(existing.entries)) {
+      existing.entries.forEach(e => existingMap.set(e.studentId, e.status));
+    }
+    const statusMap = new Map();
+
+    const getScopedStudents = (scopeVal, dateVal) => {
+      const list = (this._students || []).filter(s => scopeVal === 'ALL' || String(s.level || '').trim() === scopeVal)
+        .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
+      list.forEach(s => {
+        if (!statusMap.has(s.id)) {
+          const lv = this._getActiveLeaveForStudent(s, dateVal);
+          if (lv) statusMap.set(s.id, 'leave');
+          else if (s.isSick) statusMap.set(s.id, 'sick');
+          else statusMap.set(s.id, existingMap.get(s.id) === 'absent' ? 'absent' : 'present');
+        }
+      });
+      return list;
+    };
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:10px;">
+          <div class="form-group" style="margin:0; grid-column:1 / -1;">
+            <label class="form-label" style="font-weight:700;">Session Name *</label>
+            <input type="text" id="ga-name" class="form-input" value="${esc(existing?.sessionName || '')}" placeholder="e.g. Morning Assembly, Night Roll Call, Fajr Prayer...">
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:7px;">
+              ${presetNames.map(p => `<button type="button" class="ga-preset-chip" data-name="${esc(p)}" style="padding:3px 9px; font-size:0.72rem; font-weight:700; border-radius:999px; border:1px solid #BFDBFE; background:#EFF6FF; color:#1A659F; cursor:pointer;">${esc(p)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Level / Scope *</label>
+            <select id="ga-scope" class="form-select">
+              ${allowedScopes.map(sc => `<option value="${esc(sc)}" ${sc === initialScope ? 'selected' : ''}>${sc === 'ALL' ? 'All Students (All Levels)' : esc(sc)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Date *</label>
+            <input type="date" id="ga-date" class="form-input" value="${esc(defaultDate)}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Time *</label>
+            <input type="time" id="ga-time" class="form-input" value="${esc(defaultTime)}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Location (Optional)</label>
+            <input type="text" id="ga-location" class="form-input" value="${esc(existing?.location || '')}" placeholder="e.g. Prayer Hall / Courtyard">
+          </div>
+          <div class="form-group" style="margin:0; grid-column:1 / -1;">
+            <label class="form-label" style="font-weight:700;">Notes (Optional)</label>
+            <input type="text" id="ga-notes" class="form-input" value="${esc(existing?.notes || '')}" placeholder="Any remarks for this attendance session">
+          </div>
+        </div>
+
+        <!-- Toolbar & Live Counters -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; background:var(--surface-hover, #F8FAFC); border:1px solid var(--border-color, #E2E8F0); border-radius:12px;">
+          <div id="ga-live-counts" style="display:flex; flex-wrap:wrap; gap:6px; font-size:0.75rem; font-weight:800;"></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-all-p" style="border-radius:9px; font-weight:700;">Mark All P</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-all-a" style="border-radius:9px; font-weight:700; color:#DC2626;">Mark All A</button>
+          </div>
+        </div>
+
+        <input type="search" id="ga-stu-search" class="form-input" placeholder="Search student by name or Reg ID..." style="border-radius:10px;">
+
+        <!-- Zero-Side-Scroll Roll Call List -->
+        <div id="ga-student-list" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:7px; padding-right:2px;"></div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: isEdit ? `Edit General Attendance — ${existing.sessionName}` : 'New General Attendance',
+      bodyHtml,
+      maxWidth: '720px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-ga-save" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700;"><i data-lucide="check-circle-2"></i> Save Attendance</button>
+      `
+    });
+
+    const listEl = document.getElementById('ga-student-list');
+    const countsEl = document.getElementById('ga-live-counts');
+    const scopeEl = document.getElementById('ga-scope');
+    const dateEl = document.getElementById('ga-date');
+    const searchEl = document.getElementById('ga-stu-search');
+
+    const updateCounts = (pool) => {
+      let p = 0, a = 0, l = 0, sk = 0;
+      pool.forEach(s => {
+        const st = statusMap.get(s.id) || 'present';
+        if (st === 'leave') l++;
+        else if (st === 'sick') sk++;
+        else if (st === 'absent') a++;
+        else p++;
+      });
+      if (countsEl) {
+        countsEl.innerHTML = `
+          <span style="padding:3px 9px; border-radius:999px; background:#DCFCE7; color:#15803D;">P: ${p}</span>
+          <span style="padding:3px 9px; border-radius:999px; background:#FEE2E2; color:#B91C1C;">A: ${a}</span>
+          <span style="padding:3px 9px; border-radius:999px; background:#FEF3C7; color:#B45309;">Leave: ${l}</span>
+          <span style="padding:3px 9px; border-radius:999px; background:#FFE4E6; color:#BE123C;">Sick: ${sk}</span>
+          <span style="padding:3px 9px; border-radius:999px; background:#EEF5FA; color:#1A659F;">Total: ${pool.length}</span>
+        `;
+      }
+    };
+
+    const renderList = () => {
+      const scopeVal = scopeEl?.value || initialScope;
+      const dateVal = dateEl?.value || defaultDate;
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const pool = getScopedStudents(scopeVal, dateVal);
+      updateCounts(pool);
+      const visible = q ? pool.filter(s => `${s.fullName || ''} ${s.admissionNo || ''} ${s.level || ''}`.toLowerCase().includes(q)) : pool;
+
+      if (!listEl) return;
+      if (!visible.length) {
+        listEl.innerHTML = `<div style="padding:26px; text-align:center; color:var(--text-muted, #64748B); font-size:0.86rem;">No students found for this level / search.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = visible.map(s => {
+        const leave = this._getActiveLeaveForStudent(s, dateVal);
+        const sick = Boolean(s.isSick);
+        const cur = leave ? 'leave' : (sick ? 'sick' : (statusMap.get(s.id) === 'absent' ? 'absent' : 'present'));
+        const rowBg = leave ? 'rgba(245,158,11,0.1)' : (sick ? 'rgba(244,63,94,0.09)' : 'var(--card-bg, #FFFFFF)');
+        const borderCol = leave ? '#F59E0B' : (sick ? '#F43F5E' : 'var(--border-color, #E2E8F0)');
+
+        return `
+          <div class="ga-roll-row" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid ${borderCol}; border-radius:12px; background:${rowBg}; flex-wrap:wrap;">
+            <div style="min-width:0; flex:1 1 160px;">
+              <div style="font-weight:800; font-size:0.87rem; color:var(--text-primary, #0F172A); overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
+              <div style="font-size:0.73rem; color:var(--text-secondary, #64748B);">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
+            </div>
+            ${leave ? `
+              <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px;">LEAVE</span>
+            ` : sick ? `
+              <span class="badge" style="background:#FFE4E6; color:#9F1239; border:1.5px solid #F43F5E; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px;">SICK</span>
+            ` : `
+              <div style="display:inline-flex; gap:6px;">
+                <button type="button" class="att-status-btn btn-p ga-tog ${cur === 'present' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="present">P</button>
+                <button type="button" class="att-status-btn btn-a ga-tog ${cur === 'absent' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="absent">A</button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.ga-tog').forEach(b => b.addEventListener('click', () => {
+        const sid = b.dataset.sid;
+        const st = b.dataset.st;
+        statusMap.set(sid, st);
+        const row = b.closest('.ga-roll-row');
+        row?.querySelectorAll('.ga-tog').forEach(x => x.classList.toggle('active', x.dataset.st === st));
+        updateCounts(getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate));
+      }));
+    };
+
+    document.querySelectorAll('.ga-preset-chip').forEach(chip => chip.addEventListener('click', () => {
+      const inp = document.getElementById('ga-name');
+      if (inp) inp.value = chip.dataset.name;
+    }));
+    scopeEl?.addEventListener('change', () => renderList());
+    dateEl?.addEventListener('change', () => renderList());
+    searchEl?.addEventListener('input', () => renderList());
+
+    document.getElementById('btn-ga-all-p')?.addEventListener('click', () => {
+      const dateVal = dateEl?.value || defaultDate;
+      getScopedStudents(scopeEl?.value || initialScope, dateVal).forEach(s => {
+        if (!this._getActiveLeaveForStudent(s, dateVal) && !s.isSick) statusMap.set(s.id, 'present');
+      });
+      renderList();
+    });
+    document.getElementById('btn-ga-all-a')?.addEventListener('click', () => {
+      const dateVal = dateEl?.value || defaultDate;
+      getScopedStudents(scopeEl?.value || initialScope, dateVal).forEach(s => {
+        if (!this._getActiveLeaveForStudent(s, dateVal) && !s.isSick) statusMap.set(s.id, 'absent');
+      });
+      renderList();
+    });
+
+    document.getElementById('btn-ga-save')?.addEventListener('click', async () => {
+      const sessionName = document.getElementById('ga-name')?.value.trim();
+      const levelScope = scopeEl?.value || initialScope;
+      const date = dateEl?.value || defaultDate;
+      const time = document.getElementById('ga-time')?.value || defaultTime;
+      const location = document.getElementById('ga-location')?.value.trim() || null;
+      const notes = document.getElementById('ga-notes')?.value.trim() || null;
+
+      if (!sessionName) {
+        UIComponents.showToast('Please enter a name for this attendance session.', 'warning');
+        return;
+      }
+
+      const pool = getScopedStudents(levelScope, date);
+      let present = 0, absent = 0, leave = 0, sick = 0;
+      const entries = pool.map(s => {
+        const activeLeave = this._getActiveLeaveForStudent(s, date);
+        const st = activeLeave ? 'leave' : (s.isSick ? 'sick' : (statusMap.get(s.id) === 'absent' ? 'absent' : 'present'));
+        if (st === 'leave') leave++;
+        else if (st === 'sick') sick++;
+        else if (st === 'absent') absent++;
+        else present++;
+        return {
+          studentId: s.id,
+          admissionNo: s.admissionNo || '',
+          fullName: s.fullName || '',
+          level: s.level || '',
+          status: st
+        };
+      });
+
+      const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'tgcis';
+      const nowIso = new Date().toISOString();
+      const record = {
+        id: existing?.id || `GA-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
+        schoolId: existing?.schoolId || (activeSchoolId === 'all' ? 'tgcis' : activeSchoolId),
+        sessionName,
+        levelScope,
+        date,
+        time,
+        location,
+        notes,
+        takenBy: existing?.takenBy || access.user.name || access.user.email || 'Staff',
+        takenById: existing?.takenById || access.user.id || '',
+        takenByEmail: existing?.takenByEmail || access.user.email || '',
+        takenByRole: existing?.takenByRole || access.role || 'staff',
+        recordedAt: existing?.recordedAt || `${date}T${time}:00`,
+        counts: { total: entries.length, present, absent, leave, sick },
+        entries,
+        updatedAt: nowIso
+      };
+
+      await dbService.upsert('general_attendance_sessions', record);
+      const idx = (this._generalSessions || []).findIndex(x => x.id === record.id);
+      if (idx >= 0) this._generalSessions[idx] = record;
+      else this._generalSessions.unshift(record);
+
+      try {
+        await auditService.log(isEdit ? 'GENERAL_ATTENDANCE_UPDATED' : 'GENERAL_ATTENDANCE_SAVED', `${sessionName} (${levelScope === 'ALL' ? 'All Students' : levelScope}) on ${formatDateDDMMYYYY(date)} ${formatTime12h(time)}: P=${present}, A=${absent}, L=${leave}, S=${sick}.`, { id: record.id });
+      } catch (_) {}
+
+      UIComponents.closeModal();
+      UIComponents.showToast(`Saved "${sessionName}" — ${present}/${entries.length} Present!`, 'success');
+      const vp = this._container?.querySelector('#att-mode-viewport');
+      if (vp) this.renderGeneralAttendanceMode(vp);
+    });
+
+    renderList();
+    UIComponents.enhanceAllSelects();
+    UIComponents.refreshIcons();
+  }
+
+  static printGeneralAttendancePdf(sess) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const c = sess.counts || { total: (sess.entries || []).length, present: 0, absent: 0, leave: 0, sick: 0 };
+    const pct = c.total ? Math.round((c.present / c.total) * 100) : 0;
+    const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
+    const dateStr = formatDateDDMMYYYY(sess.date);
+    const timeStr = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
+    const statusColor = (st) => st === 'present' ? '#059669' : (st === 'absent' ? '#DC2626' : (st === 'leave' ? '#B45309' : '#BE123C'));
+
+    const html = `
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.04, 280)}
+        ${renderPdfBrandHeader({
+          badge: 'Attendance',
+          refNo: sess.id,
+          date: dateStr,
+          docTitle: sess.sessionName || 'General Attendance Sheet',
+          docSubtitle: `Scope: ${scopeLabel} • Date: ${dateStr} • Time: ${timeStr}${sess.location ? ` • ${sess.location}` : ''}`
+        })}
+        <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-bottom:14px; text-align:center; font-size:10.5px;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:6px;"><strong>Total</strong><div style="font-size:14px; font-weight:800;">${c.total}</div></div>
+          <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:6px; color:#065f46;"><strong>Present</strong><div style="font-size:14px; font-weight:800;">${c.present}</div></div>
+          <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:6px; color:#991b1b;"><strong>Absent</strong><div style="font-size:14px; font-weight:800;">${c.absent}</div></div>
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:6px; color:#92400e;"><strong>Leave</strong><div style="font-size:14px; font-weight:800;">${c.leave || 0}</div></div>
+          <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:8px; padding:6px; color:#9f1239;"><strong>Sick</strong><div style="font-size:14px; font-weight:800;">${c.sick || 0}</div></div>
+          <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:8px; padding:6px; color:#1A659F;"><strong>Rate</strong><div style="font-size:14px; font-weight:800;">${pct}%</div></div>
+        </div>
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11px;">
+          <thead>
+            <tr style="background:#eef5fa;">
+              <th style="border:1px solid #334155; padding:6px; width:40px; text-align:center;">#</th>
+              <th style="border:1px solid #334155; padding:6px 8px; width:105px;">Reg ID</th>
+              <th style="border:1px solid #334155; padding:6px 8px; text-align:left;">Student Name</th>
+              <th style="border:1px solid #334155; padding:6px; width:82px; text-align:center;">Level</th>
+              <th style="border:1px solid #334155; padding:6px; width:90px; text-align:center;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(sess.entries || []).map((e, i) => `
+              <tr>
+                <td style="border:1px solid #64748b; padding:5px 6px; text-align:center;">${i + 1}</td>
+                <td style="border:1px solid #64748b; padding:5px 8px; font-weight:700;">${esc(e.admissionNo || '—')}</td>
+                <td style="border:1px solid #64748b; padding:5px 8px; font-weight:600;">${esc(e.fullName || '')}</td>
+                <td style="border:1px solid #64748b; padding:5px 6px; text-align:center;">${esc(e.level || '—')}</td>
+                <td style="border:1px solid #64748b; padding:5px 6px; text-align:center; font-weight:800; color:${statusColor(e.status)};">${esc(String(e.status || '').toUpperCase())}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:34px; font-size:11px; text-align:center;">
+          <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Taken By</strong><div>${esc(sess.takenBy || 'Staff')}</div></div>
+          <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Sign</strong></div>
+        </div>
+        ${renderPdfMiniFooter({ refNo: sess.id, note: `General Attendance • Recorded ${formatDateTime12h(sess.updatedAt || sess.recordedAt || new Date())}`, marginTop: '14px' })}
+      </div>
+    `;
+    exportPdf(`${sess.sessionName || 'General Attendance'}`, html, {
+      filename: `GeneralAttendance-${(sess.sessionName || 'Session').replace(/[^a-zA-Z0-9]+/g, '_')}-${sess.date}`,
+      showHeader: false,
+      showFooter: false
     });
   }
 }
