@@ -11,28 +11,197 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TGCIS ERP">
+  <link rel="preload" href="./fonts/AnekMalayalam-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./tps-logo.png" as="image">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="induccion-theme.css">
   <script>if(localStorage.getItem('tgcis_dark_mode')==='true'){document.documentElement.classList.add('dark-hall-mode');}</script>
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    .tgcis-boot-screen {
+      min-height: 100dvh;
+      width: 100%;
+      padding: 28px 20px;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #eef6fc 0%, #f5f8fb 60%, #e9f1f8 100%);
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+    }
+    html.dark-hall-mode .tgcis-boot-screen {
+      background: radial-gradient(circle at 50% 35%, #112238 0%, #0b131e 65%, #070d16 100%);
+    }
+    .tgcis-boot-card {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+    .tgcis-boot-emblem {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      border-radius: 24px;
+      background: #ffffff;
+      border: 1px solid rgba(26, 101, 159, 0.16);
+      box-shadow: 0 12px 30px -8px rgba(26, 101, 159, 0.22), 0 0 0 10px rgba(26, 101, 159, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: tgcisBootPulse 2.2s ease-in-out infinite;
+    }
+    html.dark-hall-mode .tgcis-boot-emblem {
+      background: #101b2b;
+      border-color: rgba(56, 189, 248, 0.3);
+      box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.6), 0 0 0 10px rgba(56, 189, 248, 0.08);
+    }
+    .tgcis-boot-emblem img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+    }
+    .tgcis-boot-eyebrow {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #1A659F;
+      background: rgba(26, 101, 159, 0.08);
+      border: 1px solid rgba(26, 101, 159, 0.18);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+    html.dark-hall-mode .tgcis-boot-eyebrow {
+      color: #7DD3FC;
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+    .tgcis-boot-title {
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+      font-size: clamp(1.12rem, 4.4vw, 1.52rem);
+      font-weight: 800;
+      line-height: 1.24;
+      color: #0f3d61;
+      letter-spacing: 0.02em;
+      margin: 0;
+      max-width: 380px;
+    }
+    html.dark-hall-mode .tgcis-boot-title {
+      color: #f1f5f9;
+    }
+    .tgcis-boot-sub {
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+      font-size: 0.84rem;
+      color: #64748b;
+      margin: 0;
+      line-height: 1.4;
+    }
+    html.dark-hall-mode .tgcis-boot-sub {
+      color: #94a3b8;
+    }
+    .tgcis-boot-track {
+      width: min(220px, 68vw);
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(26, 101, 159, 0.14);
+      overflow: hidden;
+      margin-top: 6px;
+      position: relative;
+    }
+    html.dark-hall-mode .tgcis-boot-track {
+      background: rgba(148, 163, 184, 0.2);
+    }
+    .tgcis-boot-bar {
+      position: absolute;
+      top: 0;
+      left: -40%;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #1A659F, #38BDF8);
+      animation: tgcisBootSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    .tgcis-boot-text-wrap {
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    .tgcis-boot-text-wrap.is-font-ready {
+      opacity: 1;
+    }
+    @keyframes tgcisBootPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    @keyframes tgcisBootSlide {
+      0% { left: -45%; }
+      100% { left: 105%; }
+    }
+    @media (max-width: 480px) {
+      .tgcis-boot-emblem {
+        width: 78px;
+        height: 78px;
+        border-radius: 20px;
+      }
+      .tgcis-boot-emblem img {
+        width: 54px;
+        height: 54px;
+      }
+      .tgcis-boot-card {
+        gap: 11px;
+      }
+      .tgcis-boot-sub {
+        font-size: 0.8rem;
+      }
+    }
+  </style>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body class="induccion-ui">
   <div id="app-root">
-    <div style="height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px; background: #F5F8FB;">
-      <div class="tms-animated-loader">
-        <div class="tms-loader-emblem-wrap" style="position: relative; width: 100px; height: 100px; display: flex; align-items: center; justify-content: center;">
-          <div class="tms-loader-aura"></div>
-          <img src="tps-logo.png" alt="Thaiba College of Integrated Studies" class="tms-loader-img" style="width: 82px; height: 82px; object-fit: contain; position: relative; z-index: 2;">
+    <div class="tgcis-boot-screen">
+      <div class="tgcis-boot-card">
+        <div class="tgcis-boot-emblem">
+          <img src="tps-logo.png" alt="Thaiba College of Integrated Studies">
         </div>
-        <div style="font-family: 'Anek Malayalam', system-ui, sans-serif; font-size: 1.6rem; font-weight: 800; color: #1A659F; letter-spacing: 0.04em; margin-top: 16px;">
-          THAIBA COLLEGE OF INTEGRATED STUDIES
+        <div class="tgcis-boot-text-wrap" id="tgcis-boot-text">
+          <div class="tgcis-boot-eyebrow">TGCIS ERP</div>
+          <h1 class="tgcis-boot-title">THAIBA COLLEGE OF INTEGRATED STUDIES</h1>
+          <p class="tgcis-boot-sub">Initializing Campus Enterprise Platform...</p>
         </div>
-        <p class="tms-loader-text" style="color: #64748b; font-size: 0.88rem; margin: 0;">Initializing Campus Enterprise Platform...</p>
+        <div class="tgcis-boot-track" role="progressbar" aria-label="Loading">
+          <div class="tgcis-boot-bar"></div>
+        </div>
       </div>
     </div>
   </div>
+  <script>
+    (function () {
+      var el = document.getElementById('tgcis-boot-text');
+      if (!el) return;
+      var show = function () { el.classList.add('is-font-ready'); };
+      if (document.fonts && document.fonts.load) {
+        Promise.race([
+          document.fonts.load('800 1.4rem "Anek Malayalam"'),
+          new Promise(function (r) { setTimeout(r, 260); })
+        ]).then(show, show);
+      } else {
+        show();
+      }
+    })();
+  </script>
 
   <script type="module" src="app.js"></script>
   <script>
