@@ -132,7 +132,7 @@ export class IdCardsModule {
               <i data-lucide="sparkles"></i> 3D Preview
             </button>
             <button class="btn btn-primary" id="btn-batch-print-id-cards">
-              <i data-lucide="printer"></i> Batch A4 PDF
+              <i data-lucide="printer"></i> Batch CR-80 PDF
             </button>
           `
         })}
@@ -196,7 +196,7 @@ export class IdCardsModule {
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-xs" id="btn-id-batch-selected-pdf" style="background:#1A659F; border:none; font-weight:700; padding:6px 12px; border-radius:8px;">
-                <i data-lucide="file-down" style="width:13px;"></i> Export Batch A4 PDF
+                <i data-lucide="file-down" style="width:13px;"></i> Export Batch CR-80 PDF
               </button>
             </div>
           </div>
@@ -334,7 +334,7 @@ export class IdCardsModule {
       const el = container.querySelector('#lbl-id-sel-count');
       if (el) el.textContent = `${this._selectedCardIds.size} Selected`;
       const btn = container.querySelector('#btn-id-batch-selected-pdf');
-      if (btn) btn.innerHTML = `<i data-lucide="file-down" style="width:13px;"></i> ${this._selectedCardIds.size ? `Export Selected (${this._selectedCardIds.size})` : 'Export Batch A4 PDF'}`;
+      if (btn) btn.innerHTML = `<i data-lucide="file-down" style="width:13px;"></i> ${this._selectedCardIds.size ? `Export Selected (${this._selectedCardIds.size})` : 'Export Batch CR-80 PDF'}`;
       UIComponents.refreshIcons();
     };
     syncSelBadge();
@@ -878,46 +878,24 @@ export class IdCardsModule {
       </div>
     `;
 
-    // Build pages HTML
+    // Build exact CR-80 pages: 1 page per card side (both single & batch)
     let pagesHtml = '';
-    if (mode === 'single') {
-      const item = items[0];
-      const fHtml = includeFront ? this.renderCardSideHtml(item, 0, isStudent, 'front') : '';
-      const bHtml = includeBack ? this.renderCardSideHtml(item, 0, isStudent, 'back') : '';
-      if (includeBack) qrEntries.push({ elId: 'print-qr-0b', payload: `TGCIS:${firstId}`, size: isPortrait ? 98 : 80 });
-      if (includeFront) pagesHtml += `<div class="cr80-exact-page">${renderScaledCard(fHtml, '0f')}</div>`;
-      if (includeBack) pagesHtml += `<div class="cr80-exact-page">${renderScaledCard(bHtml, '0b')}</div>`;
-    } else {
-      // Batch A4 sheets with exact CR-80 cutting guides
-      const cardsPerPage = includeFront && includeBack ? (isPortrait ? 3 : 4) : (isPortrait ? 6 : 8);
-      for (let pIdx = 0; pIdx < items.length; pIdx += cardsPerPage) {
-        const chunk = items.slice(pIdx, pIdx + cardsPerPage);
-        const cells = chunk.map((item, j) => {
-          const i = pIdx + j;
-          const idVal = isStudent ? (item.admissionNo || item.id) : (item.staffId || item.id);
-          const fHtml = includeFront ? this.renderCardSideHtml(item, i, isStudent, 'front') : '';
-          const bHtml = includeBack ? this.renderCardSideHtml(item, i, isStudent, 'back') : '';
-          if (includeBack) qrEntries.push({ elId: `print-qr-${i}b`, payload: `TGCIS:${idVal}`, size: isPortrait ? 98 : 80 });
-          return `
-            <div class="cr80-pair-box">
-              ${includeFront ? renderScaledCard(fHtml, `${i}f`) : ''}
-              ${includeBack ? renderScaledCard(bHtml, `${i}b`) : ''}
-            </div>
-          `;
-        }).join('');
-        pagesHtml += `
-          <div class="a4-sheet">
-            <div class="a4-meta">
-              <span><strong>${docName}</strong> &bull; Sheet ${Math.floor(pIdx / cardsPerPage) + 1} / ${Math.ceil(items.length / cardsPerPage)}</span>
-              <span>Exact ISO CR-80 (${mmW} × ${mmH} mm) &bull; Print at 100% Scale (No Fit-to-Page)</span>
-            </div>
-            <div class="a4-grid ${isPortrait ? 'is-portrait' : 'is-landscape'} ${includeFront && includeBack ? 'is-duplex' : 'is-single'}">
-              ${cells}
-            </div>
-          </div>
-        `;
+    let totalPages = 0;
+    items.forEach((item, i) => {
+      const idVal = isStudent ? (item.admissionNo || item.id) : (item.staffId || item.id);
+      const nameVal = isStudent ? (item.fullName || 'Student') : (item.name || 'Staff');
+      const fHtml = includeFront ? this.renderCardSideHtml(item, i, isStudent, 'front') : '';
+      const bHtml = includeBack ? this.renderCardSideHtml(item, i, isStudent, 'back') : '';
+      if (includeBack) qrEntries.push({ elId: `print-qr-${i}b`, payload: `TGCIS:${idVal}`, size: isPortrait ? 98 : 80 });
+      if (includeFront) {
+        totalPages++;
+        pagesHtml += `<div class="cr80-exact-page" data-label="${nameVal} (${idVal}) — Front">${renderScaledCard(fHtml, `${i}f`)}</div>`;
       }
-    }
+      if (includeBack) {
+        totalPages++;
+        pagesHtml += `<div class="cr80-exact-page" data-label="${nameVal} (${idVal}) — Back">${renderScaledCard(bHtml, `${i}b`)}</div>`;
+      }
+    });
 
     const origin = window.location.origin;
     const win = window.open('', '_blank', 'width=980,height=780');
@@ -926,9 +904,7 @@ export class IdCardsModule {
       return;
     }
 
-    const pageCss = mode === 'single'
-      ? `@page { size: ${mmW}mm ${mmH}mm; margin: 0; }`
-      : `@page { size: A4 portrait; margin: 0; }`;
+    const pageCss = `@page { size: ${mmW}mm ${mmH}mm; margin: 0; }`;
 
     const docHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -1000,8 +976,8 @@ export class IdCardsModule {
 <body>
   <div class="print-toolbar">
     <div>
-      <div style="font-weight:800; font-size:0.96rem;">${mode === 'single' ? `Exact CR-80 Single ID Card (${mmW} × ${mmH} mm)` : `Batch A4 ID Cards Sheet (${items.length} cards)`}</div>
-      <div class="meta">Save as PDF with <strong>Scale: 100% / Default</strong> &amp; <strong>Background graphics: ON</strong> (zero quality loss, exact PVC size).</div>
+      <div style="font-weight:800; font-size:0.96rem;">${items.length === 1 ? `Exact CR-80 Single ID Card (${mmW} × ${mmH} mm)` : `Batch CR-80 ID Cards (${items.length} cards • ${totalPages} pages)`}</div>
+      <div class="meta">1 exact CR-80 page per card side (${mmW} × ${mmH} mm). Save as PDF with <strong>Scale: 100%</strong> &amp; <strong>Background graphics: ON</strong>.</div>
     </div>
     <div style="display:flex; gap:8px;">
       <button class="btn-close-win" onclick="window.close()">Close</button>
