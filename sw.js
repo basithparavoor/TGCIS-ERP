@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v13';
+const CACHE_NAME = 'tgcis-erp-cache-v14';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   './admission.html',
   './app.css',
   './induccion-theme.css',
+  './table-pagination.js',
   './fonts/AnekMalayalam-Regular.ttf',
   './manifest.json',
   './icons/icon.svg',

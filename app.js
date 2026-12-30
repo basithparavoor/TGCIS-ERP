@@ -8,6 +8,7 @@ import { TMS_CONFIG } from './config.js';
 import { authService } from './auth-service.js';
 import { PermissionEngine } from './permission-engine.js';
 import { UIComponents } from './ui-components.js';
+import { startAutoTablePagination } from './table-pagination.js';
 import { AppointmentLetterModal } from './appointment-letter-modal.js';
 import { dbService } from './supabase-client.js';
 import { TMS_LOGO } from './logo.js';
@@ -268,6 +269,7 @@ export class AppController {
       UIComponents.toggleTheme();
     });
     UIComponents.updateThemeButton();
+    startAutoTablePagination();
 
     // Wire sidebar Quick Command button to Ctrl+K palette
     document.getElementById('sidebar-shortcuts-btn')?.addEventListener('click', () => {

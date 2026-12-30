@@ -16,6 +16,7 @@ import { TMS_LOGO } from './logo.js';
 import { admissionService } from './admission-service.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
+import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 
 
 export const STUDENT_IMPORT_FIELDS = [
@@ -91,7 +92,13 @@ export class StudentModule {
                   <i data-lucide="table"></i> Table
                 </button>
               </div>
-              <input type="text" class="form-input" id="search-student-input" placeholder="Search by name or admission no..." style="width: 250px; padding: 6px 12px;">
+              <select class="form-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:130px;">
+                <option value="all">All Classes (${students.length})</option>
+                ${Array.from(new Set(students.map(x => x.grade || x.class || '').filter(Boolean))).sort().map(g => `
+                  <option value="${esc(g)}">${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>
+                `).join('')}
+              </select>
+              <input type="text" class="form-input" id="search-student-input" placeholder="Search name, ID, guardian..." style="width: 220px; max-width:100%; height:38px; padding: 6px 12px; border-radius:12px;">
             </div>
           </div>
         </div>
@@ -130,7 +137,7 @@ export class StudentModule {
         <!-- Cards View (Default on Mobile, zero side scroll) -->
         <div id="students-cards-view-container" class="tms-cards-grid">
           ${students.length ? students.map(s => `
-            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}">
+            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}">
               <div class="tms-data-card-header">
                 <div style="display: flex; gap: 10px; align-items: center;">
                   ${canManage ? `<input type="checkbox" class="student-row-check" value="${esc(s.id)}">` : ''}
@@ -183,8 +190,8 @@ export class StudentModule {
         </div>
 
         <!-- Table View (Default Luxury View) -->
-        <div class="table-responsive" id="students-table-view-container" style="display: block; margin-top: 14px;">
-          <table class="tms-table" id="students-table" style="background:#ffffff; border:1px solid #E2E8F0; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-xs); width:100%;">
+        <div class="table-responsive ind-desktop-table-wrap ind-mode-active" id="students-table-view-container" style="margin-top: 14px;">
+          <table class="tms-table" id="students-table" data-ind-paginated="true" style="background:#ffffff; border:1px solid #E2E8F0; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-xs); width:100%;">
             <thead>
               <tr style="background:#F8FAFC; border-bottom:1.5px solid #E2E8F0;">
                 <th style="width:46px; text-align:center; padding:12px 14px;">
@@ -202,7 +209,7 @@ export class StudentModule {
             </thead>
             <tbody>
               ${students.length ? students.map(s => `
-                <tr data-student-row="${esc(s.id)}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
+                <tr data-student-row="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
                   <td style="text-align:center; padding:14px;">
                     <input type="checkbox" class="student-row-check tms-table-checkbox" value="${esc(s.id)}">
                   </td>
@@ -229,8 +236,8 @@ export class StudentModule {
                     <span class="tms-category-badge">${esc(s.category || 'GENERAL')}</span>
                   </td>
                   <td style="padding:14px 16px;">
-                    <div style="font-weight:700; font-size:0.86rem; color:#1E293B;">${esc(s.hostelBlock || (s.gender === 'Girl' || s.gender === 'Female' ? 'Thaiba Girls Hostel Campus' : 'Thaiba Boys Hostel Block A'))}</div>
-                    <div style="font-size:0.76rem; color:#64748B; margin-top:2px;">${esc(s.hostelRoom || 'Room 101')} • ${esc(s.hostelBed || 'Bed 1')}</div>
+                    <div style="font-weight:700; font-size:0.84rem; color:#1E293B;">${esc(s.hostelBlock || s.residentialStatus || s.residential_status || 'Hosteller')}</div>
+                    <div style="font-size:0.75rem; color:#64748B; margin-top:2px;">${s.hostelRoom ? esc(s.hostelRoom + (s.hostelBed ? ' • ' + s.hostelBed : '')) : (esc(s.residentialStatus || s.residential_status || 'Day Scholar') === 'Hosteller' ? 'Room not assigned yet' : 'Campus Student')}</div>
                   </td>
                   <td style="padding:14px 16px;">
                     <div style="font-weight:700; font-size:0.86rem; color:#1E293B;">${esc(s.guardianName || s.parentName || 'Parent')}</div>
@@ -264,6 +271,45 @@ export class StudentModule {
             </tbody>
           </table>
         </div>
+
+        <!-- INDUCCION-Style Mobile Card List (auto-shown on <= 768px in Table mode) -->
+        <div id="students-mobile-list" class="ind-mobile-list">
+          ${students.length ? students.map(s => `
+            <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}">
+              <div class="ind-mobile-row-top">
+                <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
+                  ${canManage ? `<input type="checkbox" class="student-row-check-mobile tms-table-checkbox" value="${esc(s.id)}" style="margin-top:3px;">` : ''}
+                  <div style="min-width:0;">
+                    <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
+                    <div class="ind-mobile-row-sub">
+                      ${esc(s.grade || s.class || '—')} · ${esc(s.residentialStatus || s.residential_status || 'Student')}${s.dob ? ' · DOB ' + esc(String(s.dob).slice(0, 10)) : ''}
+                    </div>
+                  </div>
+                </div>
+                <span class="tms-id-badge" style="flex-shrink:0;">${esc(s.admissionNo || '—')}</span>
+              </div>
+              <div class="ind-mobile-row-meta">
+                <span><strong style="color:var(--text-main);">Guardian:</strong> ${esc(s.guardianName || '—')}</span>
+                ${s.guardianPhone ? `<a href="tel:${esc(s.guardianPhone)}" class="ind-meta-phone">${esc(s.guardianPhone)}</a>` : '<span style="color:var(--text-subtle);">No phone</span>'}
+              </div>
+              <div class="ind-mobile-row-actions">
+                <span class="tms-status-pill">${esc((s.status || 'active').toLowerCase())}</span>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button type="button" class="tms-table-action-btn btn-view-profile" data-id="${esc(s.id)}" title="View"><i data-lucide="eye" style="width:15px;height:15px;"></i></button>
+                  <button type="button" class="tms-table-action-btn btn-record-biometrics" data-id="${esc(s.id)}" title="Biometrics"><i data-lucide="scan-face" style="width:15px;height:15px;"></i></button>
+                  <button type="button" class="tms-table-action-btn btn-print-id" data-id="${esc(s.id)}" title="ID Card"><i data-lucide="id-card" style="width:15px;height:15px;"></i></button>
+                  ${canManage ? `
+                    <button type="button" class="tms-table-action-btn btn-edit-student" data-id="${esc(s.id)}" title="Edit"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
+                    <button type="button" class="tms-table-action-btn btn-del-student" data-id="${esc(s.id)}" title="Delete" style="color:#ef4444;"><i data-lucide="trash-2" style="width:15px;height:15px;"></i></button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `).join('') : '<div style="padding:36px 16px; text-align:center; color:var(--text-muted);">No students enrolled yet.</div>'}
+        </div>
+
+        <!-- INDUCCION TablePagination Footer -->
+        <div id="students-pagination" style="margin-top:12px;"></div>
       </div>
     </div>
   `;
@@ -500,8 +546,10 @@ export class StudentModule {
           b.classList.toggle('active', b.dataset.view === mode);
         });
       }
+      const mobList = container.querySelector('#students-mobile-list');
       if (cardsContainer) cardsContainer.style.display = mode === 'cards' ? 'grid' : 'none';
-      if (tableContainer) tableContainer.style.display = mode === 'table' ? 'block' : 'none';
+      if (tableContainer) tableContainer.classList.toggle('ind-mode-active', mode === 'table');
+      if (mobList) mobList.classList.toggle('ind-mode-active', mode === 'table');
     };
 
     if (viewToggle) {
@@ -511,24 +559,87 @@ export class StudentModule {
     }
     setView(savedView);
 
+    // INDUCCION-style synced Filter + Pagination Engine (Desktop Table, Mobile List & Cards)
     const searchInput = container.querySelector('#search-student-input');
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        // Filter table rows
-        const rows = container.querySelectorAll('#students-table tbody tr');
-        rows.forEach(row => {
-          const text = row.innerText.toLowerCase();
-          row.style.display = text.includes(query) ? '' : 'none';
-        });
-        // Filter cards
-        const cards = container.querySelectorAll('.student-card');
-        cards.forEach(card => {
-          const text = card.innerText.toLowerCase();
-          card.style.display = text.includes(query) ? 'flex' : 'none';
-        });
+    const classFilter = container.querySelector('#filter-student-class');
+    const pgMount = container.querySelector('#students-pagination');
+    let pgPage = 1;
+    let pgSize = Number(localStorage.getItem('tgcis_student_page_size')) || 10;
+
+    const applyStudentViewPagination = () => {
+      const query = (searchInput?.value || '').toLowerCase().trim();
+      const gradeVal = classFilter?.value || 'all';
+      const rows = Array.from(container.querySelectorAll('#students-table tbody tr[data-student-row]'));
+      const mobRows = Array.from(container.querySelectorAll('#students-mobile-list .student-mobile-row'));
+      const cards = Array.from(container.querySelectorAll('#students-cards-view-container .student-card'));
+
+      const matches = (el) => {
+        const gOk = gradeVal === 'all' || (el.dataset.grade || '') === gradeVal;
+        if (!gOk) return false;
+        if (!query) return true;
+        return (el.innerText || '').toLowerCase().includes(query);
+      };
+
+      const matchedIds = new Set();
+      rows.forEach((r) => { if (matches(r)) matchedIds.add(r.dataset.studentRow); });
+      const orderedIds = rows.map(r => r.dataset.studentRow).filter(id => matchedIds.has(id));
+      const total = orderedIds.length;
+      const totalPages = Math.max(1, Math.ceil(total / pgSize));
+      if (pgPage > totalPages) pgPage = 1;
+      const start = (pgPage - 1) * pgSize;
+      const visibleIds = new Set(orderedIds.slice(start, start + pgSize));
+
+      rows.forEach((r) => {
+        r.style.display = visibleIds.has(r.dataset.studentRow) ? '' : 'none';
       });
+      mobRows.forEach((m) => {
+        m.style.display = visibleIds.has(m.dataset.studentMobile) ? '' : 'none';
+      });
+      cards.forEach((c) => {
+        c.style.display = visibleIds.has(c.dataset.studentCard) ? 'flex' : 'none';
+      });
+
+      if (pgMount) {
+        pgMount.innerHTML = renderTablePagination({
+          page: pgPage,
+          pageSize: pgSize,
+          totalItems: total,
+          pageSizeOptions: [10, 25, 50, 100],
+          idPrefix: 'students-pg'
+        });
+        bindPaginationEvents(pgMount, {
+          onPageChange: (p) => {
+            pgPage = p;
+            applyStudentViewPagination();
+            container.querySelector('#students-pagination')?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          },
+          onPageSizeChange: (sz) => {
+            pgSize = sz;
+            pgPage = 1;
+            localStorage.setItem('tgcis_student_page_size', String(sz));
+            applyStudentViewPagination();
+          }
+        });
+      }
+    };
+
+    if (searchInput) {
+      searchInput.addEventListener('input', () => { pgPage = 1; applyStudentViewPagination(); });
     }
+    if (classFilter) {
+      classFilter.addEventListener('change', () => { pgPage = 1; applyStudentViewPagination(); });
+    }
+    applyStudentViewPagination();
+
+    // Keep mobile checkboxes synced with desktop checkboxes
+    container.querySelectorAll('.student-row-check-mobile').forEach((mc) => {
+      mc.addEventListener('change', () => {
+        const match = container.querySelector(`.student-row-check[value="${mc.value}"]`);
+        if (match) match.checked = mc.checked;
+        const countEl = container.querySelector('#students-selected-count');
+        if (countEl) countEl.innerText = container.querySelectorAll('.student-row-check:checked').length;
+      });
+    });
 
     /* ---- Selection, bulk actions, edit & delete ---- */
     const students = this._students || [];
