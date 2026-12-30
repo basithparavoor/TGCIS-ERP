@@ -4299,9 +4299,9 @@ export class AdminModule {
               </button>
             </div>
 
-            <div style="position:relative; min-width:240px;">
-              <input type="text" class="form-input form-input-sm" id="approval-search-input" placeholder="Search by name or email..." style="padding-left:32px;">
-              <i data-lucide="search" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--text-muted);"></i>
+            <div class="approval-search-wrap" style="position:relative; min-width:240px;">
+              <input type="text" class="form-input form-input-sm" id="approval-search-input" placeholder="Search by name or email..." style="padding-left:34px; width:100%;">
+              <i data-lucide="search" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--text-muted); pointer-events:none;"></i>
             </div>
           </div>
 
@@ -4992,10 +4992,10 @@ export class AdminModule {
 
     container.innerHTML = `
       <!-- Search & Filters Toolbar -->
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:1rem; flex-wrap:wrap;">
-        <div style="display:flex; gap:8px; align-items:center; flex:1; min-width:240px;">
-          <input type="text" class="form-input" id="input-user-search" placeholder="Search by name, email or phone..." value="${esc(this._userFilterQuery)}" style="max-width:320px; font-size:0.85rem;">
-          <div style="min-width:180px; max-width:220px;">
+      <div class="user-perm-toolbar" style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:1rem; flex-wrap:wrap;">
+        <div class="user-perm-search-group" style="display:flex; gap:8px; align-items:center; flex:1; min-width:0; flex-wrap:wrap;">
+          <input type="text" class="form-input" id="input-user-search" placeholder="Search by name, email or phone..." value="${esc(this._userFilterQuery)}" style="max-width:320px; width:100%; font-size:0.85rem;">
+          <div class="user-perm-role-wrap" style="min-width:180px; max-width:220px;">
             <select class="form-select" id="select-user-role-filter" style="width:100%; font-size:0.85rem;">
               <option value="all">All Roles (${list.length})</option>
               <option value="super_admin" ${rf === 'super_admin' ? 'selected' : ''}>Super Administrator</option>

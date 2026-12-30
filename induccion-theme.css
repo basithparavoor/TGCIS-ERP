@@ -6249,4 +6249,40 @@ body.induccion-ui .tms-breadcrumb-current {
     flex-wrap: wrap !important;
     gap: 6px !important;
   }
+
+  /* User & Permissions Mobile Search Bar & Role Filter (full width, no tiny squished circle!) */
+  body.induccion-ui .user-perm-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui .user-perm-search-group {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+  body.induccion-ui #input-user-search,
+  body.induccion-ui #approval-search-input {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    padding: 10px 14px !important;
+    box-sizing: border-box !important;
+  }
+  body.induccion-ui #approval-search-input {
+    padding-left: 38px !important;
+  }
+  body.induccion-ui .approval-search-wrap,
+  body.induccion-ui .user-perm-role-wrap,
+  body.induccion-ui .user-perm-role-wrap .tms-custom-select-wrapper {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
 }
