@@ -16,6 +16,13 @@ const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
 const CIS_JAN_2027_TERM = 'CIS Final Examination, Jan - 2027';
 const CIS_JAN_2027_SEED_KEY = 'tgcis_seeded_cis_jan_2027_v1';
+const HALLS_H1_H4_SEED_KEY = 'tgcis_seeded_halls_h1_h4_v1';
+const DEFAULT_EXAM_HALLS_H1_H4 = [
+  { id: 'hall_h1', hallCode: 'H1', hallName: 'Exam Hall H1', benchCount: 8, seatsPerBench: 2, benchesPerRow: 2, capacity: 16, seatingRule: 'mix_levels', roomLocation: '4+4 Bench Layout (A–H)' },
+  { id: 'hall_h2', hallCode: 'H2', hallName: 'Exam Hall H2', benchCount: 8, seatsPerBench: 2, benchesPerRow: 2, capacity: 16, seatingRule: 'mix_levels', roomLocation: '4+4 Bench Layout (A–H)' },
+  { id: 'hall_h3', hallCode: 'H3', hallName: 'Exam Hall H3', benchCount: 8, seatsPerBench: 2, benchesPerRow: 2, capacity: 16, seatingRule: 'mix_levels', roomLocation: '4+4 Bench Layout (A–H)' },
+  { id: 'hall_h4', hallCode: 'H4', hallName: 'Exam Hall H4', benchCount: 8, seatsPerBench: 2, benchesPerRow: 2, capacity: 16, seatingRule: 'mix_levels', roomLocation: '4+4 Bench Layout (A–H)' }
+];
 
 const CIS_JAN_2027_SCHEDULE = [
   { date: '2027-01-03', start: '07:00', end: '09:00', papers: { 'Level 1': ['QURAN'], 'Level 2': ['QURAN'], 'Level 3': ['QURAN'], 'Level 4': ['QURAN'], 'Level 5': ['QURAN'] } },
@@ -133,11 +140,32 @@ export class ExamLogisticsModule {
     try { localStorage.setItem(CIS_JAN_2027_SEED_KEY, '1'); } catch (_) {}
   }
 
+  static async _ensureHallsH1H4Seeded(force = false) {
+    if (!force) {
+      try {
+        if (localStorage.getItem(HALLS_H1_H4_SEED_KEY) === '1') return;
+      } catch (_) {}
+    }
+    const existing = await dbService.select('exam_halls').catch(() => []);
+    if ((existing || []).length > 0 && !force) {
+      try { localStorage.setItem(HALLS_H1_H4_SEED_KEY, '1'); } catch (_) {}
+      return;
+    }
+    const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+    for (const h of DEFAULT_EXAM_HALLS_H1_H4) {
+      await dbService.upsert('exam_halls', { ...h, schoolId });
+    }
+    try { localStorage.setItem(HALLS_H1_H4_SEED_KEY, '1'); } catch (_) {}
+  }
+
   static async render(container, initialSubTab = null) {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
 
-    await this._ensureCisJan2027Seeded(false);
+    await Promise.all([
+      this._ensureCisJan2027Seeded(false),
+      this._ensureHallsH1H4Seeded(false)
+    ]);
 
     let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
@@ -334,8 +362,11 @@ export class ExamLogisticsModule {
           </div>
         ` : `
           <div style="text-align:center; padding:36px 16px; color:var(--text-muted);">
-            <p style="margin:0 0 12px;">No exam halls created yet. Add your first hall with bench count (A–Z) and persons per bench (A1, A2…).</p>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-hall-empty-add"><i data-lucide="plus"></i> Create First Exam Hall</button>
+            <p style="margin:0 0 12px;">No exam halls created yet. Add your first hall or load the default <strong>H1–H4 (8 benches each, 4+4)</strong> layout.</p>
+            <div style="display:inline-flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hall-seed-h1h4"><i data-lucide="download-cloud"></i> Load H1–H4 (8 Benches)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-hall-empty-add"><i data-lucide="plus"></i> Create First Exam Hall</button>
+            </div>
           </div>
         `}
       </div>
@@ -892,6 +923,11 @@ export class ExamLogisticsModule {
     // Halls
     container.querySelector('#btn-hall-add')?.addEventListener('click', () => this.openHallModal(null));
     container.querySelector('#btn-hall-empty-add')?.addEventListener('click', () => this.openHallModal(null));
+    container.querySelector('#btn-hall-seed-h1h4')?.addEventListener('click', async () => {
+      await this._ensureHallsH1H4Seeded(true);
+      UIComponents.showToast('Loaded Exam Halls H1–H4 (8 benches each, 4+4 layout)!', 'success');
+      await this.render(container);
+    });
     container.querySelectorAll('.btn-hall-edit').forEach((b) => b.addEventListener('click', () => {
       const h = this._halls.find((x) => x.id === b.dataset.id);
       if (h) this.openHallModal(h);
