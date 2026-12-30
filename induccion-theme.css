@@ -4339,6 +4339,59 @@ body.induccion-ui #act-search {
   }
 }
 
+/* Clean, scrollbar-free segmented tab bars across desktop & mobile */
+body.induccion-ui .tms-segmented-tabs,
+body.induccion-ui .tms-tab-scroll-rail {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+body.induccion-ui .tms-segmented-tabs::-webkit-scrollbar,
+body.induccion-ui .tms-tab-scroll-rail::-webkit-scrollbar {
+  display: none !important;
+  height: 0 !important;
+}
+body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs .tms-tab-pill {
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+  padding: 8px 13px !important;
+  font-size: 0.82rem !important;
+  gap: 7px !important;
+  white-space: nowrap !important;
+}
+body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs .tms-tab-pill svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex-shrink: 0 !important;
+}
+body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs .tab-badge {
+  min-width: 22px !important;
+  height: 20px !important;
+  padding: 0 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+@media (max-width: 768px) {
+  body.induccion-ui .tms-segmented-tabs.adm-pipeline-tabs .tms-tab-pill {
+    flex: 1 1 calc(50% - 6px) !important;
+    padding: 8px 10px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
 /* Compact pagination custom dropdowns ("Rows per page") */
 body.induccion-ui .tms-custom-select-wrapper.is-compact {
   width: auto !important;
