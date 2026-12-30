@@ -86,6 +86,129 @@ class AuthService {
     }
   }
 
+  /**
+   * Safely map a staff record's role/designation to an authoritative ERP role & scope.
+   * Never escalates to super_admin or central_admin.
+   */
+  _mapStaffRoleAndScope(staffRow) {
+    const raw = `${staffRow?.role || ''} ${staffRow?.designation || ''}`.toLowerCase();
+    const R = TMS_CONFIG.roles;
+    const S = TMS_CONFIG.scopes;
+    if (/\bprincipal\b/.test(raw) && !/\bvice\b|\bassist|\bdeputy\b/.test(raw)) {
+      return { role: R.PRINCIPAL, scope: S.SCHOOL_WIDE };
+    }
+    if (/\b(vice principal|coordinator|headmaster|dean|hod)\b/.test(raw)) {
+      return { role: R.COORDINATOR, scope: S.SCHOOL_WIDE };
+    }
+    if (/\b(accountant|cashier|bursar|accounts)\b/.test(raw)) {
+      return { role: R.ACCOUNTANT, scope: S.FINANCE_SCOPE || S.SCHOOL_WIDE };
+    }
+    if (/\bfinance\b/.test(raw)) {
+      return { role: R.FINANCE, scope: S.FINANCE_SCOPE || S.SCHOOL_WIDE };
+    }
+    if (/\b(hr|human resource)\b/.test(raw)) {
+      return { role: R.HR, scope: S.SCHOOL_WIDE };
+    }
+    if (/\blibrarian|library\b/.test(raw)) {
+      return { role: R.LIBRARIAN, scope: S.SCHOOL_WIDE };
+    }
+    if (/\b(admin|administrator)\b/.test(raw) && !/super/.test(raw)) {
+      return { role: R.ADMIN, scope: S.SCHOOL_WIDE };
+    }
+    if (/\b(warden|operations|transport|supervisor|clerk)\b/.test(raw)) {
+      return { role: R.OPERATIONS, scope: S.OPERATIONS_SCOPE || S.SCHOOL_WIDE };
+    }
+    if (/\boffice\s*boy|peon|attender\b/.test(raw)) {
+      return { role: R.OFFICE_BOY, scope: S.OWN_RECORDS };
+    }
+    return { role: R.TEACHER, scope: staffRow?.assigned_class || staffRow?.assignedClass ? S.ASSIGNED_CLASS : S.OWN_RECORDS };
+  }
+
+  async _tryClaimStaffProfile(client, authUser, email) {
+    if (!client || !authUser || !email) return null;
+
+    // 1. Preferred server-side SECURITY DEFINER RPC (works safely under strict RLS)
+    try {
+      const { data: rpcProfile, error: rpcErr } = await client.rpc('claim_staff_profile_by_email');
+      if (!rpcErr && rpcProfile && rpcProfile.role && rpcProfile.role !== 'pending') {
+        return rpcProfile;
+      }
+    } catch (_) {
+      // RPC not deployed yet; continue to direct table lookup fallback
+    }
+
+    // 2. Direct server lookup in `staff` (then `staff_directory`) by email
+    let staffRow = null;
+    for (const tbl of ['staff', 'staff_directory']) {
+      try {
+        const { data: sData, error: sErr } = await client
+          .from(tbl)
+          .select('*')
+          .ilike('email', email)
+          .limit(1)
+          .maybeSingle();
+        if (!sErr && sData) {
+          staffRow = sData;
+          break;
+        }
+      } catch (_) {}
+    }
+
+    if (!staffRow) return null;
+
+    // Never auto-activate inactive / resigned / terminated / suspended staff
+    const st = String(staffRow.status || 'Active').toLowerCase();
+    if (/(inactive|resign|terminat|suspend|blocked|rejected|left|dismiss)/.test(st)) {
+      return null;
+    }
+
+    const mapped = this._mapStaffRoleAndScope(staffRow);
+    const staffSchoolId = staffRow.school_id || staffRow.schoolId || 'tgcis';
+    const staffProfile = {
+      id: authUser.id,
+      email,
+      name: staffRow.name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || email.split('@')[0],
+      avatar: staffRow.avatar || authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null,
+      role: mapped.role,
+      scope: mapped.scope,
+      title: staffRow.designation || staffRow.role || 'Staff Member',
+      department: staffRow.department || 'General',
+      phone: staffRow.phone || null,
+      school_id: staffSchoolId,
+      assigned_class: staffRow.assigned_class || staffRow.assignedClass || null,
+      assigned_section: staffRow.assigned_section || staffRow.assignedSection || null,
+      is_active: true
+    };
+
+    // Persist matched profile & link staff.user_id to this Google auth user
+    try {
+      await client.from('profiles').upsert(staffProfile, { onConflict: 'id' });
+    } catch (_) {}
+    try {
+      if (staffRow.id && !staffRow.user_id) {
+        await client.from('staff').update({ user_id: authUser.id }).eq('id', staffRow.id);
+      }
+    } catch (_) {}
+
+    try {
+      await client.from('audit_logs').insert({
+        id: 'AUD-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substr(2, 4).toUpperCase(),
+        timestamp: new Date().toISOString(),
+        user_id: authUser.id,
+        user_name: staffProfile.name,
+        user_role: staffProfile.role,
+        user_scope: staffProfile.scope,
+        action: 'GOOGLE_STAFF_AUTO_LINKED',
+        category: 'AUTH',
+        entity_ref: email,
+        details: JSON.stringify({ staffId: staffRow.id, empId: staffRow.emp_id || null, role: staffProfile.role }),
+        client_agent: typeof navigator !== 'undefined' ? navigator.userAgent : 'TMS-Auth-Service'
+      });
+    } catch (_) {}
+
+    return staffProfile;
+  }
+
   async loadProfile(authUser) {
     const client = dbService.getClient();
     if (!client || !authUser) return null;
@@ -99,12 +222,13 @@ class AuthService {
       .eq('id', authUser.id)
       .maybeSingle();
 
-    // 2. If not found by ID, look up by email (e.g. initial Google login or migrated account)
+    // 2. If not found by ID, look up by email (case-insensitive for Google login or migrated account)
     if (!data && email) {
       const { data: profileByEmail } = await client
         .from('profiles')
         .select('*')
-        .eq('email', email)
+        .ilike('email', email)
+        .limit(1)
         .maybeSingle();
 
       if (profileByEmail) {
@@ -141,6 +265,17 @@ class AuthService {
         }
       }
       data = { ...(data || {}), ...superAdminProfile };
+    }
+
+    // 3.5. Auto-direct existing staff emails to their account on Google login (skip pending verification)
+    if (email && (!data || data.role === 'pending')) {
+      const isRejected = data && (data.role === 'rejected' || data.approval_status === 'rejected' || data.is_active === false);
+      if (!isRejected) {
+        const claimed = await this._tryClaimStaffProfile(client, authUser, email);
+        if (claimed) {
+          data = { ...(data || {}), ...claimed };
+        }
+      }
     }
 
     // 4. Auto-provision pending profile for new Google / OAuth sign-ins if no profile exists
