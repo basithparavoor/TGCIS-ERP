@@ -41,6 +41,7 @@ const DEFAULT_PROFILE = {
 const DEFAULT_GROUP_PROFILE = {
   name: 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES',
   shortName: 'TGCIS',
+  founder: 'SUHAIRUDHEEN NURANI',
   trust: 'Thaiba Heritage, Kolkata',
   regNo: 'Regd. No. IV 01894/2011',
   tagline: 'Central Educational Trust & Group Governance',
@@ -86,6 +87,20 @@ class InstitutionService {
     } catch (e) { /* ignore */ }
   }
 
+  _sanitizeSchoolFounder(sch) {
+    if (!sch || typeof sch !== 'object') return sch;
+    const rawPrin = String(sch.principal || sch.principal_name || '');
+    if (/suhair/i.test(rawPrin)) {
+      const isChoumini = String(sch.id || '').toLowerCase().includes('choumini') || String(sch.code || '').toLowerCase().includes('choumini');
+      return {
+        ...sch,
+        founder: 'SUHAIRUDHEEN NURANI',
+        principal: isChoumini ? 'Murshid Alimi' : 'Naseeb Nurani'
+      };
+    }
+    return { ...sch, founder: sch.founder || 'SUHAIRUDHEEN NURANI' };
+  }
+
   readGroupCache() {
     try {
       const stored = localStorage.getItem(GROUP_CACHE_KEY);
@@ -113,7 +128,7 @@ class InstitutionService {
           localStorage.removeItem(SCHOOLS_CACHE_KEY);
         } else {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed.map((sch) => this._sanitizeSchoolFounder(sch));
         }
       }
     } catch (e) { /* ignore */ }
@@ -664,7 +679,10 @@ class InstitutionService {
             tagline: r.tagline || 'Excellence in Education',
             board: r.board || 'CBSE / State Affiliated',
             status: r.status || 'Active',
-            principal: r.principal_name || 'Branch Principal',
+            principal: /suhair/i.test(r.principal_name || '')
+              ? (String(r.id || '').toLowerCase().includes('choumini') ? 'Murshid Alimi' : 'Naseeb Nurani')
+              : (r.principal_name || 'Branch Principal'),
+            founder: 'SUHAIRUDHEEN NURANI',
             principalEmail: r.principal_email || '',
             contact: {
               phone1: r.contact_phone || '',

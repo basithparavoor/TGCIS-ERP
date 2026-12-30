@@ -1762,6 +1762,9 @@ if (!window._tgcisPresenceTimer) {
                   <i data-lucide="building-2" style="width:13px;height:13px;color:#bae6fd;"></i> Trust: <strong style="color:#ffffff;">${esc(groupProfile.trust || 'Thaiba Heritage, Kolkata')}</strong> (${esc(groupProfile.regNo || 'IV 01894/2011')})
                 </span>
                 <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
+                  <i data-lucide="award" style="width:13px;height:13px;color:#bae6fd;"></i> Founder: <strong style="color:#ffffff;">${esc(groupProfile.founder || 'SUHAIRUDHEEN NURANI')}</strong>
+                </span>
+                <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
                   <i data-lucide="user-check" style="width:13px;height:13px;color:#bae6fd;"></i> Director: <strong style="color:#ffffff;">${esc(groupProfile.executiveDirector || 'C. M. Basith')}</strong>
                 </span>
                 <span class="ind-hero-meta-chip" style="background:rgba(255,255,255,0.08); padding:5px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.88); display:inline-flex; align-items:center; gap:6px;">
@@ -2631,7 +2634,12 @@ if (!window._tgcisPresenceTimer) {
         const campusName = institutionService.isCentralManagementMode?.()
           ? 'TGCIS Central Directorate'
           : (activeSchool.shortName || activeSchool.name || 'TGCIS Majhikhanda');
-        const principalName = activeSchool.principal || 'Principal';
+        const rawPrincipal = activeSchool.principal || '';
+        const isChouminiCampus = String(activeSchool.id || '').toLowerCase().includes('choumini') || String(activeSchool.code || '').toLowerCase().includes('choumini');
+        const principalName = (!rawPrincipal || /suhair/i.test(rawPrincipal))
+          ? (isChouminiCampus ? 'Murshid Alimi' : 'Naseeb Nurani')
+          : rawPrincipal;
+        const founderName = 'SUHAIRUDHEEN NURANI';
 
         const [
           liveLeaves,
@@ -2777,11 +2785,12 @@ if (!window._tgcisPresenceTimer) {
 
             <!-- Signatories -->
             <div style="position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:20px; padding-top:26px; font-size:0.8rem; text-align:center;">
-              <div style="flex:1; min-width:150px;">
+              <div style="flex:1; min-width:140px;">
                 <div style="border-bottom:1.5px solid #0B2239; margin-bottom:5px; height:24px;"></div>
-                <strong style="color:#0B2239;">Vice Principal / Coordinator</strong>
+                <strong style="color:#0B2239;">${esc(founderName)}</strong>
+                <div style="font-size:0.7rem; color:#64748B;">Founder</div>
               </div>
-              <div style="flex:1; min-width:150px;">
+              <div style="flex:1; min-width:140px;">
                 <div style="border-bottom:1.5px solid #0B2239; margin-bottom:5px; height:24px;"></div>
                 <strong style="color:#1A659F;">${esc(principalName)}</strong>
                 <div style="font-size:0.7rem; color:#64748B;">Principal / Head of Campus</div>

@@ -8,6 +8,7 @@ export const TMS_CONFIG = {
   group: {
     name: "THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES",
     shortName: "TGCIS",
+    founder: "SUHAIRUDHEEN NURANI",
     trust: "Thaiba Heritage, Kolkata",
     regNo: "IV 01894/2011",
     tagline: "Central Educational Trust & Group Governance",
