@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connection Status — TGCIS ERP</title>
+  <link rel="icon" type="image/png" href="./tps-logo.png">
+  <link rel="preload" href="./fonts/AnekMalayalam-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <meta name="theme-color" content="#1A659F">
+  <script>
+    if (localStorage.getItem('tgcis_dark_mode') === 'true') {
+      document.documentElement.classList.add('dark-hall-mode');
+    }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Anek Malayalam';
+      src: url('./fonts/AnekMalayalam-Regular.ttf') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 25%, #eef6fc 0%, #f5f8fb 60%, #e7f0f8 100%);
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    html.dark-hall-mode body {
+      background: radial-gradient(circle at 50% 25%, #122338 0%, #0b131e 65%, #070d16 100%);
+      color: #f8fafc;
+    }
+    .err-card {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 24px;
+      padding: 36px 28px 30px;
+      text-align: center;
+      box-shadow: 0 22px 50px -18px rgba(15, 23, 42, 0.14);
+      position: relative;
+      overflow: hidden;
+    }
+    html.dark-hall-mode .err-card {
+      background: #111822;
+      border-color: #263548;
+      box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.65);
+    }
+    .err-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, #1A659F 0%, #38bdf8 100%);
+    }
+    .err-logo-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 14px 5px 8px;
+      margin-bottom: 22px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #1A659F;
+      letter-spacing: 0.04em;
+    }
+    html.dark-hall-mode .err-logo-row {
+      background: #0d131c;
+      border-color: #263548;
+      color: #7dd3fc;
+    }
+    .err-logo-row img {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+    }
+    .err-icon-wrap {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 18px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #eef5fa 0%, #ddebf5 100%);
+      border: 1.5px solid #bfdbfe;
+      color: #1A659F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 10px rgba(26, 101, 159, 0.06);
+      animation: errPulse 2.4s ease-in-out infinite;
+    }
+    html.dark-hall-mode .err-icon-wrap {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      box-shadow: 0 0 0 10px rgba(56, 189, 248, 0.06);
+    }
+    @keyframes errPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .err-code {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #1A659F;
+      background: rgba(26, 101, 159, 0.08);
+      padding: 3px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    html.dark-hall-mode .err-code {
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .err-title {
+      font-size: clamp(1.32rem, 5vw, 1.65rem);
+      font-weight: 800;
+      margin: 0 0 8px;
+      line-height: 1.22;
+      color: #0f172a;
+    }
+    html.dark-hall-mode .err-title {
+      color: #f8fafc;
+    }
+    .err-desc {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: #64748b;
+      margin: 0 0 22px;
+    }
+    html.dark-hall-mode .err-desc {
+      color: #94a3b8;
+    }
+    .err-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #b45309;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 22px;
+    }
+    .err-status-pill.is-online {
+      color: #065f46;
+      background: #d1fae5;
+      border-color: #6ee7b7;
+    }
+    html.dark-hall-mode .err-status-pill {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(252, 211, 77, 0.35);
+    }
+    html.dark-hall-mode .err-status-pill.is-online {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(110, 231, 183, 0.35);
+    }
+    .err-status-pill.is-hidden {
+      display: none;
+    }
+    .err-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .err-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .err-btn {
+      min-height: 46px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1.5px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .err-btn-primary {
+      background: linear-gradient(135deg, #1A659F 0%, #134e7a 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(26, 101, 159, 0.4);
+    }
+    .err-btn-primary:hover {
+      transform: translateY(-1px);
+    }
+    .err-btn-secondary {
+      background: #f8fafc;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    html.dark-hall-mode .err-btn-secondary {
+      background: #0d131c;
+      color: #e2e8f0;
+      border-color: #263548;
+    }
+    .err-tips {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px dashed #e2e8f0;
+      font-size: 0.78rem;
+      color: #64748b;
+      text-align: left;
+      line-height: 1.55;
+    }
+    html.dark-hall-mode .err-tips {
+      border-top-color: #263548;
+      color: #94a3b8;
+    }
+    .err-tips strong {
+      color: #0f172a;
+    }
+    html.dark-hall-mode .err-tips strong {
+      color: #e2e8f0;
+    }
+    @media (max-width: 420px) {
+      .err-card {
+        padding: 28px 18px 24px;
+        border-radius: 20px;
+      }
+      .err-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="err-card">
+    <div class="err-logo-row">
+      <img src="./tps-logo.png" alt="TGCIS">
+      <span>TGCIS ERP • Campus Portal</span>
+    </div>
+
+    <div class="err-icon-wrap" id="err-icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="2" y1="2" x2="22" y2="22"></line>
+        <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+        <path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path>
+        <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path>
+        <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path>
+        <path d="M5 13a10 10 0 0 1 5.24-2.76"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+    </div>
+
+    <span class="err-code" id="err-code">No Connection</span>
+    <h1 class="err-title" id="err-title">You're Currently Offline</h1>
+    <p class="err-desc" id="err-desc">
+      We couldn't reach the TGCIS servers. Please check your Wi-Fi or mobile data connection and try again.
+    </p>
+
+    <div class="err-status-pill" id="err-status-pill">
+      <span class="err-dot"></span>
+      <span id="err-status-text">Waiting for network…</span>
+    </div>
+
+    <div class="err-actions">
+      <button type="button" class="err-btn err-btn-primary" id="btn-retry">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        <span>Try Again</span>
+      </button>
+      <a href="./dashboard" class="err-btn err-btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Go Home</span>
+      </a>
+    </div>
+
+    <div class="err-tips" id="err-tips">
+      <strong>Quick checks:</strong> Turn off Airplane mode, reconnect to campus Wi-Fi or mobile data, or contact IT support if the issue persists. Your saved draft data remains safe on this device.
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = (params.get('code') || '').toLowerCase();
+      var msg = params.get('msg');
+
+      var iconEl = document.getElementById('err-icon');
+      var codeEl = document.getElementById('err-code');
+      var titleEl = document.getElementById('err-title');
+      var descEl = document.getElementById('err-desc');
+      var tipsEl = document.getElementById('err-tips');
+      var pillEl = document.getElementById('err-status-pill');
+      var statusText = document.getElementById('err-status-text');
+      var retryBtn = document.getElementById('btn-retry');
+
+      var MODES = {
+        '404': {
+          pageTitle: '404 Page Not Found — TGCIS ERP',
+          badge: 'Error 404',
+          title: 'Page Not Found',
+          desc: 'The page or module you requested could not be found. It may have been moved or the link may be incorrect.',
+          tips: '<strong>What to try:</strong> Double-check the URL for typos, return to the Campus Portal home page, or sign in again to access active modules.',
+          hidePillWhenOnline: true,
+          icon: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m9 9 4 4"/><path d="m13 9-4 4"/></svg>'
+        },
+        '500': {
+          pageTitle: '500 Server Issue — TGCIS ERP',
+          badge: 'Error 500',
+          title: 'Temporary Server Issue',
+          desc: 'Something went wrong while loading this service. Please wait a moment and try again.',
+          tips: '<strong>What to try:</strong> Refresh in a few seconds. If this keeps happening, share the error code with the TGCIS IT administrator.',
+          hidePillWhenOnline: true,
+          icon: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>'
+        },
+        '403': {
+          pageTitle: '403 Access Restricted — TGCIS ERP',
+          badge: 'Access Restricted',
+          title: 'Permission Required',
+          desc: 'You do not have permission to view this page. Contact your campus administrator if you need access.',
+          tips: '<strong>What to try:</strong> Ensure you are signed into the correct staff or campus account, or request role permissions from the Admin Desk.',
+          hidePillWhenOnline: true,
+          icon: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>'
+        },
+        'timeout': {
+          pageTitle: 'Connection Timeout — TGCIS ERP',
+          badge: 'Connection Timeout',
+          title: 'Network Too Slow',
+          desc: 'The request took too long to respond. Please check your signal strength and retry.',
+          tips: '<strong>Quick checks:</strong> Move to a stronger Wi-Fi or mobile signal area and click Try Again. Any unsaved draft data stays safe on this device.',
+          hidePillWhenOnline: false,
+          icon: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+        }
+      };
+
+      var activeMode = MODES[code] || null;
+      if (activeMode) {
+        document.title = activeMode.pageTitle;
+        codeEl.textContent = activeMode.badge;
+        titleEl.textContent = activeMode.title;
+        descEl.textContent = msg || activeMode.desc;
+        tipsEl.innerHTML = activeMode.tips;
+        iconEl.innerHTML = activeMode.icon;
+      } else if (msg) {
+        descEl.textContent = msg;
+      }
+
+      function syncOnlineState() {
+        if (navigator.onLine) {
+          if (activeMode && activeMode.hidePillWhenOnline) {
+            pillEl.classList.add('is-hidden');
+          } else {
+            pillEl.classList.remove('is-hidden');
+            pillEl.classList.add('is-online');
+            statusText.textContent = 'Connection restored — ready to reload';
+          }
+        } else {
+          pillEl.classList.remove('is-hidden');
+          pillEl.classList.remove('is-online');
+          statusText.textContent = 'Waiting for network…';
+        }
+      }
+
+      syncOnlineState();
+      window.addEventListener('online', function () {
+        syncOnlineState();
+        if (!code || code === 'offline' || code === 'timeout') {
+          setTimeout(function () { window.location.reload(); }, 600);
+        }
+      });
+      window.addEventListener('offline', syncOnlineState);
+
+      retryBtn.addEventListener('click', function () {
+        if (document.referrer && document.referrer.indexOf(window.location.origin) === 0 && window.location.pathname.indexOf('offline') !== -1) {
+          window.location.href = document.referrer;
+        } else {
+          window.location.reload();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

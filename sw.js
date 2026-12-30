@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v73';
+const CACHE_NAME = 'tgcis-erp-cache-v74';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const PRECACHE_URLS = [
   './admin',
   './login.html',
   './admission.html',
+  './offline.html',
   './app.css',
   './induccion-theme.css',
   './table-pagination.js',
@@ -95,9 +96,9 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.match(event.request);
         if (cached) return cached;
 
-        // If requesting an HTML page while offline, fallback to index or login
+        // If requesting an HTML page while offline, serve dedicated branded offline.html first
         if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
-          const fallbackHtml = (await caches.match('./')) || (await caches.match('./index.html')) || (await caches.match('./login')) || (await caches.match('./login.html'));
+          const fallbackHtml = (await caches.match('./offline.html')) || (await caches.match('./index.html')) || (await caches.match('./login.html'));
           if (fallbackHtml) return fallbackHtml;
         }
 
