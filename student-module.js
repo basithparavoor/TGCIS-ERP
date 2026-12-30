@@ -1338,86 +1338,101 @@ export class StudentModule {
 
   static renderIdCardMarkup(s, photoUrl, cardPrefix = 'id-card-qr') {
     const esc = (v) => UIComponents.escapeHtml(v);
+    const isChoumini = String(s.schoolId || s.school_id || '').toLowerCase() === 'tgcis-choumini';
+    const campusName = isChoumini ? 'TGCIS CHOUMINI' : TMS_CONFIG.institution.name;
+    const campusSub = isChoumini ? 'Junior Campus • Thaiba Heritage, Kolkata' : 'Run by : Thaiba Heritage, Kolkata';
+    const principalName = isChoumini ? 'Murshid Alimi' : 'Naseeb Nurani';
+    const roleLabel = [s.level || null, s.grade ? `Class ${s.grade}` : null, s.section ? `Sec ${s.section}` : null].filter(Boolean).join(' • ') || 'Hosteller';
     const photoHtml = photoUrl
       ? `<img src="${esc(photoUrl)}" alt="Photo" style="width:100%; height:100%; object-fit:cover; display:block;">`
-      : `<div style="width:100%; height:100%; background:#e2e8f0; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:9px; text-align:center;"><i data-lucide="user" style="width:28px;height:28px;color:#94a3b8;"></i></div>`;
+      : `<div style="width:100%; height:100%; background:#F1F5F9; display:flex; align-items:center; justify-content:center; color:#94A3B8;"><i data-lucide="user" style="width:32px;height:32px;"></i></div>`;
 
     const qrContainerId = `${cardPrefix}-${String(s.id || s.admissionNo).replace(/[^a-zA-Z0-9]/g, '-')}`;
 
     return `
-      <div class="pvc-id-card-pair" style="display:inline-flex; gap:16px; margin:10px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; text-align:left;">
-        <!-- FRONT SIDE -->
-        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; min-height:212px; height:auto; border-radius:12px; background:linear-gradient(135deg, #0d324d 0%, #1A659F 100%); color:#fff; position:relative; overflow:hidden; border:2px solid #1A659F; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; box-sizing:border-box;">
-          <div style="position:absolute; top:-35px; right:-35px; width:110px; height:110px; border-radius:50%; background:radial-gradient(circle, rgba(34,197,94,0.22) 0%, transparent 70%); pointer-events:none;"></div>
-          
-          <!-- Header -->
-          <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:6px;">
-            <div style="flex-shrink:0;">${TMS_LOGO.emblemSvg(32)}</div>
-            <div style="flex:1; line-height:1.15;">
-              <div style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:11.5px; font-weight:800; letter-spacing:0.04em; color:#E5C158; text-transform:uppercase;">
-                ${esc(TMS_CONFIG.institution.name)}
-              </div>
-              <div style="font-size:7px; color:#cbd5e1; letter-spacing:0.02em;">
-                Run by : Thaiba Heritage, Kolkata
-              </div>
+      <div class="pvc-id-card-pair" style="display:inline-flex; flex-wrap:wrap; justify-content:center; gap:18px; margin:10px; font-family:'Anek Malayalam', system-ui, -apple-system, sans-serif; text-align:left;">
+        <!-- FRONT SIDE (Crisp Light Theme) -->
+        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; height:212px; border-radius:14px; background:#FFFFFF; color:#0F172A; position:relative; overflow:hidden; border:1.5px solid #CBD5E1; box-shadow:0 8px 24px rgba(15,23,42,0.12); display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">
+          <div style="position:absolute; right:-42px; bottom:-42px; width:136px; height:136px; border-radius:50%; background:#EEF5FA; pointer-events:none;"></div>
+
+          <!-- Header Band -->
+          <div style="background:linear-gradient(135deg, #0F3D61 0%, #1A659F 100%); color:#FFFFFF; padding:8px 12px; display:flex; align-items:center; gap:8px; position:relative; z-index:2;">
+            <div style="width:32px; height:32px; border-radius:8px; background:#FFFFFF; padding:2px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${TMS_LOGO.emblemSvg(26)}</div>
+            <div style="flex:1; min-width:0; line-height:1.15;">
+              <div style="font-size:9.5px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(campusName)}</div>
+              <div style="font-size:6.8px; color:rgba(255,255,255,0.82);">${esc(campusSub)}</div>
             </div>
-            <span style="font-size:7px; background:#1A659F; color:#fff; padding:2px 6px; border-radius:4px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em;">Student</span>
+            <span style="font-size:6.5px; background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.35); color:#FFFFFF; padding:2px 6px; border-radius:999px; font-weight:800; letter-spacing:0.05em;">STUDENT</span>
           </div>
 
           <!-- Body -->
-          <div style="display:flex; gap:10px; align-items:center; margin:4px 0;">
-            <div style="width:68px; height:82px; border:2px solid #D4AF37; border-radius:6px; overflow:hidden; background:#fff; flex-shrink:0;">
+          <div style="flex:1; display:flex; gap:12px; align-items:center; padding:10px 12px 6px; position:relative; z-index:2;">
+            <div style="width:76px; height:94px; border:2px solid #1A659F; border-radius:10px; overflow:hidden; background:#F1F5F9; flex-shrink:0; box-shadow:0 4px 12px rgba(15,23,42,0.12);">
               ${photoHtml}
             </div>
-            <div style="flex:1; min-width:0; line-height:1.25;">
-              <div style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:14px; font-weight:800; color:#0F172A; line-height:1.18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${esc(s.fullName || 'Student Name')}
               </div>
-              <div style="font-size:9.5px; color:#38bdf8; font-weight:700; margin-bottom:4px;">
-                ${esc(s.grade || '')} • Sec ${esc(s.section || 'A')} • Roll #${esc(s.rollNo || '—')}
+              <div style="display:inline-block; margin:3px 0 6px; padding:2px 8px; border-radius:999px; background:#EEF5FA; color:#134E7A; font-size:7.6px; font-weight:800;">
+                ${esc(roleLabel)}
               </div>
-              <div style="font-size:8px; color:#cbd5e1; background:rgba(255,255,255,0.08); padding:4px 6px; border-radius:4px;">
-                <div><strong>Adm No:</strong> <span class="font-mono" style="color:#fde047; font-weight:700;">${esc(s.admissionNo || '—')}</span></div>
-                <div><strong>Blood:</strong> <span style="color:#ef4444; font-weight:800;">${esc(s.bloodGroup || 'O+')}</span> &nbsp;•&nbsp; <strong>DOB:</strong> ${esc((s.dob || '').slice(0, 10))}</div>
-                <div><strong>Emergency:</strong> <span class="font-mono">${esc(s.guardianPhone || '—')}</span></div>
+              <div style="font-size:7.6px; color:#334155; display:flex; flex-direction:column; gap:3px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:6px 8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Reg ID</span>
+                  <span class="font-mono" style="color:#134E7A; font-weight:800; font-size:8.6px;">${esc(s.admissionNo || '—')}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Blood / DOB</span>
+                  <span><strong style="background:#FEE2E2; color:#B91C1C; padding:0 4px; border-radius:3px; font-size:7px;">${esc(s.bloodGroup || '—')}</strong> <span style="font-weight:600;">${esc((s.dob || '—').slice(0, 10))}</span></span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Emergency</span>
+                  <span class="font-mono" style="font-weight:700; color:#0F172A;">${esc(s.guardianPhone || '—')}</span>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Footer -->
-          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.15); padding-top:4px; font-size:7px; color:#94a3b8;">
-            <div>Session ${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))} • Smart Campus Pass</div>
-            <div id="${qrContainerId}" class="qr-target" data-value="TMS-VERIFY:${esc(s.admissionNo)}:${esc(s.fullName)}" style="width:28px; height:28px; background:#fff; padding:1px; border-radius:3px; display:inline-block;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-top:1px solid #E2E8F0; background:#F8FAFC; font-size:7px; color:#475569; font-weight:700; position:relative; z-index:2;">
+            <span>Session ${esc(TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</span>
+            <span style="color:#134E7A; font-size:6.5px; letter-spacing:0.04em;">HOSTELLER PASS</span>
           </div>
+          <div style="height:4px; background:linear-gradient(135deg, #0F3D61 0%, #1A659F 100%);"></div>
         </div>
 
-        <!-- BACK SIDE -->
-        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; min-height:212px; height:auto; border-radius:12px; background:#0f172a; color:#cbd5e1; position:relative; overflow:hidden; border:2px solid #334155; box-shadow:0 6px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; justify-content:space-between; padding:12px; font-size:8px; line-height:1.35; box-sizing:border-box;">
-          <div style="border-bottom:1px solid #334155; padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#38bdf8; font-size:8.5px; text-transform:uppercase;">Institutional Smart Card</strong>
-            <span style="font-size:7px; color:#64748b;">Terms of Issue</span>
+        <!-- BACK SIDE (Deep Navy + LARGE Ultra-Scannable QR) -->
+        <div class="pvc-card-side" style="width:min(336px, 100%); max-width:336px; height:212px; border-radius:14px; background:linear-gradient(150deg, #0B2239 0%, #133A5E 100%); color:#E2E8F0; position:relative; overflow:hidden; border:1.5px solid #1E293B; box-shadow:0 8px 24px rgba(15,23,42,0.22); display:flex; flex-direction:column; justify-content:space-between; padding:10px 12px; font-size:7px; line-height:1.3; box-sizing:border-box;">
+          <div style="border-bottom:1px solid rgba(255,255,255,0.14); padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:#7DD3FC; font-size:7.6px; letter-spacing:0.05em; text-transform:uppercase;">Campus Smart Pass</strong>
+            <span style="font-size:6px; background:rgba(125,211,252,0.18); color:#7DD3FC; border:1px solid rgba(125,211,252,0.4); font-weight:800; padding:1px 6px; border-radius:999px;">VERIFIED</span>
           </div>
 
-          <ul style="list-style:disc; margin:4px 0 4px 14px; padding:0; font-size:7.5px; color:#94a3b8;">
-            <li>This card is institutional property and must be worn inside campus.</li>
-            <li>If found, please return to THAIBA COLLEGE OF INTEGRATED STUDIES, Baghait, Tapan.</li>
-            <li>Lost cards must be reported to the school office immediately.</li>
-          </ul>
-
-          <div style="background:rgba(255,255,255,0.04); padding:4px 6px; border-radius:4px; font-size:7.5px; color:#cbd5e1;">
-            <div><strong>Parent / Guardian:</strong> ${esc(s.guardianName || '—')}</div>
-            <div><strong>Residential Address:</strong> ${esc((s.address || '').slice(0, 50))}</div>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #334155; padding-top:4px;">
-            <div style="font-size:7px; color:#64748b; line-height:1.2;">
-              ${esc(TMS_CONFIG.institution.name)}<br>
-              Baghait, Tapan, Dakshin Dinajpur - 733127<br>
-              Helpline: +91 8653382851, +91 8167782851
+          <div style="display:flex; align-items:center; gap:10px; margin:4px 0; flex:1;">
+            <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:3px;">
+              <div id="${qrContainerId}" class="qr-target" data-value="TGCIS:${esc(s.admissionNo || s.id)}" style="width:94px; height:94px; background:#FFFFFF; padding:6px; border-radius:10px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(0,0,0,0.32);"></div>
+              <span style="font-size:6px; letter-spacing:0.1em; color:#7DD3FC; font-weight:800;">SCAN TO VERIFY</span>
             </div>
-            <div style="text-align:center;">
-              <div style="font-family:'Brush Script MT', cursive, sans-serif; font-size:12px; color:#D4AF37; margin-bottom:1px;">Thaiba Authority</div>
-              <div style="font-size:7px; font-weight:700; color:#fff; border-top:1px dashed #64748b; padding-top:1px;">Principal / Controller</div>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:5px;">
+              <div style="background:rgba(255,255,255,0.06); padding:5px 7px; border-radius:6px; font-size:6.8px; color:#E2E8F0;">
+                <div><strong>Guardian:</strong> ${esc(s.guardianName || '—')}</div>
+                <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>Address:</strong> ${esc((s.address || '—').slice(0, 48))}</div>
+              </div>
+              <ul style="list-style:disc; margin:0 0 0 11px; padding:0; font-size:6.4px; color:#CBD5E1; line-height:1.35;">
+                <li>This card is institutional property; wear inside campus.</li>
+                <li>Valid for gate, attendance, library &amp; hostel pass.</li>
+                <li>If found, return to ${esc(campusName)}, Tapan, WB.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid rgba(255,255,255,0.14); padding-top:4px;">
+            <div style="font-size:6.4px; color:#CBD5E1;">
+              Helpline: <strong>+91 8653382851</strong>
+            </div>
+            <div style="text-align:center; border-top:1px dashed rgba(255,255,255,0.45); padding-top:2px; min-width:90px;">
+              <span style="font-size:6.4px; color:#FFFFFF; font-weight:700;">${esc(principalName)} · Principal</span>
             </div>
           </div>
         </div>
@@ -1456,12 +1471,12 @@ export class StudentModule {
       if (qrTarget && window.QRCode) {
         qrTarget.innerHTML = '';
         new window.QRCode(qrTarget, {
-          text: qrTarget.dataset.value || s.admissionNo,
-          width: 26,
-          height: 26,
+          text: qrTarget.dataset.value || `TGCIS:${s.admissionNo || s.id}`,
+          width: 82,
+          height: 82,
           colorDark: '#000000',
           colorLight: '#ffffff',
-          correctLevel: window.QRCode.CorrectLevel.M
+          correctLevel: window.QRCode.CorrectLevel.H
         });
       }
       UIComponents.refreshIcons();

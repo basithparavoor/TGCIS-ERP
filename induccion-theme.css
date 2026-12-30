@@ -4340,6 +4340,214 @@ body.induccion-ui #act-search {
 }
 
 /* ==========================================================================
+   ID CARD & SMART BADGE STUDIO — GLOBAL STANDARD UI + IRIDESCENT HOLOGRAM
+   ========================================================================== */
+.id-seg-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  gap: 2px;
+}
+.id-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.id-seg-btn svg { width: 13px; height: 13px; }
+.id-seg-btn.is-active {
+  background: #1A659F;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(26, 101, 159, 0.25);
+}
+.id-feature-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #D8E3EE;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.id-feature-chip input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #1A659F;
+  cursor: pointer;
+}
+.id-feature-chip:has(input:checked) {
+  border-color: #1A659F;
+  background: #EEF5FA;
+  color: #134E7A;
+}
+.id-cards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: flex-start;
+}
+.id-card-item-box {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.id-card-item-box:hover {
+  border-color: #93C5FD;
+  box-shadow: 0 10px 26px rgba(26, 101, 159, 0.12);
+}
+.id-card-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F1F5F9;
+}
+.id-card-item-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+.pvc-id-card-pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* Iridescent Holographic Security Foil Seal (Front) & Ribbon (Back) */
+@keyframes tgcisHoloShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.tgcis-holo-seal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #93C5FD, #F9A8D4, #A7F3D0, #FDE68A, #C4B5FD, #7DD3FC, #93C5FD);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 2px 8px rgba(26, 101, 159, 0.28);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.tgcis-holo-seal::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.78) 50%, transparent 75%);
+  background-size: 220% 220%;
+  animation: tgcisHoloShift 3.6s ease-in-out infinite;
+  mix-blend-mode: overlay;
+}
+.tgcis-holo-inner {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(15, 23, 42, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  color: #0F172A;
+  font-weight: 900;
+}
+.tgcis-holo-ribbon {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 6px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #0F172A;
+  background: linear-gradient(110deg, #93C5FD 0%, #F9A8D4 22%, #A7F3D0 44%, #FDE68A 66%, #C4B5FD 84%, #7DD3FC 100%);
+  background-size: 240% 240%;
+  animation: tgcisHoloShift 4.2s ease-in-out infinite;
+  box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+/* Dark Hall Mode polish for ID Card Studio */
+body.induccion-ui.dark-hall-mode .id-seg-group {
+  background: #0D131C;
+  border-color: #263548;
+}
+body.induccion-ui.dark-hall-mode .id-seg-btn {
+  color: #94A3B8;
+}
+body.induccion-ui.dark-hall-mode .id-seg-btn.is-active {
+  background: #1A659F;
+  color: #FFFFFF;
+}
+body.induccion-ui.dark-hall-mode .id-feature-chip {
+  background: #0D131C;
+  border-color: #263548;
+  color: #CBD5E1;
+}
+body.induccion-ui.dark-hall-mode .id-feature-chip:has(input:checked) {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38BDF8;
+  color: #BAE6FD;
+}
+body.induccion-ui.dark-hall-mode .id-card-item-box {
+  background: #0D131C;
+  border-color: #223044;
+  box-shadow: none;
+}
+body.induccion-ui.dark-hall-mode .id-card-item-head {
+  border-bottom-color: #1E293B;
+}
+body.induccion-ui.dark-hall-mode .id-card-item-name {
+  color: #F8FAFC;
+}
+@media (max-width: 768px) {
+  .id-card-item-box {
+    width: 100%;
+    padding: 12px;
+  }
+  .id-seg-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .id-seg-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 6px 8px;
+  }
+}
+
+/* ==========================================================================
    UNIVERSAL SECTION SWITCHER DROPDOWN (Replaces multi-tab horizontal rails)
    ========================================================================== */
 .tms-tab-rail-hidden {

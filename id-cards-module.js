@@ -20,54 +20,74 @@ import { BiometricCredentialModal } from './biometric-credential-modal.js';
 
 export const CARD_TEMPLATES = {
   Gold: {
-    name: 'Institutional Gold',
-    primary: '#064E3B',
-    gradient: 'linear-gradient(135deg, #1A659F 0%, #0d2538 100%)',
-    border: '#10B981',
-    accent: '#34D399',
-    badgeBg: '#10B981',
-    backBg: '#022C22',
-    fontColor: '#FFFFFF'
+    name: 'TGCIS Signature (Light Front)',
+    primary: '#1A659F',
+    headerGradient: 'linear-gradient(135deg, #0F3D61 0%, #1A659F 100%)',
+    gradient: '#FFFFFF',
+    border: '#1A659F',
+    accent: '#1A659F',
+    accentSoft: '#EEF5FA',
+    accentText: '#134E7A',
+    badgeBg: 'rgba(255,255,255,0.2)',
+    backBg: 'linear-gradient(150deg, #0B2239 0%, #133A5E 100%)',
+    backAccent: '#7DD3FC',
+    fontColor: '#0F172A'
   },
   sapphire: {
-    name: 'Royal Sapphire',
-    primary: '#1E3A8A',
-    gradient: 'linear-gradient(135deg, #1E1B4B 0%, #0F172A 100%)',
-    border: '#3B82F6',
-    accent: '#60A5FA',
-    badgeBg: '#2563EB',
-    backBg: '#0F172A',
-    fontColor: '#FFFFFF'
+    name: 'Royal Sapphire (Light Front)',
+    primary: '#1D4ED8',
+    headerGradient: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
+    gradient: '#FFFFFF',
+    border: '#2563EB',
+    accent: '#1D4ED8',
+    accentSoft: '#EFF6FF',
+    accentText: '#1E40AF',
+    badgeBg: 'rgba(255,255,255,0.2)',
+    backBg: 'linear-gradient(150deg, #0F172A 0%, #1E3A8A 100%)',
+    backAccent: '#93C5FD',
+    fontColor: '#0F172A'
   },
   crimson: {
-    name: 'Heritage Crimson',
-    primary: '#881337',
-    gradient: 'linear-gradient(135deg, #881337 0%, #4C0519 100%)',
-    border: '#F43F5E',
-    accent: '#FDA4AF',
-    badgeBg: '#E11D48',
-    backBg: '#4C0519',
-    fontColor: '#FFFFFF'
+    name: 'Heritage Crimson (Light Front)',
+    primary: '#9F1239',
+    headerGradient: 'linear-gradient(135deg, #881337 0%, #BE123C 100%)',
+    gradient: '#FFFFFF',
+    border: '#BE123C',
+    accent: '#9F1239',
+    accentSoft: '#FFF1F2',
+    accentText: '#881337',
+    badgeBg: 'rgba(255,255,255,0.2)',
+    backBg: 'linear-gradient(150deg, #2C0B17 0%, #6D1430 100%)',
+    backAccent: '#FDA4AF',
+    fontColor: '#0F172A'
   },
   carbon: {
-    name: 'Carbon Dark Minimal',
-    primary: '#111827',
-    gradient: 'linear-gradient(135deg, #1F2937 0%, #030712 100%)',
-    border: '#10B981',
-    accent: '#E5C158',
-    badgeBg: '#374151',
-    backBg: '#090D16',
-    fontColor: '#FFFFFF'
+    name: 'Executive Slate (Light Front)',
+    primary: '#0F172A',
+    headerGradient: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
+    gradient: '#FFFFFF',
+    border: '#334155',
+    accent: '#0F172A',
+    accentSoft: '#F1F5F9',
+    accentText: '#1E293B',
+    badgeBg: 'rgba(255,255,255,0.18)',
+    backBg: 'linear-gradient(150deg, #090D16 0%, #1E293B 100%)',
+    backAccent: '#CBD5E1',
+    fontColor: '#0F172A'
   },
   gold: {
-    name: 'Radiant Gold Prestige',
-    primary: '#B45309',
-    gradient: 'linear-gradient(135deg, #78350F 0%, #1C1917 100%)',
-    border: '#F59E0B',
-    accent: '#FDE047',
-    badgeBg: '#D97706',
-    backBg: '#1C1917',
-    fontColor: '#FFFFFF'
+    name: 'Sky Prestige (Light Front)',
+    primary: '#0284C7',
+    headerGradient: 'linear-gradient(135deg, #0C4A6E 0%, #0284C7 100%)',
+    gradient: '#FFFFFF',
+    border: '#0284C7',
+    accent: '#0369A1',
+    accentSoft: '#E0F2FE',
+    accentText: '#075985',
+    badgeBg: 'rgba(255,255,255,0.2)',
+    backBg: 'linear-gradient(150deg, #082F49 0%, #0369A1 100%)',
+    backAccent: '#BAE6FD',
+    fontColor: '#0F172A'
   }
 };
 
@@ -104,111 +124,74 @@ export class IdCardsModule {
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
           title: 'ID Card & Smart Badge Studio',
-          subtitle: 'Institutional CR-80 PVC ID Card Studio with multi-template styling, double-sided duplex layouts, contactless NFC chips, and biometric enrollment.',
+          subtitle: 'Global-standard CR-80 PVC cards with Light Front, Deep Navy Back, large scannable QR, holographic seal & NFC.',
           breadcrumbs: [{ label: 'ID Cards & Badges' }],
-          badge: 'PVC Smart Studio',
+          badge: 'TGCIS Signature CR-80',
           actionsHtml: `
             <button class="btn btn-secondary" id="btn-open-3d-showcase">
-              <i data-lucide="sparkles"></i> 3D Flip Card Showcase
+              <i data-lucide="sparkles"></i> 3D Preview
             </button>
-            <button class="btn btn-primary" id="btn-batch-print-id-cards" style="background:#0E623B; border-color:#0E623B;">
-              <i data-lucide="printer"></i> Print Batch A4 Sheets
+            <button class="btn btn-primary" id="btn-batch-print-id-cards">
+              <i data-lucide="printer"></i> Print Batch A4
             </button>
           `
         })}
 
-        <!-- Studio Design Customizer Toolbar -->
-        <div class="card" style="margin-bottom: 20px; padding:18px 22px;">
-          <!-- Top Row: Template Presets & Orientation -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:14px; border-bottom:1px solid #E2E8F0; padding-bottom:14px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:0.8rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">Design Templates:</span>
-              ${Object.entries(CARD_TEMPLATES).map(([key, t]) => `
-                <button type="button" class="studio-template-pill ${this._templateKey === key ? 'active' : ''}" data-template="${key}">
-                  <span style="width:10px; height:10px; border-radius:50%; background:${t.primary}; border:1px solid rgba(255,255,255,0.4);"></span>
-                  ${esc(t.name)}
-                </button>
-              `).join('')}
-            </div>
-
-            <!-- Orientation & Sides Toggles -->
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <div style="display:inline-flex; border:1px solid #CBD5E1; border-radius:10px; overflow:hidden; background:#F8FAFC;">
-                <button type="button" class="btn btn-xs ${this._cardOrientation === 'landscape' ? 'btn-primary' : 'btn-ghost'}" id="btn-orient-landscape" style="border-radius:0; font-weight:700;">
-                  <i data-lucide="credit-card"></i> Horizontal CR-80
-                </button>
-                <button type="button" class="btn btn-xs ${this._cardOrientation === 'portrait' ? 'btn-primary' : 'btn-ghost'}" id="btn-orient-portrait" style="border-radius:0; font-weight:700;">
-                  <i data-lucide="smartphone"></i> Vertical Lanyard
-                </button>
-              </div>
-
-              <div style="display:inline-flex; border:1px solid #CBD5E1; border-radius:10px; overflow:hidden; background:#F8FAFC;">
-                <button type="button" class="btn btn-xs ${this._cardSides === 'double' ? 'btn-primary' : 'btn-ghost'}" id="btn-sides-double" style="border-radius:0; font-weight:700;">
-                  Double-Sided (Duplex)
-                </button>
-                <button type="button" class="btn btn-xs ${this._cardSides === 'front' ? 'btn-primary' : 'btn-ghost'}" id="btn-sides-front" style="border-radius:0; font-weight:700;">
-                  Front Only
-                </button>
-                <button type="button" class="btn btn-xs ${this._cardSides === 'back' ? 'btn-primary' : 'btn-ghost'}" id="btn-sides-back" style="border-radius:0; font-weight:700;">
-                  Back Only
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Row: Smart Badge Element Toggles & Filters -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-            <!-- Element Toggles -->
-            <div style="display:flex; align-items:center; gap:16px; font-size:0.8rem; font-weight:700; color:#475569; flex-wrap:wrap;">
-              <span style="text-transform:uppercase; letter-spacing:0.04em;">Smart Features:</span>
-              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="chk-chip" ${this._showChip ? 'checked' : ''} style="accent-color:#0E623B;">
-                EMV Smart Chip
-              </label>
-              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="chk-nfc" ${this._showNfc ? 'checked' : ''} style="accent-color:#0E623B;">
-                NFC 13.56MHz
-              </label>
-              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="chk-qr" ${this._showQr ? 'checked' : ''} style="accent-color:#0E623B;">
-                Scannable QR
-              </label>
-              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="chk-barcode" ${this._showBarcode ? 'checked' : ''} style="accent-color:#0E623B;">
-                1D Barcode
-              </label>
-              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                <input type="checkbox" id="chk-holo" ${this._showHolo ? 'checked' : ''} style="accent-color:#0E623B;">
-                Hologram Foil
-              </label>
-            </div>
-
-            <!-- Target Tabs (Students vs Staff) -->
-            <div style="display:flex; gap:8px;">
-              <button class="btn ${this._activeTab === 'students' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="tab-id-students" style="border-radius:9999px;">
+        <!-- Clean Single-Template Studio Controls Card -->
+        <div class="card id-studio-controls" style="margin-bottom:18px; padding:16px 20px;">
+          <!-- Row 1: Audience, Orientation & Print Sides -->
+          <div class="id-studio-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border-color, #E2E8F0);">
+            <div style="display:inline-flex; gap:6px; align-items:center;">
+              <button type="button" class="btn ${this._activeTab === 'students' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="tab-id-students" style="border-radius:10px;">
                 <i data-lucide="graduation-cap"></i> Students (${this._students.length})
               </button>
-              <button class="btn ${this._activeTab === 'staff' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="tab-id-staff" style="border-radius:9999px;">
+              <button type="button" class="btn ${this._activeTab === 'staff' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="tab-id-staff" style="border-radius:10px;">
                 <i data-lucide="users"></i> Faculty &amp; Staff (${this._staff.length})
               </button>
             </div>
+
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="id-seg-group">
+                <button type="button" class="id-seg-btn ${this._cardOrientation === 'landscape' ? 'is-active' : ''}" id="btn-orient-landscape">
+                  <i data-lucide="credit-card"></i> Horizontal
+                </button>
+                <button type="button" class="id-seg-btn ${this._cardOrientation === 'portrait' ? 'is-active' : ''}" id="btn-orient-portrait">
+                  <i data-lucide="smartphone"></i> Vertical
+                </button>
+              </div>
+              <div class="id-seg-group">
+                <button type="button" class="id-seg-btn ${this._cardSides === 'double' ? 'is-active' : ''}" id="btn-sides-double">Both Sides</button>
+                <button type="button" class="id-seg-btn ${this._cardSides === 'front' ? 'is-active' : ''}" id="btn-sides-front">Front</button>
+                <button type="button" class="id-seg-btn ${this._cardSides === 'back' ? 'is-active' : ''}" id="btn-sides-back">Back</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Clean Smart Feature Chips -->
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:12px;">
+            <span style="font-size:0.72rem; font-weight:800; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Smart Elements</span>
+            <label class="id-feature-chip"><input type="checkbox" id="chk-chip" ${this._showChip ? 'checked' : ''}><span>EMV Chip</span></label>
+            <label class="id-feature-chip"><input type="checkbox" id="chk-nfc" ${this._showNfc ? 'checked' : ''}><span>NFC 13.56MHz</span></label>
+            <label class="id-feature-chip"><input type="checkbox" id="chk-qr" ${this._showQr ? 'checked' : ''}><span>Scannable QR</span></label>
+            <label class="id-feature-chip"><input type="checkbox" id="chk-barcode" ${this._showBarcode ? 'checked' : ''}><span>1D Barcode</span></label>
+            <label class="id-feature-chip"><input type="checkbox" id="chk-holo" ${this._showHolo ? 'checked' : ''}><span>Hologram Seal</span></label>
           </div>
         </div>
 
-        <!-- Filter and Search Row -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
-          <div style="display:flex; gap:10px; flex:1; max-width:440px;">
-            <input type="text" id="id-search-input" class="form-input" placeholder="Search by name, roll no, or admission number..." value="${esc(this._searchQuery)}" style="border-radius:9999px;">
-            <div id="id-filter-container"></div>
-          </div>
-          <div style="font-size:0.84rem; color:#64748B;">
-            <span id="lbl-id-card-count"></span>
+        <!-- Search & Filter Bar -->
+        <div class="card" style="margin-bottom:18px; padding:12px 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; flex:1 1 280px;">
+              <input type="text" id="id-search-input" class="form-input" placeholder="Search name, Reg ID (CIS26...), phone..." value="${esc(this._searchQuery)}" style="flex:1 1 220px; min-width:180px; max-width:340px; height:38px;">
+              <div id="id-filter-container" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            </div>
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-muted, #64748B);" id="lbl-id-card-count"></div>
           </div>
         </div>
 
         <!-- Printable ID Cards Canvas Area -->
         <div id="id-cards-print-area">
-          <div id="id-cards-grid" style="display:flex; flex-wrap:wrap; gap:22px; justify-content:flex-start;">
+          <div id="id-cards-grid" class="id-cards-grid">
             <!-- Injected Cards -->
           </div>
         </div>
@@ -252,17 +235,17 @@ export class IdCardsModule {
     if (!filterBox) return;
 
     if (this._activeTab === 'students') {
-      const grades = [...new Set(this._students.map(s => s.grade).filter(Boolean))].sort();
+      const levels = [...new Set(this._students.map(s => s.level || s.grade).filter(Boolean))].sort();
       filterBox.innerHTML = `
-        <select class="form-select" id="filter-id-grade" style="min-width:140px; border-radius:9999px;">
-          <option value="all">All Classes</option>
-          ${grades.map(g => `<option value="${g}" ${this._selectedGrade === g ? 'selected' : ''}>Class ${g}</option>`).join('')}
+        <select class="form-select" id="filter-id-grade" style="min-width:150px;">
+          <option value="all">All Levels / Classes</option>
+          ${levels.map(g => `<option value="${g}" ${this._selectedGrade === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select>
       `;
     } else {
       const depts = [...new Set(this._staff.map(s => s.department).filter(Boolean))].sort();
       filterBox.innerHTML = `
-        <select class="form-select" id="filter-id-dept" style="min-width:140px; border-radius:9999px;">
+        <select class="form-select" id="filter-id-dept" style="min-width:150px;">
           <option value="all">All Departments</option>
           ${depts.map(d => `<option value="${d}" ${this._selectedDept === d ? 'selected' : ''}>${d}</option>`).join('')}
         </select>
@@ -292,7 +275,7 @@ export class IdCardsModule {
 
     // Apply Filter
     if (this._activeTab === 'students' && this._selectedGrade !== 'all') {
-      list = list.filter(s => s.grade === this._selectedGrade);
+      list = list.filter(s => (s.level === this._selectedGrade || s.grade === this._selectedGrade));
     } else if (this._activeTab === 'staff' && this._selectedDept !== 'all') {
       list = list.filter(st => st.department === this._selectedDept);
     }
@@ -320,14 +303,14 @@ export class IdCardsModule {
       return this.renderCardContainerHtml(item, idx, this._activeTab === 'students');
     }).join('');
 
-    // Render Scannable QR Codes
+    // Render Large, High-Contrast, Instantly Scannable QR Codes (short payload = fat modules)
     if (this._showQr) {
+      const qrSize = this._cardOrientation === 'portrait' ? 98 : 80;
       list.forEach((item, idx) => {
         const qrEl = grid.querySelector(`#qr-badge-${idx}`);
         if (qrEl) {
           const id = item.admissionNo || item.staffId || item.id;
-          const verifyData = `https://thaibams.edu.in/verify?id=${encodeURIComponent(id)}`;
-          QRCodeGenerator.render(qrEl, verifyData, { width: 34, height: 34 });
+          QRCodeGenerator.render(qrEl, `TGCIS:${id}`, { width: qrSize, height: qrSize });
         }
       });
     }
@@ -380,26 +363,27 @@ export class IdCardsModule {
     const backSide = this.renderCardSideHtml(item, idx, isStudent, 'back');
 
     return `
-      <div class="id-card-item-box" style="background:#FFFFFF; border:1.5px solid #E2E8F0; border-radius:16px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04); page-break-inside:avoid;">
+      <div class="id-card-item-box" style="page-break-inside:avoid;">
         <!-- Card Top Action Bar -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-size:0.86rem; font-weight:800; color:#0F172A;">${esc(name)}</span>
-            ${hasNfc ? '<span class="badge badge-success" style="font-size:0.65rem; padding:2px 6px;">NFC READY</span>' : ''}
-            ${hasFace ? '<span class="badge" style="background:#E0F2FE; color:#0369A1; font-size:0.65rem; padding:2px 6px;">FACE ID</span>' : ''}
+        <div class="id-card-item-head">
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0;">
+            <span class="id-card-item-name">${esc(name)}</span>
+            <span class="tms-id-badge" style="font-size:0.7rem; padding:1px 8px;">${esc(idKey)}</span>
+            ${hasNfc ? '<span class="badge badge-info" style="font-size:0.65rem; padding:2px 6px;">NFC</span>' : ''}
+            ${hasFace ? '<span class="badge badge-success" style="font-size:0.65rem; padding:2px 6px;">FACE ID</span>' : ''}
           </div>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; flex-shrink:0;">
             <button type="button" class="btn btn-secondary btn-xs btn-preview-flip" data-id="${esc(idKey)}" title="Interactive 3D Flip Card">
               <i data-lucide="refresh-cw"></i> 3D Flip
             </button>
-            <button type="button" class="btn btn-primary btn-xs btn-enroll-biometrics" data-id="${esc(idKey)}" style="background:#0E623B; border-color:#0E623B;" title="Enroll NFC, Face ID & Biometrics">
-              <i data-lucide="radio"></i> Smart Biometrics
+            <button type="button" class="btn btn-primary btn-xs btn-enroll-biometrics" data-id="${esc(idKey)}" title="Enroll NFC, Face ID & Biometrics">
+              <i data-lucide="radio"></i> Biometrics
             </button>
           </div>
         </div>
 
         <!-- Render Card Pair (Front & Back) or Single Side -->
-        <div class="pvc-id-card-pair" style="display:inline-flex; gap:16px; flex-direction:${this._cardOrientation === 'portrait' ? 'row' : 'row'};">
+        <div class="pvc-id-card-pair">
           ${(this._cardSides === 'double' || this._cardSides === 'front') ? frontSide : ''}
           ${(this._cardSides === 'double' || this._cardSides === 'back') ? backSide : ''}
         </div>
@@ -414,131 +398,193 @@ export class IdCardsModule {
     const esc = (v) => UIComponents.escapeHtml(v);
     const tmpl = CARD_TEMPLATES[this._templateKey] || CARD_TEMPLATES.Gold;
     const isPortrait = this._cardOrientation === 'portrait';
+    const isChoumini = String(item.schoolId || item.school_id || '').toLowerCase() === 'tgcis-choumini';
+    const campusName = isChoumini ? 'TGCIS CHOUMINI' : TMS_CONFIG.institution.name;
+    const campusSub = isChoumini ? 'Junior Campus • Thaiba Heritage, Kolkata' : 'Run by : Thaiba Heritage, Kolkata';
+    const principalName = isChoumini ? 'Murshid Alimi' : 'Naseeb Nurani';
 
     const photo = isStudent ? (item.photo || item.avatar || '') : (item.avatar || item.photo || '');
     const idNo = isStudent ? (item.admissionNo || item.id) : (item.staffId || item.id);
     const name = isStudent ? (item.fullName || 'Student Name') : (item.name || 'Faculty Member');
-    const roleText = isStudent ? `Class ${item.grade || 'STD-I'} • Sec ${item.section || 'A'}` : (item.designation || 'Faculty');
-    const blood = item.bloodGroup || item.blood_group || 'O+';
+    const roleText = isStudent
+      ? [item.level || null, item.grade ? `Class ${item.grade}` : null, item.section ? `Sec ${item.section}` : null].filter(Boolean).join(' • ') || 'Hosteller'
+      : (item.designation || 'Faculty');
+    const blood = item.bloodGroup || item.blood_group || '—';
+    const dob = item.dob ? String(item.dob).slice(0, 10) : '—';
     const emergencyPhone = isStudent ? (item.guardianPhone || item.parentPhone || item.phone || TMS_CONFIG.institution.contact.phone) : (item.phone || TMS_CONFIG.institution.contact.phone);
 
-    // Dimensions: Landscape (336px × 212px) | Portrait (220px × 348px)
+    // Executive Pro styling automatically differentiates Faculty/Staff from Students
+    const headerGrad = isStudent ? tmpl.headerGradient : 'linear-gradient(135deg, #0B1220 0%, #1E3A5F 100%)';
+    const accentHex = isStudent ? tmpl.accent : '#0F3D61';
+    const accentSoftHex = isStudent ? tmpl.accentSoft : '#F1F5F9';
+    const accentTextHex = isStudent ? tmpl.accentText : '#0F172A';
+    const backGrad = isStudent ? tmpl.backBg : 'linear-gradient(150deg, #060E18 0%, #0F233A 100%)';
+    const roleChipLabel = isStudent ? 'STUDENT' : (String(item.role || '').toUpperCase() === 'PRINCIPAL' ? 'PRINCIPAL' : 'FACULTY');
+    const deptText = item.department || 'Academic Faculty';
+    const campusShort = isChoumini ? 'Choumini (Junior)' : 'Majhikhanda (Main)';
+
+    // Exact CR-80 proportions: Landscape (336×212px) | Portrait (220×348px)
     const cardWidth = isPortrait ? '220px' : '336px';
     const cardHeight = isPortrait ? '348px' : '212px';
+    const qrBoxSize = isPortrait ? 110 : 90;
 
     if (side === 'front') {
       return `
-        <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:${tmpl.gradient}; color:${tmpl.fontColor}; border:2px solid ${tmpl.border}; position:relative; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,0.22); padding:${isPortrait ? '8px 10px 10px' : '10px'}; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between;">
-          <!-- Lanyard Slot Punch for Portrait -->
-          ${isPortrait ? '<div class="lanyard-slot-punch"></div>' : ''}
+        <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:#FFFFFF; color:#0F172A; border:1.5px solid ${isStudent ? '#CBD5E1' : '#94A3B8'}; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(15,23,42,0.12); box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; font-family:'Anek Malayalam', system-ui, -apple-system, sans-serif;">
+          <!-- Subtle diagonal security accent -->
+          <div style="position:absolute; right:-42px; bottom:-42px; width:136px; height:136px; border-radius:50%; background:${accentSoftHex}; pointer-events:none; opacity:0.9;"></div>
+          <div style="position:absolute; left:-30px; bottom:-36px; width:96px; height:96px; border-radius:50%; border:12px solid ${accentSoftHex}; pointer-events:none; opacity:0.7;"></div>
 
-          <!-- Header -->
-          <div style="display:flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px;">
-            <div style="flex-shrink:0;">${TMS_LOGO.emblemSvg(isPortrait ? 26 : 30)}</div>
-            <div style="flex:1; line-height:1.15; min-width:0;">
-              <div style="font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif; font-size:${isPortrait ? '9px' : '11px'}; font-weight:800; letter-spacing:0.04em; color:${tmpl.accent}; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                ${esc(TMS_CONFIG.institution.name)}
+          <!-- Premium Brand Header Band -->
+          <div style="background:${headerGrad}; color:#FFFFFF; padding:${isPortrait ? '14px 10px 9px' : '8px 12px'}; display:flex; align-items:center; gap:8px; position:relative; z-index:2; ${isStudent ? '' : 'border-bottom:2px solid #7DD3FC;'}">
+            ${isPortrait ? '<div class="lanyard-slot-punch" style="top:5px;"></div>' : ''}
+            <div style="width:${isPortrait ? '28px' : '32px'}; height:${isPortrait ? '28px' : '32px'}; border-radius:8px; background:#FFFFFF; padding:2px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.18);">
+              ${TMS_LOGO.emblemSvg(isPortrait ? 22 : 26)}
+            </div>
+            <div style="flex:1; min-width:0; line-height:1.15;">
+              <div style="font-size:${isPortrait ? '8.5px' : '9.5px'}; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${esc(campusName)}
               </div>
-              <div style="font-size:7px; color:#CBD5E1;">
-                Run by : Thaiba Heritage, Kolkata
+              <div style="font-size:6.8px; color:rgba(255,255,255,0.82); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${esc(isStudent ? campusSub : `${deptText} • ${campusShort}`)}
               </div>
             </div>
-            <span style="font-size:7px; background:${tmpl.badgeBg}; color:#FFFFFF; padding:2px 6px; border-radius:4px; font-weight:800; text-transform:uppercase;">
-              ${isStudent ? 'STUDENT' : 'FACULTY'}
+            <span style="font-size:6.5px; background:${isStudent ? tmpl.badgeBg : 'rgba(125,211,252,0.18)'}; color:${isStudent ? '#FFFFFF' : '#BAE6FD'}; border:1px solid ${isStudent ? 'rgba(255,255,255,0.35)' : 'rgba(125,211,252,0.55)'}; padding:2px 6px; border-radius:999px; font-weight:800; letter-spacing:0.05em; flex-shrink:0;">
+              ${roleChipLabel}
             </span>
           </div>
 
-          <!-- Body -->
-          <div style="display:flex; ${isPortrait ? 'flex-direction:column; align-items:center;' : 'flex-direction:row; align-items:center;'} gap:10px; margin:4px 0;">
-            <!-- Photo & Smart Chip -->
+          <!-- Clean Light-Theme Body -->
+          <div style="flex:1; display:flex; ${isPortrait ? 'flex-direction:column; align-items:center; justify-content:center; padding:10px 12px 6px;' : 'flex-direction:row; align-items:center; padding:10px 12px 6px;'} gap:${isPortrait ? '8px' : '12px'}; position:relative; z-index:2;">
+            <!-- Portrait Photo Frame -->
             <div style="position:relative; flex-shrink:0;">
-              <div style="width:${isPortrait ? '72px' : '68px'}; height:${isPortrait ? '84px' : '82px'}; border:2px solid ${tmpl.border}; border-radius:8px; overflow:hidden; background:#FFFFFF; display:flex; align-items:center; justify-content:center;">
-                ${photo ? `<img src="${esc(photo)}" alt="Photo" style="width:100%; height:100%; object-fit:cover;">` : `<i data-lucide="user" style="width:28px; height:28px; color:#94A3B8;"></i>`}
+              <div style="width:${isPortrait ? '90px' : '76px'}; height:${isPortrait ? '110px' : '94px'}; border:2px solid ${accentHex}; border-radius:${isStudent ? '10px' : '12px'}; overflow:hidden; background:#F1F5F9; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(15,23,42,0.14);">
+                ${photo ? `<img src="${esc(photo)}" alt="Photo" style="width:100%; height:100%; object-fit:cover; display:block;">` : `<i data-lucide="user" style="width:32px; height:32px; color:#94A3B8;"></i>`}
               </div>
               ${this._showChip && !isPortrait ? `
-                <div class="smart-chip-graphic" style="position:absolute; bottom:-6px; right:-6px; width:24px; height:18px;" title="Contactless EMV Smart Chip"></div>
+                <div class="smart-chip-graphic" style="position:absolute; bottom:-5px; right:-5px; width:22px; height:16px; border-radius:3px; box-shadow:0 2px 5px rgba(0,0,0,0.2);" title="Contactless Smart Chip"></div>
               ` : ''}
             </div>
 
-            <!-- Details -->
-            <div style="flex:1; min-width:0; line-height:1.25; ${isPortrait ? 'text-align:center; width:100%;' : ''}">
-              <div style="font-size:${isPortrait ? '12px' : '13px'}; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <!-- Structured Details -->
+            <div style="flex:1; min-width:0; ${isPortrait ? 'text-align:center; width:100%;' : ''}">
+              <div style="font-size:${isPortrait ? '13.5px' : '14px'}; font-weight:800; color:#0F172A; line-height:1.18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${esc(name)}
               </div>
-              <div style="font-size:9px; color:${tmpl.accent}; font-weight:700; margin-bottom:4px;">
+              <div style="display:inline-block; margin:3px 0 6px; padding:2px 8px; border-radius:999px; background:${accentSoftHex}; color:${accentTextHex}; font-size:7.6px; font-weight:800; letter-spacing:0.02em; ${isStudent ? '' : 'border:1px solid #CBD5E1;'}">
                 ${esc(roleText)}
               </div>
-              <div style="font-size:7.5px; color:#CBD5E1; background:rgba(255,255,255,0.08); padding:3px 6px; border-radius:6px; text-align:left;">
-                <div><strong>${isStudent ? 'Adm No' : 'Staff ID'}:</strong> <span class="font-mono" style="color:#FDE047; font-weight:800;">${esc(idNo)}</span></div>
-                <div><strong>Blood Group:</strong> <span style="color:#EF4444; font-weight:800;">${esc(blood)}</span> • <strong>DOB:</strong> ${esc((item.dob || '2020-08-01').slice(0, 10))}</div>
-                <div><strong>Emergency:</strong> <span class="font-mono">${esc(emergencyPhone)}</span></div>
+              <div style="font-size:7.6px; color:#334155; display:flex; flex-direction:column; gap:3px; text-align:left; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:6px 8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">${isStudent ? 'Reg ID' : 'Employee ID'}</span>
+                  <span class="font-mono" style="color:${accentTextHex}; font-weight:800; font-size:8.6px; letter-spacing:0.02em;">${esc(idNo)}</span>
+                </div>
+                ${isStudent ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Blood / DOB</span>
+                  <span><strong style="background:#FEE2E2; color:#B91C1C; padding:0 4px; border-radius:3px; font-size:7px;">${esc(blood)}</strong> <span style="font-weight:600; margin-left:3px;">${esc(dob)}</span></span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Emergency</span>
+                  <span class="font-mono" style="font-weight:700; color:#0F172A;">${esc(emergencyPhone)}</span>
+                </div>
+                ` : `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Department</span>
+                  <span style="font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${esc(deptText)}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; border-top:1px dashed #E2E8F0; padding-top:2px;">
+                  <span style="color:#64748B; font-weight:700; text-transform:uppercase; font-size:6.5px;">Contact / Blood</span>
+                  <span><span class="font-mono" style="font-weight:700; color:#0F172A;">${esc(emergencyPhone)}</span> ${blood && blood !== '—' ? `<strong style="background:#FEE2E2; color:#B91C1C; padding:0 3px; border-radius:3px; font-size:6.5px; margin-left:2px;">${esc(blood)}</strong>` : ''}</span>
+                </div>
+                `}
               </div>
             </div>
           </div>
 
-          <!-- Footer -->
-          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.15); padding-top:3px; font-size:7px; color:#94A3B8;">
+          <!-- Clean Footer Strip -->
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-top:1px solid #E2E8F0; background:#F8FAFC; font-size:7px; color:#475569; font-weight:700; position:relative; z-index:2;">
             <div style="display:flex; align-items:center; gap:6px;">
-              ${this._showNfc ? `
-                <span title="NFC Contactless 13.56MHz" style="color:#E5C158; font-weight:800; display:inline-flex; align-items:center; gap:2px;">
-                  <i data-lucide="radio" style="width:10px; height:10px;"></i> NFC
-                </span>
-              ` : ''}
-              <span>Session ${TMS_CONFIG.academic.currentYear}</span>
+              ${this._showNfc ? `<span style="color:${accentHex}; font-weight:800; display:inline-flex; align-items:center; gap:2px; background:${accentSoftHex}; padding:1px 5px; border-radius:999px;"><i data-lucide="radio" style="width:9px; height:9px;"></i> NFC</span>` : ''}
+              <span>Session ${esc(TMS_CONFIG.academic.currentYear)}</span>
             </div>
-            ${this._showQr ? `
-              <div id="qr-badge-${idx}" style="width:34px; height:34px; background:#FFFFFF; padding:1px; border-radius:4px; display:inline-flex; align-items:center; justify-content:center;"></div>
-            ` : ''}
+            <div style="display:flex; align-items:center; gap:5px;">
+              ${this._showHolo ? `<span class="tgcis-holo-seal" title="Authentic Iridescent Security Hologram"><span class="tgcis-holo-inner">★</span></span>` : ''}
+              <span style="color:${accentTextHex}; text-transform:uppercase; letter-spacing:0.04em; font-size:6.5px;">${isStudent ? 'HOSTELLER PASS' : 'AUTHORIZED STAFF'}</span>
+            </div>
           </div>
+          <div style="height:4px; background:${headerGrad}; flex-shrink:0;"></div>
         </div>
       `;
     }
 
-    // BACK SIDE
+    // BACK SIDE (Executive Dark Accent + GIANT High-Contrast Ultra-Scannable QR)
     return `
-      <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:${tmpl.backBg}; color:#CBD5E1; border:2px solid #334155; position:relative; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,0.22); padding:${isPortrait ? '8px 10px 10px' : '10px'}; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; font-size:7.5px; line-height:1.35;">
-        ${isPortrait ? '<div class="lanyard-slot-punch"></div>' : ''}
+      <div class="pvc-card-side" style="width:${cardWidth}; height:${cardHeight}; border-radius:14px; background:${backGrad}; color:#E2E8F0; border:1.5px solid #1E293B; position:relative; overflow:hidden; box-shadow:0 8px 24px rgba(15,23,42,0.22); padding:${isPortrait ? '14px 12px 10px' : '9px 12px'}; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; font-size:7px; line-height:1.3; font-family:'Anek Malayalam', system-ui, -apple-system, sans-serif;">
+        ${isPortrait ? '<div class="lanyard-slot-punch" style="top:5px;"></div>' : ''}
 
-        <!-- Top Header & Security Hologram -->
-        <div style="border-bottom:1px solid #334155; padding-bottom:3px; display:flex; justify-content:space-between; align-items:center;">
-          <strong style="color:${tmpl.accent}; font-size:8px; text-transform:uppercase;">
-            ${isStudent ? 'CAMPUS SMART PASS' : 'FACULTY CREDENTIALS'}
+        <!-- Top Bar -->
+        <div style="border-bottom:1px solid rgba(255,255,255,0.14); padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:${tmpl.backAccent}; font-size:7.6px; letter-spacing:0.05em; text-transform:uppercase;">
+            ${isStudent ? 'CAMPUS SMART PASS' : 'EXECUTIVE STAFF CREDENTIALS'}
           </strong>
-          ${this._showHolo ? `
-            <span style="font-size:6.5px; background:linear-gradient(90deg, #FDE68A, #F59E0B, #FDE68A); color:#78350F; font-weight:800; padding:1px 5px; border-radius:3px;">
-              ★ OFFICIAL VERIFIED ★
-            </span>
-          ` : '<span style="font-size:6.5px; color:#64748B;">Terms of Possession</span>'}
+          ${this._showHolo ? `<span class="tgcis-holo-ribbon" title="Security Hologram Foil">${isStudent ? '★ AUTHENTIC • TGCIS ★' : '★ VERIFIED FACULTY ★'}</span>` : ''}
         </div>
 
-        <!-- Rules & Conditions -->
-        <ul style="list-style:disc; margin:2px 0 2px 12px; padding:0; font-size:6.8px; color:#94A3B8;">
-          <li>This card is institutional property and must be displayed on campus premises.</li>
-          <li>Entitles bearer to biometric gate clearance, library, and hostel access.</li>
-          <li>If found, return to THAIBA COLLEGE OF INTEGRATED STUDIES, Baghait, Tapan, WB.</li>
-        </ul>
+        ${isPortrait ? `
+          <!-- Portrait: Huge Centered QR Code -->
+          <div style="display:flex; flex-direction:column; align-items:center; gap:5px; margin:6px 0;">
+            ${this._showQr ? `
+              <div id="qr-badge-${idx}" style="width:${qrBoxSize}px; height:${qrBoxSize}px; background:#FFFFFF; padding:6px; border-radius:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(0,0,0,0.32);"></div>
+              <div style="font-size:6.8px; letter-spacing:0.12em; color:${tmpl.backAccent}; font-weight:800; text-transform:uppercase;">SCAN TO VERIFY • ${esc(idNo)}</div>
+            ` : ''}
+          </div>
+          <div style="background:rgba(255,255,255,0.06); padding:5px 8px; border-radius:7px; font-size:6.8px; color:#E2E8F0;">
+            <div><strong>${isStudent ? 'Guardian' : 'Department'}:</strong> ${esc(item.guardianName || item.department || '—')}</div>
+            <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>Address:</strong> ${esc(item.address || campusSub)}</div>
+          </div>
+          <ul style="list-style:disc; margin:2px 0 2px 12px; padding:0; font-size:6.3px; color:#CBD5E1;">
+            <li>Must be carried inside campus at all times.</li>
+            <li>If found, return to ${esc(campusName)}, Tapan, WB.</li>
+          </ul>
+        ` : `
+          <!-- Landscape: Big Crisp QR Left + Structured Info Right -->
+          <div style="display:flex; align-items:center; gap:10px; margin:4px 0; flex:1;">
+            ${this._showQr ? `
+              <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:3px;">
+                <div id="qr-badge-${idx}" style="width:${qrBoxSize}px; height:${qrBoxSize}px; background:#FFFFFF; padding:5px; border-radius:10px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(0,0,0,0.32);"></div>
+                <span style="font-size:6px; letter-spacing:0.1em; color:${tmpl.backAccent}; font-weight:800;">SCAN TO VERIFY</span>
+              </div>
+            ` : ''}
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+              <div style="background:rgba(255,255,255,0.06); padding:4px 7px; border-radius:6px; font-size:6.8px; color:#E2E8F0;">
+                <div><strong>${isStudent ? 'Guardian' : 'Department'}:</strong> ${esc(item.guardianName || item.department || '—')}</div>
+                <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>Address:</strong> ${esc(item.address || campusSub)}</div>
+              </div>
+              <ul style="list-style:disc; margin:0 0 0 11px; padding:0; font-size:6.4px; color:#CBD5E1; line-height:1.3;">
+                <li>Card is institutional property; wear inside campus.</li>
+                <li>Valid for gate, attendance, library &amp; hostel pass.</li>
+                <li>If found, return to ${esc(campusName)}, Tapan, WB.</li>
+              </ul>
+            </div>
+          </div>
+        `}
 
-        <!-- Residential / Department Details -->
-        <div style="background:rgba(255,255,255,0.04); padding:3px 6px; border-radius:4px; font-size:7px; color:#CBD5E1;">
-          <div><strong>Residential / Campus:</strong> ${esc(item.address || 'Kolkata Campus Jurisdiction')}</div>
-          <div><strong>Guardian / Dept:</strong> ${esc(item.guardianName || item.department || 'Administration')}</div>
-        </div>
-
-        <!-- 1D Barcode -->
+        <!-- 1D Barcode Strip -->
         ${this._showBarcode ? `
-          <div style="background:#FFFFFF; border-radius:4px; padding:2px; text-align:center;">
-            ${this.renderBarcodeSvg(idNo, isPortrait ? 130 : 160, 20)}
-            <div style="font-family:var(--font-mono); font-size:6.5px; color:#0F172A; font-weight:800;">*${esc(idNo)}*</div>
+          <div style="background:#FFFFFF; border-radius:5px; padding:2px 6px; text-align:center; margin-bottom:2px;">
+            ${this.renderBarcodeSvg(idNo, isPortrait ? 150 : 180, 18)}
+            <div style="font-family:var(--font-mono); font-size:6px; color:#0F172A; font-weight:800; letter-spacing:0.1em;">*${esc(idNo)}*</div>
           </div>
         ` : ''}
 
-        <!-- Signatures & Helpline -->
-        <div style="display:flex; justify-content:space-between; align-items:flex-end; padding-top:3px; border-top:1px solid #334155;">
-          <div>
-            <span style="font-size:6.5px; color:#64748B;">Helpline: ${esc(TMS_CONFIG.institution.contact.phone)}</span>
+        <!-- Helpline & Principal Signature -->
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; padding-top:3px; border-top:1px solid rgba(255,255,255,0.14);">
+          <div style="font-size:6.3px; color:#CBD5E1;">
+            Helpline: <strong>${esc(TMS_CONFIG.institution.contact.phone)}</strong>
           </div>
-          <div style="text-align:center; border-top:1px dashed #64748B; padding-top:2px; min-width:80px;">
-            <span style="font-size:6.5px; color:#94A3B8; font-weight:700;">Principal / Headmaster</span>
+          <div style="text-align:center; border-top:1px dashed rgba(255,255,255,0.45); padding-top:2px; min-width:86px;">
+            <span style="font-size:6.3px; color:#FFFFFF; font-weight:700;">${esc(principalName)} · Principal</span>
           </div>
         </div>
       </div>
@@ -579,7 +625,7 @@ export class IdCardsModule {
           <button type="button" class="btn btn-secondary btn-sm" id="btn-manual-card-flip">
             <i data-lucide="refresh-cw"></i> Flip Card 180°
           </button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-print-single-card" style="background:#0E623B; border-color:#0E623B;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-print-single-card" style="background:#1A659F; border-color:#1A659F;">
             <i data-lucide="printer"></i> Print Individual PVC Card
           </button>
         </div>
@@ -615,10 +661,11 @@ export class IdCardsModule {
       `, { orientation: 'landscape' });
     });
 
-    // Render QR in modal
+    // Render Large, Ultra-Scannable QR in 3D modal
     const qrEl = document.querySelector('#qr-badge-999');
     if (qrEl) {
-      QRCodeGenerator.render(qrEl, `TMS-VERIFY:${p.admissionNo || p.staffId || p.id}`, { width: 34, height: 34 });
+      const qrSize = isPortrait ? 98 : 80;
+      QRCodeGenerator.render(qrEl, `TGCIS:${p.admissionNo || p.staffId || p.id}`, { width: qrSize, height: qrSize });
     }
 
     UIComponents.refreshIcons();
