@@ -3610,9 +3610,9 @@ body.induccion-ui .ind-roster-controls {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   flex: 0 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 body.induccion-ui .ind-roster-controls .tms-view-toggle {
   flex: 0 0 auto;
@@ -3620,15 +3620,16 @@ body.induccion-ui .ind-roster-controls .tms-view-toggle {
   display: inline-flex;
   align-items: center;
 }
+body.induccion-ui .ind-roster-controls select#filter-student-level,
 body.induccion-ui .ind-roster-controls select#filter-student-class,
 body.induccion-ui .ind-roster-controls .form-select {
   height: 38px !important;
   min-height: 38px !important;
   width: auto !important;
-  min-width: 148px;
-  max-width: 210px;
+  min-width: 128px;
+  max-width: 190px;
   flex: 0 0 auto;
-  padding: 0 32px 0 12px !important;
+  padding: 0 30px 0 12px !important;
   font-size: 0.82rem !important;
   font-weight: 600 !important;
   border-radius: 12px !important;
@@ -3636,10 +3637,10 @@ body.induccion-ui .ind-roster-controls .form-select {
 body.induccion-ui .ind-roster-search {
   height: 38px !important;
   min-height: 38px !important;
-  width: 220px !important;
-  min-width: 170px;
+  width: 200px !important;
+  min-width: 160px;
   max-width: 100%;
-  flex: 0 1 220px;
+  flex: 0 1 200px;
   padding: 0 12px !important;
   border-radius: 12px !important;
   font-size: 0.84rem !important;
@@ -3909,11 +3910,13 @@ body.induccion-ui.dark-hall-mode .table-responsive::-webkit-scrollbar-thumb {
   body.induccion-ui .ind-roster-controls {
     width: 100% !important;
     display: grid !important;
-    grid-template-columns: auto minmax(0, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px !important;
     align-items: center !important;
   }
   body.induccion-ui .ind-roster-controls .tms-view-toggle {
+    grid-column: 1 / -1 !important;
+    justify-self: start !important;
     width: auto !important;
   }
   body.induccion-ui .ind-roster-controls select#filter-student-class,

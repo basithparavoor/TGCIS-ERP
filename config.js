@@ -191,6 +191,10 @@ export const TMS_CONFIG = {
 
   academic: {
     currentYear: "2026-2027",
+    levels: [
+      "Level 1", "Level 2", "Level 3", "Level 4",
+      "Level 5", "Level 6", "Level 7", "Level 8"
+    ],
     classes: [
       "Nursery", "LKG", "UKG",
       "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5",

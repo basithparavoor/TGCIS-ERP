@@ -23,7 +23,8 @@ export const STUDENT_IMPORT_FIELDS = [
   { key: 'admissionNo', label: 'Admission No', default: true, required: false, sample1: 'TMS/2022/012', sample2: 'TMS/2023/045', keywords: ['admission no', 'adm no', 'admission', 'id'] },
   { key: 'rollNo', label: 'Roll No', default: true, required: false, sample1: '01', sample2: '02', keywords: ['roll', 'roll no'] },
   { key: 'fullName', label: 'Full Name', default: true, required: true, sample1: 'Aayan Khan', sample2: 'Fatima Zahra', keywords: ['full name', 'name', 'student name', 'candidate name'] },
-  { key: 'grade', label: 'Class / Grade', default: true, required: true, sample1: 'Grade 4', sample2: 'Grade 2', keywords: ['grade', 'class', 'standard'] },
+  { key: 'level', label: 'Level (1-8)', default: true, required: false, sample1: 'Level 1', sample2: 'Level 3', keywords: ['level', 'lvl', 'student level'] },
+  { key: 'grade', label: 'School Class / Grade', default: true, required: false, sample1: 'Grade 4', sample2: 'Grade 2', keywords: ['grade', 'class', 'standard', 'school class'] },
   { key: 'section', label: 'Section', default: true, required: false, sample1: 'A', sample2: 'B', keywords: ['section', 'sec'] },
   { key: 'gender', label: 'Gender', default: true, required: false, sample1: 'Male', sample2: 'Female', keywords: ['gender', 'sex'] },
   { key: 'dob', label: 'Date of Birth (YYYY-MM-DD)', default: true, required: false, sample1: '2015-04-12', sample2: '2017-08-23', keywords: ['dob', 'date of birth', 'birth'] },
@@ -92,11 +93,20 @@ export class StudentModule {
                   <i data-lucide="table"></i> Table
                 </button>
               </div>
-              <select class="form-select no-custom-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:140px; width:auto;">
+              <select class="form-select no-custom-select" id="filter-student-level" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:132px; width:auto;">
+                <option value="all">All Levels (${students.length})</option>
+                ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => {
+                  const cnt = students.filter(x => (x.level || '') === lv).length;
+                  return `<option value="${esc(lv)}">${esc(lv)} (${cnt})</option>`;
+                }).join('')}
+                <option value="__unassigned__">No Level (${students.filter(x => !x.level).length})</option>
+              </select>
+              <select class="form-select no-custom-select" id="filter-student-class" data-no-enhance="true" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:138px; width:auto;">
                 <option value="all">All Classes (${students.length})</option>
                 ${Array.from(new Set(students.map(x => x.grade || x.class || '').filter(Boolean))).sort().map(g => `
                   <option value="${esc(g)}">${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>
                 `).join('')}
+                <option value="__unassigned__">Not Assigned (${students.filter(x => !(x.grade || x.class)).length})</option>
               </select>
               <input type="text" class="form-input ind-roster-search" id="search-student-input" placeholder="Search name, ID, guardian...">
             </div>
@@ -137,7 +147,7 @@ export class StudentModule {
         <!-- Cards View (Default on Mobile, zero side scroll) -->
         <div id="students-cards-view-container" class="tms-cards-grid">
           ${students.length ? students.map(s => `
-            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}">
+            <div class="tms-data-card student-card" data-student-card="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}">
               <div class="tms-data-card-header">
                 <div style="display: flex; gap: 10px; align-items: center;">
                   ${canManage ? `<input type="checkbox" class="student-row-check" value="${esc(s.id)}">` : ''}
@@ -150,8 +160,12 @@ export class StudentModule {
               </div>
               <div class="tms-data-card-body">
                 <div class="tms-data-card-row">
-                  <span class="tms-data-card-label">Class & Section</span>
-                  <span class="tms-data-card-value">${esc(s.grade)} - ${esc(s.section)}</span>
+                  <span class="tms-data-card-label">Level</span>
+                  <span class="tms-data-card-value">${s.level ? `<span class="badge badge-info">${esc(s.level)}</span>` : '<span style="color:var(--text-muted);">Not set</span>'}</span>
+                </div>
+                <div class="tms-data-card-row">
+                  <span class="tms-data-card-label">School Class</span>
+                  <span class="tms-data-card-value">${(s.grade || s.class) ? esc((s.grade || s.class) + (s.section ? ' - ' + s.section : '')) : '<span style="color:var(--text-muted);">Not assigned</span>'}</span>
                 </div>
                 <div class="tms-data-card-row">
                   <span class="tms-data-card-label">Blood Group</span>
@@ -199,6 +213,7 @@ export class StudentModule {
                 </th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">STUDENT INFO</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">ID NUMBER</th>
+                <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">LEVEL</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">CLASS</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">CATEGORY</th>
                 <th style="padding:12px 16px; font-weight:800; font-size:0.75rem; letter-spacing:0.04em; color:#475569;">HOSTEL / BED</th>
@@ -209,7 +224,7 @@ export class StudentModule {
             </thead>
             <tbody>
               ${students.length ? students.map(s => `
-                <tr data-student-row="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
+                <tr data-student-row="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" style="border-bottom:1px solid #F1F5F9; transition:background 0.15s ease;">
                   <td style="text-align:center; padding:14px;">
                     <input type="checkbox" class="student-row-check tms-table-checkbox" value="${esc(s.id)}">
                   </td>
@@ -230,7 +245,10 @@ export class StudentModule {
                     <span class="tms-id-badge">${esc(s.admissionNo || '—')}</span>
                   </td>
                   <td style="padding:14px 16px;">
-                    <span style="font-weight:800; font-size:0.92rem; color:#0F172A;">${esc(s.grade || s.class || 'STD-I')}</span>
+                    ${s.level ? `<span class="badge badge-info" style="font-weight:700;">${esc(s.level)}</span>` : '<span style="color:var(--text-muted); font-size:0.8rem;">—</span>'}
+                  </td>
+                  <td style="padding:14px 16px;">
+                    ${(s.grade || s.class) ? `<span style="font-weight:700; font-size:0.88rem; color:#0F172A;">${esc(s.grade || s.class)}</span>` : '<span style="color:var(--text-muted); font-size:0.78rem; font-style:italic;">Not assigned</span>'}
                   </td>
                   <td style="padding:14px 16px;">
                     <span class="tms-category-badge">${esc(s.category || 'GENERAL')}</span>
@@ -265,7 +283,7 @@ export class StudentModule {
                 </tr>
               `).join('') : `
                 <tr>
-                  <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 40px;">No students enrolled yet.</td>
+                  <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 40px;">No students enrolled yet.</td>
                 </tr>
               `}
             </tbody>
@@ -275,14 +293,14 @@ export class StudentModule {
         <!-- INDUCCION-Style Mobile Card List (auto-shown on <= 768px in Table mode) -->
         <div id="students-mobile-list" class="ind-mobile-list">
           ${students.length ? students.map(s => `
-            <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-grade="${esc(s.grade || s.class || '')}">
+            <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}">
               <div class="ind-mobile-row-top">
                 <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
                   ${canManage ? `<input type="checkbox" class="student-row-check-mobile tms-table-checkbox" value="${esc(s.id)}" style="margin-top:3px;">` : ''}
                   <div style="min-width:0;">
                     <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
                     <div class="ind-mobile-row-sub">
-                      ${esc(s.grade || s.class || '—')} · ${esc(s.residentialStatus || s.residential_status || 'Student')}${s.dob ? ' · DOB ' + esc(String(s.dob).slice(0, 10)) : ''}
+                      ${s.level ? esc(s.level) : 'No Level'} · ${(s.grade || s.class) ? 'Class: ' + esc(s.grade || s.class) : 'Class: Not assigned'} · ${esc(s.residentialStatus || s.residential_status || 'Student')}${s.dob ? ' · DOB ' + esc(String(s.dob).slice(0, 10)) : ''}
                     </div>
                   </div>
                 </div>
@@ -383,9 +401,18 @@ export class StudentModule {
             </div>
 
             <div class="form-group">
-              <label class="form-label">Class <span style="color:#EF4444;">*</span></label>
+              <label class="form-label">Level (1–8)</label>
+              <select class="form-select" id="ed-level">
+                <option value="" ${!s.level ? 'selected' : ''}>Not Set</option>
+                ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${lv}" ${s.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">School Class / Grade</label>
               <select class="form-select" id="ed-grade">
-                ${['STD-I', 'STD-II', 'STD-III', 'STD-IV', 'STD-V', 'STD-VI', 'STD-VII', 'STD-VIII', 'STD-IX', 'STD-X', 'STD-XI', 'STD-XII', 'Nursery', 'LKG', 'UKG'].map(c => `<option value="${c}" ${(s.grade === c || s.class === c) ? 'selected' : ''}>${c}</option>`).join('')}
+                <option value="" ${!(s.grade || s.class) ? 'selected' : ''}>Not Assigned</option>
+                ${Array.from(new Set([...(TMS_CONFIG.academic.classes || []), 'STD-I', 'STD-II', 'STD-III', 'STD-IV', 'STD-V', 'STD-VI', 'STD-VII', 'STD-VIII', 'STD-IX', 'STD-X', 'STD-XI', 'STD-XII'])).map(c => `<option value="${esc(c)}" ${(s.grade === c || s.class === c) ? 'selected' : ''}>${esc(c)}</option>`).join('')}
               </select>
             </div>
 
@@ -432,7 +459,7 @@ export class StudentModule {
 
     const footerHtml = `
       <button class="btn btn-secondary" id="ed-cancel" style="border-radius:12px; padding:10px 22px; font-weight:700;">Cancel</button>
-      <button class="btn btn-primary" id="ed-save" style="border-radius:12px; padding:10px 30px; font-weight:700; background:#0E623B; border-color:#0E623B;">
+      <button class="btn btn-primary" id="ed-save" style="border-radius:12px; padding:10px 30px; font-weight:700; background:#1A659F; border-color:#1A659F;">
         Save Changes
       </button>
     `;
@@ -480,7 +507,8 @@ export class StudentModule {
         admissionNo: document.getElementById('ed-admission').value.trim(),
         dob: document.getElementById('ed-dob').value || null,
         gender: document.getElementById('ed-gender').value,
-        grade: document.getElementById('ed-grade').value,
+        level: document.getElementById('ed-level')?.value || null,
+        grade: document.getElementById('ed-grade').value || null,
         category: (document.getElementById('ed-category')?.value || 'GENERAL').trim().toUpperCase(),
         guardianName: document.getElementById('ed-guardian').value.trim(),
         guardianPhone: document.getElementById('ed-phone').value.trim(),
@@ -561,6 +589,7 @@ export class StudentModule {
 
     // INDUCCION-style synced Filter + Pagination Engine (Desktop Table, Mobile List & Cards)
     const searchInput = container.querySelector('#search-student-input');
+    const levelFilter = container.querySelector('#filter-student-level');
     const classFilter = container.querySelector('#filter-student-class');
     const pgMount = container.querySelector('#students-pagination');
     let pgPage = 1;
@@ -568,13 +597,18 @@ export class StudentModule {
 
     const applyStudentViewPagination = () => {
       const query = (searchInput?.value || '').toLowerCase().trim();
+      const levelVal = levelFilter?.value || 'all';
       const gradeVal = classFilter?.value || 'all';
       const rows = Array.from(container.querySelectorAll('#students-table tbody tr[data-student-row]'));
       const mobRows = Array.from(container.querySelectorAll('#students-mobile-list .student-mobile-row'));
       const cards = Array.from(container.querySelectorAll('#students-cards-view-container .student-card'));
 
       const matches = (el) => {
-        const gOk = gradeVal === 'all' || (el.dataset.grade || '') === gradeVal;
+        const elLevel = el.dataset.level || '';
+        const elGrade = el.dataset.grade || '';
+        const lOk = levelVal === 'all' || (levelVal === '__unassigned__' ? !elLevel : elLevel === levelVal);
+        if (!lOk) return false;
+        const gOk = gradeVal === 'all' || (gradeVal === '__unassigned__' ? !elGrade : elGrade === gradeVal);
         if (!gOk) return false;
         if (!query) return true;
         return (el.innerText || '').toLowerCase().includes(query);
@@ -625,6 +659,9 @@ export class StudentModule {
 
     if (searchInput) {
       searchInput.addEventListener('input', () => { pgPage = 1; applyStudentViewPagination(); });
+    }
+    if (levelFilter) {
+      levelFilter.addEventListener('change', () => { pgPage = 1; applyStudentViewPagination(); });
     }
     if (classFilter) {
       classFilter.addEventListener('change', () => { pgPage = 1; applyStudentViewPagination(); });
@@ -726,8 +763,8 @@ export class StudentModule {
       bulkExport.addEventListener('click', () => {
         const rows = selectedStudents();
         if (!rows.length) { UIComponents.showToast('Select at least one student.', 'warning'); return; }
-        const header = ['Admission No', 'Roll', 'Name', 'Gender', 'DOB', 'Class', 'Section', 'Guardian', 'Phone', 'Blood', 'Status'];
-        const data = rows.map((s) => [s.admissionNo, s.rollNo, s.fullName, s.gender, s.dob, s.grade, s.section, s.guardianName, s.guardianPhone, s.bloodGroup, s.status]);
+        const header = ['Admission No', 'Roll', 'Name', 'Gender', 'DOB', 'Level', 'School Class', 'Section', 'Guardian', 'Phone', 'Blood', 'Status'];
+        const data = rows.map((s) => [s.admissionNo, s.rollNo, s.fullName, s.gender, s.dob, s.level || '', s.grade || '', s.section, s.guardianName, s.guardianPhone, s.bloodGroup, s.status]);
         downloadCsv(`TMS-Students-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...data]);
         UIComponents.showToast('Selected students exported.', 'success');
       });
@@ -832,8 +869,16 @@ export class StudentModule {
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Current Grade / Class *</label>
+                  <label class="form-label">Level (1–8)</label>
+                  <select class="form-select" id="adm-level">
+                    <option value="">Not Set</option>
+                    ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">School Class / Grade</label>
                   <select class="form-select" id="adm-grade">
+                    <option value="">Not Assigned</option>
                     ${TMS_CONFIG.academic.classes.map(c => `<option value="${c}">${c}</option>`).join('')}
                   </select>
                 </div>
@@ -883,7 +928,8 @@ export class StudentModule {
           const dob = document.getElementById('adm-dob').value;
           const gender = document.getElementById('adm-gender').value;
           const bloodGroup = document.getElementById('adm-blood').value;
-          const grade = document.getElementById('adm-grade').value;
+          const level = document.getElementById('adm-level')?.value || null;
+          const grade = document.getElementById('adm-grade').value || null;
           const section = document.getElementById('adm-section').value;
           const guardianName = document.getElementById('adm-guardian').value.trim();
           const guardianPhone = document.getElementById('adm-phone').value.trim();
@@ -925,6 +971,7 @@ export class StudentModule {
             dob: dob || null,
             gender,
             bloodGroup,
+            level,
             grade,
             section,
             guardianName,
@@ -1203,7 +1250,7 @@ export class StudentModule {
               <span class="tms-id-badge" style="font-size:0.75rem; padding:3px 12px;">${esc(s.admissionNo || 'TPS-2026-001')}</span>
             </div>
             <div style="font-size:0.86rem; color:#64748B; margin-bottom:4px;">
-              Gender: <strong style="color:#0F172A;">${esc(s.gender || 'Male')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob || '—')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'STD-I')}</strong>
+              Gender: <strong style="color:#0F172A;">${esc(s.gender || '—')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob || '—')}</strong> • Level: <strong style="color:#1A659F;">${esc(s.level || 'Not set')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'Not assigned')}</strong>
             </div>
             <div style="font-size:0.86rem; color:#64748B;">
               Hostel: <strong style="color:#0F172A;">${esc(s.hostelBlock || (s.gender === 'Girl' || s.gender === 'Female' ? 'Thaiba Girls Hostel Campus' : 'Thaiba Boys Hostel Block A'))}</strong> • Room: <strong style="color:#0F172A;">${esc(s.hostelRoom || 'Room 101')}</strong> • Bed: <strong style="color:#0F172A;">${esc(s.hostelBed || 'Bed 1')}</strong>
@@ -1247,7 +1294,7 @@ export class StudentModule {
 
     const footerHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:10px;">
-        <button class="btn btn-primary" id="btn-modal-enroll-biometrics" style="border-radius:12px; padding:10px 22px; font-weight:700; background:#0E623B; border-color:#0E623B;">
+        <button class="btn btn-primary" id="btn-modal-enroll-biometrics" style="border-radius:12px; padding:10px 22px; font-weight:700; background:#1A659F; border-color:#1A659F;">
           <i data-lucide="radio"></i> Smart Biometrics &amp; NFC
         </button>
         <div style="display:flex; gap:10px;">
@@ -1668,14 +1715,27 @@ export class StudentModule {
       </div>
 
       <div style="display:flex; flex-direction:column; gap:12px; max-height:60vh; overflow-y:auto; padding-right:4px;">
-        <!-- Class / Grade -->
+        <!-- Level (1-8) -->
+        <div style="padding:10px 14px; background:var(--bg-subtle, #f8fafc); border:1px solid var(--border-color); border-radius:8px;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer; margin-bottom:6px;">
+            <input type="checkbox" id="chk-bulk-level" style="width:16px; height:16px;">
+            <span>Update Level (1–8)</span>
+          </label>
+          <select class="form-select form-select-sm" id="bulk-fld-level" disabled style="width:100%;">
+            ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${esc(lv)}">${esc(lv)}</option>`).join('')}
+            <option value="">Clear Level (Not Set)</option>
+          </select>
+        </div>
+
+        <!-- School Class / Grade -->
         <div style="padding:10px 14px; background:var(--bg-subtle, #f8fafc); border:1px solid var(--border-color); border-radius:8px;">
           <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer; margin-bottom:6px;">
             <input type="checkbox" id="chk-bulk-grade" style="width:16px; height:16px;">
-            <span>Update Class / Grade</span>
+            <span>Update School Class / Grade</span>
           </label>
           <select class="form-select form-select-sm" id="bulk-fld-grade" disabled style="width:100%;">
             ${TMS_CONFIG.academic.classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+            <option value="">Not Assigned</option>
           </select>
         </div>
 
@@ -1776,6 +1836,7 @@ export class StudentModule {
 
     // Wire up checkbox toggles
     const pairs = [
+      ['chk-bulk-level', 'bulk-fld-level'],
       ['chk-bulk-grade', 'bulk-fld-grade'],
       ['chk-bulk-section', 'bulk-fld-section'],
       ['chk-bulk-status', 'bulk-fld-status'],
@@ -1796,7 +1857,8 @@ export class StudentModule {
 
     document.getElementById('btn-save-bulk-edit').addEventListener('click', async () => {
       const patch = {};
-      if (document.getElementById('chk-bulk-grade')?.checked) patch.grade = document.getElementById('bulk-fld-grade').value;
+      if (document.getElementById('chk-bulk-level')?.checked) patch.level = document.getElementById('bulk-fld-level').value || null;
+      if (document.getElementById('chk-bulk-grade')?.checked) patch.grade = document.getElementById('bulk-fld-grade').value || null;
       if (document.getElementById('chk-bulk-section')?.checked) patch.section = document.getElementById('bulk-fld-section').value;
       if (document.getElementById('chk-bulk-status')?.checked) patch.status = document.getElementById('bulk-fld-status').value;
       if (document.getElementById('chk-bulk-blood')?.checked) patch.bloodGroup = document.getElementById('bulk-fld-blood').value;
@@ -1842,8 +1904,9 @@ export class StudentModule {
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div class="form-group">
-          <label class="form-label" style="font-weight:700;">Target Class / Grade</label>
+          <label class="form-label" style="font-weight:700;">Target School Class / Grade</label>
           <select class="form-select" id="bulk-reassign-grade">
+            <option value="">Keep Unchanged</option>
             ${TMS_CONFIG.academic.classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
           </select>
         </div>
@@ -1851,6 +1914,13 @@ export class StudentModule {
           <label class="form-label" style="font-weight:700;">Target Section</label>
           <select class="form-select" id="bulk-reassign-section">
             ${TMS_CONFIG.academic.sections.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label class="form-label" style="font-weight:700;">Target Level (1–8) <span style="font-weight:400; color:var(--text-muted);">(optional)</span></label>
+          <select class="form-select" id="bulk-reassign-level">
+            <option value="">Keep Unchanged</option>
+            ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${esc(lv)}">${esc(lv)}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -1870,13 +1940,18 @@ export class StudentModule {
     document.getElementById('btn-save-bulk-class').addEventListener('click', async () => {
       const grade = document.getElementById('bulk-reassign-grade').value;
       const section = document.getElementById('bulk-reassign-section').value;
+      const level = document.getElementById('bulk-reassign-level')?.value;
+      const patch = { section };
+      if (grade) patch.grade = grade;
+      if (level) patch.level = level;
       for (const s of rows) {
         // eslint-disable-next-line no-await-in-loop
-        await dbService.update('students', s.id, { grade, section });
+        await dbService.update('students', s.id, patch);
       }
-      await auditService.log('STUDENTS_CLASS_PROMOTED', 'ACADEMIC', { studentCount: rows.length, grade, section });
+      await auditService.log('STUDENTS_CLASS_PROMOTED', 'ACADEMIC', { studentCount: rows.length, ...patch });
       UIComponents.closeModal();
-      UIComponents.showToast(`Moved ${rows.length} student(s) to ${grade} - ${section}.`, 'success');
+      const label = [level ? level : '', grade ? `${grade} - ${section}` : `Section ${section}`].filter(Boolean).join(' · ');
+      UIComponents.showToast(`Updated ${rows.length} student(s) → ${label}.`, 'success');
       StudentModule.render(container);
     });
     UIComponents.refreshIcons();
