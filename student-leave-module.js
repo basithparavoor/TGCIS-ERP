@@ -684,6 +684,6 @@ export class StudentLeaveModule {
         </div>
       </div>
     `;
-    exportPdf(formatPdfFilename(`GatePass-${leave.gatePassNo || leave.studentName}`), `Gate Pass — ${leave.studentName}`, html);
+    exportPdf(`Gate Pass — ${leave.studentName}`, html, { filename: `GatePass-${leave.gatePassNo || leave.studentName}`, showHeader: false, showFooter: false });
   }
 }

@@ -1572,7 +1572,7 @@ export class AdmissionsEntryModule {
           <div style="width:30%; border-top:1px dashed #64748b; padding-top:6px;">Institution Seal</div>
         </div>
       </div>`;
-    exportPdf(formatPdfFilename(`Receipt-${c.registrationNo || c.fullName}`), `Admission Fee Receipt — ${c.fullName}`, html);
+    exportPdf(`Admission Fee Receipt — ${c.fullName}`, html, { filename: `Receipt-${c.registrationNo || c.fullName}`, showHeader: false, showFooter: false });
   }
 
   static printAdmissionAndAffidavit(c) {
@@ -1614,7 +1614,7 @@ export class AdmissionsEntryModule {
           <div><div style="height:50px; border:1.5px dashed #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:9.5px;">AFFIX OFFICIAL SEAL</div><div style="padding-top:4px;"><strong>Institution Seal / Stamp</strong></div></div>
         </div>
       </div>`;
-    exportPdf(formatPdfFilename(`Admission-Affidavit-${c.registrationNo || c.fullName}`), `Admission Form & Affidavit — ${c.fullName}`, html);
+    exportPdf(`Admission Form & Affidavit — ${c.fullName}`, html, { filename: `Admission-Affidavit-${c.registrationNo || c.fullName}`, showHeader: false, showFooter: false });
   }
 }
 

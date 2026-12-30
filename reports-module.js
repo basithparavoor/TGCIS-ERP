@@ -221,9 +221,9 @@ export class ReportsModule {
           ? rep.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')
           : `<tr><td colspan="${rep.headers.length}" style="text-align:center;">No records available.</td></tr>`;
         exportPdf(
-          formatPdfFilename(rep.title.replace(/\s+/g, '-')),
           rep.title,
-          `<p style="font-size:12px; color:#475569;">Generated on ${new Date().toLocaleString('en-IN')} · Total records: ${rep.rows.length}</p><table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`
+          `<p style="font-size:12px; color:#475569;">Generated on ${new Date().toLocaleString('en-IN')} · Total records: ${rep.rows.length}</p><table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`,
+          { filename: rep.title.replace(/\s+/g, '-') }
         );
       });
     });
@@ -244,7 +244,7 @@ export class ReportsModule {
           <p><strong>Fee Billed:</strong> ₹${Number(d.totalBilled || 0).toLocaleString('en-IN')} &nbsp;|&nbsp; <strong>Collected:</strong> ₹${Number(d.totalCollected || 0).toLocaleString('en-IN')} &nbsp;|&nbsp; <strong>Outstanding:</strong> ₹${Number(d.totalOutstanding || 0).toLocaleString('en-IN')}</p>
         </div>
       `;
-      exportPdf(formatPdfFilename('Executive-Brief'), 'TGCIS Executive Intelligence Brief', html);
+      exportPdf('TGCIS Executive Intelligence Brief', html, { filename: 'Executive-Brief' });
     });
   }
 }

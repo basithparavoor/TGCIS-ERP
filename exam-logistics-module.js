@@ -794,7 +794,8 @@ export class ExamLogisticsModule {
                 <option value="all">All Levels</option>
                 ${levels.map((l) => `<option value="${esc(l)}" ${lv === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
               </select>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-ht-print-all"><i data-lucide="printer"></i> Print Paid (${paidFilteredCount})</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ht-print-all"><i data-lucide="printer"></i> Bulk Print Paid (${paidFilteredCount})</button>
+              ${isAdmin ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-ht-bulk-all-override" style="color:#b45309; border-color:#f59e0b;"><i data-lucide="layers"></i> Bulk All (${filtered.length})</button>` : ''}
             </div>
           </div>
         </div>
@@ -997,7 +998,7 @@ export class ExamLogisticsModule {
     });
     container.querySelector('#btn-tt-print')?.addEventListener('click', () => {
       const rows = this._timetable.map((t) => `<tr><td>${esc(fmtDateFull(t.examDate))}</td><td>${esc(fmtTimeRange(t.startTime, t.endTime))}</td><td>${esc(t.examStream || 'School Exam')}</td><td>${esc(t.levelOrClass || 'All')}</td><td><strong>${esc(t.subject)}</strong></td><td>${esc(t.maxMarks ?? 100)}</td></tr>`).join('');
-      exportPdf(formatPdfFilename('Exam-Timetable'), 'Examination Timetable', `<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr><th>Date &amp; Day</th><th>Time</th><th>Stream</th><th>Level / Class</th><th>Subject</th><th>Max</th></tr></thead><tbody>${rows}</tbody></table>`);
+      exportPdf('Examination Timetable', `<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#eef5fa;"><th style="border:1px solid #475569;padding:6px;">Date &amp; Day</th><th style="border:1px solid #475569;padding:6px;">Time</th><th style="border:1px solid #475569;padding:6px;">Stream</th><th style="border:1px solid #475569;padding:6px;">Level / Class</th><th style="border:1px solid #475569;padding:6px;">Subject</th><th style="border:1px solid #475569;padding:6px;">Max</th></tr></thead><tbody>${rows}</tbody></table>`, { filename: 'Exam-Timetable' });
     });
 
     // Daily Hall Arrangement
@@ -1100,6 +1101,47 @@ export class ExamLogisticsModule {
       const s = this._students.find((x) => x.id === b.dataset.id);
       if (s) this.openAdminDoubleVerifyPrintModal(s);
     }));
+    container.querySelector('#btn-ht-bulk-all-override')?.addEventListener('click', () => {
+      const q = this._ticketSearch.trim().toLowerCase();
+      const lv = this._ticketLevelFilter;
+      const list = this._students.filter((s) => {
+        if (lv !== 'all' && (s.level || s.grade) !== lv) return false;
+        if (!q) return true;
+        return [s.fullName, s.admissionNo, s.level, s.grade].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+      });
+      if (!list.length) { UIComponents.showToast('No students found to print.', 'warning'); return; }
+      const unpaidCount = list.filter((s) => !this._isExamFeePaid(s.id, this._getActiveFeeTerm())).length;
+      if (unpaidCount === 0) {
+        this.printHallTickets(list);
+        return;
+      }
+      UIComponents.openModal({
+        title: `Bulk Print ${list.length} Hall Tickets (${unpaidCount} Unpaid)`,
+        maxWidth: '480px',
+        bodyHtml: `
+          <div style="background:#fef3c7; border:1.5px solid #f59e0b; border-radius:10px; padding:12px; color:#92400e; font-size:0.86rem; margin-bottom:12px;">
+            <strong>Admin Double-Verify:</strong> ${unpaidCount} of ${list.length} selected students have <strong>NOT paid</strong> the Exam Fee for <strong>${esc(this._getActiveFeeTerm())}</strong>.
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; cursor:pointer; margin-bottom:10px;">
+            <input type="checkbox" id="bdv-chk" style="width:16px; height:16px;"> I authorize bulk printing including unpaid students.
+          </label>
+          <input type="text" class="form-input font-mono" id="bdv-txt" placeholder="Type PRINT to confirm">
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-bdv-go" style="background:#b45309; border-color:#b45309;">Verify &amp; Print Bulk</button>
+        `
+      });
+      document.getElementById('btn-bdv-go')?.addEventListener('click', () => {
+        if (!document.getElementById('bdv-chk')?.checked || (document.getElementById('bdv-txt')?.value || '').trim().toUpperCase() !== 'PRINT') {
+          UIComponents.showToast('Check the box and type PRINT to confirm.', 'warning');
+          return;
+        }
+        UIComponents.closeModal();
+        this.printHallTickets(list);
+      });
+    });
+
     container.querySelector('#btn-ht-print-all')?.addEventListener('click', () => {
       const activeTerm = this._getActiveFeeTerm();
       const q = this._ticketSearch.trim().toLowerCase();
@@ -1320,7 +1362,7 @@ export class ExamLogisticsModule {
         </table>
       </div>
     `;
-    exportPdf(formatPdfFilename(`ExamFeeReceipt-${pay.receiptNo}`), `Exam Fee Receipt — ${pay.studentName}`, html);
+    exportPdf(`Exam Fee Receipt — ${pay.studentName}`, html, { filename: `ExamFeeReceipt-${pay.receiptNo}`, showHeader: false, showFooter: false });
   }
 
   static openAdminDoubleVerifyPrintModal(student) {
@@ -1808,7 +1850,7 @@ export class ExamLogisticsModule {
       `;
     }).join('');
 
-    exportPdf(formatPdfFilename(`Marklist-${targets.length === 1 ? (targets[0].admissionNo || targets[0].fullName) : activeTerm}`), 'Student Marklists', pages);
+    exportPdf('Student Marklists', pages, { filename: `Marklist-${targets.length === 1 ? (targets[0].admissionNo || targets[0].fullName) : activeTerm}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */
@@ -1877,7 +1919,7 @@ export class ExamLogisticsModule {
         </div>
       </div>
     `;
-    exportPdf(formatPdfFilename(`NoticeBoard-Results-${activeTerm}`), 'Campus Notice Board — Results Overview', html);
+    exportPdf('Campus Notice Board — Results Overview', html, { filename: `NoticeBoard-Results-${activeTerm}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */
@@ -2021,7 +2063,7 @@ export class ExamLogisticsModule {
         </div>
       </div>
     `;
-    exportPdf(formatPdfFilename(`DoorSheet-${hall.hallCode}-${examDate}`), `Door Arrangement — ${hall.hallName}`, html);
+    exportPdf(`Door Arrangement — ${hall.hallName}`, html, { filename: `DoorSheet-${hall.hallCode}-${examDate}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */
@@ -2081,7 +2123,7 @@ export class ExamLogisticsModule {
         </div>
       </div>
     `;
-    exportPdf(formatPdfFilename(`SignSheet-${hall.hallCode}-${examDate}`), `Sign Sheet — ${hall.hallName} (${formatDateDDMMYYYY(examDate)})`, html);
+    exportPdf(`Sign Sheet — ${hall.hallName} (${formatDateDDMMYYYY(examDate)})`, html, { filename: `SignSheet-${hall.hallCode}-${examDate}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */
@@ -2114,19 +2156,19 @@ export class ExamLogisticsModule {
         </div>
       `;
     }).filter(Boolean).join('');
-    exportPdf(formatPdfFilename(`NoticeBoard-${examDate}`), `Notice Board — ${formatDateDDMMYYYY(examDate)}`, pages);
+    exportPdf(`Notice Board — ${formatDateDDMMYYYY(examDate)}`, pages, { filename: `NoticeBoard-${examDate}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */
   /* PRINTABLE A4 4: HALL TICKETS (NO Hall / NO Seat — Timetable Only!) */
   /* ------------------------------------------------------------------ */
   static printHallTickets(students) {
-    const cards = students.map((s) => {
+    const renderOneTicket = (s) => {
       const papers = this._timetable
         .filter((t) => matchStudentToTarget(s, t.levelOrClass))
         .sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
       return `
-        <div style="page-break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:16px; margin-bottom:18px; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a;">
+        <div style="page-break-inside:avoid; break-inside:avoid; border:2px solid #1A659F; border-radius:12px; padding:14px 16px; font-family:'Anek Malayalam',Arial,sans-serif; color:#0f172a; background:#fff;">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #1A659F; padding-bottom:8px; margin-bottom:10px;">
             <div>
               <h2 style="margin:0; font-size:16px; color:#1A659F;">THAIBA COLLEGE OF INTEGRATED STUDIES</h2>
@@ -2174,8 +2216,16 @@ export class ExamLogisticsModule {
           </div>
         </div>
       `;
-    }).join('');
-    exportPdf(formatPdfFilename(`HallTickets-${students.length === 1 ? (students[0].admissionNo || students[0].fullName) : 'All'}`), 'Examination Hall Tickets', cards);
+    };
+    // Pack 2 crisp Hall Tickets cleanly per A4 page for effortless bulk printing!
+    const pairs = [];
+    for (let i = 0; i < students.length; i += 2) pairs.push(students.slice(i, i + 2));
+    const pagedHtml = pairs.map((pair, pIdx) => `
+      <div style="box-sizing:border-box; ${pIdx < pairs.length - 1 ? 'page-break-after:always; break-after:page;' : ''} display:flex; flex-direction:column; gap:14px;">
+        ${pair.map((s) => renderOneTicket(s)).join('<div style="border-top:1.5px dashed #94a3b8; margin:2px 0; text-align:center; font-size:9px; color:#64748b; letter-spacing:0.12em;">CUT ALONG LINE</div>')}
+      </div>
+    `).join('');
+    exportPdf('Examination Hall Tickets', pagedHtml, { filename: `HallTickets-${students.length === 1 ? (students[0].admissionNo || students[0].fullName) : 'Bulk-' + students.length}`, showHeader: false, showFooter: false });
   }
 
   /* ------------------------------------------------------------------ */

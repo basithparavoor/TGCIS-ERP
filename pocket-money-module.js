@@ -636,7 +636,7 @@ export class PocketMoneyModule {
       const head = this._tab === 'accounts'
         ? '<tr><th>ID</th><th>Student</th><th>Level</th><th style="text-align:right;">Balance</th></tr>'
         : '<tr><th>Date</th><th>Student</th><th>Type</th><th>Category</th><th>Wallet</th><th style="text-align:right;">Amount</th></tr>';
-      exportPdf(formatPdfFilename('PocketMoney-Report'), 'Student Pocket Money Report', `<table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead>${head}</thead><tbody>${rows}</tbody></table>`);
+      exportPdf('Student Pocket Money Report', `<table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead>${head}</thead><tbody>${rows}</tbody></table>`, { filename: 'PocketMoney-Report' });
     });
 
     bindPaginationEvents(container.querySelector('#pm-pagination'), {
@@ -1039,7 +1039,7 @@ export class PocketMoneyModule {
     });
     document.getElementById('btn-stmt-pdf')?.addEventListener('click', () => {
       const trs = rows.map((r) => `<tr><td>${esc(r.txDate)}</td><td>${esc(r.category)}</td><td>${esc(r.givenByStaffName || '')}</td><td style="text-align:right;">${r.txType === 'credit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right;">${r.txType === 'debit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; font-weight:700;">${fmtMoney(r.running)}</td></tr>`).join('');
-      exportPdf(formatPdfFilename(`PocketMoney-${student.admissionNo || student.fullName}`), `Pocket Money Statement — ${student.fullName}`, `<p><strong>Collected:</strong> ${fmtMoney(totIn)} | <strong>Given:</strong> ${fmtMoney(totOut)} | <strong>Balance:</strong> ${fmtMoney(running)}</p><table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead><tr><th>Date</th><th>Category</th><th>Staff</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>${trs}</tbody></table>`);
+      exportPdf(`Pocket Money Statement — ${student.fullName}`, `<p><strong>Collected:</strong> ${fmtMoney(totIn)} | <strong>Given:</strong> ${fmtMoney(totOut)} | <strong>Balance:</strong> ${fmtMoney(running)}</p><table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead><tr><th>Date</th><th>Category</th><th>Staff</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>${trs}</tbody></table>`, { filename: `PocketMoney-${student.admissionNo || student.fullName}` });
     });
   }
 }
