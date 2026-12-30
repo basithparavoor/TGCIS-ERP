@@ -12,6 +12,7 @@ import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
 import { downloadCsv, formatPdfFilename, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { BLOOD_GROUPS, buildStateOptionsHtml, buildDistrictOptionsHtml, fetchPinDetails, fetchIfscDetails } from './india-location-data.js';
 import { TMS_LOGO } from './logo.js';
 import { admissionService } from './admission-service.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
@@ -615,14 +616,11 @@ export class StudentModule {
             </div>
 
             <div class="form-group">
-              <label class="form-label">Parent Name <span style="color:#EF4444;">*</span></label>
-              <input class="form-input" id="ed-guardian" value="${esc(s.guardianName || s.parentName || '')}" style="border-radius:9999px;">
+              <label class="form-label">Primary / Guardian Phone <span style="color:#EF4444;">*</span></label>
+              <input class="form-input font-mono" id="ed-phone" value="${esc(s.guardianPhone || '')}" placeholder="10-digit mobile">
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Parent Contact Phone <span style="color:#EF4444;">*</span></label>
-              <input class="form-input font-mono" id="ed-phone" value="${esc(s.guardianPhone || '')}" style="border-radius:9999px;">
-            </div>
+            ${StudentModule.buildExtendedStudentFieldsHtml('ed', s)}
 
             <div class="form-group" style="grid-column:1/-1;">
               <label class="form-label">Status <span style="color:#EF4444;">*</span></label>
@@ -649,8 +647,9 @@ export class StudentModule {
       title: `Edit Student Record — ${esc(s.fullName || '')}`,
       bodyHtml,
       footerHtml,
-      maxWidth: '720px'
+      maxWidth: '820px'
     });
+    StudentModule.bindExtendedStudentFieldLogic('ed', 'ed-phone');
 
     // Photo file picker
     const photoBox = document.getElementById('ed-photo-box');
@@ -683,8 +682,9 @@ export class StudentModule {
       const name = document.getElementById('ed-name').value.trim();
       if (!name) { UIComponents.showToast('Student name is required.', 'warning'); return; }
 
+      const ext = StudentModule.readExtendedStudentFields('ed', document.getElementById('ed-phone').value.trim());
       const updatedData = {
-        fullName: name,
+        fullName: name.toUpperCase(),
         admissionNo: document.getElementById('ed-admission').value.trim(),
         dob: document.getElementById('ed-dob').value || null,
         gender: document.getElementById('ed-gender').value,
@@ -692,12 +692,12 @@ export class StudentModule {
         grade: document.getElementById('ed-grade').value || null,
         category: (document.getElementById('ed-category')?.value || 'GENERAL').trim().toUpperCase(),
         isOrphan: Boolean(document.getElementById('ed-is-orphan')?.checked),
-        guardianName: document.getElementById('ed-guardian').value.trim(),
         guardianPhone: document.getElementById('ed-phone').value.trim(),
         status: document.getElementById('ed-status').value,
         photo: uploadedPhotoUrl,
-        school_id: document.getElementById('ed-school')?.value || s.school_id || 'tps',
-        schoolId: document.getElementById('ed-school')?.value || s.schoolId || 'tps'
+        school_id: document.getElementById('ed-school')?.value || s.school_id || 'tgcis',
+        schoolId: document.getElementById('ed-school')?.value || s.schoolId || 'tgcis',
+        ...ext
       };
 
       try {
@@ -1084,31 +1084,28 @@ export class StudentModule {
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Guardian / Father Name</label>
-                  <input class="form-input" id="adm-guardian" placeholder="Father / Mother Name">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Guardian Phone</label>
-                  <input class="form-input" id="adm-phone" placeholder="+91 98300 00000">
+                  <label class="form-label">Primary / Guardian Phone *</label>
+                  <input class="form-input font-mono" id="adm-phone" placeholder="10-digit mobile">
                 </div>
               </div>
-              <div class="form-group" style="grid-column:1/-1;">
-                  <label class="form-label">Campus / School Branch *</label>
-                  <select class="form-select" id="adm-school" style="font-weight:700;">
-                    ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(institutionService.getActiveSchoolId() === sc.id) ? 'selected' : ''}>${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group" style="margin-top:10px;">
-                <label class="form-label">Residential Address / Village</label>
-                <textarea class="form-textarea" id="adm-address" rows="2" placeholder="Full residential address"></textarea>
+              <div class="form-group" style="grid-column:1/-1; margin-top:8px;">
+                <label class="form-label">Campus / School Branch *</label>
+                <select class="form-select" id="adm-school" style="font-weight:700;">
+                  ${institutionService.getSchools().map(sc => `<option value="${sc.id}" ${(institutionService.getActiveSchoolId() === sc.id) ? 'selected' : ''}>${esc(sc.name)} (${esc(sc.code || sc.shortName || sc.id)})</option>`).join('')}
+                </select>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; margin-top:10px;">
+                ${StudentModule.buildExtendedStudentFieldsHtml('adm', {})}
               </div>
             </form>
           `,
+          maxWidth: '820px',
           footerHtml: `
             <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
             <button class="btn btn-primary" id="btn-save-enrollment">Confirm Enrollment</button>
           `
         });
+        StudentModule.bindExtendedStudentFieldLogic('adm', 'adm-phone');
 
         const histCb = document.getElementById('adm-is-historical');
         const histContainer = document.getElementById('historical-fields-container');
@@ -1126,9 +1123,8 @@ export class StudentModule {
           const level = document.getElementById('adm-level')?.value || null;
           const grade = document.getElementById('adm-grade').value || null;
           const section = document.getElementById('adm-section').value;
-          const guardianName = document.getElementById('adm-guardian').value.trim();
           const guardianPhone = document.getElementById('adm-phone').value.trim();
-          const address = document.getElementById('adm-address').value.trim();
+          const ext = StudentModule.readExtendedStudentFields('adm', guardianPhone);
 
           if (!fullName) {
             UIComponents.showToast('Please enter student full name', 'warning');
@@ -1158,20 +1154,19 @@ export class StudentModule {
           const newStudent = await dbService.insert('students', {
             admissionNo,
             rollNo,
-            fullName,
+            fullName: fullName.toUpperCase(),
             dob: dob || null,
             gender,
-            bloodGroup,
             level,
             grade,
             section,
-            guardianName,
             guardianPhone,
-            address,
             school_id: targetSchoolId,
             schoolId: targetSchoolId,
             status: 'Active',
-            leaveStatus: null
+            leaveStatus: null,
+            ...ext,
+            bloodGroup: ext.bloodGroup || bloodGroup || null
           });
 
           if (newStudent._syncError) {
@@ -1451,33 +1446,37 @@ export class StudentModule {
 
         <hr style="border:none; border-top:1.5px solid #F1F5F9; margin:18px 0 22px 0;">
 
-        <!-- Two Columns: Parent & Guardian / Native Address -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:24px;">
-          <div>
-            <div style="font-size:0.75rem; font-weight:800; color:#64748B; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:10px;">
-              PARENT &amp; GUARDIAN
-            </div>
-            <div style="font-size:0.86rem; color:#334155; margin-bottom:8px;">
-              Primary Contact: <strong style="color:#0F172A;">${esc(s.guardianName || s.parentName || 'MD Golam Mostafa')} (${esc(s.guardianPhone || '8104998120')})</strong>
-            </div>
-            <div style="font-size:0.86rem; color:#334155; margin-bottom:8px;">
-              Mother: <strong style="color:#0F172A;">${esc(s.motherName || '—')} (—)</strong>
-            </div>
-            <div style="font-size:0.86rem; color:#334155;">
-              WhatsApp: <strong style="color:#0F172A; font-family:var(--font-mono);">${esc(s.guardianPhone || '8104998120')}</strong>
-            </div>
+        <!-- Complete Student Extended Information -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:18px; margin-bottom:16px;">
+          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">FAMILY &amp; GUARDIAN</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Father: <strong style="color:#0F172A;">${esc(s.fatherName || s.father_name || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Mother: <strong style="color:#0F172A;">${esc(s.motherName || s.mother_name || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Guardian: <strong style="color:#0F172A;">${esc(s.guardianName || s.parentName || '—')}</strong> ${s.guardianRelation || s.guardian_relation ? `<span class="badge badge-info" style="font-size:0.64rem;">${esc(s.guardianRelation || s.guardian_relation)}</span>` : ''}</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Phone: <strong class="font-mono" style="color:#0F172A;">${esc(s.guardianPhone || '—')}</strong>${s.altPhone || s.alt_phone ? ` • Alt: <strong class="font-mono">${esc(s.altPhone || s.alt_phone)}</strong>` : ''}</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">WhatsApp: <strong class="font-mono" style="color:#059669;">${esc(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155;">Email: <strong style="color:#0F172A;">${esc(s.email || '—')}</strong></div>
           </div>
 
-          <div>
-            <div style="font-size:0.75rem; font-weight:800; color:#64748B; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:10px;">
-              NATIVE ADDRESS
-            </div>
-            <div style="font-size:0.86rem; color:#334155; margin-bottom:8px;">
-              Village / Town: <strong style="color:#0F172A;">${esc(s.village || '—')}</strong>, Dist: <strong style="color:#0F172A;">${esc(s.district || 'Malappuram')}</strong>
-            </div>
-            <div style="font-size:0.86rem; color:#334155;">
-              State: <strong style="color:#0F172A;">${esc(s.state || 'Kerala')}</strong> • PIN: <strong style="color:#0F172A; font-family:var(--font-mono);">${esc(s.pin || '676541')}</strong>
-            </div>
+          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">IDENTITY &amp; ADDRESS</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Blood Group: <strong style="color:#b91c1c;">${esc(s.bloodGroup || s.blood_group || '—')}</strong> • Aadhaar: <strong class="font-mono" style="color:#0F172A;">${esc(s.aadhaar || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Address: <strong style="color:#0F172A;">${esc(s.address || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">District: <strong style="color:#0F172A;">${esc(s.district || '—')}</strong> • State: <strong style="color:#0F172A;">${esc(s.state || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155;">PIN Code: <strong class="font-mono" style="color:#0F172A;">${esc(s.pinCode || s.pin_code || s.pin || '—')}</strong></div>
+          </div>
+
+          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">PREVIOUS EDUCATION</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Previous School: <strong style="color:#0F172A;">${esc(s.previousSchool || s.previous_school || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155;">Previous Madrassa: <strong style="color:#0F172A;">${esc(s.previousMadrassa || s.previous_madrassa || '—')}</strong></div>
+          </div>
+
+          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">BANK ACCOUNT DETAILS</div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">A/C No: <strong class="font-mono" style="color:#0F172A;">${esc(s.bankAccountNo || s.bank_account_no || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">IFSC: <strong class="font-mono" style="color:#1A659F;">${esc(s.bankIfsc || s.bank_ifsc || '—')}</strong></div>
+            <div style="font-size:0.84rem; color:#334155;">Bank / Branch: <strong style="color:#0F172A;">${esc(s.bankName || s.bank_name || '—')}${(s.bankBranch || s.bank_branch) ? ` • ${esc(s.bankBranch || s.bank_branch)}` : ''}</strong></div>
           </div>
         </div>
       </div>
@@ -1551,8 +1550,10 @@ export class StudentModule {
           motherName: s.motherName || '',
           parentName: s.guardianName || s.parentName,
           parentPhone: s.guardianPhone || s.phone,
-          address: s.address,
+          address: [s.address, s.district, s.state, (s.pinCode || s.pin_code || s.pin) ? `PIN: ${s.pinCode || s.pin_code || s.pin}` : ''].filter(Boolean).join(', '),
           aadhaar: s.aadhaar,
+          fatherName: s.fatherName || s.father_name || s.guardianName || s.parentName,
+          motherName: s.motherName || s.mother_name || '',
           residentialStatus: s.residentialStatus || 'Hosteller (Boys)',
           category: s.category || 'GENERAL',
           isOrphan: Boolean(s.isOrphan || s.is_orphan)
@@ -3128,6 +3129,261 @@ export class StudentModule {
       footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`
     });
     renderBody();
+  }
+
+  /* ================================================================== */
+  /* Reusable Extended Student Fields (Identity, Address, Family, Bank) */
+  /* ================================================================== */
+  static buildExtendedStudentFieldsHtml(prefix = 'ed', s = {}) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const blood = s.bloodGroup || s.blood_group || '';
+    const rel = s.guardianRelation || s.guardian_relation || 'Father';
+    const waSame = s.whatsappSame !== false && s.whatsapp_same !== false;
+    const stateVal = s.state || '';
+    const distVal = s.district || '';
+    const pinVal = s.pinCode || s.pin_code || s.pin || '';
+    const hdrStyle = 'grid-column:1/-1; font-size:0.74rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.06em; padding:8px 0 4px; border-bottom:1.5px solid #dbeafe; margin-top:6px;';
+
+    return `
+      <!-- Section: Identity & Contact -->
+      <div style="${hdrStyle}">Identity &amp; Additional Contact</div>
+      <div class="form-group">
+        <label class="form-label">Blood Group</label>
+        <select class="form-select" id="${prefix}-blood">
+          <option value="">-- Select Blood Group --</option>
+          ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${blood === bg ? 'selected' : ''}>${bg}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Aadhaar Number (12 Digits)</label>
+        <input class="form-input font-mono" id="${prefix}-aadhaar" value="${esc(s.aadhaar || '')}" maxlength="14" placeholder="XXXX XXXX XXXX">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-input" id="${prefix}-email" value="${esc(s.email || '')}" placeholder="student@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alternative Number</label>
+        <input class="form-input font-mono" id="${prefix}-alt-phone" value="${esc(s.altPhone || s.alt_phone || '')}" placeholder="Optional backup mobile">
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+          <label class="form-label" style="margin:0;">WhatsApp Number</label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:700; color:#059669; cursor:pointer;">
+            <input type="checkbox" id="${prefix}-wa-same" ${waSame ? 'checked' : ''} style="width:15px; height:15px; accent-color:#059669;">
+            <span>Same as primary phone</span>
+          </label>
+        </div>
+        <input class="form-input font-mono" id="${prefix}-wa-phone" value="${esc(s.whatsappPhone || s.whatsapp_phone || (waSame ? (s.guardianPhone || '') : ''))}" placeholder="10-digit WhatsApp mobile" ${waSame ? 'readonly style="background:#f1f5f9;"' : ''}>
+      </div>
+
+      <!-- Section: Family & Guardian -->
+      <div style="${hdrStyle}">Family &amp; Guardian Details</div>
+      <div class="form-group">
+        <label class="form-label">Father's Name</label>
+        <input class="form-input" id="${prefix}-father" value="${esc(s.fatherName || s.father_name || '')}" placeholder="FATHER'S FULL NAME" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mother's Name</label>
+        <input class="form-input" id="${prefix}-mother" value="${esc(s.motherName || s.mother_name || '')}" placeholder="MOTHER'S FULL NAME" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Guardian Relation</label>
+        <select class="form-select" id="${prefix}-guard-rel">
+          <option value="Father" ${rel === 'Father' ? 'selected' : ''}>Father (Auto-fills Father's Name)</option>
+          <option value="Mother" ${rel === 'Mother' ? 'selected' : ''}>Mother (Auto-fills Mother's Name)</option>
+          <option value="Other" ${rel === 'Other' ? 'selected' : ''}>Other Guardian</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Guardian Name <span style="color:#EF4444;">*</span></label>
+        <input class="form-input" id="${prefix}-guardian" value="${esc(s.guardianName || s.parentName || '')}" placeholder="GUARDIAN FULL NAME" style="text-transform:uppercase;">
+      </div>
+
+      <!-- Section: Detailed Address with Auto PIN Code Fetch -->
+      <div style="${hdrStyle}">Detailed Address (Auto-Fetch by PIN Code)</div>
+      <div class="form-group">
+        <label class="form-label">PIN Code (6 Digits)</label>
+        <input class="form-input font-mono" id="${prefix}-pin" value="${esc(pinVal)}" maxlength="6" placeholder="e.g. 733127">
+        <div id="${prefix}-pin-status" style="font-size:0.71rem; color:#64748b; margin-top:3px;">Enter 6-digit PIN to auto-fill State &amp; District.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">State</label>
+        <select class="form-select" id="${prefix}-state">${buildStateOptionsHtml(stateVal)}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">District</label>
+        <select class="form-select" id="${prefix}-district">${buildDistrictOptionsHtml(stateVal, distVal)}</select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label class="form-label">Detailed Address (House / Village / PO / PS)</label>
+        <textarea class="form-textarea" id="${prefix}-address" rows="2" placeholder="Full residential address" style="text-transform:uppercase;">${esc(s.address || '')}</textarea>
+      </div>
+
+      <!-- Section: Previous Education -->
+      <div style="${hdrStyle}">Previous Education</div>
+      <div class="form-group">
+        <label class="form-label">Previous School</label>
+        <input class="form-input" id="${prefix}-prev-school" value="${esc(s.previousSchool || s.previous_school || '')}" placeholder="PREVIOUS SCHOOL NAME" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Previous Madrassa</label>
+        <input class="form-input" id="${prefix}-prev-madrassa" value="${esc(s.previousMadrassa || s.previous_madrassa || '')}" placeholder="PREVIOUS MADRASSA NAME" style="text-transform:uppercase;">
+      </div>
+
+      <!-- Section: Bank Account Details with Auto IFSC Lookup -->
+      <div style="${hdrStyle}">Bank Account Details (Auto-Fetch by IFSC)</div>
+      <div class="form-group">
+        <label class="form-label">Bank A/C Number</label>
+        <input class="form-input font-mono" id="${prefix}-bank-ac" value="${esc(s.bankAccountNo || s.bank_account_no || '')}" placeholder="Account Number">
+      </div>
+      <div class="form-group">
+        <label class="form-label">IFSC Code</label>
+        <input class="form-input font-mono" id="${prefix}-bank-ifsc" value="${esc(s.bankIfsc || s.bank_ifsc || '')}" maxlength="11" placeholder="e.g. SBIN0001234" style="text-transform:uppercase;">
+        <div id="${prefix}-ifsc-status" style="font-size:0.71rem; color:#64748b; margin-top:3px;">Enter 11-char IFSC to auto-fill Bank &amp; Branch.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bank Name</label>
+        <input class="form-input" id="${prefix}-bank-name" value="${esc(s.bankName || s.bank_name || '')}" placeholder="BANK NAME" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Branch</label>
+        <input class="form-input" id="${prefix}-bank-branch" value="${esc(s.bankBranch || s.bank_branch || '')}" placeholder="BRANCH NAME" style="text-transform:uppercase;">
+      </div>
+    `;
+  }
+
+  static bindExtendedStudentFieldLogic(prefix = 'ed', primaryPhoneId = 'ed-phone') {
+    const fatherEl = document.getElementById(`${prefix}-father`);
+    const motherEl = document.getElementById(`${prefix}-mother`);
+    const relEl = document.getElementById(`${prefix}-guard-rel`);
+    const guardEl = document.getElementById(`${prefix}-guardian`);
+    const phoneEl = document.getElementById(primaryPhoneId);
+    const waSameEl = document.getElementById(`${prefix}-wa-same`);
+    const waEl = document.getElementById(`${prefix}-wa-phone`);
+    const stateEl = document.getElementById(`${prefix}-state`);
+    const distEl = document.getElementById(`${prefix}-district`);
+    const pinEl = document.getElementById(`${prefix}-pin`);
+    const pinSt = document.getElementById(`${prefix}-pin-status`);
+    const ifscEl = document.getElementById(`${prefix}-bank-ifsc`);
+    const ifscSt = document.getElementById(`${prefix}-ifsc-status`);
+    const bankNameEl = document.getElementById(`${prefix}-bank-name`);
+    const bankBranchEl = document.getElementById(`${prefix}-bank-branch`);
+
+    // Auto-fetch Guardian Name from Father / Mother based on Guardian Relation
+    const syncGuardian = () => {
+      const r = relEl?.value || 'Other';
+      if (r === 'Father' && fatherEl && guardEl) guardEl.value = fatherEl.value.toUpperCase();
+      else if (r === 'Mother' && motherEl && guardEl) guardEl.value = motherEl.value.toUpperCase();
+    };
+    relEl?.addEventListener('change', syncGuardian);
+    fatherEl?.addEventListener('input', () => { if (relEl?.value === 'Father') syncGuardian(); });
+    motherEl?.addEventListener('input', () => { if (relEl?.value === 'Mother') syncGuardian(); });
+
+    // WhatsApp same-as-primary toggle
+    const syncWa = () => {
+      if (!waEl || !waSameEl) return;
+      if (waSameEl.checked) {
+        waEl.value = phoneEl?.value || '';
+        waEl.readOnly = true;
+        waEl.style.background = '#f1f5f9';
+      } else {
+        waEl.readOnly = false;
+        waEl.style.background = '';
+      }
+    };
+    waSameEl?.addEventListener('change', syncWa);
+    phoneEl?.addEventListener('input', () => { if (waSameEl?.checked) syncWa(); });
+
+    // State -> District cascading dropdown
+    stateEl?.addEventListener('change', () => {
+      if (distEl) distEl.innerHTML = buildDistrictOptionsHtml(stateEl.value, '');
+    });
+
+    // PIN Code -> Auto-fetch State & District
+    let pinTimer = null;
+    pinEl?.addEventListener('input', () => {
+      const clean = pinEl.value.replace(/\D/g, '').slice(0, 6);
+      pinEl.value = clean;
+      clearTimeout(pinTimer);
+      if (clean.length !== 6) {
+        if (pinSt) { pinSt.textContent = 'Enter 6-digit PIN to auto-fill State & District.'; pinSt.style.color = '#64748b'; }
+        return;
+      }
+      if (pinSt) { pinSt.textContent = 'Looking up PIN code…'; pinSt.style.color = '#1A659F'; }
+      pinTimer = setTimeout(async () => {
+        const info = await fetchPinDetails(clean);
+        if (!info) {
+          if (pinSt) { pinSt.textContent = 'PIN not found online — select State & District manually.'; pinSt.style.color = '#d97706'; }
+          return;
+        }
+        if (stateEl && info.state) {
+          const match = Array.from(stateEl.options).find(o => o.value.toLowerCase() === info.state.toLowerCase());
+          if (match) stateEl.value = match.value;
+        }
+        if (distEl) distEl.innerHTML = buildDistrictOptionsHtml(stateEl?.value || info.state, info.district);
+        if (pinSt) { pinSt.textContent = `Auto-filled: ${info.postOffice ? info.postOffice + ', ' : ''}${info.district}, ${info.state}`; pinSt.style.color = '#059669'; }
+      }, 280);
+    });
+
+    // IFSC -> Auto-fetch Bank Name & Branch
+    let ifscTimer = null;
+    ifscEl?.addEventListener('input', () => {
+      const code = ifscEl.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+      ifscEl.value = code;
+      clearTimeout(ifscTimer);
+      if (code.length !== 11) {
+        if (ifscSt) { ifscSt.textContent = 'Enter 11-char IFSC to auto-fill Bank & Branch.'; ifscSt.style.color = '#64748b'; }
+        return;
+      }
+      if (ifscSt) { ifscSt.textContent = 'Looking up IFSC…'; ifscSt.style.color = '#1A659F'; }
+      ifscTimer = setTimeout(async () => {
+        const info = await fetchIfscDetails(code);
+        if (!info) {
+          if (ifscSt) { ifscSt.textContent = 'IFSC not found — enter Bank & Branch manually.'; ifscSt.style.color = '#d97706'; }
+          return;
+        }
+        if (bankNameEl) bankNameEl.value = info.bankName.toUpperCase();
+        if (bankBranchEl) bankBranchEl.value = info.branch.toUpperCase();
+        if (ifscSt) { ifscSt.textContent = `Auto-filled: ${info.bankName} — ${info.branch}`; ifscSt.style.color = '#059669'; }
+      }, 280);
+    });
+  }
+
+  static readExtendedStudentFields(prefix = 'ed', primaryPhone = '') {
+    const val = (id) => (document.getElementById(`${prefix}-${id}`)?.value || '').trim();
+    const up = (id) => val(id).toUpperCase() || null;
+    const waSame = Boolean(document.getElementById(`${prefix}-wa-same`)?.checked);
+    const fatherName = up('father');
+    const motherName = up('mother');
+    const guardianRelation = val('guard-rel') || 'Father';
+    let guardianName = up('guardian');
+    if (!guardianName) {
+      if (guardianRelation === 'Father') guardianName = fatherName;
+      else if (guardianRelation === 'Mother') guardianName = motherName;
+    }
+    return {
+      bloodGroup: val('blood') || null,
+      aadhaar: val('aadhaar').replace(/\D/g, '').slice(0, 12) || null,
+      email: val('email').toLowerCase() || null,
+      altPhone: val('alt-phone') || null,
+      whatsappSame: waSame,
+      whatsappPhone: (waSame ? primaryPhone : val('wa-phone')) || null,
+      fatherName,
+      motherName,
+      guardianRelation,
+      guardianName: guardianName || null,
+      pinCode: val('pin').replace(/\D/g, '').slice(0, 6) || null,
+      state: val('state') || null,
+      district: val('district') || null,
+      address: up('address'),
+      previousSchool: up('prev-school'),
+      previousMadrassa: up('prev-madrassa'),
+      bankAccountNo: val('bank-ac') || null,
+      bankIfsc: up('bank-ifsc'),
+      bankName: up('bank-name'),
+      bankBranch: up('bank-branch')
+    };
   }
 }
 
