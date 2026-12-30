@@ -4339,6 +4339,47 @@ body.induccion-ui #act-search {
   }
 }
 
+/* Compact pagination custom dropdowns ("Rows per page") */
+body.induccion-ui .tms-custom-select-wrapper.is-compact {
+  width: auto !important;
+  min-width: 72px !important;
+  max-width: 88px !important;
+  flex: 0 0 auto !important;
+}
+body.induccion-ui .tms-custom-select-wrapper.is-compact .tms-custom-select-trigger {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 9px 0 12px !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+body.induccion-ui .tms-custom-select-wrapper.is-compact .tms-custom-select-arrow {
+  margin-left: 4px !important;
+}
+body.induccion-ui .tms-custom-select-wrapper.is-compact .tms-custom-select-arrow svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* Dark Hall Mode custom dropdown trigger */
+body.induccion-ui.dark-hall-mode .tms-custom-select-trigger {
+  background: #0D131C !important;
+  border-color: #263548 !important;
+  color: #F8FAFC !important;
+  box-shadow: none !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-trigger:hover {
+  background: #141E2C !important;
+  border-color: #38BDF8 !important;
+}
+body.induccion-ui.dark-hall-mode .tms-custom-select-wrapper.is-open .tms-custom-select-trigger {
+  background: #141E2C !important;
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
+}
+
 /* COMPACT CUSTOM DROPDOWNS IN FLEX FILTER BARS */
 @media (min-width: 769px) {
   body.induccion-ui [style*="display:flex"] > .tms-custom-select-wrapper,

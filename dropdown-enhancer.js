@@ -284,6 +284,7 @@ export function enhanceSelect(select) {
   // Create wrapper
   const wrapper = document.createElement('div');
   wrapper.className = 'tms-custom-select-wrapper';
+  if (select.classList.contains('ind-pg-select')) wrapper.classList.add('is-compact');
   if (select.id) wrapper.dataset.forId = select.id;
   if (select.disabled) wrapper.classList.add('is-disabled');
 
@@ -413,12 +414,13 @@ export function enhanceSelect(select) {
     }
 
     const triggerWidth = rect.width;
-    const menuWidth = Math.max(triggerWidth, 200);
+    const isCompact = wrapper.classList.contains('is-compact');
+    const menuWidth = isCompact ? Math.max(triggerWidth, 98) : Math.max(triggerWidth, 200);
 
     menu.style.setProperty('position', 'fixed', 'important');
     menu.style.setProperty('z-index', '999999', 'important');
     menu.style.setProperty('min-width', `${Math.round(menuWidth)}px`, 'important');
-    menu.style.setProperty('max-width', `${Math.max(menuWidth, 320)}px`, 'important');
+    menu.style.setProperty('max-width', `${isCompact ? 132 : Math.max(menuWidth, 320)}px`, 'important');
 
     // Horizontal placement
     let left = rect.left;
@@ -434,8 +436,8 @@ export function enhanceSelect(select) {
     const spaceBelow = viewportHeight - rect.bottom;
     const spaceAbove = rect.top;
 
-    // Strong downward bias: only open above if space below is genuinely tiny (< 150px) AND space above is significantly larger (> 220px)
-    const shouldOpenAbove = spaceBelow < 150 && spaceAbove > 220;
+    // Strong downward bias: only open above if space below is genuinely tiny AND space above is larger
+    const shouldOpenAbove = spaceBelow < (isCompact ? 180 : 150) && spaceAbove > (isCompact ? 180 : 220);
 
     if (shouldOpenAbove) {
       wrapper.classList.add('is-open-above');
@@ -567,6 +569,8 @@ export function enhanceSelect(select) {
 
 export function enhanceAllSelects(root = document) {
   if (!root || !root.querySelectorAll) return;
+  // Close any open dropdown menus when a parent container re-renders / removes the wrapper
+  // so no stale menu remains stuck in document.body
   const selects = root.querySelectorAll('select:not([data-custom-select-enhanced]):not(.no-custom-select):not([data-no-enhance="true"])');
   selects.forEach((sel) => enhanceSelect(sel));
 }
