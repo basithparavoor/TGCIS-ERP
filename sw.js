@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v106';
+const CACHE_NAME = 'tgcis-erp-cache-v107';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -71,14 +71,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Skip authentication, Supabase API, Google OAuth, and CDN assets
-  if (
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('google') ||
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('gstatic.com') ||
-    url.pathname.includes('/auth/v1/')
-  ) {
+  // Never intercept cross-origin requests (images, CDNs, APIs, OAuth, fonts) in the Service Worker
+  // so they obey img-src / script-src / font-src directly instead of triggering connect-src CSP errors.
+  if (url.origin !== self.location.origin) return;
+
+  // Skip authentication & API paths
+  if (url.pathname.includes('/auth/v1/')) {
     return;
   }
 
