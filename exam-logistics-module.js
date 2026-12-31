@@ -11,6 +11,7 @@ import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { QuranExamModule } from './quran-exam-module.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
@@ -254,6 +255,9 @@ export class ExamLogisticsModule {
           <button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
             <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
           </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'quran' ? 'active' : ''}" data-exlog-tab="quran">
+            <i data-lucide="book-open"></i><span>Quran &amp; Hifz Exam</span>
+          </button>
         </div>
 
         <div id="exlog-body">
@@ -264,11 +268,18 @@ export class ExamLogisticsModule {
           ${this._subTab === 'tickets' ? this._renderHallTicketsView() : ''}
           ${this._subTab === 'marks' ? this._renderMarksView() : ''}
           ${this._subTab === 'invigilators' ? this._renderInvigilatorsView() : ''}
+          ${this._subTab === 'quran' ? '<div id="exlog-quran-mount"></div>' : ''}
         </div>
       </div>
     `;
 
     this._bindEvents(container);
+    if (this._subTab === 'quran') {
+      const qMount = container.querySelector('#exlog-quran-mount');
+      if (qMount) {
+        await QuranExamModule.render(qMount, { students: this._students, staff: this._staff });
+      }
+    }
     UIComponents.refreshIcons();
     UIComponents.enhanceAllSelects();
   }
