@@ -72,6 +72,7 @@ export class StudentModule {
     const applications = await dbService.select('admissions_applications');
     const invoices = await dbService.select('invoices');
     this._students = students;
+    const fState = this._filterState || (this._filterState = { level: 'all', grade: 'all', orphan: 'all', search: '', page: 1 });
     const totalBilled = invoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
     const totalCollected = invoices.reduce((sum, inv) => sum + (inv.paid || 0), 0);
     const clearanceValue = totalBilled > 0 ? `${((totalCollected / totalBilled) * 100).toFixed(1)}%` : '—';
@@ -122,26 +123,26 @@ export class StudentModule {
                 </button>
               </div>
               <select class="form-select" id="filter-student-level" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:132px; width:auto;">
-                <option value="all">All Levels (${students.length})</option>
+                <option value="all" ${fState.level === 'all' ? 'selected' : ''}>All Levels (${students.length})</option>
                 ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => {
                   const cnt = students.filter(x => (x.level || '') === lv).length;
-                  return `<option value="${esc(lv)}">${esc(lv)} (${cnt})</option>`;
+                  return `<option value="${esc(lv)}" ${fState.level === lv ? 'selected' : ''}>${esc(lv)} (${cnt})</option>`;
                 }).join('')}
-                <option value="__unassigned__">No Level (${students.filter(x => !x.level).length})</option>
+                <option value="__unassigned__" ${fState.level === '__unassigned__' ? 'selected' : ''}>No Level (${students.filter(x => !x.level).length})</option>
               </select>
               <select class="form-select" id="filter-student-class" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:138px; width:auto;">
-                <option value="all">All Classes (${students.length})</option>
+                <option value="all" ${fState.grade === 'all' ? 'selected' : ''}>All Classes (${students.length})</option>
                 ${Array.from(new Set(students.map(x => x.grade || x.class || '').filter(Boolean))).sort().map(g => `
-                  <option value="${esc(g)}">${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>
+                  <option value="${esc(g)}" ${fState.grade === g ? 'selected' : ''}>${esc(g)} (${students.filter(x => (x.grade || x.class) === g).length})</option>
                 `).join('')}
-                <option value="__unassigned__">Not Assigned (${students.filter(x => !(x.grade || x.class)).length})</option>
+                <option value="__unassigned__" ${fState.grade === '__unassigned__' ? 'selected' : ''}>Not Assigned (${students.filter(x => !(x.grade || x.class)).length})</option>
               </select>
               <select class="form-select" id="filter-student-orphan" style="height:38px; padding:6px 12px; font-size:0.82rem; font-weight:600; border-radius:12px; min-width:136px; width:auto;">
-                <option value="all">All Students (${students.length})</option>
-                <option value="orphan">Orphans Only (${students.filter(x => Boolean(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
-                <option value="non-orphan">Non-Orphans (${students.filter(x => !(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
+                <option value="all" ${fState.orphan === 'all' ? 'selected' : ''}>All Students (${students.length})</option>
+                <option value="orphan" ${fState.orphan === 'orphan' ? 'selected' : ''}>Orphans Only (${students.filter(x => Boolean(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
+                <option value="non-orphan" ${fState.orphan === 'non-orphan' ? 'selected' : ''}>Non-Orphans (${students.filter(x => !(x.isOrphan || x.is_orphan || String(x.category || '').toUpperCase() === 'ORPHAN')).length})</option>
               </select>
-              <input type="text" class="form-input ind-roster-search" id="search-student-input" placeholder="Search name, ID, guardian...">
+              <input type="text" class="form-input ind-roster-search" id="search-student-input" placeholder="Search name, ID, guardian..." value="${esc(fState.search || '')}">
             </div>
           </div>
         </div>
@@ -874,14 +875,29 @@ export class StudentModule {
     const classFilter = container.querySelector('#filter-student-class');
     const orphanFilter = container.querySelector('#filter-student-orphan');
     const pgMount = container.querySelector('#students-pagination');
-    let pgPage = 1;
+    const savedFilter = StudentModule._filterState || (StudentModule._filterState = { level: 'all', grade: 'all', orphan: 'all', search: '', page: 1 });
+    if (levelFilter && savedFilter.level && Array.from(levelFilter.options).some((o) => o.value === savedFilter.level)) {
+      levelFilter.value = savedFilter.level;
+    }
+    if (classFilter && savedFilter.grade && Array.from(classFilter.options).some((o) => o.value === savedFilter.grade)) {
+      classFilter.value = savedFilter.grade;
+    }
+    if (orphanFilter && savedFilter.orphan && Array.from(orphanFilter.options).some((o) => o.value === savedFilter.orphan)) {
+      orphanFilter.value = savedFilter.orphan;
+    }
+    if (searchInput && savedFilter.search) {
+      searchInput.value = savedFilter.search;
+    }
+    let pgPage = Math.max(1, Number(savedFilter.page) || 1);
     let pgSize = Number(localStorage.getItem('tgcis_student_page_size')) || 10;
 
     const applyStudentViewPagination = () => {
-      const query = (searchInput?.value || '').toLowerCase().trim();
+      const rawQuery = searchInput?.value || '';
+      const query = rawQuery.toLowerCase().trim();
       const levelVal = levelFilter?.value || 'all';
       const gradeVal = classFilter?.value || 'all';
       const orphanVal = orphanFilter?.value || 'all';
+      StudentModule._filterState = { level: levelVal, grade: gradeVal, orphan: orphanVal, search: rawQuery, page: pgPage };
       const rows = Array.from(container.querySelectorAll('#students-table tbody tr[data-student-row]'));
       const mobRows = Array.from(container.querySelectorAll('#students-mobile-list .student-mobile-row'));
       const cards = Array.from(container.querySelectorAll('#students-cards-view-container .student-card'));
@@ -905,7 +921,7 @@ export class StudentModule {
       const orderedIds = rows.map(r => r.dataset.studentRow).filter(id => matchedIds.has(id));
       const total = orderedIds.length;
       const totalPages = Math.max(1, Math.ceil(total / pgSize));
-      if (pgPage > totalPages) pgPage = 1;
+      if (pgPage > totalPages) { pgPage = 1; StudentModule._filterState.page = 1; }
       const start = (pgPage - 1) * pgSize;
       const visibleIds = new Set(orderedIds.slice(start, start + pgSize));
 
@@ -930,12 +946,14 @@ export class StudentModule {
         bindPaginationEvents(pgMount, {
           onPageChange: (p) => {
             pgPage = p;
+            StudentModule._filterState.page = p;
             applyStudentViewPagination();
             container.querySelector('#students-pagination')?.scrollIntoView({ behavior: 'smooth', block: 'end' });
           },
           onPageSizeChange: (sz) => {
             pgSize = sz;
             pgPage = 1;
+            StudentModule._filterState.page = 1;
             localStorage.setItem('tgcis_student_page_size', String(sz));
             applyStudentViewPagination();
           }
