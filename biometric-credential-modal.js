@@ -9,7 +9,7 @@
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { detectAndDescribe, serializeDescriptor, clearFaceDescriptorCache } from './face-recognition-service.js';
+import { detectAndDescribe, serializeDescriptorList, parseDescriptorList, isEnrolledDescriptorToken, clearFaceDescriptorCache } from './face-recognition-service.js';
 
 class CredentialAudio {
   static init() {
@@ -496,6 +496,7 @@ export class BiometricCredentialModal {
       }
     });
 
+    let capturedFaceDescriptors = [];
     let capturedFaceDescriptorToken = '';
 
     snapFaceBtn?.addEventListener('click', async () => {
@@ -506,7 +507,7 @@ export class BiometricCredentialModal {
 
       snapFaceBtn.disabled = true;
       const origHtml = snapFaceBtn.innerHTML;
-      snapFaceBtn.innerHTML = '<span>Detecting face…</span>';
+      snapFaceBtn.innerHTML = '<span>Scanning 68-pt landmarks…</span>';
 
       try {
         const canvas = document.createElement('canvas');
@@ -515,14 +516,21 @@ export class BiometricCredentialModal {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
 
-        const det = await detectAndDescribe(canvas);
+        const det = await detectAndDescribe(canvas, null, { isReference: false, strictSingleFace: true });
         if (!det.found) {
-          UIComponents.showToast('NOT FOUND — No face detected in camera frame. Center the student’s face with good lighting and retry.', 'danger');
+          const msgMap = {
+            TOO_MANY_FACES: 'Multiple faces detected! Only the student should be in front of the camera.',
+            TOO_SMALL: 'Student is too far from camera. Move closer to fill the guide frame.',
+            TILTED: `Hold head straight (tilt ${det.tiltDeg}° detected) and look directly at the camera.`
+          };
+          UIComponents.showToast(msgMap[det.reason] || 'No clear face detected. Center face in good lighting and retry.', 'danger');
           return;
         }
 
         CredentialAudio.playShutter();
-        capturedFaceDescriptorToken = serializeDescriptor(det.descriptor);
+        capturedFaceDescriptors.push(det.descriptor);
+        if (capturedFaceDescriptors.length > 3) capturedFaceDescriptors = capturedFaceDescriptors.slice(-3);
+        capturedFaceDescriptorToken = serializeDescriptorList(capturedFaceDescriptors);
         const faceEnabledChk = modal.querySelector('#modal-face-enabled');
         if (faceEnabledChk) {
           faceEnabledChk.checked = true;
@@ -530,8 +538,9 @@ export class BiometricCredentialModal {
           if (sld) sld.style.background = '#1A659F';
         }
 
+        const n = capturedFaceDescriptors.length;
         if (tokenLbl) {
-          tokenLbl.innerText = 'VERIFIED 128-D EMBEDDING READY';
+          tokenLbl.innerText = n >= 3 ? '3/3 ANGLES CAPTURED — HIGH PRECISION' : `${n}/3 SAMPLE(S) READY (CAPTURE MORE FOR BEST ACCURACY)`;
           tokenLbl.dataset.rawToken = capturedFaceDescriptorToken;
         }
 
@@ -541,12 +550,19 @@ export class BiometricCredentialModal {
           previewEl.style.display = 'block';
         }
         if (placeholderEl) placeholderEl.style.display = 'none';
-        stopModalCamera();
-        if (videoEl) videoEl.style.display = 'none';
-        if (startCamLbl) startCamLbl.innerText = 'Open Camera';
+        if (n >= 3) {
+          stopModalCamera();
+          if (videoEl) videoEl.style.display = 'none';
+          if (startCamLbl) startCamLbl.innerText = 'Open Camera';
+        }
 
         CredentialAudio.playSuccess();
-        UIComponents.showToast('Face detected & real 128-D biometric template captured! Click Save to persist.', 'success');
+        UIComponents.showToast(
+          n < 3
+            ? `Sample ${n}/3 captured! Turn head slightly & snap again for best accuracy (or click Save now).`
+            : '3/3 high-precision Face ID angles captured! Click Save to persist.',
+          'success'
+        );
       } catch (err) {
         UIComponents.showToast(`Face detection error: ${err?.message || err}`, 'danger');
       } finally {
@@ -569,11 +585,16 @@ export class BiometricCredentialModal {
 
     modal.querySelector('#btn-modal-remove-face')?.addEventListener('click', () => {
       stopModalCamera();
+      capturedFaceDescriptors = [];
+      capturedFaceDescriptorToken = '';
       const faceChk = modal.querySelector('#modal-face-enabled');
       const faceSld = modal.querySelector('#modal-face-slider');
       if (faceChk) faceChk.checked = false;
       if (faceSld) faceSld.style.background = '#CBD5E1';
-      if (tokenLbl) tokenLbl.innerText = 'REMOVED';
+      if (tokenLbl) {
+        tokenLbl.innerText = 'REMOVED';
+        tokenLbl.dataset.rawToken = '';
+      }
       if (videoEl) videoEl.style.display = 'none';
       if (previewEl) { previewEl.src = ''; previewEl.style.display = 'none'; }
       if (placeholderEl) placeholderEl.style.display = 'block';
@@ -647,8 +668,9 @@ export class BiometricCredentialModal {
 
       const faceRemoved = !isFaceOn || tokenLbl?.innerText === 'REMOVED';
       const finalFaceToken = (isFaceOn && !faceRemoved)
-        ? (capturedFaceDescriptorToken || tokenLbl?.dataset?.rawToken || (String(p.faceToken || '').startsWith('FD1:') ? p.faceToken : '') || faceToken)
+        ? (capturedFaceDescriptorToken || tokenLbl?.dataset?.rawToken || (isEnrolledDescriptorToken(String(p.faceToken || '')) ? p.faceToken : '') || faceToken)
         : '';
+      const faceCount = parseDescriptorList(finalFaceToken).length;
       clearFaceDescriptorCache(p.id);
       const updates = {
         rfidCardId: isNfcOn ? uidVal : '',
@@ -659,7 +681,7 @@ export class BiometricCredentialModal {
         nfcIssuedDate: new Date().toISOString().split('T')[0],
         faceIdEnrolled: Boolean(isFaceOn && !faceRemoved),
         faceToken: finalFaceToken,
-        faceConfidence: (isFaceOn && !faceRemoved) ? (finalFaceToken.startsWith('FD1:') ? '128-D Verified' : 'Photo Match') : '',
+        faceConfidence: (isFaceOn && !faceRemoved) ? (faceCount >= 2 ? `High-Precision (${faceCount} angles)` : (isEnrolledDescriptorToken(finalFaceToken) ? '128-D Verified' : 'Photo Match')) : '',
         photo: faceRemoved ? (p.photo || '') : (updatedPhoto || p.photo),
         fingerprintEnrolled: Boolean(isFpOn && fpTokenVal),
         fingerprintToken: isFpOn ? fpTokenVal : '',
