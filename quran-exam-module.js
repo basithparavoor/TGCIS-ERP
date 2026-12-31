@@ -165,6 +165,7 @@ export class QuranExamModule {
               <div class="ind-roster-controls">
                 ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-add"><i data-lucide="plus"></i> Add Hall</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sheet"><i data-lucide="printer"></i> Score Sheet PDF</button>` : ''}
+                ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sign"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-notice"><i data-lucide="layout-list"></i> Notice Sheet PDF</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-envelope" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>` : ''}
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-qh-export-csv"><i data-lucide="download"></i> Export CSV</button>
@@ -492,6 +493,9 @@ export class QuranExamModule {
 
     container.querySelector('#btn-qh-print-sheet')?.addEventListener('click', () => {
       if (activeHall) this.printHallScoreSheet(activeHall);
+    });
+    container.querySelector('#btn-qh-print-sign')?.addEventListener('click', () => {
+      if (activeHall) this.printHallSignSheet(activeHall);
     });
     container.querySelector('#btn-qh-print-notice')?.addEventListener('click', () => {
       if (activeHall) this.printHallNoticeSheet(activeHall);
@@ -869,6 +873,71 @@ export class QuranExamModule {
     document.getElementById('btn-qev-save')?.addEventListener('click', () => doSave(false));
     document.getElementById('btn-qev-save-next')?.addEventListener('click', () => doSave(true));
     UIComponents.refreshIcons();
+  }
+
+  static printHallSignSheet(hall) {
+    const list = this._getHallStudents(hall);
+    const lvs = this._getHallLevels(hall).join(', ');
+    const dateStr = hall.examDate ? formatDateDDMMYYYY(hall.examDate) : '—';
+    const invName = hall.invigilatorName || '_______________________';
+    const html = `
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px; background:#ffffff;">
+        ${renderPdfWatermarkImg(0.036, 280)}
+        ${renderPdfBrandHeader({
+          compact: true,
+          badge: 'Sign Sheet',
+          refNo: hall.hallCode,
+          date: dateStr,
+          docTitle: 'Quran & Hifz Examination Attendance & Signature Sheet',
+          docSubtitle: `${hall.hallName} (${hall.hallCode}) • Levels: ${lvs} • Date: ${dateStr} • Time: ${fmtTime12(hall.startTime)} – ${fmtTime12(hall.endTime)} • Total: ${list.length}`
+        })}
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11px;">
+          <thead>
+            <tr style="background:#eef5fa; color:#0b2239;">
+              <th style="border:1px solid #334155; padding:7px 6px; width:44px; text-align:center;">#</th>
+              <th style="border:1px solid #334155; padding:7px 8px; width:105px; text-align:left;">Reg ID</th>
+              <th style="border:1px solid #334155; padding:7px 8px; text-align:left;">Student Name</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:72px; text-align:center;">Level</th>
+              <th style="border:1px solid #334155; padding:7px 6px; width:115px; text-align:center;">Subject</th>
+              <th style="border:1px solid #334155; padding:7px 8px; width:145px; text-align:center;">Signature</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length ? list.map((s, i) => `
+              <tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                <td style="border:1px solid #475569; padding:10px 6px; text-align:center; font-weight:800;">${i + 1}</td>
+                <td style="border:1px solid #475569; padding:10px 8px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td>
+                <td style="border:1px solid #475569; padding:10px 8px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td>
+                <td style="border:1px solid #475569; padding:10px 6px; text-align:center;">${esc(s.level || '—')}</td>
+                <td style="border:1px solid #475569; padding:10px 6px; text-align:center; font-size:9.8px; color:#334155;">Quran &amp; Hifz</td>
+                <td style="border:1px solid #475569; padding:10px 8px;">&nbsp;</td>
+              </tr>
+            `).join('') : '<tr><td colspan="6" style="border:1px solid #475569; padding:18px; text-align:center; color:#64748b;">No students in this hall.</td></tr>'}
+          </tbody>
+        </table>
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; margin-top:34px; font-size:10.5px;">
+          <tr>
+            <td style="width:45%; vertical-align:bottom;">
+              <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:230px;"></div>
+              <div><strong>Invigilator / Examiner Signature</strong></div>
+              <div style="color:#475569;">${esc(invName)}</div>
+            </td>
+            <td style="width:45%; vertical-align:bottom; text-align:right;">
+              <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:230px; margin-left:auto;"></div>
+              <div><strong>Controller of Examinations</strong></div>
+              <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
+            </td>
+          </tr>
+        </table>
+        ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran & Hifz Attendance & Signature Sheet • ${lvs} • ${dateStr}` })}
+      </div>
+    `;
+    exportPdf(`Quran Exam Sign Sheet — ${hall.hallCode}`, html, {
+      filename: `Quran_Sign_Sheet_${hall.hallCode}_${hall.examDate || 'Exam'}`,
+      category: 'EXM',
+      showHeader: false,
+      showFooter: false
+    });
   }
 
   static printHallScoreSheet(hall) {
