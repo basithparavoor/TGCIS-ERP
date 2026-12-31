@@ -83,13 +83,13 @@ class SupabaseDataService {
     for (const item of queue) {
       try {
         if (item.action === 'insert') {
-          const { error } = await this.client.from(item.collection).insert([rowToDb(item.payload)]);
+          const { error } = await this._insertWithColFallback(item.collection, item.payload);
           if (error) throw error;
         } else if (item.action === 'upsert') {
-          const { error } = await this.client.from(item.collection).upsert(rowToDb(item.payload));
+          const { error } = await this._upsertWithColFallback(item.collection, item.payload, 'id');
           if (error) throw error;
         } else if (item.action === 'update') {
-          const { error } = await this.client.from(item.collection).update(rowToDb(item.payload.updates)).eq('id', item.payload.id);
+          const { error } = await this._updateWithColFallback(item.collection, item.payload.id, item.payload.updates);
           if (error) throw error;
         } else if (item.action === 'delete') {
           const { error } = await this.client.from(item.collection).delete().eq('id', item.payload.id);
@@ -329,6 +329,23 @@ class SupabaseDataService {
     }
   }
 
+  async _insertWithColFallback(collection, payload) {
+    let body = this._stripMissingColumns(collection, rowToDb(payload));
+    for (let attempt = 0; attempt < 20; attempt++) {
+      if (!Object.keys(body).length) return { error: null };
+      const { error } = await this.client.from(collection).insert([body]);
+      if (!error) return { error: null };
+      const badCol = this._extractMissingColumn(error);
+      if (badCol && badCol in body) {
+        this._rememberMissingColumn(collection, badCol);
+        delete body[badCol];
+        continue;
+      }
+      return { error };
+    }
+    return { error: null };
+  }
+
   async _upsertWithColFallback(collection, payload, onConflict) {
     let body = this._stripMissingColumns(collection, rowToDb(payload));
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -366,7 +383,9 @@ class SupabaseDataService {
   _isMissingTableError(err) {
     if (!err) return false;
     const msg = String(err.message || '');
-    return err.code === '42P01' || err.code === 'PGRST205' || err.status === 404 || msg.includes('404') || msg.includes('does not exist') || msg.includes('schema cache');
+    // PGRST204 / missing column errors must NOT blacklist the entire table
+    if (err.code === 'PGRST204' || /column .* (in the schema cache|does not exist)/i.test(msg)) return false;
+    return err.code === '42P01' || err.code === 'PGRST205' || err.status === 404 || /could not find the table/i.test(msg) || /relation .* does not exist/i.test(msg);
   }
 
   _markMissingTable(collection) {
@@ -441,13 +460,22 @@ class SupabaseDataService {
             return;
           }
           if (!error && Array.isArray(data)) {
-            const mapped = data.map(rowFromDb);
             const currentLocal = this.getLocal(collection);
-            if (mapped.length > 0 || currentLocal.length === 0) {
-              this._memCache.set(collection, mapped);
-              this._memCacheTime.set(collection, Date.now());
-              this.setLocal(collection, mapped);
+            const pendingIds = new Set(
+              this.getQueue()
+                .filter((q) => q && q.collection === collection && q.action !== 'delete')
+                .map((q) => q.payload?.id)
+                .filter(Boolean)
+            );
+            let mapped = data.map(rowFromDb);
+            if (pendingIds.size > 0 && Array.isArray(currentLocal)) {
+              const mappedIds = new Set(mapped.map((m) => m.id));
+              const queuedLocal = currentLocal.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
+              if (queuedLocal.length > 0) mapped = [...mapped, ...queuedLocal];
             }
+            this._memCache.set(collection, mapped);
+            this._memCacheTime.set(collection, Date.now());
+            this.setLocal(collection, mapped);
           }
         }).catch(() => {});
       }
@@ -461,21 +489,24 @@ class SupabaseDataService {
         const { data, error } = await this.client.from(collection).select('*');
         if (error) throw error;
         if (Array.isArray(data)) {
+          const pendingIds = new Set(
+            this.getQueue()
+              .filter((q) => q && q.collection === collection && q.action !== 'delete')
+              .map((q) => q.payload?.id)
+              .filter(Boolean)
+          );
           let mapped = data.map(rowFromDb);
-          if (mapped.length > 0 || localData.length === 0) {
-            // Preserve locally saved records that may not yet exist on the remote database
-            if (localData && localData.length > 0) {
-              const mappedIds = new Set(mapped.map(m => m.id));
-              const localUnsynced = localData.filter(loc => loc && loc.id && !mappedIds.has(loc.id));
-              if (localUnsynced.length > 0) {
-                mapped = [...mapped, ...localUnsynced];
-              }
-            }
-            this._memCache.set(collection, mapped);
-            this._memCacheTime.set(collection, now);
-            this.setLocal(collection, mapped);
-            return filterFn ? mapped.filter(filterFn) : [...mapped];
+          // Only preserve local rows that are genuinely queued in offline queue;
+          // deleted or stale ghost rows must never override Supabase source of truth.
+          if (pendingIds.size > 0 && Array.isArray(localData) && localData.length > 0) {
+            const mappedIds = new Set(mapped.map((m) => m.id));
+            const queuedLocal = localData.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
+            if (queuedLocal.length > 0) mapped = [...mapped, ...queuedLocal];
           }
+          this._memCache.set(collection, mapped);
+          this._memCacheTime.set(collection, now);
+          this.setLocal(collection, mapped);
+          return filterFn ? mapped.filter(filterFn) : [...mapped];
         }
       } catch (err) {
         if (this._isMissingTableError(err)) {
@@ -515,7 +546,7 @@ class SupabaseDataService {
     }
     if (this.client && this.isOnline) {
       try {
-        const { error } = await this.client.from(collection).insert([rowToDb(enriched)]);
+        const { error } = await this._insertWithColFallback(collection, enriched);
         if (error) throw error;
       } catch (e) {
         if (this._isMissingTableError(e)) {
