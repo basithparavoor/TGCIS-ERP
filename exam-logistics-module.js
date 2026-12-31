@@ -1040,7 +1040,10 @@ export class ExamLogisticsModule {
             <tbody>
               ${this._invigilators.length ? this._invigilators.map((iv) => `
                 <tr>
-                  <td style="font-weight:700;">${esc(iv.staffName)}${String(iv.staffId || '').startsWith('ext_') ? ' <span class="badge badge-secondary" style="font-size:0.65rem; margin-left:4px;">External</span>' : ''}</td>
+                  <td style="font-weight:700;">
+                    <div>${esc(iv.staffName)}${String(iv.staffId || '').startsWith('ext_') ? ' <span class="badge badge-secondary" style="font-size:0.65rem; margin-left:4px;">External</span>' : ''}</div>
+                    ${iv.staffEmail ? `<div style="font-size:0.7rem; font-weight:600; color:#1A659F;">${esc(iv.staffEmail)}</div>` : ''}
+                  </td>
                   <td><span class="badge badge-info">${esc(iv.roleLabel || 'Invigilator')}</span></td>
                   <td>${esc(iv.hallName || '—')}</td>
                   <td>${esc(iv.subject || 'General Duty')}</td>
@@ -1743,7 +1746,9 @@ export class ExamLogisticsModule {
                       <td style="white-space:nowrap; font-size:0.82rem;">${esc(formatDateDDMMYYYY(p.examDate))}</td>
                       <td>
                         ${p.assignedTeacherName
-                          ? `<div style="font-weight:700; font-size:0.82rem;">${esc(p.assignedTeacherName)}</div>`
+                          ? `<div style="font-weight:700; font-size:0.82rem;">${esc(p.assignedTeacherName)}</div>
+                             ${p.assignedTeacherEmail ? `<div style="font-size:0.69rem; color:#1A659F;">${esc(p.assignedTeacherEmail)}</div>` : ''}
+                             ${p.handedOverAt ? `<div style="font-size:0.69rem; color:var(--text-muted); margin-top:1px;">${esc(formatDateDDMMYYYY(String(p.handedOverAt).slice(0, 10)))} &bull; ${esc(formatTime12h(p.handedOverAt))}</div>` : ''}`
                           : '<span style="color:var(--text-muted); font-size:0.78rem;">Not handed over</span>'}
                       </td>
                       <td style="font-weight:700; font-size:0.82rem;">
@@ -1837,7 +1842,10 @@ export class ExamLogisticsModule {
       if (this._marksLevelFilter !== 'all' && t.levelOrClass !== this._marksLevelFilter) return false;
       if (this._marksDateFilter !== 'all' && t.examDate !== this._marksDateFilter) return false;
       if (!isAdmin) {
+        const userEmail = String(user.email || '').trim().toLowerCase();
+        const paperEmail = String(t.assignedTeacherEmail || '').trim().toLowerCase();
         const assignedToMe = (t.assignedTeacherId && t.assignedTeacherId === user.id)
+          || (userEmail && paperEmail && paperEmail === userEmail)
           || (t.assignedTeacherName && user.name && t.assignedTeacherName.toLowerCase() === user.name.toLowerCase());
         return assignedToMe;
       }
@@ -1890,7 +1898,10 @@ export class ExamLogisticsModule {
         .map(([hc, cnt]) => `${esc(hc)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
 
       const teacherName = p.assignedTeacherName || '';
-      const handedStr = p.handedOverAt ? formatDateDDMMYYYY(String(p.handedOverAt).slice(0, 10)) : '____________';
+      const teacherEmail = p.assignedTeacherEmail || '';
+      const handedStr = p.handedOverAt
+        ? `${formatDateDDMMYYYY(String(p.handedOverAt).slice(0, 10))} • ${formatTime12h(p.handedOverAt)}`
+        : '_______________________';
       const maxM = Number(p.maxMarks ?? 100);
       const passM = Number(p.passMarks ?? 33);
 
@@ -1942,7 +1953,10 @@ export class ExamLogisticsModule {
             <table style="width:100%; border-collapse:collapse; font-size:9.1px; margin-bottom:8px;">
               <tr>
                 <td style="width:32%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Valuation Teacher</td>
-                <td style="border:1px solid #cbd5e1; padding:4.5px 7px; font-weight:800; color:#0b2239;">${teacherName ? esc(teacherName) : '_____________________________'}</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px; font-weight:800; color:#0b2239;">
+                  ${teacherName ? esc(teacherName) : '_____________________________'}
+                  ${teacherEmail ? `<div style="font-size:7.6px; font-weight:600; color:#1A659F; margin-top:1px;">${esc(teacherEmail)} (Google Sign-In)</div>` : ''}
+                </td>
               </tr>
               <tr>
                 <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Collected From Halls</td>
@@ -1953,8 +1967,12 @@ export class ExamLogisticsModule {
                 <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">Max Marks: <strong>${maxM}</strong> &nbsp;&bull;&nbsp; Pass Marks: <strong>${passM}</strong> &nbsp;&bull;&nbsp; ${esc(p.examStream || 'Hostel Exam')}</td>
               </tr>
               <tr>
-                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Handover / Return Date</td>
-                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">Given: <strong>${esc(handedStr)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Returned: <strong>____________</strong></td>
+                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Handover Date &amp; Time</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;"><strong>${esc(handedStr)}</strong></td>
+              </tr>
+              <tr>
+                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Return Date &amp; Time</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">Returned: _________________________</td>
               </tr>
             </table>
 
@@ -2010,9 +2028,18 @@ export class ExamLogisticsModule {
 
   static openHandoverPaperModal(paper) {
     const isExtExisting = Boolean(paper.assignedTeacherId && String(paper.assignedTeacherId).startsWith('ext_'));
+    const existingDt = paper.handedOverAt ? new Date(paper.handedOverAt) : new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const defDate = !isNaN(existingDt.getTime())
+      ? `${existingDt.getFullYear()}-${pad2(existingDt.getMonth() + 1)}-${pad2(existingDt.getDate())}`
+      : new Date().toISOString().slice(0, 10);
+    const defTime = !isNaN(existingDt.getTime())
+      ? `${pad2(existingDt.getHours())}:${pad2(existingDt.getMinutes())}`
+      : '12:00';
+
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.84rem;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.84rem; color:#0b2239;">
           <strong>${esc(paper.subject)}</strong> · ${esc(paper.levelOrClass)} · ${esc(formatDateDDMMYYYY(paper.examDate))} (${esc(paper.term || '')})
         </div>
         <div class="form-group" style="margin:0;">
@@ -2033,16 +2060,33 @@ export class ExamLogisticsModule {
             ${this._staff.map((st) => `<option value="${esc(st.id)}" ${paper.assignedTeacherId === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
           </select>
         </div>
-        <div class="form-group" id="ho-ext-wrap" style="margin:0; display:${isExtExisting ? 'block' : 'none'};">
-          <label class="form-label" style="font-weight:700;">External Examiner Full Name *</label>
-          <input class="form-input" id="ho-ext-name" value="${esc(isExtExisting ? (paper.assignedTeacherName || '') : '')}" placeholder="e.g. USTAD RASHID ALIMI" style="text-transform:uppercase;">
+        <div id="ho-ext-wrap" style="display:${isExtExisting ? 'flex' : 'none'}; flex-direction:column; gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">External Examiner Full Name *</label>
+            <input class="form-input" id="ho-ext-name" value="${esc(isExtExisting ? (paper.assignedTeacherName || '') : '')}" placeholder="e.g. USTAD RASHID ALIMI" style="text-transform:uppercase;">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Google Email (for Sign-In &amp; Marks Entry) *</label>
+            <input type="email" class="form-input" id="ho-ext-email" value="${esc(isExtExisting ? (paper.assignedTeacherEmail || '') : '')}" placeholder="examiner@gmail.com">
+            <div style="font-size:0.72rem; color:var(--text-muted); margin-top:3px;">This examiner can sign in directly with Google using this email and enter marks ONLY for this assigned paper.</div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Handover Date *</label>
+            <input type="date" class="form-input" id="ho-date" value="${esc(defDate)}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Handover Time *</label>
+            <input type="time" class="form-input" id="ho-time" value="${esc(defTime)}">
+          </div>
         </div>
       </div>
     `;
     UIComponents.openModal({
       title: `Handover Exam Paper — ${paper.subject}`,
       bodyHtml,
-      maxWidth: '500px',
+      maxWidth: '520px',
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
         <button type="button" class="btn btn-secondary" id="btn-ho-sticker" style="color:#1A659F; border-color:#bfdbfe;"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
@@ -2055,36 +2099,58 @@ export class ExamLogisticsModule {
         const sw = document.getElementById('ho-staff-wrap');
         const ew = document.getElementById('ho-ext-wrap');
         if (sw) sw.style.display = isExt ? 'none' : 'block';
-        if (ew) ew.style.display = isExt ? 'block' : 'none';
+        if (ew) ew.style.display = isExt ? 'flex' : 'none';
       });
     });
-    document.getElementById('btn-ho-sticker')?.addEventListener('click', () => {
-      this.printSubjectEnvelopeStickers([paper]);
-    });
-    document.getElementById('btn-ho-save')?.addEventListener('click', async () => {
+
+    const buildHandoverPatch = () => {
       const isExt = document.querySelector('input[name="ho-mode"]:checked')?.value === 'external';
+      const dStr = document.getElementById('ho-date')?.value || defDate;
+      const tStr = document.getElementById('ho-time')?.value || defTime;
+      const dtObj = new Date(`${dStr}T${tStr}:00`);
+      const handedOverAt = !isNaN(dtObj.getTime()) ? dtObj.toISOString() : new Date().toISOString();
+
       let tid = null;
       let tName = '';
+      let tEmail = null;
       if (isExt) {
         tName = (document.getElementById('ho-ext-name')?.value || '').trim().toUpperCase();
-        if (!tName) { UIComponents.showToast('Please enter the external examiner name.', 'warning'); return; }
+        tEmail = (document.getElementById('ho-ext-email')?.value || '').trim().toLowerCase() || null;
+        if (!tName) return { error: 'Please enter the external examiner name.' };
+        if (!tEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(tEmail)) {
+          return { error: 'Please enter a valid Google email for the external examiner.' };
+        }
         tid = isExtExisting ? paper.assignedTeacherId : `ext_${Date.now().toString(36)}`;
       } else {
         tid = document.getElementById('ho-teacher')?.value;
         const tObj = this._staff.find((s) => s.id === tid);
-        if (!tObj) { UIComponents.showToast('Please select a teacher.', 'warning'); return; }
+        if (!tObj) return { error: 'Please select a teacher.' };
         tName = tObj.name;
+        tEmail = tObj.email || null;
       }
-      const patch = {
-        assignedTeacherId: tid,
-        assignedTeacherName: tName,
-        handedOverAt: new Date().toISOString(),
-        marksStatus: paper.marksStatus === 'published' ? 'published' : 'handed_over'
+      return {
+        patch: {
+          assignedTeacherId: tid,
+          assignedTeacherName: tName,
+          assignedTeacherEmail: tEmail,
+          handedOverAt,
+          marksStatus: paper.marksStatus === 'published' ? 'published' : 'handed_over'
+        }
       };
-      await dbService.update('exam_timetable', paper.id, patch);
-      Object.assign(paper, patch);
+    };
+
+    document.getElementById('btn-ho-sticker')?.addEventListener('click', () => {
+      const preview = buildHandoverPatch();
+      const previewPaper = preview.patch ? { ...paper, ...preview.patch } : paper;
+      this.printSubjectEnvelopeStickers([previewPaper]);
+    });
+    document.getElementById('btn-ho-save')?.addEventListener('click', async () => {
+      const res = buildHandoverPatch();
+      if (res.error) { UIComponents.showToast(res.error, 'warning'); return; }
+      await dbService.update('exam_timetable', paper.id, res.patch);
+      Object.assign(paper, res.patch);
       UIComponents.closeModal();
-      UIComponents.showToast(`Handed over ${paper.subject} (${paper.levelOrClass}) papers to ${tName}.`, 'success');
+      UIComponents.showToast(`Handed over ${paper.subject} (${paper.levelOrClass}) papers to ${res.patch.assignedTeacherName}.`, 'success');
       await this.render(this._container);
     });
     UIComponents.refreshIcons();
@@ -3748,14 +3814,18 @@ export class ExamLogisticsModule {
             ${this._staff.map((st) => `<option value="${esc(st.id)}">${esc(st.name)} (${esc(st.role)})</option>`).join('')}
           </select>
         </div>
-        <div id="iv-ext-wrap" style="grid-column:1/-1; display:none; grid-template-columns:1.3fr 1fr; gap:12px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label">External Invigilator Full Name *</label>
+        <div id="iv-ext-wrap" style="grid-column:1/-1; display:none; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group" style="margin:0; grid-column:1/-1;">
+            <label class="form-label">External / Guest Invigilator Full Name *</label>
             <input class="form-input" id="iv-ext-name" placeholder="e.g. USTAD RASHID ALIMI" style="text-transform:uppercase;">
           </div>
           <div class="form-group" style="margin:0;">
-            <label class="form-label">Phone / Note (Optional)</label>
-            <input class="form-input" id="iv-ext-phone" placeholder="Mobile or reference">
+            <label class="form-label">Google Email (for Sign-In) *</label>
+            <input type="email" class="form-input" id="iv-ext-email" placeholder="guest@gmail.com">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Phone / WhatsApp (Optional)</label>
+            <input class="form-input" id="iv-ext-phone" placeholder="10-digit mobile">
           </div>
         </div>
         <div class="form-group">
@@ -3843,17 +3913,25 @@ export class ExamLogisticsModule {
 
       let staffId = null;
       let staffName = '';
+      let staffEmail = null;
+      let staffPhone = null;
       if (isExt) {
         const extName = (document.getElementById('iv-ext-name')?.value || '').trim().toUpperCase();
-        const extPhone = (document.getElementById('iv-ext-phone')?.value || '').trim();
+        staffEmail = (document.getElementById('iv-ext-email')?.value || '').trim().toLowerCase() || null;
+        staffPhone = (document.getElementById('iv-ext-phone')?.value || '').trim() || null;
         if (!extName) { UIComponents.showToast('Please enter the external invigilator name.', 'warning'); return; }
+        if (!staffEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(staffEmail)) {
+          UIComponents.showToast('Please enter a valid Google email for the guest invigilator.', 'warning');
+          return;
+        }
         staffId = `ext_${Date.now().toString(36)}`;
-        staffName = extPhone ? `${extName} (${extPhone})` : extName;
+        staffName = extName;
       } else {
         staffId = document.getElementById('iv-staff')?.value;
         if (!staffId) { UIComponents.showToast('Please select a staff member.', 'warning'); return; }
         const st = this._staff.find((x) => x.id === staffId);
         staffName = st?.name || '';
+        staffEmail = st?.email || null;
       }
 
       const h = this._halls.find((x) => x.id === hallId);
@@ -3862,6 +3940,8 @@ export class ExamLogisticsModule {
         schoolId: (!activeSid || activeSid === 'all') ? 'tgcis' : activeSid,
         staffId,
         staffName,
+        staffEmail,
+        staffPhone,
         roleLabel: document.getElementById('iv-role')?.value || (isExt ? 'External Invigilator' : 'Invigilator'),
         hallId,
         hallName: h ? `${h.hallCode} — ${h.hallName}` : '',

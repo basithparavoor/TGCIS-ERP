@@ -157,7 +157,60 @@ class AuthService {
       } catch (_) {}
     }
 
-    if (!staffRow) return null;
+    if (!staffRow) {
+      // Allow external examiners (exam_timetable.assigned_teacher_email) or guest invigilators
+      // (exam_invigilators.staff_email) to sign in directly with Google (scoped strictly to own_records).
+      try {
+        const { data: extPaper, error: extErr } = await client
+          .from('exam_timetable')
+          .select('assigned_teacher_name, assigned_teacher_email, school_id')
+          .ilike('assigned_teacher_email', email)
+          .limit(1)
+          .maybeSingle();
+        if (!extErr && extPaper) {
+          const extProfile = {
+            id: authUser.id,
+            email,
+            name: extPaper.assigned_teacher_name || authUser.user_metadata?.full_name || email.split('@')[0],
+            avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null,
+            role: TMS_CONFIG.roles.TEACHER,
+            scope: TMS_CONFIG.scopes.OWN_RECORDS,
+            title: 'External Examiner',
+            department: 'Examinations',
+            school_id: extPaper.school_id || 'tgcis',
+            is_active: true
+          };
+          try { await client.from('profiles').upsert(extProfile, { onConflict: 'id' }); } catch (_) {}
+          return extProfile;
+        }
+      } catch (_) {}
+      try {
+        const { data: extInv, error: invErr } = await client
+          .from('exam_invigilators')
+          .select('staff_name, staff_email, staff_phone, school_id')
+          .ilike('staff_email', email)
+          .limit(1)
+          .maybeSingle();
+        if (!invErr && extInv) {
+          const invProfile = {
+            id: authUser.id,
+            email,
+            name: extInv.staff_name || authUser.user_metadata?.full_name || email.split('@')[0],
+            avatar: authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null,
+            phone: extInv.staff_phone || null,
+            role: TMS_CONFIG.roles.TEACHER,
+            scope: TMS_CONFIG.scopes.OWN_RECORDS,
+            title: 'Guest Invigilator',
+            department: 'Examinations',
+            school_id: extInv.school_id || 'tgcis',
+            is_active: true
+          };
+          try { await client.from('profiles').upsert(invProfile, { onConflict: 'id' }); } catch (_) {}
+          return invProfile;
+        }
+      } catch (_) {}
+      return null;
+    }
 
     // Never auto-activate inactive / resigned / terminated / suspended staff
     const st = String(staffRow.status || 'Active').toLowerCase();

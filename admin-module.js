@@ -4711,6 +4711,59 @@ export class AdminModule {
     try { students = await dbService.select('students'); } catch (e) { students = []; }
     this._allStudents = students;
 
+    // Collect External / Guest Examiners & Guest Invigilators from Exams
+    let examPapers = [];
+    let examInvs = [];
+    try {
+      [examPapers, examInvs] = await Promise.all([
+        dbService.select('exam_timetable').catch(() => []),
+        dbService.select('exam_invigilators').catch(() => [])
+      ]);
+    } catch (_) {}
+
+    const profileEmails = new Set((profiles || []).map((p) => String(p.email || '').trim().toLowerCase()).filter(Boolean));
+    const guestMap = new Map();
+    const touchGuest = (emailRaw, nameRaw, phoneRaw = '') => {
+      const em = String(emailRaw || '').trim().toLowerCase();
+      if (!em) return null;
+      if (!guestMap.has(em)) {
+        guestMap.set(em, {
+          email: em,
+          name: String(nameRaw || em.split('@')[0]).trim(),
+          phone: String(phoneRaw || '').trim(),
+          roles: new Set(),
+          duties: [],
+          hasSignedIn: profileEmails.has(em)
+        });
+      }
+      const g = guestMap.get(em);
+      if (phoneRaw && !g.phone) g.phone = String(phoneRaw).trim();
+      return g;
+    };
+
+    (examPapers || []).forEach((p) => {
+      const isExt = String(p.assignedTeacherId || '').startsWith('ext_');
+      const em = p.assignedTeacherEmail || p.assigned_teacher_email || '';
+      if (!isExt && !em) return;
+      if (!em) return;
+      const g = touchGuest(em, p.assignedTeacherName || p.assigned_teacher_name);
+      if (!g) return;
+      g.roles.add('External Examiner');
+      g.duties.push(`Valuation: ${p.levelOrClass || ''} — ${p.subject || ''}${p.examDate ? ` (${formatDateDDMMYYYY(p.examDate)})` : ''}`);
+    });
+
+    (examInvs || []).forEach((iv) => {
+      const isExt = String(iv.staffId || iv.staff_id || '').startsWith('ext_');
+      const em = iv.staffEmail || iv.staff_email || '';
+      if (!isExt || !em) return;
+      const g = touchGuest(em, iv.staffName || iv.staff_name, iv.staffPhone || iv.staff_phone);
+      if (!g) return;
+      g.roles.add('Guest Invigilator');
+      g.duties.push(`Invigilation: ${iv.hallName || 'Hall'}${iv.examDate ? ` (${formatDateDDMMYYYY(iv.examDate)})` : ''}${iv.startTime ? ` · ${iv.startTime}` : ''}`);
+    });
+
+    const guestList = Array.from(guestMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+
     // Filter lists
     const pendingList = profiles.filter((p) => p.role === 'pending' || p.approvalStatus === 'pending');
     const approvedList = profiles.filter((p) => p.role !== 'pending' && p.role !== 'rejected' && p.isActive !== false);
@@ -4786,6 +4839,11 @@ export class AdminModule {
                   <span class="tab-label-full">Suspended Accounts (${suspendedList.length})</span>
                   <span class="tab-label-short">Suspended (${suspendedList.length})</span>
                 </button>
+                <button class="btn ${currentTab === 'guests' ? 'btn-primary' : 'btn-secondary'} btn-sm tab-sub-btn" data-subtab="guests" style="display:inline-flex; align-items:center; gap:5px;">
+                  <i data-lucide="user-plus" style="width:14px;height:14px;"></i>
+                  <span class="tab-label-full">Guest / External (${guestList.length})</span>
+                  <span class="tab-label-short">Guests (${guestList.length})</span>
+                </button>
                 <button class="btn ${currentTab === 'rbac' ? 'btn-primary' : 'btn-secondary'} btn-sm tab-sub-btn" data-subtab="rbac" style="display:inline-flex; align-items:center; gap:5px;">
                   <i data-lucide="shield-check" style="width:14px;height:14px;"></i>
                   <span class="tab-label-full">Assign Windows (RBAC)</span>
@@ -4809,6 +4867,8 @@ export class AdminModule {
     const subContainer = document.getElementById('users-tab-subcontent');
     if (currentTab === 'rbac') {
       this.renderRbacMatrixView(subContainer, profiles, isSuperAdmin);
+    } else if (currentTab === 'guests') {
+      this.renderGuestUsersView(subContainer, guestList);
     } else if (currentTab === 'pending') {
       this.renderPendingUsersView(subContainer, pendingList, isSuperAdmin);
     } else if (currentTab === 'suspended') {
@@ -4851,6 +4911,143 @@ export class AdminModule {
 
     safeOn('btn-config-cred-share', 'click', () => {
       this.openCredentialTemplateModal();
+    });
+
+    UIComponents.refreshIcons();
+  }
+
+  /**
+   * Guest / External Examiners & Invigilators Credentials View
+   */
+  static renderGuestUsersView(container, guestList) {
+    const loginUrl = `${window.location.origin}/login`;
+    const esc = (v) => UIComponents.escapeHtml(v == null ? '' : String(v));
+    const buildMsg = (g) => {
+      const roles = Array.from(g.roles || []).join(' & ');
+      const dutyLines = (g.duties || []).map((d) => `• ${d}`).join('\n');
+      return [
+        `Assalamu Alaikum ${g.name},`,
+        ``,
+        `You have been assigned as *${roles}* at *TGCIS (Thaiba Garden College of Integrated Studies)*.`,
+        ``,
+        dutyLines ? `Assigned Duties:\n${dutyLines}\n` : '',
+        `*How to Sign In (No Password Needed):*`,
+        `1. Open: ${loginUrl}`,
+        `2. Click *"Sign In with Google"*`,
+        `3. Select this exact email: *${g.email}*`,
+        ``,
+        `Your account will open automatically with access strictly to your assigned exam work.`
+      ].filter((line, i, arr) => !(line === '' && arr[i - 1] === '')).join('\n');
+    };
+
+    if (!guestList.length) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding:3.2rem 1rem; text-align:center;">
+          <div style="width:52px; height:52px; border-radius:14px; background:rgba(26,101,159,0.1); color:#1A659F; display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px;">
+            <i data-lucide="user-plus" style="width:24px;height:24px;"></i>
+          </div>
+          <h4 style="margin:0 0 6px; font-weight:800;">No Guest / External Users Yet</h4>
+          <p style="margin:0; font-size:0.86rem; color:var(--text-muted); max-width:440px; margin-inline:auto;">
+            When you assign an <strong>External Examiner</strong> in <em>Exams → Marks &amp; Results → Handover</em> or a <strong>Guest Invigilator</strong> in <em>Exams → Invigilators</em> with their Google email, their login credentials &amp; share buttons appear here automatically.
+          </p>
+        </div>
+      `;
+      UIComponents.refreshIcons();
+      return;
+    }
+
+    container.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="padding:10px 14px; border-radius:10px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.25); font-size:0.82rem; color:var(--text-secondary);">
+          <strong>Guest Access (Google Sign-In Only):</strong> Share the invite below with any External Examiner or Guest Invigilator. They sign in at <strong style="color:#1A659F;">${esc(loginUrl)}</strong> using <em>Sign In with Google</em> with their exact registered email — no password required.
+        </div>
+        <div class="table-responsive">
+          <table class="tms-table" style="width:100%;">
+            <thead>
+              <tr>
+                <th>GUEST NAME / PHONE</th>
+                <th>GOOGLE LOGIN EMAIL</th>
+                <th>ROLE</th>
+                <th>ASSIGNED DUTIES</th>
+                <th>STATUS</th>
+                <th style="text-align:right;">SHARE CREDENTIALS</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${guestList.map((g, idx) => `
+                <tr>
+                  <td>
+                    <div style="font-weight:800;">${esc(g.name)}</div>
+                    ${g.phone ? `<div class="font-mono" style="font-size:0.74rem; color:var(--text-muted);">${esc(g.phone)}</div>` : ''}
+                  </td>
+                  <td>
+                    <div class="font-mono" style="font-weight:700; color:#1A659F; font-size:0.82rem;">${esc(g.email)}</div>
+                    <div style="font-size:0.69rem; color:var(--text-muted);">Google Sign-In</div>
+                  </td>
+                  <td>
+                    <div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">
+                      ${Array.from(g.roles).map((r) => `<span class="badge badge-info" style="font-size:0.68rem;">${esc(r)}</span>`).join('')}
+                    </div>
+                  </td>
+                  <td style="font-size:0.76rem; color:var(--text-secondary); line-height:1.45; max-width:260px;">
+                    ${g.duties.map((d) => `<div>${esc(d)}</div>`).join('')}
+                  </td>
+                  <td>
+                    ${g.hasSignedIn
+                      ? '<span class="badge badge-success">Signed In</span>'
+                      : '<span class="badge badge-warning">Ready (Pending Sign-In)</span>'}
+                  </td>
+                  <td style="text-align:right; white-space:nowrap;">
+                    <div style="display:inline-flex; gap:6px; align-items:center;">
+                      <button type="button" class="btn btn-secondary btn-sm btn-guest-copy" data-idx="${idx}" title="Copy Invite & Credentials">
+                        <i data-lucide="copy" style="width:13px;height:13px;"></i> Copy
+                      </button>
+                      <button type="button" class="btn btn-primary btn-sm btn-guest-share" data-idx="${idx}" style="background:#059669; border-color:#059669;" title="Share via WhatsApp / Share Sheet">
+                        <i data-lucide="share-2" style="width:13px;height:13px;"></i> Share
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll('.btn-guest-copy').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const g = guestList[Number(btn.dataset.idx)];
+        if (!g) return;
+        const msg = buildMsg(g);
+        try {
+          await navigator.clipboard.writeText(msg);
+          UIComponents.showToast(`Invite copied for ${g.name} (${g.email}).`, 'success');
+        } catch (_) {
+          UIComponents.showToast('Copy failed — please copy manually.', 'warning');
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-guest-share').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const g = guestList[Number(btn.dataset.idx)];
+        if (!g) return;
+        const msg = buildMsg(g);
+        const digits = String(g.phone || '').replace(/\D/g, '');
+        if (digits.length >= 10) {
+          const waNum = digits.length === 10 ? `91${digits}` : digits;
+          window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: `TGCIS Guest Access — ${g.name}`, text: msg });
+            return;
+          } catch (_) {}
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      });
     });
 
     UIComponents.refreshIcons();
