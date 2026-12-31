@@ -26,6 +26,21 @@ const DEFAULT_INSTRUCTIONS = [
   'Figures on the right indicate full marks for each question.'
 ].join('\n');
 
+const DEFAULT_ARABIC_INSTRUCTIONS = [
+  'اقرأ جميع الأسئلة بعناية قبل البدء بالإجابة.',
+  'اكتب رقم التسجيل الدائم بوضوح في ورقة الإجابة.',
+  'أجب بخط واضح ومرتب مستخدماً قلماً أزرق أو أسود.',
+  'الأرقام المقابلة لكل سؤال تدل على درجته الكاملة.'
+].join('\n');
+
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+const toArabicDigits = (v) => String(v ?? '').replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)]);
+const ARABIC_WEEKDAYS = { Sunday: 'الأحد', Monday: 'الإثنين', Tuesday: 'الثلاثاء', Wednesday: 'الأربعاء', Thursday: 'الخميس', Friday: 'الجمعة', Saturday: 'السبت' };
+const ARABIC_SET_MAP = { 'SET A': 'النموذج أ', 'SET B': 'النموذج ب', 'SET C': 'النموذج ج', 'SET D': 'النموذج د', MAIN: 'الأساسي' };
+const ARABIC_LEVEL_MAP = { 'LEVEL 1': 'المستوى الأول', 'LEVEL 2': 'المستوى الثاني', 'LEVEL 3': 'المستوى الثالث', 'LEVEL 4': 'المستوى الرابع', 'LEVEL 5': 'المستوى الخامس', 'LEVEL 6': 'المستوى السادس', 'LEVEL 7': 'المستوى السابع', 'LEVEL 8': 'المستوى الثامن' };
+const ARABIC_OPT_LETTERS = ['أ', 'ب', 'ج', 'د'];
+const ARABIC_SUBJECT_RE = /\b(fiqh|aqaid|aqeeda|sarf|nahv|thafseer|tafseer|mishkath|muqaddima|arabic|thazkiya|riyaz|mantiq|qawaid|minhaj|akhlakh|quran|hifz)\b/i;
+
 function getDayName(isoDate) {
   if (!isoDate) return '';
   const d = new Date(`${isoDate}T00:00:00`);
@@ -157,15 +172,16 @@ function parsePastedQuestions(rawText) {
 
   const isSectionHeader = (line) => {
     return /^(?:PART|SECTION|GROUP|Q\.?\s*[IVX]+)\s*[-–:.]?\s*[A-Z0-9IVX]+/i.test(line)
-      || /^[IVX]+\.\s+(?:Answer|Choose|Fill|Match|Write|Short|Long|Essay|Objective|Translate|Define)/i.test(line);
+      || /^[IVX]+\.\s+(?:Answer|Choose|Fill|Match|Write|Short|Long|Essay|Objective|Translate|Define)/i.test(line)
+      || /^(?:القسم|السؤال|الجزء)\s+(?:الأول|الثاني|الثالث|الرابع|الخامس|السادس|[١-٩\d]+)/.test(line);
   };
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
     if (!raw) continue;
 
-    // 1. Standalone OR divider
-    if (/^[-–—*\s]*OR[-–—*\s]*$/i.test(raw)) {
+    // 1. Standalone OR divider (English or Arabic)
+    if (/^[-–—*\s]*(?:OR|أو)[-–—*\s]*$/i.test(raw)) {
       if (curQ) curQ.orWithNext = true;
       continue;
     }
@@ -212,8 +228,8 @@ function parsePastedQuestions(rawText) {
       continue;
     }
 
-    // 4. Single MCQ option line (e.g. "a) Option text" or "(b) Option text")
-    const singleOpt = raw.match(/^(?:\(([a-dA-D])\)|([a-dA-D])[\)\.])\s+(.+)$/);
+    // 4. Single MCQ option line (e.g. "a) Option text", "(b) Option text", or "أ) ...")
+    const singleOpt = raw.match(/^(?:\(([a-dA-Dأبجد])\)|([a-dA-Dأبجد])[\)\.\-])\s+(.+)$/);
     if (singleOpt && curQ && !/^\d+[\)\.]/.test(raw)) {
       curQ.options = curQ.options || [];
       curQ.options.push(singleOpt[3].trim());
@@ -221,8 +237,8 @@ function parsePastedQuestions(rawText) {
       continue;
     }
 
-    // 5. Answer key hint line (e.g. "Ans: b" or "Answer: ...")
-    const ansMatch = raw.match(/^(?:Ans|Answer|Key)\s*[:.-]\s*(.+)$/i);
+    // 5. Answer key hint line (English or Arabic)
+    const ansMatch = raw.match(/^(?:Ans|Answer|Key|الإجابة|الجواب)\s*[:.-]\s*(.+)$/i);
     if (ansMatch && curQ) {
       curQ.answerKey = ansMatch[1].trim();
       continue;
@@ -354,6 +370,11 @@ export class QuestionPaperModule {
       status: 'draft',
       showRegStrip: true,
       showWatermark: true,
+      showBismillah: false,
+      arabicNumerals: false,
+      continuousNumbering: false,
+      boldQuestions: false,
+      arabicTerm: '',
       confidentialLabel: '',
       createdBy: u.name || u.email || 'Controller of Examinations',
       updatedAt: new Date().toISOString()
@@ -362,8 +383,18 @@ export class QuestionPaperModule {
     return paper;
   }
 
+  static _ensureArabicFonts() {
+    if (typeof document === 'undefined' || document.getElementById('tgcis-ar-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'tgcis-ar-fonts';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+  }
+
   static async render(container, ctx = {}) {
     this._container = container;
+    this._ensureArabicFonts();
     if (Array.isArray(ctx.timetable)) this._timetable = ctx.timetable;
 
     if (!this._canManage()) {
@@ -730,15 +761,33 @@ export class QuestionPaperModule {
                 <textarea class="form-input qp-meta" data-field="instructions" rows="3" style="resize:vertical; line-height:1.4;">${esc(p.instructions ?? DEFAULT_INSTRUCTIONS)}</textarea>
               </div>
 
-              <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:0.8rem;">
+              <div style="display:flex; flex-wrap:wrap; gap:12px 16px; align-items:center; font-size:0.79rem; padding-top:4px; border-top:1px dashed var(--border-color, #cbd5e1);">
                 <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
-                  <input type="checkbox" class="qp-meta-chk" data-field="showRegStrip" ${p.showRegStrip !== false ? 'checked' : ''}> Candidate Reg No. Strip
+                  <input type="checkbox" class="qp-meta-chk" data-field="showRegStrip" ${p.showRegStrip !== false ? 'checked' : ''}> Reg No. Strip (CIS26)
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
-                  <input type="checkbox" class="qp-meta-chk" data-field="showWatermark" ${p.showWatermark !== false ? 'checked' : ''}> TGCIS Logo Watermark
+                  <input type="checkbox" class="qp-meta-chk" data-field="showWatermark" ${p.showWatermark !== false ? 'checked' : ''}> Logo Watermark
                 </label>
-                <input type="text" class="form-input qp-meta" data-field="confidentialLabel" placeholder="Optional Stamp (e.g. CONFIDENTIAL)" value="${esc(p.confidentialLabel || '')}" style="max-width:230px; height:32px; font-size:0.78rem;">
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                  <input type="checkbox" class="qp-meta-chk" data-field="showBismillah" ${p.showBismillah ? 'checked' : ''}> Bismillah Header
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                  <input type="checkbox" class="qp-meta-chk" data-field="arabicNumerals" ${p.arabicNumerals ? 'checked' : ''}> Arabic Numerals (١٢٣)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                  <input type="checkbox" class="qp-meta-chk" data-field="continuousNumbering" ${p.continuousNumbering ? 'checked' : ''}> Continuous Q. Nos
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                  <input type="checkbox" class="qp-meta-chk" data-field="boldQuestions" ${p.boldQuestions ? 'checked' : ''}> Bold Questions
+                </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-qp-arabic-preset" title="Switch entire paper to Full Arabic RTL layout"><i data-lucide="languages"></i> Full Arabic Mode</button>
+                <input type="text" class="form-input qp-meta" data-field="confidentialLabel" placeholder="Optional Stamp (e.g. CONFIDENTIAL)" value="${esc(p.confidentialLabel || '')}" style="max-width:210px; height:32px; font-size:0.78rem;">
               </div>
+              ${p.textDirection === 'rtl' ? `
+                <div class="form-group" style="margin:8px 0 0;">
+                  <label class="form-label qp-lbl">Arabic Exam Title (Shown in RTL Letterhead)</label>
+                  <input type="text" dir="rtl" class="form-input qp-meta" data-field="arabicTerm" placeholder="الامتحان النهائي — يناير ٢٠٢٧" value="${esc(p.arabicTerm || '')}">
+                </div>` : ''}
             </div>
 
             <!-- 2. Smart Paste Box -->
@@ -748,7 +797,10 @@ export class QuestionPaperModule {
                   <h4 class="qp-panel-title" style="margin:0;">2. Smart Paste Questions</h4>
                   <p class="card-desc" style="margin:2px 0 0;">Paste raw questions from Word, PDF, Google Docs, or WhatsApp — auto-detects sections, MCQ options, marks <code>[5]</code>, <code>OR</code> choices, and Arabic text.</p>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-qp-sample"><i data-lucide="sparkles"></i> Load Sample</button>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qp-sample-ar"><i data-lucide="languages"></i> Arabic Sample</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qp-sample"><i data-lucide="sparkles"></i> EN Sample</button>
+                </div>
               </div>
               <textarea id="qp-paste-input" class="form-input" rows="6" placeholder="PART A - Multiple Choice (5 x 1 = 5)&#10;1. What is the first pillar of Islam?&#10;a) Zakat  b) Shahadah  c) Hajj  d) Sawm&#10;&#10;PART B - Short Answer (3 x 5 = 15)&#10;1. Explain the fardh acts of Wudu. [5]&#10;OR&#10;2. Write five etiquettes of a student. [5]" style="width:100%; font-family:inherit; font-size:0.84rem; resize:vertical; line-height:1.45;">${esc(this._pasteText)}</textarea>
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; justify-content:flex-end;">
@@ -954,10 +1006,31 @@ export class QuestionPaperModule {
           }
         }
         if (f === 'setLabel') p.paperCode = generatePaperCode(p);
+        if (f === 'textDirection') {
+          if (p.textDirection === 'rtl') {
+            p.showBismillah = true;
+            p.arabicNumerals = true;
+            if (!p.arabicTerm) p.arabicTerm = 'الامتحان النهائي — يناير ٢٠٢٧';
+            if (!p.instructions || p.instructions === DEFAULT_INSTRUCTIONS) p.instructions = DEFAULT_ARABIC_INSTRUCTIONS;
+          }
+          this._renderEditor(container);
+          UIComponents.refreshIcons();
+          return;
+        }
         this._refreshPreviewOnly(container);
       };
       el.addEventListener('input', handler);
       el.addEventListener('change', handler);
+    });
+    container.querySelector('#btn-qp-arabic-preset')?.addEventListener('click', () => {
+      p.textDirection = 'rtl';
+      p.showBismillah = true;
+      p.arabicNumerals = true;
+      p.arabicTerm = p.arabicTerm || 'الامتحان النهائي — يناير ٢٠٢٧';
+      p.instructions = DEFAULT_ARABIC_INSTRUCTIONS;
+      this._renderEditor(container);
+      UIComponents.refreshIcons();
+      UIComponents.showToast('Full Arabic RTL layout enabled!', 'success');
     });
     container.querySelectorAll('.qp-meta-chk').forEach((el) => {
       el.addEventListener('change', () => {
@@ -969,6 +1042,36 @@ export class QuestionPaperModule {
     // Smart Paste
     const pasteEl = container.querySelector('#qp-paste-input');
     pasteEl?.addEventListener('input', () => { this._pasteText = pasteEl.value; });
+
+    container.querySelector('#btn-qp-sample-ar')?.addEventListener('click', () => {
+      p.textDirection = 'rtl';
+      p.showBismillah = true;
+      p.arabicNumerals = true;
+      p.arabicTerm = p.arabicTerm || 'الامتحان النهائي — يناير ٢٠٢٧';
+      p.instructions = DEFAULT_ARABIC_INSTRUCTIONS;
+      this._pasteText = [
+        'القسم الأول - اختر الإجابة الصحيحة (3 × 1 = 3)',
+        '١. كم عدد فرائض الوضوء؟',
+        'أ) ثلاثة',
+        'ب) أربعة',
+        'ج) خمسة',
+        'د) ستة',
+        'الإجابة: ب',
+        '٢. ما هي أول صلاة تُصلّى في اليوم؟',
+        'أ) الظهر',
+        'ب) العصر',
+        'ج) الفجر',
+        'د) العشاء',
+        'الإجابة: ج',
+        '',
+        'القسم الثاني - أجب عن سؤال واحد فقط (1 × 5 = 5)',
+        '١. بيّن شروط صحة الصلاة باختصار. [5]',
+        'أو',
+        '٢. اذكر خمسة من آداب طالب العلم تجاه أستاذه. [5]'
+      ].join('\n');
+      this._renderEditor(container);
+      UIComponents.refreshIcons();
+    });
 
     container.querySelector('#btn-qp-sample')?.addEventListener('click', () => {
       this._pasteText = [
@@ -1162,16 +1265,22 @@ export class QuestionPaperModule {
   }
 
   /* ------------------------------------------------------------------ */
-  /* GLOBAL-STANDARD A5 QUESTION PAPER HTML BUILDER (B&W • Anek Font)   */
+  /* GLOBAL-STANDARD A5 QUESTION PAPER HTML BUILDER (B&W • EN & AR RTL) */
   /* Classic University / Board Examination Layout (Portrait 148×210mm) */
   /* ------------------------------------------------------------------ */
   static _buildA5PaperHtml(paper, { isAnswerKey = false, previewMode = false } = {}) {
     const scale = paper.fontScale || 'standard';
-    const baseFs = scale === 'compact' ? '8.2pt' : (scale === 'large' ? '9.8pt' : '8.9pt');
-    const qFs = scale === 'compact' ? '8.4pt' : (scale === 'large' ? '10pt' : '9.1pt');
-    const optFs = scale === 'compact' ? '7.8pt' : (scale === 'large' ? '9.1pt' : '8.3pt');
-    const dirAttr = paper.textDirection === 'rtl' ? 'rtl' : 'ltr';
     const isRtlPaper = paper.textDirection === 'rtl';
+    const useArNum = Boolean(paper.arabicNumerals || false);
+    const fmtNum = (n) => (useArNum ? toArabicDigits(n) : String(n));
+    const qWeight = paper.boldQuestions ? '700' : '500';
+    const baseFs = scale === 'compact' ? '8.2pt' : (scale === 'large' ? '9.8pt' : '8.9pt');
+    const qFs = scale === 'compact' ? (isRtlPaper ? '9.6pt' : '8.4pt') : (scale === 'large' ? (isRtlPaper ? '11.4pt' : '10pt') : (isRtlPaper ? '10.4pt' : '9.1pt'));
+    const optFs = scale === 'compact' ? (isRtlPaper ? '8.8pt' : '7.8pt') : (scale === 'large' ? (isRtlPaper ? '10.2pt' : '9.1pt') : (isRtlPaper ? '9.4pt' : '8.3pt'));
+    const dirAttr = isRtlPaper ? 'rtl' : 'ltr';
+    const fontStack = isRtlPaper
+      ? "'Noto Naskh Arabic','Amiri','Traditional Arabic','Anek Malayalam',serif"
+      : "'Anek Malayalam','Noto Sans Bengali','Noto Naskh Arabic','Amiri','Traditional Arabic',system-ui,sans-serif";
 
     const instrLines = String(paper.instructions || '')
       .split('\n')
@@ -1179,51 +1288,100 @@ export class QuestionPaperModule {
       .filter(Boolean);
 
     const code = paper.paperCode || generatePaperCode(paper);
-    const stampText = isAnswerKey ? 'CONFIDENTIAL — ANSWER KEY / MARKING SCHEME' : (paper.confidentialLabel || '').trim();
-    const dateStr = paper.examDate
-      ? `${formatDateDDMMYYYY(paper.examDate)}${getDayName(paper.examDate) ? ` (${getDayName(paper.examDate)})` : ''}`
-      : '—';
-    const cleanLevel = String(paper.levelOrClass || '—').trim().toUpperCase();
-    const cleanSubject = String(paper.subject || '—').trim().toUpperCase();
-    const cleanTerm = String(paper.term || 'Official Examination').trim().toUpperCase();
+    const setRaw = String(paper.setLabel || 'SET A').toUpperCase();
+    const setDisplay = isRtlPaper ? (ARABIC_SET_MAP[setRaw] || setRaw) : setRaw;
+    const stampText = isAnswerKey
+      ? (isRtlPaper ? 'سري — نموذج الإجابة وسلم التصحيح' : 'CONFIDENTIAL — ANSWER KEY / MARKING SCHEME')
+      : (paper.confidentialLabel || '').trim();
 
+    const dayEn = getDayName(paper.examDate);
+    const dayLabel = isRtlPaper ? (ARABIC_WEEKDAYS[dayEn] || dayEn) : dayEn;
+    const dateStr = paper.examDate
+      ? `${fmtNum(formatDateDDMMYYYY(paper.examDate))}${dayLabel ? ` (${dayLabel})` : ''}`
+      : '—';
+
+    const cleanLevelRaw = String(paper.levelOrClass || '—').trim().toUpperCase();
+    const cleanLevel = isRtlPaper ? (ARABIC_LEVEL_MAP[cleanLevelRaw] || cleanLevelRaw) : cleanLevelRaw;
+    const cleanSubject = String(paper.subject || '—').trim().toUpperCase();
+    const cleanTerm = isRtlPaper
+      ? ((paper.arabicTerm || '').trim() || (hasArabicScript(paper.term) ? paper.term : 'الامتحان النهائي — يناير ٢٠٢٧'))
+      : String(paper.term || 'Official Examination').trim().toUpperCase();
+    const durationDisp = fmtNum(paper.duration || (isRtlPaper ? 'ساعتان' : '2 Hours'));
+    const maxMarksDisp = fmtNum(paper.maxMarks ?? 100);
+
+    const L = isRtlPaper ? {
+      regNo: 'رقم التسجيل :',
+      instTitle: 'كلية ثيبة غاردن للدراسات المتكاملة',
+      instSub: 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES • TGCIS-MAJHIKHANDA',
+      subject: 'المادة :',
+      date: 'التاريخ :',
+      levelHdr: 'المستوى',
+      time: 'الزمن :',
+      maxMarks: 'الدرجة العظمى :',
+      instrHdr: 'تعليمات للطلاب :',
+      orWord: '(أو)',
+      ansPrefix: 'الإجابة : ',
+      endPaper: isAnswerKey ? 'انتهى نموذج الإجابة' : 'انتهت الأسئلة',
+      footerMid: 'صفحة ٠١ من ٠١',
+      controller: 'مراقب الامتحانات'
+    } : {
+      regNo: 'REG. NO.:',
+      instTitle: 'THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES',
+      instSub: 'TGCIS-MAJHIKHANDA • Run by: Thaiba Heritage, Kolkata',
+      subject: 'SUBJECT:',
+      date: 'DATE:',
+      levelHdr: 'CLASS / LEVEL',
+      time: 'TIME:',
+      maxMarks: 'MAX. MARKS:',
+      instrHdr: 'Instructions to Candidates:',
+      orWord: '(OR)',
+      ansPrefix: 'Ans: ',
+      endPaper: isAnswerKey ? 'END OF ANSWER KEY' : 'END OF QUESTION PAPER',
+      footerMid: 'PAGE 01 OF 01',
+      controller: 'Controller of Examinations'
+    };
+
+    let runningQ = 0;
     const sectionsHtml = (paper.sections || []).map((sec) => {
       const qs = Array.isArray(sec.questions) ? sec.questions : [];
-      const formula = formatMarksFormula(sec);
-      const secHeading = [sec.code, sec.title].filter(Boolean).join(' : ').toUpperCase();
+      const formula = fmtNum(formatMarksFormula(sec));
+      const secHeading = [sec.code, sec.title].filter(Boolean).join(isRtlPaper ? ' — ' : ' : ');
+      const secHeadingDisp = isRtlPaper ? secHeading : secHeading.toUpperCase();
 
       const qHtml = qs.map((q, qi) => {
+        runningQ += 1;
+        const qDisplayNo = fmtNum(paper.continuousNumbering ? runningQ : (qi + 1));
         const qText = String(q.text || '').trim();
         const isAr = isRtlPaper || (paper.textDirection !== 'ltr' && hasArabicScript(qText));
         const opts = (q.options || []).map((o) => String(o || '').trim()).filter(Boolean);
         const linesCount = Math.min(12, Math.max(0, Number(q.answerLines || 0)));
 
         const ruledLines = !isAnswerKey && linesCount > 0
-          ? `<div style="margin-top:4px; padding-${isAr ? 'right' : 'left'}:19px;">${Array.from({ length: linesCount }).map(() => `<div style="border-bottom:0.75px dotted #666666; height:16px;"></div>`).join('')}</div>`
+          ? `<div style="margin-top:4px; padding-${isAr ? 'right' : 'left'}:20px;">${Array.from({ length: linesCount }).map(() => `<div style="border-bottom:0.75px dotted #666666; height:16px;"></div>`).join('')}</div>`
           : '';
 
         const optsHtml = opts.length
-          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:2.5px 14px; margin:3.5px 0 0 ${isAr ? '0' : '19px'}; margin-right:${isAr ? '19px' : '0'}; font-size:${optFs}; color:#000000; line-height:1.35;" dir="${isAr ? 'rtl' : 'ltr'}">
-              ${opts.map((opt, oi) => `<div><span style="font-weight:800;">(${String.fromCharCode(97 + oi)})</span> ${esc(opt)}</div>`).join('')}
+          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:2.5px 14px; margin:3.5px 0 0 ${isAr ? '0' : '20px'}; margin-right:${isAr ? '20px' : '0'}; font-size:${optFs}; color:#000000; line-height:1.45;" dir="${isAr ? 'rtl' : 'ltr'}">
+              ${opts.map((opt, oi) => `<div><span style="font-weight:800;">(${isAr ? (ARABIC_OPT_LETTERS[oi] || String.fromCharCode(97 + oi)) : String.fromCharCode(97 + oi)})</span> ${esc(opt)}</div>`).join('')}
             </div>`
           : '';
 
         const keyHtml = isAnswerKey && (q.answerKey || '').trim()
-          ? `<div style="margin:3.5px 0 0 19px; padding:3px 7px; background:#f2f2f2; border-left:2px solid #000000; font-size:7.8pt; color:#000000; font-weight:700;" dir="auto">Ans: ${esc(q.answerKey)}</div>`
+          ? `<div style="margin:3.5px 0 0 ${isAr ? '0' : '20px'}; margin-right:${isAr ? '20px' : '0'}; padding:3px 7px; background:#f2f2f2; border-${isAr ? 'right' : 'left'}:2px solid #000000; font-size:8pt; color:#000000; font-weight:700;" dir="auto">${esc(L.ansPrefix)}${esc(q.answerKey)}</div>`
           : '';
 
         const orDiv = q.orWithNext && qi < qs.length - 1
-          ? `<div style="text-align:center; font-size:7.5pt; font-weight:800; letter-spacing:0.22em; color:#000000; margin:4.5px 0 3px;">(OR)</div>`
+          ? `<div style="text-align:center; font-size:${isRtlPaper ? '8.5pt' : '7.5pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.2em'}; color:#000000; margin:4.5px 0 3px;">${esc(L.orWord)}</div>`
           : '';
 
         return `
           <div style="break-inside:avoid; page-break-inside:avoid; margin-bottom:${scale === 'compact' ? '6px' : '8px'};">
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;" dir="${isAr ? 'rtl' : 'ltr'}">
-              <div style="flex:1; display:flex; gap:6px; align-items:flex-start; font-size:${qFs}; line-height:1.45; color:#000000;">
-                <span style="font-weight:800; flex-shrink:0; min-width:16px;">${qi + 1}.</span>
-                <div style="flex:1; white-space:pre-line; font-weight:500;" dir="auto">${esc(qText || '(Enter question text)')}</div>
+              <div style="flex:1; display:flex; gap:6px; align-items:flex-start; font-size:${qFs}; line-height:${isAr ? '1.6' : '1.45'}; color:#000000;">
+                <span style="font-weight:900; flex-shrink:0; min-width:18px;">${esc(qDisplayNo)}.</span>
+                <div style="flex:1; white-space:pre-line; font-weight:${qWeight};" dir="auto">${esc(qText || (isRtlPaper ? '(اكتب نص السؤال)' : '(Enter question text)'))}</div>
               </div>
-              <span style="font-size:8pt; font-weight:700; color:#000000; white-space:nowrap; flex-shrink:0; min-width:28px; text-align:right; padding-top:1px;">(${esc(q.marks ?? 0)})</span>
+              <span style="font-size:${isRtlPaper ? '8.6pt' : '8pt'}; font-weight:800; color:#000000; white-space:nowrap; flex-shrink:0; min-width:28px; text-align:${isAr ? 'left' : 'right'}; padding-top:1px;">(${esc(fmtNum(q.marks ?? 0))})</span>
             </div>
             ${optsHtml}
             ${keyHtml}
@@ -1236,102 +1394,113 @@ export class QuestionPaperModule {
         <div style="margin-top:10px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; border-top:1.3px solid #000000; border-bottom:1.3px solid #000000; background:#efefef; padding:4.5px 7px; margin-bottom:7px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             <div style="min-width:0;">
-              <div style="font-size:8.9pt; font-weight:900; color:#000000; letter-spacing:0.04em; -webkit-text-stroke:0.15px #000000;">${esc(secHeading || 'SECTION')}</div>
-              ${sec.instruction ? `<div style="font-size:7.2pt; font-weight:600; color:#111111; font-style:italic; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
+              <div style="font-size:${isRtlPaper ? '9.8pt' : '8.9pt'}; font-weight:900; color:#000000; letter-spacing:${isRtlPaper ? '0' : '0.04em'};">${esc(secHeadingDisp || (isRtlPaper ? 'القسم' : 'SECTION'))}</div>
+              ${sec.instruction ? `<div style="font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:600; color:#111111; font-style:${isRtlPaper ? 'normal' : 'italic'}; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
             </div>
-            <div style="font-size:8.4pt; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;">(${esc(formula)})</div>
+            <div style="font-size:${isRtlPaper ? '8.8pt' : '8.4pt'}; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;" dir="ltr">(${esc(formula)})</div>
           </div>
           ${qHtml}
         </div>`;
     }).join('');
 
     return `
-      <div dir="${dirAttr}" style="position:relative; box-sizing:border-box; width:100%; display:flex; flex-direction:column; justify-content:space-between; ${previewMode ? 'min-height:100%; padding:14px 14px 10px;' : 'min-height:185mm; padding:4px 5px 4px;'} font-family:'Anek Malayalam','Noto Sans Bengali','Amiri','Traditional Arabic',system-ui,sans-serif; font-size:${baseFs}; color:#000000; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div dir="${dirAttr}" style="position:relative; box-sizing:border-box; width:100%; display:flex; flex-direction:column; justify-content:space-between; ${previewMode ? 'min-height:100%; padding:14px 14px 10px;' : 'min-height:185mm; padding:4px 5px 4px;'} font-family:${fontStack}; font-size:${baseFs}; color:#000000; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
         ${paper.showWatermark !== false ? `<div style="filter:grayscale(100%) contrast(1.1);">${renderPdfWatermarkImg(0.028, 155)}</div>` : ''}
 
         <div style="position:relative; z-index:1; flex:1;">
-          <!-- Top Control Strip: Reg No. (Left) & Paper Code / Set (Right) -->
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; font-size:7.4pt; color:#000000;">
+          ${paper.showBismillah ? `<div style="text-align:center; font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif; font-size:11.5pt; font-weight:700; color:#000000; margin-bottom:4px; line-height:1.3;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : ''}
+
+          <!-- Top Control Strip -->
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px; font-size:7.4pt; color:#000000;">
             ${(!isAnswerKey && paper.showRegStrip !== false) ? `
-              <div style="display:flex; align-items:center; gap:4px;">
-                <span style="font-weight:800; letter-spacing:0.03em; font-size:7pt;">REG. NO.:</span>
-                <span style="display:inline-flex; align-items:center; border:1px solid #000000;">
+              <div style="display:flex; align-items:center; gap:5px;">
+                <span style="font-weight:900; font-size:${isRtlPaper ? '8pt' : '7pt'};">${esc(L.regNo)}</span>
+                <span dir="ltr" style="display:inline-flex; align-items:center; border:1px solid #000000;">
                   <span style="display:inline-flex; align-items:center; justify-content:center; padding:0 5px; height:16px; background:#efefef; border-right:1px solid #000000; font-weight:900; font-size:7.8pt; letter-spacing:0.05em;">CIS26</span>
                   ${Array.from({ length: 4 }).map((_, i) => `<span style="display:inline-block; width:15px; height:16px; ${i < 3 ? 'border-right:1px solid #000000;' : ''} background:#ffffff;"></span>`).join('')}
                 </span>
               </div>
-            ` : `<div><span style="font-weight:800; font-size:7pt;">CODE: ${esc(code)}</span></div>`}
-            <div style="display:flex; align-items:center; gap:6px; text-align:right; flex-shrink:0;">
-              <span style="font-size:6.4pt; font-weight:700; color:#222222; letter-spacing:0.03em;">${esc(code)}</span>
-              <span style="display:inline-block; padding:1.5px 7px; border:1.2px solid #000000; font-size:7.2pt; font-weight:900; letter-spacing:0.05em; background:#f2f2f2;">${esc(paper.setLabel || 'SET A')}</span>
+            ` : `<div dir="ltr"><span style="font-weight:800; font-size:7pt;">${esc(code)}</span></div>`}
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <span dir="ltr" style="font-size:6.3pt; font-weight:700; color:#222222;">${esc(code)}</span>
+              <span style="display:inline-block; padding:1.5px 7px; border:1.3px solid #000000; font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:900; background:#f2f2f2;">${esc(setDisplay)}</span>
             </div>
           </div>
 
-          <!-- Classic Board Letterhead (Bold Print-Grade Hierarchy) -->
+          <!-- Classic Board Letterhead -->
           <div style="border-top:2.2px solid #000000; border-bottom:1.4px solid #000000; padding:7px 4px 7px; text-align:center; margin-bottom:2px;">
             <div style="display:flex; align-items:center; justify-content:center; gap:9px;">
               <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.4);" />
               <div style="text-align:center;">
-                <div style="font-size:10.6pt; font-weight:900; color:#000000; line-height:1.15; letter-spacing:0.03em; -webkit-text-stroke:0.25px #000000;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-                <div style="font-size:7pt; font-weight:800; color:#000000; letter-spacing:0.07em; text-transform:uppercase; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>
+                <div style="font-size:${isRtlPaper ? '12.5pt' : '10.6pt'}; font-weight:900; color:#000000; line-height:1.18; letter-spacing:${isRtlPaper ? '0' : '0.03em'}; -webkit-text-stroke:0.2px #000000;">${esc(L.instTitle)}</div>
+                <div style="font-size:${isRtlPaper ? '6.2pt' : '7pt'}; font-weight:800; color:#000000; letter-spacing:0.06em; text-transform:uppercase; margin-top:2px;" dir="ltr">${esc(L.instSub)}</div>
               </div>
             </div>
-            <div style="margin-top:5px; display:inline-block; border-bottom:1.6px solid #000000; padding:0 12px 1.5px; font-size:8.9pt; font-weight:900; letter-spacing:0.055em; color:#000000; -webkit-text-stroke:0.2px #000000;">${esc(cleanTerm)}</div>
+            <div style="margin-top:5px; display:inline-block; border-bottom:1.6px solid #000000; padding:0 12px 1.5px; font-size:${isRtlPaper ? '10.2pt' : '8.9pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.055em'}; color:#000000;">${esc(cleanTerm)}</div>
           </div>
 
-          ${stampText ? `<div style="text-align:center; font-size:7.2pt; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
+          ${stampText ? `<div style="text-align:center; font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.12em'}; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
 
-          <!-- Balanced Board Exam Metadata Band (Pure B&W, Bold, NO Pass Marks) -->
+          <!-- Balanced Board Exam Metadata Band (Pure B&W, NO Pass Marks) -->
           <div style="display:flex; justify-content:space-between; align-items:stretch; border-bottom:1.8px solid #000000; padding:6px 2px 6px; margin-bottom:7px; gap:10px;">
-            <div style="flex:1; display:flex; flex-direction:column; gap:2.5px; font-size:7.9pt;">
-              <div><span style="font-weight:800; color:#000000;">SUBJECT:</span> <strong style="font-size:9.8pt; font-weight:900; letter-spacing:0.025em; -webkit-text-stroke:0.18px #000000;">${esc(cleanSubject)}</strong></div>
-              <div><span style="font-weight:800; color:#000000;">DATE:</span> <strong style="font-weight:800;">${esc(dateStr)}</strong></div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:2.5px; font-size:${isRtlPaper ? '8.8pt' : '7.9pt'};">
+              <div><span style="font-weight:800;">${esc(L.subject)}</span> <strong style="font-size:${isRtlPaper ? '10.6pt' : '9.8pt'}; font-weight:900;">${esc(cleanSubject)}</strong></div>
+              <div><span style="font-weight:800;">${esc(L.date)}</span> <strong style="font-weight:800;">${esc(dateStr)}</strong></div>
             </div>
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; border-left:1px solid #000000; border-right:1px solid #000000; padding:0 12px; text-align:center; flex-shrink:0;">
-              <div style="font-size:6.4pt; font-weight:800; letter-spacing:0.08em; color:#000000;">CLASS / LEVEL</div>
-              <div style="font-size:9.6pt; font-weight:900; color:#000000; line-height:1.15; -webkit-text-stroke:0.15px #000000;">${esc(cleanLevel)}</div>
+              <div style="font-size:${isRtlPaper ? '7.2pt' : '6.4pt'}; font-weight:800; letter-spacing:${isRtlPaper ? '0' : '0.08em'};">${esc(L.levelHdr)}</div>
+              <div style="font-size:${isRtlPaper ? '10.2pt' : '9.6pt'}; font-weight:900; line-height:1.15;">${esc(cleanLevel)}</div>
             </div>
-            <div style="flex:0.85; display:flex; flex-direction:column; align-items:flex-end; gap:2.5px; font-size:7.9pt; text-align:right;">
-              <div><span style="font-weight:800; color:#000000;">TIME:</span> <strong style="font-weight:900;">${esc(paper.duration || '2 Hours')}</strong></div>
-              <div><span style="font-weight:800; color:#000000;">MAX. MARKS:</span> <strong style="font-size:9.6pt; font-weight:900; -webkit-text-stroke:0.15px #000000;">${esc(paper.maxMarks ?? 100)}</strong></div>
+            <div style="flex:0.85; display:flex; flex-direction:column; align-items:flex-end; gap:2.5px; font-size:${isRtlPaper ? '8.8pt' : '7.9pt'}; text-align:${isRtlPaper ? 'left' : 'right'};">
+              <div><span style="font-weight:800;">${esc(L.time)}</span> <strong style="font-weight:900;">${esc(durationDisp)}</strong></div>
+              <div><span style="font-weight:800;">${esc(L.maxMarks)}</span> <strong style="font-size:${isRtlPaper ? '10.4pt' : '9.6pt'}; font-weight:900;">${esc(maxMarksDisp)}</strong></div>
             </div>
           </div>
 
           ${(!isAnswerKey && instrLines.length) ? `
-            <div style="margin-bottom:7px; padding:0 2px; font-size:7.1pt; color:#000000; line-height:1.38;">
-              <div style="font-weight:900; font-size:7.2pt; text-transform:uppercase; letter-spacing:0.06em; color:#000000; margin-bottom:2px;">Instructions to Candidates:</div>
-              <ol style="margin:0; padding-left:15px;">
+            <div style="margin-bottom:7px; padding:0 2px; font-size:${isRtlPaper ? '8.1pt' : '7.1pt'}; color:#000000; line-height:${isRtlPaper ? '1.52' : '1.38'};">
+              <div style="font-weight:900; font-size:${isRtlPaper ? '8.4pt' : '7.2pt'}; text-transform:${isRtlPaper ? 'none' : 'uppercase'}; letter-spacing:${isRtlPaper ? '0' : '0.06em'}; margin-bottom:2px;">${esc(L.instrHdr)}</div>
+              <ol style="margin:0; padding-${isRtlPaper ? 'right' : 'left'}:16px;">
                 ${instrLines.map((ln) => `<li style="margin-bottom:1px; font-weight:600;">${esc(ln)}</li>`).join('')}
               </ol>
             </div>
           ` : ''}
 
           <!-- Sections & Questions -->
-          ${sectionsHtml || '<div style="text-align:center; padding:26px 12px; color:#555555; font-size:8.5pt;">Paste or add questions to build your A5 question paper.</div>'}
+          ${sectionsHtml || `<div style="text-align:center; padding:26px 12px; color:#555555; font-size:8.5pt;">${isRtlPaper ? 'الصق أو أضف الأسئلة لإنشاء الورقة.' : 'Paste or add questions to build your A5 question paper.'}</div>`}
 
           <!-- End Marker -->
-          <div style="margin-top:14px; text-align:center; font-size:7.3pt; font-weight:900; letter-spacing:0.18em; color:#000000;">
-            &mdash;&mdash;&nbsp; * &nbsp;END OF ${isAnswerKey ? 'ANSWER KEY' : 'QUESTION PAPER'}&nbsp; * &nbsp;&mdash;&mdash;
+          <div style="margin-top:14px; text-align:center; font-size:${isRtlPaper ? '8.8pt' : '7.3pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.18em'}; color:#000000;">
+            &mdash;&mdash;&nbsp; * &nbsp;${esc(L.endPaper)}&nbsp; * &nbsp;&mdash;&mdash;
           </div>
         </div>
 
-        <!-- Bottom Pinned Institutional Footer (Screen Preview; Print uses running @page margin box for true PAGE 01 OF XX) -->
-        <div class="qp-inflow-footer" style="position:relative; z-index:1; margin-top:14px; padding-top:5px; border-top:1px solid #000000; display:flex; justify-content:space-between; align-items:center; font-size:6.7pt; color:#222222;">
-          <span style="font-weight:700;">${esc(code)}</span>
-          <span style="font-weight:800; letter-spacing:0.06em; color:#000000;">PAGE 01 OF 01</span>
-          <span style="font-weight:800; color:#000000;">Controller of Examinations</span>
+        <!-- Bottom Pinned Footer (Preview; Print uses running @page margin boxes) -->
+        <div class="qp-inflow-footer" style="position:relative; z-index:1; margin-top:14px; padding-top:5px; border-top:1px solid #000000; display:flex; justify-content:space-between; align-items:center; font-size:${isRtlPaper ? '7.5pt' : '6.7pt'}; color:#000000;">
+          <span dir="ltr" style="font-weight:700;">${esc(code)}</span>
+          <span style="font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.06em'};">${esc(L.footerMid)}</span>
+          <span style="font-weight:800;">${esc(L.controller)}</span>
         </div>
       </div>`;
   }
 
   static exportQuestionPaperPdf(paper, { isAnswerKey = false } = {}) {
     if (!paper) return;
+    const isRtlPaper = paper.textDirection === 'rtl';
     const html = this._buildA5PaperHtml(paper, { isAnswerKey, previewMode: false });
     const rawCode = paper.paperCode || generatePaperCode(paper);
     const code = rawCode.replace(/[^a-z0-9-]+/gi, '-');
     const safeCodeCss = rawCode.replace(/["\\]/g, '');
     const tag = isAnswerKey ? 'AnswerKey' : 'QuestionPaper';
+    const leftTxt = isRtlPaper ? 'مراقب الامتحانات' : safeCodeCss;
+    const rightTxt = isRtlPaper ? safeCodeCss : 'Controller of Examinations';
+    const pageCounterExpr = isRtlPaper
+      ? (paper.arabicNumerals ? '"صفحة " counter(page, arabic-indic) " من " counter(pages, arabic-indic)' : '"صفحة " counter(page, decimal-leading-zero) " من " counter(pages, decimal-leading-zero)')
+      : '"PAGE " counter(page, decimal-leading-zero) " OF " counter(pages, decimal-leading-zero)';
+    const footerFont = isRtlPaper ? "'Noto Naskh Arabic','Amiri','Anek Malayalam',serif" : "'Anek Malayalam',system-ui,sans-serif";
+
     const printStyles = `
+      @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap');
       @media print {
         .qp-inflow-footer { display: none !important; }
         .tms-pdf-sheet {
@@ -1345,22 +1514,22 @@ export class QuestionPaperModule {
         size: A5 portrait;
         margin: 6mm 6mm 11mm 6mm;
         @bottom-left {
-          content: "${safeCodeCss}";
-          font-family: 'Anek Malayalam', system-ui, sans-serif;
-          font-size: 6.7pt;
-          font-weight: 700;
-          color: #222222;
+          content: "${leftTxt}";
+          font-family: ${footerFont};
+          font-size: 6.9pt;
+          font-weight: 800;
+          color: #000000;
           border-top: 0.8px solid #000000;
           padding-top: 3px;
           vertical-align: top;
           white-space: nowrap;
         }
         @bottom-center {
-          content: "PAGE " counter(page, decimal-leading-zero) " OF " counter(pages, decimal-leading-zero);
-          font-family: 'Anek Malayalam', system-ui, sans-serif;
-          font-size: 7pt;
+          content: ${pageCounterExpr};
+          font-family: ${footerFont};
+          font-size: 7.2pt;
           font-weight: 900;
-          letter-spacing: 0.06em;
+          letter-spacing: ${isRtlPaper ? '0' : '0.06em'};
           color: #000000;
           border-top: 0.8px solid #000000;
           padding-top: 3px;
@@ -1368,9 +1537,9 @@ export class QuestionPaperModule {
           white-space: nowrap;
         }
         @bottom-right {
-          content: "Controller of Examinations";
-          font-family: 'Anek Malayalam', system-ui, sans-serif;
-          font-size: 6.7pt;
+          content: "${rightTxt}";
+          font-family: ${footerFont};
+          font-size: 6.9pt;
           font-weight: 800;
           color: #000000;
           border-top: 0.8px solid #000000;
