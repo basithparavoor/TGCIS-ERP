@@ -537,7 +537,7 @@ export class ExamLogisticsModule {
                             <td><span class="badge badge-info" style="font-weight:700;">${esc(t.levelOrClass || 'All')}</span></td>
                             <td style="font-weight:700;">${esc(t.subject)}</td>
                             <td>
-                              <span class="badge" style="${(t.examStream || 'School Exam').includes('Hostel') ? 'background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;' : 'background:#eff6ff; color:#1A659F; border:1px solid #bfdbfe;'} font-weight:700;">${esc(t.examStream || 'School Exam')}</span>
+                              <span class="badge exam-stream-badge ${(t.examStream || 'School Exam').includes('Hostel') ? 'stream-hostel' : 'stream-school'}">${esc(t.examStream || 'School Exam')}</span>
                               <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${esc(t.term || 'Term 1')}</div>
                             </td>
                             <td style="white-space:nowrap; font-size:0.82rem;">${esc(fmtTimeRange(t.startTime, t.endTime))}</td>
@@ -1687,7 +1687,7 @@ export class ExamLogisticsModule {
 
     const statusMeta = (st) => {
       if (st === 'published') return '<span class="badge badge-success">Published</span>';
-      if (st === 'submitted') return '<span class="badge" style="background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe;">Pending Verify</span>';
+      if (st === 'submitted') return '<span class="badge exam-stream-badge stream-hostel">Pending Verify</span>';
       if (st === 'marks_draft') return '<span class="badge badge-warning">Draft Entered</span>';
       if (st === 'handed_over') return '<span class="badge badge-info">Handed to Teacher</span>';
       return '<span class="badge badge-secondary">Scheduled</span>';

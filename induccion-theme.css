@@ -7037,3 +7037,33 @@ body.dark-hall-mode .qh-score-chip {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Exam Stream Badges — Light & Dark Hall Mode
+   ========================================================================== */
+.exam-stream-badge {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.exam-stream-badge.stream-hostel {
+  background: #EEF2FF;
+  color: #3730A3;
+  border: 1px solid #C7D2FE;
+}
+.exam-stream-badge.stream-school {
+  background: #EFF6FF;
+  color: #1A659F;
+  border: 1px solid #BFDBFE;
+}
+html.dark-hall-mode .exam-stream-badge.stream-hostel,
+body.dark-hall-mode .exam-stream-badge.stream-hostel {
+  background: rgba(99, 102, 241, 0.16);
+  color: #C7D2FE;
+  border-color: rgba(129, 140, 248, 0.36);
+}
+html.dark-hall-mode .exam-stream-badge.stream-school,
+body.dark-hall-mode .exam-stream-badge.stream-school {
+  background: rgba(26, 101, 159, 0.22);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.38);
+}
