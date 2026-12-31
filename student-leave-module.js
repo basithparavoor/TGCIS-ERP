@@ -192,7 +192,15 @@ export class StudentLeaveModule {
                   const isActive = l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn;
                   const isReturned = l.status === 'RETURNED' || Boolean(l.actualReturn);
                   const isPending = l.status === 'PENDING';
-                  const stu = studentMap.get(l.studentId) || {};
+                  const stu = studentMap.get(l.studentId) || (l.admissionNo ? (this._students || []).find((x) => x.admissionNo === l.admissionNo) : null) || {};
+                  const stuPhoto = stu.photo || stu.photoUrl || stu.photoDataUrl || stu.avatar || l.studentPhoto || '';
+                  const stuName = l.studentName || stu.fullName || '—';
+                  const stuReg = l.admissionNo || stu.admissionNo || '';
+                  const stuLevel = l.level || stu.level || '';
+                  const stuInitials = String(stuName).trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'ST';
+                  const stuAvatarHtml = stuPhoto
+                    ? `<div style="width:36px; height:36px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#eef5fa; color:#1A659F; font-weight:800; font-size:0.72rem; display:flex; align-items:center; justify-content:center; border:1.5px solid #bfdbfe;"><img src="${esc(stuPhoto)}" alt="${esc(stuName)}" data-att-photo-popup="1" data-photo-name="${esc(stuName)}" data-photo-reg="${esc(stuReg)}" data-photo-level="${esc(stuLevel)}" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" onerror="this.parentElement.textContent='${esc(stuInitials)}';"></div>`
+                    : `<div style="width:36px; height:36px; border-radius:50%; flex-shrink:0; background:rgba(26,101,159,0.1); color:#1A659F; font-weight:800; font-size:0.72rem; display:flex; align-items:center; justify-content:center; border:1.5px solid rgba(26,101,159,0.22);">${esc(stuInitials)}</div>`;
                   const outDisplay = l.outAt ? formatDateTime12h(l.outAt) : (l.fromDate ? formatDateDDMMYYYY(l.fromDate) : '—');
                   const retDisplay = isReturned
                     ? (l.returnedAt ? formatDateTime12h(l.returnedAt) : esc(l.actualReturn || '—'))
@@ -212,8 +220,13 @@ export class StudentLeaveModule {
                   return `
                     <tr>
                       <td>
-                        <div style="font-weight:700;">${esc(l.studentName || stu.fullName || '—')}</div>
-                        <div style="font-size:0.74rem; color:var(--text-muted);">${esc(l.admissionNo || stu.admissionNo || '')}${l.level || stu.level ? ` · ${esc(l.level || stu.level)}` : ''}</div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          ${stuAvatarHtml}
+                          <div style="min-width:0;">
+                            <div style="font-weight:700;">${esc(stuName)}</div>
+                            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(stuReg)}${stuLevel ? ` · ${esc(stuLevel)}` : ''}</div>
+                          </div>
+                        </div>
                       </td>
                       <td>
                         <div class="font-mono" style="font-weight:700; font-size:0.8rem;">${esc(l.gatePassNo || l.id)}</div>
@@ -535,7 +548,7 @@ export class StudentLeaveModule {
     const getAvatarHtml = (s, size = 34) => {
       const url = s.photo || s.photoUrl || s.photoDataUrl || s.avatar || '';
       const initials = String(s.fullName || 'S').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-      return `<div style="width:${size}px; height:${size}px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.72rem; display:flex; align-items:center; justify-content:center; border:1.5px solid #BFDBFE;">${url ? `<img src="${esc(url)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';">` : esc(initials)}</div>`;
+      return `<div style="width:${size}px; height:${size}px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.72rem; display:flex; align-items:center; justify-content:center; border:1.5px solid #BFDBFE;">${url ? `<img src="${esc(url)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.textContent='${esc(initials)}';">` : esc(initials)}</div>`;
     };
 
     const renderSelectedBanner = () => {
@@ -713,12 +726,22 @@ export class StudentLeaveModule {
       <option value="${esc(st.name)}" ${user.name === st.name ? 'selected' : ''}>${esc(st.name)}${st.designation ? ` (${esc(st.designation)})` : ''}</option>
     `).join('');
 
+    const stu = (this._students || []).find((x) => x.id === leave.studentId) || (leave.admissionNo ? (this._students || []).find((x) => x.admissionNo === leave.admissionNo) : null) || {};
+    const stuPhoto = stu.photo || stu.photoUrl || stu.photoDataUrl || stu.avatar || leave.studentPhoto || '';
+    const stuInitials = String(leave.studentName || stu.fullName || 'S').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'ST';
+    const retAvatarHtml = stuPhoto
+      ? `<div style="width:46px; height:46px; border-radius:50%; overflow:hidden; flex-shrink:0; background:#eef5fa; color:#1A659F; font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:center; border:2px solid #93c5fd;"><img src="${esc(stuPhoto)}" alt="${esc(leave.studentName)}" data-att-photo-popup="1" data-photo-name="${esc(leave.studentName)}" data-photo-reg="${esc(leave.admissionNo || '')}" data-photo-level="${esc(leave.level || stu.level || '')}" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" onerror="this.parentElement.textContent='${esc(stuInitials)}';"></div>`
+      : `<div style="width:46px; height:46px; border-radius:50%; flex-shrink:0; background:rgba(26,101,159,0.12); color:#1A659F; font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:center; border:2px solid rgba(26,101,159,0.28);">${esc(stuInitials)}</div>`;
+
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:14px;">
-        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px;">
-          <div style="font-weight:800; font-size:0.95rem; color:#0f3d61;">${esc(leave.studentName)} <span class="font-mono" style="font-weight:600; font-size:0.8rem; color:#1A659F;">(${esc(leave.admissionNo || leave.gatePassNo)})</span></div>
-          <div style="font-size:0.8rem; color:#475569; margin-top:4px;">
-            Out: <strong>${esc(leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate))}</strong> · Purpose: <strong>${esc(leave.leaveType || 'Outpass')}</strong> · Time Out so far: <strong id="sl-ret-dur-preview">${esc(liveDur)}</strong>
+        <div style="display:flex; align-items:center; gap:12px; background:rgba(26,101,159,0.06); border:1px solid rgba(26,101,159,0.24); border-radius:12px; padding:12px 14px;">
+          ${retAvatarHtml}
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:0.95rem; color:var(--text-main, #0f3d61);">${esc(leave.studentName)} <span class="font-mono" style="font-weight:600; font-size:0.8rem; color:#1A659F;">(${esc(leave.admissionNo || leave.gatePassNo)})</span></div>
+            <div style="font-size:0.8rem; color:var(--text-muted, #475569); margin-top:3px;">
+              Out: <strong>${esc(leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate))}</strong> · Purpose: <strong>${esc(leave.leaveType || 'Outpass')}</strong> · Time Out so far: <strong id="sl-ret-dur-preview">${esc(liveDur)}</strong>
+            </div>
           </div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
@@ -812,6 +835,9 @@ export class StudentLeaveModule {
   static printGatePass(leave) {
     const outText = leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate);
     const retText = leave.returnedAt ? formatDateTime12h(leave.returnedAt) : (leave.actualReturn || 'Not Yet Returned');
+    const stu = (this._students || []).find((x) => x.id === leave.studentId) || (leave.admissionNo ? (this._students || []).find((x) => x.admissionNo === leave.admissionNo) : null) || {};
+    const stuPhoto = stu.photo || stu.photoUrl || stu.photoDataUrl || stu.avatar || leave.studentPhoto || '';
+    const photoSpan = stuPhoto ? ' colspan="2"' : '';
     const html = `
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:20px; border:2px solid #1A659F; border-radius:14px; max-width:580px; margin:0 auto; background:#ffffff;">
         ${renderPdfWatermarkImg(0.045, 220)}
@@ -824,16 +850,20 @@ export class StudentLeaveModule {
           docSubtitle: `${leave.leaveType || 'Leave'}${leave.destination ? ` • ${leave.destination}` : ''}`
         })}
         <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:12.2px;">
-          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569; width:34%;">Gate Pass No</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:800; color:#0b2239;">${esc(leave.gatePassNo || leave.id)}</td></tr>
+          <tr>
+            <td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569; width:34%;">Gate Pass No</td>
+            <td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:800; color:#0b2239;">${esc(leave.gatePassNo || leave.id)}</td>
+            ${stuPhoto ? `<td rowspan="5" style="padding:6px; border:1px solid #cbd5e1; text-align:center; vertical-align:middle; width:96px; background:#f8fafc;"><img src="${esc(stuPhoto)}" alt="${esc(leave.studentName)}" style="width:82px; height:102px; object-fit:cover; border-radius:6px; border:1px solid #94a3b8; display:block; margin:0 auto;"></td>` : ''}
+          </tr>
           <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Student Name</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:800;">${esc(leave.studentName)}</td></tr>
           <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Reg ID / Level</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.admissionNo || '—')} ${leave.level ? `· ${esc(leave.level)}` : ''}</td></tr>
           <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Purpose / Place</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.leaveType || '')} — ${esc(leave.destination || '')}</td></tr>
           <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Reason</td><td style="padding:6px 8px; border:1px solid #cbd5e1;">${esc(leave.reason || '—')}</td></tr>
-          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Permission By</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(leave.issuedBy || '—')} ${leave.issuedByRole ? `(${esc(leave.issuedByRole)})` : ''}</td></tr>
-          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Out Date &amp; Time</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(outText)}</td></tr>
-          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Expected Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1;">${esc(leave.expectedReturn || '—')}</td></tr>
-          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Actual Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;">${esc(retText)}</td></tr>
-          <tr><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; color:#0b2239; font-weight:800;">Total Time Out</td><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; font-weight:800; color:#1A659F;">${esc(leave.durationOut || (leave.outAt && !leave.actualReturn ? formatOutDuration(leave.outAt) + ' (live)' : '—'))}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Permission By</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;"${photoSpan}>${esc(leave.issuedBy || '—')} ${leave.issuedByRole ? `(${esc(leave.issuedByRole)})` : ''}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Out Date &amp; Time</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;"${photoSpan}>${esc(outText)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Expected Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1;"${photoSpan}>${esc(leave.expectedReturn || '—')}</td></tr>
+          <tr><td style="padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; color:#475569;">Actual Return</td><td style="padding:6px 8px; border:1px solid #cbd5e1; font-weight:700;"${photoSpan}>${esc(retText)}</td></tr>
+          <tr><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; color:#0b2239; font-weight:800;">Total Time Out</td><td style="padding:6px 8px; background:#eef5fa; border:1px solid #93c5fd; font-weight:800; color:#1A659F;"${photoSpan}>${esc(leave.durationOut || (leave.outAt && !leave.actualReturn ? formatOutDuration(leave.outAt) + ' (live)' : '—'))}</td></tr>
         </table>
         <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:40px; font-size:11px; color:#334155;">
           <div style="border-top:1px solid #0f172a; padding-top:4px; min-width:130px; text-align:center;"><strong>Student Signature</strong></div>
