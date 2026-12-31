@@ -84,26 +84,62 @@ export class ExaminationModule {
       <div class="tms-content-wrapper">
         ${UIComponents.renderPageHeader({
           title: 'Examinations & Assessment Engine',
-          subtitle: 'Exam halls, timetable, bench seating arrangement, invigilators, marks ledger & gradebook evaluation.',
+          subtitle: 'Exam halls, timetable, bench seating arrangement, Quran & Hifz oral exam, hall tickets, fees, invigilators & marks.',
           breadcrumbs: [
             { label: 'Campus Core' },
             { label: 'Academics & Operations' },
             { label: 'Examinations', active: true }
           ],
           icon: 'award',
-          badge: 'Evaluation Suite',
+          badge: 'Exam Controller Suite',
           actionsHtml: `
-            <button class="btn btn-secondary" id="btn-publish-results"><i data-lucide="share-2"></i> Publish Results</button>
-            <button class="btn btn-primary" id="btn-enter-marks"><i data-lucide="edit-3"></i> Bulk Marks Entry</button>
+            <button type="button" class="btn btn-secondary" id="btn-exam-top-regno"><i data-lucide="hash"></i> Reg No. Notice Board</button>
+            <button type="button" class="btn btn-primary" id="btn-exam-top-timetable"><i data-lucide="file-down"></i> Master Timetable PDF</button>
           `
         })}
 
-      <div class="kpi-grid">
-        ${UIComponents.renderKpiCard({ title: 'Current Assessment', value: this._selectedTerm, icon: 'calendar', color: 'blue', subtitle: TMS_CONFIG.academic.currentYear })}
-        ${UIComponents.renderKpiCard({ title: 'Class Pass Rate', value: passRate, icon: 'trending-up', color: 'Gold', subtitle: `${passCount} of ${recordedList.length} Assessed` })}
-        ${UIComponents.renderKpiCard({ title: 'Class Toppers (A1/A2)', value: recordedList.length ? `${topperCount}` : '—', icon: 'star', color: 'amber', subtitle: 'Score ≥ 90%' })}
-        ${UIComponents.renderKpiCard({ title: 'Remedial Support', value: recordedList.length ? `${remedialCount}` : '—', icon: 'alert-triangle', color: 'rose', subtitle: 'Score < 33%' })}
+        <div id="exam-logistics-mount"></div>
       </div>
+    `;
+
+    const mount = container.querySelector('#exam-logistics-mount');
+    if (mount) {
+      await ExamLogisticsModule.render(mount);
+    }
+
+    container.querySelector('#btn-exam-top-regno')?.addEventListener('click', () => {
+      ExamLogisticsModule.openRegNoNoticeBoardModal(ExamLogisticsModule._students?.length ? ExamLogisticsModule._students : (this._students || []));
+    });
+    container.querySelector('#btn-exam-top-timetable')?.addEventListener('click', () => {
+      const list = ExamLogisticsModule._timetable || [];
+      const terms = Array.from(new Set(list.map((t) => t.term).filter(Boolean)));
+      ExamLogisticsModule.printMasterTimetablePdf({
+        timetable: list,
+        termLabel: terms.length === 1 ? terms[0] : 'Complete Examination Timetable',
+        streamLabel: 'All Streams'
+      });
+    });
+
+    UIComponents.refreshIcons();
+    return;
+  }
+
+  static async _legacyRender(container) {
+    const esc = (v) => UIComponents.escapeHtml(v);
+    const filteredStudents = this._students || [];
+    const assessMap = {};
+    const recordedList = [];
+    const passCount = 0;
+    const topperCount = 0;
+    const remedialCount = 0;
+    const passRate = '—';
+    container.innerHTML = `
+      <div class="tms-content-wrapper">
+        ${UIComponents.renderPageHeader({
+          title: 'Examinations & Assessment Engine',
+          subtitle: 'Legacy view',
+          breadcrumbs: [{ label: 'Examinations', active: true }]
+        })}
 
       <!-- Tabs Navigation -->
       <div class="tms-tab-scroll-wrapper">
