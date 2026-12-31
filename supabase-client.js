@@ -83,17 +83,22 @@ class SupabaseDataService {
     for (const item of queue) {
       try {
         if (item.action === 'insert') {
-          await this.client.from(item.collection).insert([rowToDb(item.payload)]);
+          const { error } = await this.client.from(item.collection).insert([rowToDb(item.payload)]);
+          if (error) throw error;
         } else if (item.action === 'upsert') {
-          await this.client.from(item.collection).upsert(rowToDb(item.payload));
+          const { error } = await this.client.from(item.collection).upsert(rowToDb(item.payload));
+          if (error) throw error;
         } else if (item.action === 'update') {
-          await this.client.from(item.collection).update(rowToDb(item.payload.updates)).eq('id', item.payload.id);
+          const { error } = await this.client.from(item.collection).update(rowToDb(item.payload.updates)).eq('id', item.payload.id);
+          if (error) throw error;
         } else if (item.action === 'delete') {
-          await this.client.from(item.collection).delete().eq('id', item.payload.id);
+          const { error } = await this.client.from(item.collection).delete().eq('id', item.payload.id);
+          if (error) throw error;
         }
       } catch (err) {
         const isRls = /row-level security|policy|permission denied|42501|403|unauthorized/i.test(err.message || '') || err.code === '42501';
-        if (!isRls) {
+        const isDup = err.code === '23505' || /duplicate key/i.test(err.message || '');
+        if (!isRls && !isDup) {
           console.warn(`[Offline Sync] Item ${item.id} retry deferred:`, err.message);
           remaining.push(item);
         } else {
