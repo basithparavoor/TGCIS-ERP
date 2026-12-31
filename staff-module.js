@@ -47,12 +47,47 @@ export class StaffModule {
     const canManage = PermissionEngine.can(CAPABILITIES.MANAGE_STAFF);
 
     let staff = [];
+    let profiles = [];
     let credentials = [];
     try {
-      staff = await dbService.select('staff');
+      [staff, profiles] = await Promise.all([
+        dbService.select('staff').catch(() => []),
+        dbService.select('profiles').catch(() => [])
+      ]);
     } catch (e) {
       staff = [];
     }
+    // Also surface any user assigned a staff/teacher role in User & Permissions (profiles)
+    // so promoted teachers ALWAYS appear immediately in Staff & HR.
+    const existingEmails = new Set((staff || []).map((x) => String(x.email || '').toLowerCase().trim()).filter(Boolean));
+    const existingIds = new Set((staff || []).map((x) => String(x.id || '').trim()).filter(Boolean));
+    const excludedRoles = new Set(['student', 'parent', 'pending', 'rejected', '']);
+    const mergedStaff = [...(staff || [])];
+    (profiles || []).forEach((pr) => {
+      const r = String(pr.role || '').toLowerCase().trim();
+      if (excludedRoles.has(r)) return;
+      const em = String(pr.email || '').toLowerCase().trim();
+      const pid = String(pr.id || '').trim();
+      if ((pid && existingIds.has(pid)) || (em && existingEmails.has(em))) return;
+      const nm = String(pr.name || pr.fullName || em.split('@')[0] || 'Staff Member').trim();
+      mergedStaff.push({
+        id: pr.id,
+        empId: pr.tgiId || pr.tgi_id || `USR-${String(pr.id || '').slice(0, 6).toUpperCase()}`,
+        name: nm,
+        email: pr.email || '',
+        phone: pr.phone || '',
+        role: r,
+        department: r === 'teacher' ? 'Academics' : (r === 'finance' || r === 'accountant' ? 'Finance & Accounts' : 'Administration'),
+        designation: pr.title || pr.designation || ROLE_LABELS[r] || r.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        status: pr.isActive === false ? 'Inactive' : 'Active',
+        school_id: pr.school_id || pr.schoolId || null,
+        avatar: pr.avatar || '',
+        _fromProfile: true
+      });
+      if (pid) existingIds.add(pid);
+      if (em) existingEmails.add(em);
+    });
+    staff = mergedStaff;
     if (canManage) {
       try {
         credentials = await staffService.listCredentials();
@@ -65,7 +100,13 @@ export class StaffModule {
       return acc;
     }, {});
 
-    staff = institutionService.filterByActiveSchool(staff);
+    const activeSchoolId = String(institutionService.getActiveSchoolId() || '').toLowerCase();
+    staff = (activeSchoolId && activeSchoolId !== 'all')
+      ? staff.filter((s) => {
+          const sid = String(s.school_id || s.schoolId || '').toLowerCase();
+          return !sid || sid === 'all' || sid === activeSchoolId;
+        })
+      : staff;
     this._staff = staff;
     this._credByStaff = credByStaff;
 

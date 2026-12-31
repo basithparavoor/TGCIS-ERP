@@ -6195,6 +6195,39 @@ export class AdminModule {
       }
 
       await dbService.update('profiles', p.id, updates);
+
+      // Auto-sync promoted staff/teachers into public.staff so they appear immediately in Staff & HR
+      const staffRoles = ['teacher', 'coordinator', 'principal', 'finance', 'accountant', 'hr', 'librarian', 'operations', 'office_boy'];
+      if (staffRoles.includes(String(selectedRole || '').toLowerCase()) && (p.email || p.name)) {
+        try {
+          const allStaff = await dbService.select('staff').catch(() => []);
+          const pEmail = String(p.email || '').toLowerCase().trim();
+          const existingStaff = (allStaff || []).find((st) => st.id === p.id || (pEmail && String(st.email || '').toLowerCase().trim() === pEmail));
+          const resolvedSchool = selectedSchool && selectedSchool !== 'all' ? selectedSchool : 'tgcis';
+          const rolePretty = ROLE_LABELS[selectedRole] || selectedRole;
+          if (existingStaff) {
+            await dbService.update('staff', existingStaff.id, {
+              role: selectedRole,
+              school_id: resolvedSchool,
+              status: 'Active'
+            }).catch(() => {});
+          } else {
+            await dbService.insert('staff', {
+              id: p.id,
+              empId: p.tgiId || p.tgi_id || `TGI-${Math.floor(100 + Math.random() * 900)}`,
+              name: p.name || pEmail.split('@')[0] || 'Staff Member',
+              email: p.email || `${p.id}@tgcis.local`,
+              role: selectedRole,
+              department: selectedRole === 'teacher' ? 'Academics' : (['finance', 'accountant'].includes(selectedRole) ? 'Finance & Accounts' : 'Administration'),
+              designation: p.title || p.designation || rolePretty,
+              phone: p.phone || null,
+              status: 'Active',
+              school_id: resolvedSchool
+            }).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
       await auditService.log('USER_ROLE_ASSIGNED', 'GOVERNANCE', { userId: p.id, role: selectedRole });
       UIComponents.showToast(`Account ${isApprovalMode ? 'approved and assigned' : 'updated'}.`, 'success');
       UIComponents.closeModal();
