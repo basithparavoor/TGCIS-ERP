@@ -91,6 +91,7 @@ export class StudentModule {
             <button class="btn btn-secondary" id="btn-bulk-print-id-cards"><i data-lucide="printer"></i> Bulk Print PVC ID</button>
             <a href="/admission" target="_blank" class="btn btn-secondary"><i data-lucide="file-text"></i> Admission Form (A4)</a>
             ${canManage ? `
+            <button class="btn btn-secondary" id="btn-students-promote-levels" title="Promote existing students to the next Level after examinations"><i data-lucide="arrow-up-circle"></i> Promote Levels</button>
             <button class="btn btn-secondary" id="btn-bulk-import-students"><i data-lucide="file-up"></i> Bulk Import (CSV)</button>
             <button class="btn btn-primary" id="btn-new-admission"><i data-lucide="user-plus"></i> New Enrollment</button>` : ''}
           `
@@ -1118,7 +1119,7 @@ export class StudentModule {
                   <label class="form-label">Level (1–8)</label>
                   <select class="form-select" id="adm-level">
                     <option value="">Not Set</option>
-                    ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+                    ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map(lv => `<option value="${lv}" ${lv === 'Level 1' ? 'selected' : ''}>${lv}</option>`).join('')}
                   </select>
                 </div>
                 <div class="form-group">
@@ -1255,6 +1256,12 @@ export class StudentModule {
     const regNoBoardBtn = container.querySelector('#btn-students-regno-board');
     if (regNoBoardBtn) {
       regNoBoardBtn.addEventListener('click', () => ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []));
+    }
+
+    // Post-Exam Level Promotion Wizard (Level 1 → Level 2 → ... → Level 8 → Graduated)
+    const promoteBtn = container.querySelector('#btn-students-promote-levels');
+    if (promoteBtn) {
+      promoteBtn.addEventListener('click', () => StudentModule.openLevelPromotionModal(container));
     }
 
     // Individual ID Card generator
@@ -3692,6 +3699,240 @@ export class StudentModule {
       });
     });
     UIComponents.refreshIcons();
+  }
+
+  /**
+   * Post-Exam Level Promotion Wizard:
+   * Promotes existing students cleanly (Level 1 -> Level 2 -> ... -> Level 8 -> Graduated),
+   * while skipping newly enrolled CIS27#### intake students by default so they remain in Level 1.
+   */
+  static async openLevelPromotionModal(container) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const raw = await dbService.select('students').catch(() => []);
+    const activeStudents = institutionService.filterByActiveSchool(raw || [])
+      .filter((s) => String(s.status || 'Active').toLowerCase() === 'active');
+
+    const levels = TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8'];
+    const classes = ['Class 1','Class 2','Class 3','Class 4', ...(TMS_CONFIG.academic.classes || ['Class 5','Class 6','Class 7','Class 8','Class 9','Class 10','Class 11','Class 12','Degree 1','Degree 2','Degree 3'])];
+
+    const getNextLevel = (lv) => {
+      const idx = levels.indexOf(lv);
+      if (idx === -1) return null;
+      return idx < levels.length - 1 ? levels[idx + 1] : '__GRADUATED__';
+    };
+    const getNextClass = (cls) => {
+      const idx = classes.indexOf(String(cls || '').trim());
+      if (idx === -1 || idx >= classes.length - 1) return cls || '';
+      return classes[idx + 1];
+    };
+    const isNewIntake27 = (s) => /^CIS27/i.test(String(s.admissionNo || s.admission_no || '').trim());
+
+    const activeLevels = levels.filter((lv) => activeStudents.some((s) => (s.level || '') === lv));
+    if (!activeLevels.length) {
+      UIComponents.showToast('No active students with assigned levels found to promote.', 'warning');
+      return;
+    }
+
+    const excludedIds = new Set();
+
+    const buildSummaryHtml = (skipNew27, promoClass, selectedLevels) => {
+      let promoCount = 0;
+      let skipped27Count = 0;
+      const rows = activeLevels.map((lv) => {
+        const nextLv = getNextLevel(lv);
+        const lvStudents = activeStudents.filter((s) => (s.level || '') === lv);
+        const skippedInLv = skipNew27 ? lvStudents.filter(isNewIntake27).length : 0;
+        const eligible = lvStudents.filter((s) => !(skipNew27 && isNewIntake27(s)));
+        const checkedLv = selectedLevels.has(lv);
+        const toPromo = checkedLv ? eligible.filter((s) => !excludedIds.has(s.id)).length : 0;
+        promoCount += toPromo;
+        skipped27Count += skippedInLv;
+        const targetLabel = nextLv === '__GRADUATED__' ? 'Graduated / Alumni' : nextLv;
+
+        return `
+          <div style="border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; background:var(--bg-subtle, #f8fafc);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label style="display:inline-flex; align-items:center; gap:8px; font-weight:800; font-size:0.88rem; cursor:pointer;">
+                <input type="checkbox" class="promo-lv-chk" value="${esc(lv)}" ${checkedLv ? 'checked' : ''} style="width:16px; height:16px;">
+                <span>${esc(lv)}</span>
+                <span style="color:var(--text-muted); font-weight:600;">&rarr;</span>
+                <span style="color:var(--ind-brand, #1A659F);">${esc(targetLabel)}</span>
+              </label>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:0.75rem;">
+                <span class="badge badge-info">${toPromo} Promoting</span>
+                ${skippedInLv ? `<span class="badge badge-warning">${skippedInLv} New CIS27 Kept</span>` : ''}
+                ${eligible.length ? `<button type="button" class="btn btn-secondary btn-sm btn-promo-toggle-list" data-lv="${esc(lv)}" style="padding:2px 8px; font-size:0.72rem;">Select Students (${eligible.filter((s) => !excludedIds.has(s.id)).length}/${eligible.length})</button>` : ''}
+              </div>
+            </div>
+            <div class="promo-stu-list" data-lv="${esc(lv)}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-color); grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:4px 10px;">
+              ${eligible.map((s) => `
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; cursor:pointer; padding:2px 0;">
+                  <input type="checkbox" class="promo-stu-chk" data-id="${esc(s.id)}" data-lv="${esc(lv)}" ${!excludedIds.has(s.id) ? 'checked' : ''}>
+                  <span class="font-mono" style="font-size:0.72rem; color:var(--ind-brand, #1A659F); font-weight:700;">${esc(s.admissionNo || '—')}</span>
+                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.fullName || '')}</span>
+                </label>`).join('')}
+            </div>
+          </div>`;
+      }).join('');
+
+      return {
+        html: rows,
+        promoCount,
+        skipped27Count,
+        banner: `Will promote <strong>${promoCount}</strong> student(s)${promoClass ? ' (+1 School Class)' : ''}.${skipped27Count ? ` <strong>${skipped27Count}</strong> newly admitted <strong>CIS27</strong> student(s) stay safely in their current level (Level 1).` : ''}`
+      };
+    };
+
+    const selectedLevels = new Set(activeLevels);
+    let skipNew27 = true;
+    let promoClass = false;
+
+    const initial = buildSummaryHtml(skipNew27, promoClass, selectedLevels);
+
+    UIComponents.openModal({
+      title: 'Post-Exam Level Promotion Wizard',
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="regno-modal-banner">
+            Use this after completing examinations to promote existing students to the next level (<strong>Level 1 &rarr; Level 2 &rarr; Level 3 &hellip; &rarr; Graduated</strong>). Uncheck any individual student who should remain in their current level.
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:16px; padding:8px 12px; border:1px solid var(--border-color); border-radius:10px; font-size:0.82rem; font-weight:600;">
+            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+              <input type="checkbox" id="promo-skip-cis27" checked style="width:15px; height:15px;">
+              Keep new intake (<strong>CIS27####</strong>) in Level 1
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+              <input type="checkbox" id="promo-also-class" style="width:15px; height:15px;">
+              Also promote School Class (+1)
+            </label>
+          </div>
+
+          <div id="promo-summary-bar" style="padding:8px 12px; border-radius:10px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); font-size:0.82rem;">
+            ${initial.banner}
+          </div>
+
+          <div id="promo-levels-wrap" style="display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto;">
+            ${initial.html}
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-promo-confirm"><i data-lucide="arrow-up-circle"></i> Promote Selected Students</button>
+      `,
+      maxWidth: '720px'
+    });
+    UIComponents.refreshIcons();
+
+    const refresh = () => {
+      const res = buildSummaryHtml(skipNew27, promoClass, selectedLevels);
+      const wrap = document.getElementById('promo-levels-wrap');
+      const bar = document.getElementById('promo-summary-bar');
+      if (wrap) wrap.innerHTML = res.html;
+      if (bar) bar.innerHTML = res.banner;
+      bindInner();
+    };
+
+    const bindInner = () => {
+      document.querySelectorAll('.promo-lv-chk').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          if (chk.checked) selectedLevels.add(chk.value);
+          else selectedLevels.delete(chk.value);
+          refresh();
+        });
+      });
+      document.querySelectorAll('.btn-promo-toggle-list').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const el = document.querySelector(`.promo-stu-list[data-lv="${btn.dataset.lv}"]`);
+          if (el) el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+        });
+      });
+      document.querySelectorAll('.promo-stu-chk').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          if (chk.checked) excludedIds.delete(chk.dataset.id);
+          else excludedIds.add(chk.dataset.id);
+          refresh();
+        });
+      });
+    };
+    bindInner();
+
+    document.getElementById('promo-skip-cis27')?.addEventListener('change', (e) => {
+      skipNew27 = e.target.checked;
+      refresh();
+    });
+    document.getElementById('promo-also-class')?.addEventListener('change', (e) => {
+      promoClass = e.target.checked;
+      refresh();
+    });
+
+    document.getElementById('btn-promo-confirm')?.addEventListener('click', async () => {
+      const plan = [];
+      // Promote strictly top-down (Level 8 -> Level 7 -> ... -> Level 1)
+      const topDown = activeLevels.slice().reverse();
+      topDown.forEach((lv) => {
+        if (!selectedLevels.has(lv)) return;
+        const nextLv = getNextLevel(lv);
+        if (!nextLv) return;
+        activeStudents
+          .filter((s) => (s.level || '') === lv)
+          .filter((s) => !(skipNew27 && isNewIntake27(s)))
+          .filter((s) => !excludedIds.has(s.id))
+          .forEach((s) => {
+            plan.push({
+              student: s,
+              fromLevel: lv,
+              toLevel: nextLv,
+              fromGrade: s.grade || '',
+              toGrade: promoClass ? getNextClass(s.grade) : (s.grade || '')
+            });
+          });
+      });
+
+      if (!plan.length) {
+        UIComponents.showToast('No students selected for promotion.', 'warning');
+        return;
+      }
+
+      const ok = await UIComponents.confirm({
+        title: `Confirm Promotion of ${plan.length} Student(s)?`,
+        message: `Selected students will move up one level${promoClass ? ' (+1 School Class)' : ''}. Newly enrolled CIS27 students remain protected in Level 1. This action is logged in Audit History.`,
+        confirmText: `Promote ${plan.length} Students`,
+        icon: 'arrow-up-circle'
+      });
+      if (!ok) return;
+
+      const btn = document.getElementById('btn-promo-confirm');
+      if (btn) { btn.disabled = true; btn.textContent = 'Promoting...'; }
+
+      let updated = 0;
+      for (const item of plan) {
+        const patch = item.toLevel === '__GRADUATED__'
+          ? { status: 'Graduated' }
+          : { level: item.toLevel };
+        if (promoClass && item.toGrade && item.toGrade !== item.fromGrade) {
+          patch.grade = item.toGrade;
+        }
+        try {
+          await dbService.update('students', item.student.id, patch);
+          updated++;
+        } catch (err) {
+          console.warn('Promotion update failed for', item.student.id, err);
+        }
+      }
+
+      await auditService.log('LEVEL_PROMOTION_BATCH', 'ACADEMIC', {
+        promotedCount: updated,
+        skipNewIntake27: skipNew27,
+        alsoPromoteClass: promoClass,
+        sample: plan.slice(0, 15).map((p) => ({ reg: p.student.admissionNo, name: p.student.fullName, from: p.fromLevel, to: p.toLevel }))
+      });
+
+      UIComponents.closeModal();
+      UIComponents.showToast(`Successfully promoted ${updated} student(s) to the next level!`, 'success');
+      if (container) await StudentModule.render(container);
+    });
   }
 }
 

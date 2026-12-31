@@ -1094,7 +1094,7 @@ export class AdmissionsEntryModule {
             <label class="form-label">Level (1–8) *</label>
             <select class="form-select" id="d1-level">
               <option value="">Not Set</option>
-              ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map((l) => `<option value="${esc(l)}" ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+              ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map((l) => `<option value="${esc(l)}" ${(extra.level || 'Level 1') === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group" style="margin:0;">
@@ -1816,7 +1816,7 @@ export class AdmissionsEntryModule {
           fullName: c.fullName,
           gender: 'Male',
           dob: extra.dob || c.dob || null,
-          level: extra.level || null,
+          level: extra.level || 'Level 1',
           grade: extra.schoolClass || c.classGrade || null,
           section: 'A',
           bloodGroup: extra.bloodGroup || null,
