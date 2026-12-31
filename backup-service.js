@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   'exam_timetable',
   'exam_day_arrangements',
   'exam_marks',
+  'exam_attendance',
   'exam_fee_configs',
   'exam_fee_payments',
   'quran_exam_halls',

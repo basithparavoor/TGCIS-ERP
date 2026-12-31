@@ -99,6 +99,7 @@ export class ExamLogisticsModule {
   static _timetable = [];
   static _arrangements = []; // exam_day_arrangements
   static _marks = []; // exam_marks
+  static _examAttendance = []; // exam_attendance
   static _feeConfigs = []; // exam_fee_configs
   static _feePayments = []; // exam_fee_payments
   static _invigilators = [];
@@ -174,13 +175,14 @@ export class ExamLogisticsModule {
       this._ensureHallsH1H4Seeded(false)
     ]);
 
-    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     try {
-      [rawHalls, rawTT, rawArr, rawMarks, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
+      [rawHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
         dbService.select('exam_day_arrangements').catch(() => []),
         dbService.select('exam_marks').catch(() => []),
+        dbService.select('exam_attendance').catch(() => []),
         dbService.select('exam_fee_configs').catch(() => []),
         dbService.select('exam_fee_payments').catch(() => []),
         dbService.select('exam_invigilators').catch(() => []),
@@ -204,6 +206,7 @@ export class ExamLogisticsModule {
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._arrangements = (rawArr || []).filter(matchSchool);
     this._marks = (rawMarks || []).filter(matchSchool);
+    this._examAttendance = (rawExamAtt || []).filter(matchSchool);
     this._feeConfigs = (rawFeeCfg || []).filter(matchSchool);
     this._feePayments = (rawFeePay || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
@@ -1320,6 +1323,10 @@ export class ExamLogisticsModule {
       const p = this._timetable.find((t) => t.id === b.dataset.id);
       if (p) this.openHandoverPaperModal(p);
     }));
+    container.querySelectorAll('.btn-mk-attendance').forEach((b) => b.addEventListener('click', () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (p) this.openExamAttendanceModal(p);
+    }));
     container.querySelectorAll('.btn-mk-enter').forEach((b) => b.addEventListener('click', () => {
       const p = this._timetable.find((t) => t.id === b.dataset.id);
       if (p) this.openMarksEntryModal(p);
@@ -1674,6 +1681,9 @@ export class ExamLogisticsModule {
                 ${filteredPapers.length ? filteredPapers.map((p) => {
                   const st = p.marksStatus || 'scheduled';
                   const pMarks = this._marks.filter((m) => m.paperId === p.id);
+                  const pAtt = this._examAttendance.filter((a) => a.paperId === p.id);
+                  const attP = pAtt.filter((a) => a.status === 'present').length;
+                  const attAB = pAtt.filter((a) => a.status === 'absent').length;
                   const eligibleCount = this._students.filter((s) => matchStudentToTarget(s, p.levelOrClass)).length;
                   return `
                     <tr>
@@ -1688,11 +1698,17 @@ export class ExamLogisticsModule {
                           ? `<div style="font-weight:700; font-size:0.82rem;">${esc(p.assignedTeacherName)}</div>`
                           : '<span style="color:var(--text-muted); font-size:0.78rem;">Not handed over</span>'}
                       </td>
-                      <td style="font-weight:700; font-size:0.82rem;">${pMarks.length} / ${eligibleCount}</td>
+                      <td style="font-weight:700; font-size:0.82rem;">
+                        <div>${pMarks.length} / ${eligibleCount}</div>
+                        ${pAtt.length
+                          ? `<div style="font-size:0.7rem; font-weight:700; margin-top:2px;"><span style="color:#059669;">P: ${attP}</span> &bull; <span style="color:#dc2626;">AB: ${attAB}</span></div>`
+                          : `<div style="font-size:0.68rem; color:var(--text-muted); margin-top:2px;">Att: Pending</div>`}
+                      </td>
                       <td>${statusMeta(st)}</td>
                       <td style="text-align:right; white-space:nowrap;">
                         <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
                           ${isAdmin ? `
+                            <button type="button" class="btn btn-secondary btn-sm btn-mk-attendance" data-id="${esc(p.id)}" title="Record Exam Attendance from Sign Sheet"><i data-lucide="user-check"></i> Attendance</button>
                             <button type="button" class="btn btn-secondary btn-sm btn-mk-handover" data-id="${esc(p.id)}"><i data-lucide="send"></i> ${p.assignedTeacherName ? 'Reassign' : 'Handover'}</button>
                           ` : ''}
                           <button type="button" class="btn btn-primary btn-sm btn-mk-enter" data-id="${esc(p.id)}"><i data-lucide="pen-line"></i> ${st === 'published' ? 'View' : 'Marks'}</button>
@@ -1800,6 +1816,177 @@ export class ExamLogisticsModule {
     });
   }
 
+  static _getExamAttendanceStatus(paperId, studentId) {
+    const rec = this._examAttendance.find((a) => a.paperId === paperId && a.studentId === studentId);
+    return rec ? rec.status : null;
+  }
+
+  static openExamAttendanceModal(paper) {
+    const user = authService.getCurrentUser() || {};
+    const students = this._students.filter((s) => matchStudentToTarget(s, paper.levelOrClass))
+      .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
+    const arr = this._getDayArrangement(paper.examDate);
+    const seatBySid = new Map((arr?.seats || []).map((st) => [st.studentId, st]));
+    const attState = new Map();
+    students.forEach((s) => {
+      const existing = this._getExamAttendanceStatus(paper.id, s.id);
+      attState.set(s.id, existing === 'absent' ? 'absent' : 'present');
+    });
+
+    const bodyHtml = `
+      <div style="font-family:'Anek Malayalam',system-ui,sans-serif;">
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:0.84rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong>${esc(paper.subject)}</strong> &bull; ${esc(paper.levelOrClass)} &bull; ${esc(formatDateDDMMYYYY(paper.examDate))}
+            <div style="font-size:0.74rem; color:#475569; margin-top:2px;">Record official exam attendance from the signed hall sheet. <strong>Absent students are automatically locked</strong> so teachers cannot enter their marks.</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span id="ea-counts" class="badge badge-info" style="font-size:0.74rem;">P: 0 • AB: 0</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ea-all-present">All Present</button>
+          </div>
+        </div>
+        <div style="max-height:420px; overflow-y:auto; border:1px solid var(--border-color); border-radius:10px;">
+          <table class="tms-table" style="width:100%; margin:0; font-size:0.84rem;">
+            <thead>
+              <tr>
+                <th>REG ID</th>
+                <th>STUDENT</th>
+                <th>HALL / SEAT</th>
+                <th style="text-align:right; width:165px;">ATTENDANCE</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${students.length ? students.map((s) => {
+                const st = attState.get(s.id) || 'present';
+                const seat = seatBySid.get(s.id);
+                return `
+                  <tr class="ea-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-hall="${esc(seat?.hallId || '')}">
+                    <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
+                    <td style="font-weight:700;">${esc(s.fullName)}</td>
+                    <td style="font-size:0.76rem; color:var(--text-muted);">${seat ? `${esc(seat.hallCode)} · <strong>${esc(seat.seatNo)}</strong>` : '—'}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <div style="display:inline-flex; gap:5px;">
+                        <button type="button" class="btn btn-sm ea-toggle-p" data-sid="${esc(s.id)}" style="padding:5px 11px; font-weight:800; border:1px solid ${st === 'present' ? '#059669' : '#cbd5e1'}; background:${st === 'present' ? '#059669' : 'transparent'}; color:${st === 'present' ? '#fff' : 'var(--text-muted)'};">Present</button>
+                        <button type="button" class="btn btn-sm ea-toggle-a" data-sid="${esc(s.id)}" style="padding:5px 11px; font-weight:800; border:1px solid ${st === 'absent' ? '#dc2626' : '#cbd5e1'}; background:${st === 'absent' ? '#dc2626' : 'transparent'}; color:${st === 'absent' ? '#fff' : 'var(--text-muted)'};">Absent</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">No students eligible for this paper.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Exam Attendance (Sign Sheet) — ${paper.subject} (${paper.levelOrClass})`,
+      bodyHtml,
+      maxWidth: '720px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-ea-save"><i data-lucide="check-circle-2"></i> Save Exam Attendance</button>
+      `
+    });
+
+    const paintRow = (sid) => {
+      const st = attState.get(sid);
+      const bp = document.querySelector(`.ea-toggle-p[data-sid="${sid}"]`);
+      const ba = document.querySelector(`.ea-toggle-a[data-sid="${sid}"]`);
+      if (bp) {
+        bp.style.background = st === 'present' ? '#059669' : 'transparent';
+        bp.style.borderColor = st === 'present' ? '#059669' : '#cbd5e1';
+        bp.style.color = st === 'present' ? '#ffffff' : 'var(--text-muted)';
+      }
+      if (ba) {
+        ba.style.background = st === 'absent' ? '#dc2626' : 'transparent';
+        ba.style.borderColor = st === 'absent' ? '#dc2626' : '#cbd5e1';
+        ba.style.color = st === 'absent' ? '#ffffff' : 'var(--text-muted)';
+      }
+      const pCount = Array.from(attState.values()).filter((v) => v === 'present').length;
+      const aCount = Array.from(attState.values()).filter((v) => v === 'absent').length;
+      const cntEl = document.getElementById('ea-counts');
+      if (cntEl) cntEl.textContent = `P: ${pCount} • AB: ${aCount}`;
+    };
+
+    students.forEach((s) => {
+      document.querySelector(`.ea-toggle-p[data-sid="${s.id}"]`)?.addEventListener('click', () => { attState.set(s.id, 'present'); paintRow(s.id); });
+      document.querySelector(`.ea-toggle-a[data-sid="${s.id}"]`)?.addEventListener('click', () => { attState.set(s.id, 'absent'); paintRow(s.id); });
+    });
+    document.getElementById('btn-ea-all-present')?.addEventListener('click', () => {
+      students.forEach((s) => { attState.set(s.id, 'present'); paintRow(s.id); });
+    });
+    if (students.length) paintRow(students[0].id);
+
+    document.getElementById('btn-ea-save')?.addEventListener('click', async () => {
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+      const nowIso = new Date().toISOString();
+      const maxMarks = Number(paper.maxMarks ?? 100);
+      const passMarks = Number(paper.passMarks ?? 33);
+      let abCount = 0;
+
+      for (const s of students) {
+        const status = attState.get(s.id) || 'present';
+        const seat = seatBySid.get(s.id);
+        await dbService.upsert('exam_attendance', {
+          id: `ea_${paper.id}_${s.id}`,
+          schoolId,
+          paperId: paper.id,
+          examDate: paper.examDate,
+          levelOrClass: paper.levelOrClass || '',
+          subject: paper.subject || '',
+          hallId: seat?.hallId || null,
+          studentId: s.id,
+          admissionNo: s.admissionNo || '',
+          studentName: s.fullName || '',
+          status,
+          recordedBy: user.name || 'Exam Controller',
+          recordedById: user.id || '',
+          recordedAt: nowIso,
+          updatedAt: nowIso
+        });
+
+        const mkId = `mk_${paper.id}_${s.id}`;
+        const existingMark = this._marks.find((m) => m.id === mkId || (m.paperId === paper.id && m.studentId === s.id));
+        if (status === 'absent') {
+          abCount++;
+          await dbService.upsert('exam_marks', {
+            id: mkId,
+            schoolId,
+            paperId: paper.id,
+            examDate: paper.examDate,
+            term: paper.term || '',
+            examStream: paper.examStream || 'School Exam',
+            levelOrClass: paper.levelOrClass || '',
+            subject: paper.subject || '',
+            maxMarks,
+            passMarks,
+            studentId: s.id,
+            admissionNo: s.admissionNo || '',
+            studentName: s.fullName || '',
+            marksObtained: 0,
+            isAbsent: true,
+            grade: 'AB',
+            result: 'ABSENT',
+            enteredBy: 'Controller Attendance',
+            updatedAt: nowIso
+          });
+        } else if (existingMark && existingMark.isAbsent && existingMark.enteredBy === 'Controller Attendance') {
+          await dbService.delete('exam_marks', existingMark.id).catch(() => {});
+        }
+      }
+
+      try {
+        await auditService.log('EXAM_ATTENDANCE_RECORDED', `Recorded exam attendance for ${paper.subject} (${paper.levelOrClass}): ${students.length - abCount} Present, ${abCount} Absent.`, { paperId: paper.id, absent: abCount, total: students.length });
+      } catch (_) {}
+
+      UIComponents.closeModal();
+      UIComponents.showToast(`Exam attendance saved: ${students.length - abCount} Present, ${abCount} Absent (locked in marks entry).`, 'success');
+      await this.render(this._container);
+    });
+    UIComponents.refreshIcons();
+  }
+
   static openMarksEntryModal(paper) {
     const user = authService.getCurrentUser() || {};
     const students = this._students.filter((s) => matchStudentToTarget(s, paper.levelOrClass));
@@ -1828,15 +2015,21 @@ export class ExamLogisticsModule {
             <tbody>
               ${students.map((s) => {
                 const ex = existingMap.get(s.id) || {};
-                const val = ex.isAbsent ? '' : (ex.marksObtained ?? '');
-                const gr = (ex.isAbsent || val !== '') ? this._calcGrade(val, maxMarks, Boolean(ex.isAbsent)) : { grade: '—' };
+                const controllerAbsent = this._getExamAttendanceStatus(paper.id, s.id) === 'absent';
+                const isAb = controllerAbsent || Boolean(ex.isAbsent);
+                const val = isAb ? '' : (ex.marksObtained ?? '');
+                const gr = (isAb || val !== '') ? this._calcGrade(val, maxMarks, isAb) : { grade: '—' };
+                const rowLocked = isReadOnly || controllerAbsent;
                 return `
-                  <tr class="mk-entry-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}">
+                  <tr class="mk-entry-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-ctrl-ab="${controllerAbsent ? '1' : '0'}" style="${controllerAbsent ? 'background:rgba(239,68,68,0.08);' : ''}">
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                    <td style="font-weight:600;">${esc(s.fullName)}</td>
-                    <td><input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${ex.isAbsent || isReadOnly ? 'disabled' : ''} style="height:34px; width:96px;"></td>
-                    <td style="text-align:center;"><input type="checkbox" class="mk-ab" ${ex.isAbsent ? 'checked' : ''} ${isReadOnly ? 'disabled' : ''} style="width:16px; height:16px;"></td>
-                    <td style="text-align:center; font-weight:800;" class="mk-grade">${esc(gr.grade)}</td>
+                    <td style="font-weight:600;">
+                      ${esc(s.fullName)}
+                      ${controllerAbsent ? '<div><span class="badge badge-danger" style="font-size:0.65rem; margin-top:2px;">ABSENT (Sign Sheet)</span></div>' : ''}
+                    </td>
+                    <td><input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${isAb || rowLocked ? 'disabled' : ''} placeholder="${controllerAbsent ? 'AB' : ''}" style="height:34px; width:96px; ${controllerAbsent ? 'opacity:0.55; cursor:not-allowed;' : ''}"></td>
+                    <td style="text-align:center;"><input type="checkbox" class="mk-ab" ${isAb ? 'checked' : ''} ${rowLocked ? 'disabled' : ''} style="width:16px; height:16px;"></td>
+                    <td style="text-align:center; font-weight:800; color:${isAb ? '#dc2626' : ''};" class="mk-grade">${esc(gr.grade)}</td>
                   </tr>
                 `;
               }).join('')}
@@ -1860,6 +2053,7 @@ export class ExamLogisticsModule {
     });
 
     const recalcRow = (row) => {
+      if (row.dataset.ctrlAb === '1') return;
       const inp = row.querySelector('.mk-inp');
       const ab = row.querySelector('.mk-ab');
       const grEl = row.querySelector('.mk-grade');
@@ -1880,7 +2074,8 @@ export class ExamLogisticsModule {
       const rows = Array.from(document.querySelectorAll('.mk-entry-row'));
       let saved = 0;
       for (const row of rows) {
-        const ab = row.querySelector('.mk-ab')?.checked || false;
+        const ctrlAb = row.dataset.ctrlAb === '1';
+        const ab = ctrlAb || (row.querySelector('.mk-ab')?.checked || false);
         const raw = row.querySelector('.mk-inp')?.value;
         if (!ab && raw === '') continue;
         const val = ab ? 0 : Math.min(maxMarks, Math.max(0, Number(raw)));
@@ -1902,8 +2097,8 @@ export class ExamLogisticsModule {
           marksObtained: val,
           isAbsent: ab,
           grade,
-          result,
-          enteredBy: user.name || 'Teacher',
+          result: ctrlAb ? 'ABSENT' : result,
+          enteredBy: ctrlAb ? 'Controller Attendance' : (user.name || 'Teacher'),
           updatedAt: new Date().toISOString()
         });
         saved++;
