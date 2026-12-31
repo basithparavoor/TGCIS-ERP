@@ -8532,3 +8532,132 @@ html.dark-hall-mode #tms-prompt-input {
   border-color: #FBBF24;
   color: #FEF3C7;
 }
+
+/* ===== Student Profile Popup v2 — Tabs, Quick Actions & Visual Bars ===== */
+.sp-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sp-qbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.sp-qbtn:hover { border-color: #1A659F; color: #1A659F; }
+.sp-qbtn i, .sp-qbtn svg { width: 13px; height: 13px; }
+.sp-qbtn.q-call { color: #0369A1; border-color: #BAE6FD; background: #F0F9FF; }
+.sp-qbtn.q-wa   { color: #047857; border-color: #A7F3D0; background: #ECFDF5; }
+
+.sp-mini-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  margin: 5px 0 4px;
+}
+.sp-mini-track > div {
+  height: 100%;
+  border-radius: 999px;
+}
+.sp-att-stack {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.2);
+  margin-bottom: 10px;
+}
+.sp-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sp-tabs::-webkit-scrollbar { display: none; }
+.sp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.sp-tab i, .sp-tab svg { width: 14px; height: 14px; }
+.sp-tab.active {
+  background: #1A659F;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(26, 101, 159, 0.25);
+}
+.sp-tab-cnt {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+}
+.sp-tab.active .sp-tab-cnt {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+body.dark-hall-mode .sp-qbtn,
+html.dark-hall-mode .sp-qbtn {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+body.dark-hall-mode .sp-qbtn.q-call,
+html.dark-hall-mode .sp-qbtn.q-call {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #7DD3FC !important;
+}
+body.dark-hall-mode .sp-qbtn.q-wa,
+html.dark-hall-mode .sp-qbtn.q-wa {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: #6EE7B7 !important;
+}
+body.dark-hall-mode .sp-tabs,
+html.dark-hall-mode .sp-tabs {
+  background: #0F172A !important;
+  border-color: #243347 !important;
+}
+body.dark-hall-mode .sp-tab,
+html.dark-hall-mode .sp-tab {
+  color: #CBD5E1 !important;
+}
+body.dark-hall-mode .sp-tab.active,
+html.dark-hall-mode .sp-tab.active {
+  background: #1A659F !important;
+  color: #FFFFFF !important;
+}
+body.dark-hall-mode .sp-tab-cnt,
+html.dark-hall-mode .sp-tab-cnt {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #CBD5E1 !important;
+}

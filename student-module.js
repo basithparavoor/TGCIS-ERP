@@ -1848,23 +1848,32 @@ export class StudentModule {
             <div id="prof-photo-wrap" class="sp-avatar ${s.photo ? 'tms-student-avatar' : ''}">
               ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName || 'Student')}" data-att-photo-popup="1" data-photo-name="${esc(s.fullName || 'Student')}" data-photo-reg="${esc(s.admissionNo || '')}" data-photo-level="${esc(s.level || s.grade || '')}" style="width:100%;height:100%;object-fit:cover;cursor:zoom-in;" onerror="this.parentElement.innerHTML = '<i data-lucide=\\'user\\' style=\\'width:26px;height:26px;color:#64748b;\\'></i>';">` : '<i data-lucide="user" style="width:28px;height:28px;color:#64748b;"></i>'}
             </div>
-            ${s.photo ? `<button type="button" id="btn-prof-del-photo" style="border:none; background:none; color:#ef4444; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Delete student photo"><i data-lucide="trash-2" style="width:11px;height:11px;"></i> Remove Photo</button>` : ''}
+            ${s.photo
+              ? `<button type="button" id="btn-prof-del-photo" style="border:none; background:none; color:#ef4444; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Delete student photo"><i data-lucide="trash-2" style="width:11px;height:11px;"></i> Remove</button>`
+              : `<button type="button" id="btn-prof-add-photo" style="border:none; background:none; color:#1A659F; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Upload official photo"><i data-lucide="camera" style="width:11px;height:11px;"></i> + Add Photo</button><input type="file" id="prof-quick-photo-file" accept="image/*" style="display:none;">`}
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:5px; flex-wrap:wrap;">
               <h3 class="sp-name">${esc(s.fullName || 'Student')}</h3>
               <span class="tms-status-pill">${esc((s.status || 'Active').toLowerCase())}</span>
-              <span class="tms-id-badge" style="font-size:0.76rem; padding:3px 11px;">${esc(s.admissionNo || 'PENDING')}</span>
-              ${isOrphan ? '<span class="badge badge-danger" style="font-size:0.68rem;">ORPHAN</span>' : ''}
+              <span class="tms-id-badge" style="font-size:0.74rem; padding:3px 10px;">${esc(s.admissionNo || 'PENDING')}</span>
+              ${isOrphan ? '<span class="badge badge-danger" style="font-size:0.66rem;">ORPHAN</span>' : ''}
             </div>
             <div class="sp-sub">
               <strong>${esc(s.level || 'No Level')}</strong> &bull; ${esc(s.grade || s.class || 'No Class')} &bull; DOB: <strong>${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</strong> &bull; Blood: <strong style="color:#ef4444;">${esc(s.bloodGroup || s.blood_group || '—')}</strong>
             </div>
             <div class="sp-sub" style="margin-top:3px;">
-              Dormitory: <strong>${esc(hostelLabel)}</strong> &bull; Bed/Seat: <strong>${esc(bedLabel)}</strong> &bull; Biometrics:
+              Dorm: <strong>${esc(hostelLabel)}</strong> (${esc(bedLabel)}) &bull;
               <span class="sp-bio-chip ${hasFace ? 'ok' : ''}">Face ${hasFace ? '✓' : '—'}</span>
               <span class="sp-bio-chip ${hasNfc ? 'ok' : ''}">NFC ${hasNfc ? '✓' : '—'}</span>
               <span class="sp-bio-chip ${hasFp ? 'ok' : ''}">FP ${hasFp ? '✓' : '—'}</span>
+            </div>
+            <!-- Quick One-Tap Actions -->
+            <div class="sp-quick-row">
+              ${s.guardianPhone ? `<a href="tel:${esc(s.guardianPhone)}" class="sp-qbtn q-call"><i data-lucide="phone"></i> Call</a>` : ''}
+              ${waNum ? `<a href="https://wa.me/91${esc(waNum.slice(-10))}" target="_blank" class="sp-qbtn q-wa"><i data-lucide="message-circle"></i> WhatsApp</a>` : ''}
+              ${s.admissionNo ? `<button type="button" id="btn-prof-copy-reg" class="sp-qbtn"><i data-lucide="copy"></i> Copy Reg No.</button>` : ''}
+              <button type="button" id="btn-prof-open-id" class="sp-qbtn"><i data-lucide="id-card"></i> ID Card</button>
             </div>
             ${activeLeave ? `<div class="sp-alert warn">Currently ON LEAVE (${esc(activeLeave.gatePassNo || 'Gate Pass')}) &bull; ${esc(formatDateDDMMYYYY(activeLeave.fromDate))} – ${esc(formatDateDDMMYYYY(activeLeave.toDate))}</div>` : ''}
             ${s.isSick ? `<div class="sp-alert danger">Currently in SICKBAY ${s.sickReason ? `— ${esc(s.sickReason)}` : ''}</div>` : ''}
@@ -1876,17 +1885,19 @@ export class StudentModule {
           <div class="sp-kpi">
             <div class="sp-kpi-lbl">Attendance Rate</div>
             <div class="sp-kpi-val" style="color:${attColor};">${attPct !== null ? `${attPct}%` : '—'}</div>
+            <div class="sp-mini-track"><div style="width:${Math.min(100, attPct || 0)}%; background:${attColor};"></div></div>
             <div class="sp-kpi-sub">${attTotal ? `${attPresentEquiv} of ${attTotal} sessions` : 'No logs yet'}</div>
           </div>
           <div class="sp-kpi">
             <div class="sp-kpi-lbl">Exam Marks Avg</div>
             <div class="sp-kpi-val" style="color:${marksPct === null ? 'var(--text-muted)' : (marksPct >= 60 ? '#1A659F' : (marksPct >= 33 ? '#f59e0b' : '#ef4444'))};">${marksPct !== null ? `${marksPct}%` : '—'}</div>
+            <div class="sp-mini-track"><div style="width:${Math.min(100, marksPct || 0)}%; background:${marksPct >= 60 ? '#1A659F' : (marksPct >= 33 ? '#f59e0b' : '#ef4444')};"></div></div>
             <div class="sp-kpi-sub">${totalMax > 0 ? `${totalScored} / ${totalMax} marks` : 'No marks entered'}</div>
           </div>
           <div class="sp-kpi">
             <div class="sp-kpi-lbl">Fees Paid / Due</div>
             <div class="sp-kpi-val" style="color:${feeBalance > 0 ? '#ef4444' : '#10b981'};">₹${feePaid.toLocaleString('en-IN')}</div>
-            <div class="sp-kpi-sub">Due: ₹${feeBalance.toLocaleString('en-IN')} &bull; Exam Fee: ₹${examFeePaid.toLocaleString('en-IN')}</div>
+            <div class="sp-kpi-sub">Due: ₹${feeBalance.toLocaleString('en-IN')} &bull; Exam: ₹${examFeePaid.toLocaleString('en-IN')}</div>
           </div>
           <div class="sp-kpi">
             <div class="sp-kpi-lbl">Pocket Money</div>
@@ -1895,155 +1906,199 @@ export class StudentModule {
           </div>
         </div>
 
-        <!-- Attendance Breakdown & Recent Sessions -->
-        <div class="sp-card">
-          <div class="sp-card-title">Attendance Breakdown ${attPct !== null ? `<span class="badge ${attPct >= 85 ? 'badge-success' : (attPct >= 75 ? 'badge-warning' : 'badge-danger')}" style="margin-left:6px;">${attPct}%</span>` : ''}</div>
-          ${attTotal > 0 ? `
-            <div style="height:8px; width:100%; background:var(--border-color, #e2e8f0); border-radius:999px; overflow:hidden; margin-bottom:10px;">
-              <div style="height:100%; width:${Math.min(100, attPct || 0)}%; background:${attColor}; border-radius:999px;"></div>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:${attLogs.length ? '10px' : '0'}; font-size:0.78rem; font-weight:700;">
-              <span class="sp-pill" style="${stPillColor('PRESENT')}">Present: ${attCnt.PRESENT}</span>
-              <span class="sp-pill" style="${stPillColor('ABSENT')}">Absent: ${attCnt.ABSENT}</span>
-              <span class="sp-pill" style="${stPillColor('LATE')}">Late: ${attCnt.LATE}</span>
-              <span class="sp-pill" style="${stPillColor('LEAVE')}">Leave: ${attCnt.LEAVE}</span>
-              <span class="sp-pill" style="${stPillColor('SICK')}">Sick: ${attCnt.SICK}</span>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-              ${attLogs.slice(0, 8).map((l) => `
-                <span style="font-size:0.72rem; padding:3px 8px; border-radius:7px; border:1px solid var(--border-color); display:inline-flex; align-items:center; gap:5px;">
-                  <strong>${esc(l.date ? formatDateDDMMYYYY(l.date) : '—')}</strong>
-                  <span style="color:var(--text-muted);">${esc(l.label)}</span>
-                  <span style="font-weight:800; padding:0 5px; border-radius:4px; ${stPillColor(l.status)}">${esc(l.status)}</span>
-                </span>`).join('')}
-            </div>
-          ` : '<div class="sp-empty">No attendance records found for this student yet.</div>'}
+        <!-- 5-Tab Segmented Navigation -->
+        <div class="sp-tabs" id="sp-tabs-bar">
+          <button type="button" class="sp-tab active" data-sp-tab="overview"><i data-lucide="layout-grid"></i> Overview</button>
+          <button type="button" class="sp-tab" data-sp-tab="attendance"><i data-lucide="calendar-check"></i> Attendance <span class="sp-tab-cnt">${attTotal}</span></button>
+          <button type="button" class="sp-tab" data-sp-tab="marks"><i data-lucide="award"></i> Marks <span class="sp-tab-cnt">${stuMarks.length + stuQuran.length}</span></button>
+          <button type="button" class="sp-tab" data-sp-tab="finance"><i data-lucide="wallet"></i> Finance &amp; Care <span class="sp-tab-cnt">${stuInvoices.length + stuExamFees.length + stuLeaves.length + stuSick.length}</span></button>
+          <button type="button" class="sp-tab" data-sp-tab="docs"><i data-lucide="folder-open"></i> Docs <span class="sp-tab-cnt">${Object.values(profileDocs || {}).filter(Boolean).length}</span></button>
         </div>
 
-        <!-- Exam Marks & Quran Evaluation -->
-        <div class="sp-card">
-          <div class="sp-card-title">Examination Marks &amp; Quran Evaluation</div>
-          ${(stuMarks.length || stuQuran.length || stuAssess.length) ? `
-            <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:8px; overflow:hidden;">
-              <table class="tms-table tms-table-compact" style="width:100%; margin:0; font-size:0.8rem;">
-                <thead>
-                  <tr>
-                    <th>SUBJECT / EXAM</th>
-                    <th>DATE / TERM</th>
-                    <th style="text-align:center;">MARKS</th>
-                    <th style="text-align:center;">%</th>
-                    <th style="text-align:center;">STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${stuMarks.map((m) => {
-                    const mx = Number(m.maxMarks ?? 100);
-                    const sc = Number(m.marksObtained ?? 0);
-                    const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
-                    const resBadge = m.isAbsent
-                      ? '<span class="badge badge-danger">ABSENT</span>'
-                      : (m.result && /pass/i.test(m.result) || sc >= Number(m.passMarks ?? 33)
-                        ? `<span class="badge badge-success">${esc(m.grade || 'Pass')}</span>`
-                        : '<span class="badge badge-danger">Fail</span>');
-                    return `
-                      <tr>
-                        <td><strong>${esc(m.subject || '—')}</strong></td>
-                        <td style="font-size:0.74rem; color:var(--text-muted);">${esc(m.examDate ? formatDateDDMMYYYY(m.examDate) : '')} ${esc(m.term || '')}</td>
-                        <td style="text-align:center; font-weight:800;">${m.isAbsent ? 'AB' : `${sc} / ${mx}`}</td>
-                        <td style="text-align:center;">${m.isAbsent ? '—' : `${pct}%`}</td>
-                        <td style="text-align:center;">${resBadge}</td>
-                      </tr>`;
-                  }).join('')}
-                  ${stuQuran.map((q) => {
-                    const mx = Number(q.totalMax ?? 100);
-                    const sc = Number(q.totalMarks ?? 0);
-                    const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
-                    return `
-                      <tr>
-                        <td><strong>QURAN &amp; HIFZ</strong> <span style="font-size:0.7rem; color:var(--text-muted);">(Rec: ${esc(q.recitationMarks ?? '—')} • Hifz: ${esc(q.hifzMarks ?? '—')})</span></td>
-                        <td style="font-size:0.74rem; color:var(--text-muted);">${esc(q.term || 'Oral Exam')}</td>
-                        <td style="text-align:center; font-weight:800;">${q.status === 'absent' ? 'AB' : `${sc} / ${mx}`}</td>
-                        <td style="text-align:center;">${q.status === 'absent' ? '—' : `${pct}%`}</td>
-                        <td style="text-align:center;"><span class="badge ${q.status === 'absent' ? 'badge-danger' : 'badge-info'}">${esc((q.status || 'checked').toUpperCase())}</span></td>
-                      </tr>`;
-                  }).join('')}
-                  ${(!stuMarks.length && !stuQuran.length) ? stuAssess.map((a) => `
-                    <tr>
-                      <td><strong>Overall Assessment</strong></td>
-                      <td style="font-size:0.74rem; color:var(--text-muted);">${esc(a.term || '')}</td>
-                      <td style="text-align:center; font-weight:800;">${esc(a.totalScored ?? '—')} / ${esc(a.totalMax ?? '—')}</td>
-                      <td style="text-align:center;">${esc(a.percentage ?? '—')}%</td>
-                      <td style="text-align:center;"><span class="badge badge-info">${esc(a.grade || '—')}</span></td>
-                    </tr>`).join('') : ''}
-                </tbody>
-              </table>
-            </div>
-          ` : '<div class="sp-empty">No examination marks or Quran evaluations recorded yet.</div>'}
-        </div>
-
-        <!-- Complete Student Information Grid -->
-        <div class="sp-info-grid">
-          <div class="sp-card">
-            <div class="sp-card-title">Family &amp; Guardian</div>
-            <div class="sp-kv"><span>Father</span><strong>${esc(s.fatherName || s.father_name || '—')}</strong></div>
-            <div class="sp-kv"><span>Mother</span><strong>${esc(s.motherName || s.mother_name || '—')}</strong></div>
-            <div class="sp-kv"><span>Guardian</span><strong>${esc(s.guardianName || s.parentName || '—')}${s.guardianRelation || s.guardian_relation ? ` <span class="badge badge-info" style="font-size:0.62rem;">${esc(s.guardianRelation || s.guardian_relation)}</span>` : ''}</strong></div>
-            <div class="sp-kv"><span>Primary Phone</span><strong class="font-mono">${esc(s.guardianPhone || '—')}</strong></div>
-            <div class="sp-kv"><span>Alt Phone</span><strong class="font-mono">${esc(s.altPhone || s.alt_phone || '—')}</strong></div>
-            <div class="sp-kv"><span>WhatsApp</span><strong class="font-mono">${waNum ? `<a href="https://wa.me/91${esc(waNum.slice(-10))}" target="_blank" style="color:#10b981; text-decoration:none;">${esc(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone)} ↗</a>` : '—'}</strong></div>
-            <div class="sp-kv"><span>Email</span><strong>${esc(s.email || '—')}</strong></div>
-          </div>
-
-          <div class="sp-card">
-            <div class="sp-card-title">Identity, Address &amp; Health</div>
-            <div class="sp-kv"><span>Aadhaar No.</span><strong class="font-mono">${esc(s.aadhaar || '—')}</strong></div>
-            <div class="sp-kv"><span>Address</span><strong>${esc(s.address || '—')}</strong></div>
-            <div class="sp-kv"><span>District / State</span><strong>${esc(s.district || '—')} / ${esc(s.state || '—')}</strong></div>
-            <div class="sp-kv"><span>PIN Code</span><strong class="font-mono">${esc(s.pinCode || s.pin_code || s.pin || '—')}</strong></div>
-            <div class="sp-kv"><span>Allergies</span><strong>${esc(s.allergies || 'None')}</strong></div>
-            <div class="sp-kv"><span>Medical Notes</span><strong>${esc(s.medicalConditions || s.medical_conditions || 'None')}</strong></div>
-          </div>
-
-          <div class="sp-card">
-            <div class="sp-card-title">Previous Education</div>
-            <div class="sp-kv"><span>Previous School</span><strong>${esc(s.previousSchool || s.previous_school || '—')}</strong></div>
-            <div class="sp-kv"><span>Previous Madrassa</span><strong>${esc(s.previousMadrassa || s.previous_madrassa || '—')}</strong></div>
-            <div class="sp-kv"><span>Residential</span><strong>Hosteller</strong></div>
-            <div class="sp-kv"><span>Leave Records</span><strong>${stuLeaves.length} total</strong></div>
-            <div class="sp-kv"><span>Sickbay Visits</span><strong>${stuSick.length} total</strong></div>
-          </div>
-
-          <div class="sp-card">
-            <div class="sp-card-title">Bank Account Details</div>
-            <div class="sp-kv"><span>Account No.</span><strong class="font-mono">${esc(s.bankAccountNo || s.bank_account_no || '—')}</strong></div>
-            <div class="sp-kv"><span>IFSC Code</span><strong class="font-mono">${esc(s.bankIfsc || s.bank_ifsc || '—')}</strong></div>
-            <div class="sp-kv"><span>Bank Name</span><strong>${esc(s.bankName || s.bank_name || '—')}</strong></div>
-            <div class="sp-kv"><span>Branch</span><strong>${esc(s.bankBranch || s.bank_branch || '—')}</strong></div>
-          </div>
-        </div>
-
-        ${(stuLeaves.length || stuSick.length) ? `
+        <!-- TAB 1: OVERVIEW -->
+        <div class="sp-pane" data-sp-pane="overview">
           <div class="sp-info-grid">
             <div class="sp-card">
-              <div class="sp-card-title">Recent Leave / Gate Pass (${stuLeaves.length})</div>
-              ${stuLeaves.length ? stuLeaves.slice(0, 4).map((l) => `
+              <div class="sp-card-title">Family &amp; Guardian</div>
+              <div class="sp-kv"><span>Father</span><strong>${esc(s.fatherName || s.father_name || '—')}</strong></div>
+              <div class="sp-kv"><span>Mother</span><strong>${esc(s.motherName || s.mother_name || '—')}</strong></div>
+              <div class="sp-kv"><span>Guardian</span><strong>${esc(s.guardianName || s.parentName || '—')}${s.guardianRelation || s.guardian_relation ? ` <span class="badge badge-info" style="font-size:0.62rem;">${esc(s.guardianRelation || s.guardian_relation)}</span>` : ''}</strong></div>
+              <div class="sp-kv"><span>Primary Phone</span><strong class="font-mono">${esc(s.guardianPhone || '—')}</strong></div>
+              <div class="sp-kv"><span>Alt Phone</span><strong class="font-mono">${esc(s.altPhone || s.alt_phone || '—')}</strong></div>
+              <div class="sp-kv"><span>WhatsApp</span><strong class="font-mono">${waNum ? `<a href="https://wa.me/91${esc(waNum.slice(-10))}" target="_blank" style="color:#10b981; text-decoration:none;">${esc(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone)} ↗</a>` : '—'}</strong></div>
+              <div class="sp-kv"><span>Email</span><strong>${esc(s.email || '—')}</strong></div>
+            </div>
+
+            <div class="sp-card">
+              <div class="sp-card-title">Identity, Address &amp; Health</div>
+              <div class="sp-kv"><span>Aadhaar No.</span><strong class="font-mono">${esc(s.aadhaar || '—')}</strong></div>
+              <div class="sp-kv"><span>Address</span><strong>${esc(s.address || '—')}</strong></div>
+              <div class="sp-kv"><span>District / State</span><strong>${esc(s.district || '—')} / ${esc(s.state || '—')}</strong></div>
+              <div class="sp-kv"><span>PIN Code</span><strong class="font-mono">${esc(s.pinCode || s.pin_code || s.pin || '—')}</strong></div>
+              <div class="sp-kv"><span>Allergies</span><strong>${esc(s.allergies || 'None')}</strong></div>
+              <div class="sp-kv"><span>Medical Notes</span><strong>${esc(s.medicalConditions || s.medical_conditions || 'None')}</strong></div>
+            </div>
+
+            <div class="sp-card">
+              <div class="sp-card-title">Previous Education &amp; Campus</div>
+              <div class="sp-kv"><span>Previous School</span><strong>${esc(s.previousSchool || s.previous_school || '—')}</strong></div>
+              <div class="sp-kv"><span>Previous Madrassa</span><strong>${esc(s.previousMadrassa || s.previous_madrassa || '—')}</strong></div>
+              <div class="sp-kv"><span>Dormitory / Bed</span><strong>${esc(hostelLabel)} &bull; ${esc(bedLabel)}</strong></div>
+              <div class="sp-kv"><span>Leave Records</span><strong>${stuLeaves.length} total</strong></div>
+              <div class="sp-kv"><span>Sickbay Visits</span><strong>${stuSick.length} total</strong></div>
+            </div>
+
+            <div class="sp-card">
+              <div class="sp-card-title">Bank Account Details</div>
+              <div class="sp-kv"><span>Account No.</span><strong class="font-mono">${esc(s.bankAccountNo || s.bank_account_no || '—')}</strong></div>
+              <div class="sp-kv"><span>IFSC Code</span><strong class="font-mono">${esc(s.bankIfsc || s.bank_ifsc || '—')}</strong></div>
+              <div class="sp-kv"><span>Bank Name</span><strong>${esc(s.bankName || s.bank_name || '—')}</strong></div>
+              <div class="sp-kv"><span>Branch</span><strong>${esc(s.bankBranch || s.bank_branch || '—')}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ATTENDANCE -->
+        <div class="sp-pane" data-sp-pane="attendance" style="display:none;">
+          <div class="sp-card">
+            <div class="sp-card-title">Attendance Breakdown ${attPct !== null ? `<span class="badge ${attPct >= 85 ? 'badge-success' : (attPct >= 75 ? 'badge-warning' : 'badge-danger')}" style="margin-left:6px;">${attPct}%</span>` : ''}</div>
+            ${attTotal > 0 ? `
+              <div class="sp-att-stack" title="Present / Late / Absent / Leave / Sick distribution">
+                <div style="width:${(attCnt.PRESENT / attTotal) * 100}%; background:#10b981;"></div>
+                <div style="width:${(attCnt.LATE / attTotal) * 100}%; background:#f59e0b;"></div>
+                <div style="width:${(attCnt.ABSENT / attTotal) * 100}%; background:#ef4444;"></div>
+                <div style="width:${(attCnt.LEAVE / attTotal) * 100}%; background:#3b82f6;"></div>
+                <div style="width:${(attCnt.SICK / attTotal) * 100}%; background:#8b5cf6;"></div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px; font-size:0.76rem; font-weight:700;">
+                <span class="sp-pill" style="${stPillColor('PRESENT')}">Present: ${attCnt.PRESENT}</span>
+                <span class="sp-pill" style="${stPillColor('ABSENT')}">Absent: ${attCnt.ABSENT}</span>
+                <span class="sp-pill" style="${stPillColor('LATE')}">Late: ${attCnt.LATE}</span>
+                <span class="sp-pill" style="${stPillColor('LEAVE')}">Leave: ${attCnt.LEAVE}</span>
+                <span class="sp-pill" style="${stPillColor('SICK')}">Sick: ${attCnt.SICK}</span>
+              </div>
+              <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:9px; overflow:hidden; max-height:280px; overflow-y:auto;">
+                <table class="tms-table tms-table-compact" style="width:100%; margin:0; font-size:0.78rem;">
+                  <thead><tr><th>DATE &amp; TIME</th><th>SESSION / LOCATION</th><th>METHOD</th><th style="text-align:center;">STATUS</th></tr></thead>
+                  <tbody>
+                    ${attLogs.slice(0, 60).map((l) => `
+                      <tr>
+                        <td style="white-space:nowrap;"><strong>${esc(l.date ? formatDateDDMMYYYY(l.date) : '—')}</strong>${l.time ? `<div style="font-size:0.69rem; color:var(--text-muted);">${esc(l.time)}</div>` : ''}</td>
+                        <td>${esc(l.label)}${l.location ? `<div style="font-size:0.69rem; color:var(--text-muted);">${esc(l.location)}</div>` : ''}</td>
+                        <td style="font-size:0.72rem; color:var(--text-muted);">${esc(l.method || '—')}</td>
+                        <td style="text-align:center;"><span class="sp-pill" style="${stPillColor(l.status)}">${esc(l.status)}</span></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : '<div class="sp-empty">No attendance records found for this student yet.</div>'}
+          </div>
+        </div>
+
+        <!-- TAB 3: MARKS & QURAN -->
+        <div class="sp-pane" data-sp-pane="marks" style="display:none;">
+          <div class="sp-card">
+            <div class="sp-card-title">Examination Marks &amp; Quran Evaluation ${marksPct !== null ? `<span class="badge badge-info" style="margin-left:6px;">Avg ${marksPct}%</span>` : ''}</div>
+            ${(stuMarks.length || stuQuran.length || stuAssess.length) ? `
+              <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:9px; overflow:hidden;">
+                <table class="tms-table tms-table-compact" style="width:100%; margin:0; font-size:0.8rem;">
+                  <thead>
+                    <tr>
+                      <th>SUBJECT / EXAM</th>
+                      <th>DATE / TERM</th>
+                      <th style="text-align:center;">MARKS</th>
+                      <th style="text-align:center;">%</th>
+                      <th style="text-align:center;">STATUS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${stuMarks.map((m) => {
+                      const mx = Number(m.maxMarks ?? 100);
+                      const sc = Number(m.marksObtained ?? 0);
+                      const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
+                      const resBadge = m.isAbsent
+                        ? '<span class="badge badge-danger">ABSENT</span>'
+                        : (m.result && /pass/i.test(m.result) || sc >= Number(m.passMarks ?? 33)
+                          ? `<span class="badge badge-success">${esc(m.grade || 'Pass')}</span>`
+                          : '<span class="badge badge-danger">Fail</span>');
+                      return `
+                        <tr>
+                          <td><strong>${esc(m.subject || '—')}</strong></td>
+                          <td style="font-size:0.74rem; color:var(--text-muted);">${esc(m.examDate ? formatDateDDMMYYYY(m.examDate) : '')} ${esc(m.term || '')}</td>
+                          <td style="text-align:center; font-weight:800;">${m.isAbsent ? 'AB' : `${sc} / ${mx}`}</td>
+                          <td style="text-align:center;">${m.isAbsent ? '—' : `${pct}%`}</td>
+                          <td style="text-align:center;">${resBadge}</td>
+                        </tr>`;
+                    }).join('')}
+                    ${stuQuran.map((q) => {
+                      const mx = Number(q.totalMax ?? 100);
+                      const sc = Number(q.totalMarks ?? 0);
+                      const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
+                      return `
+                        <tr>
+                          <td><strong>QURAN &amp; HIFZ</strong> <span style="font-size:0.7rem; color:var(--text-muted);">(Rec: ${esc(q.recitationMarks ?? '—')} • Hifz: ${esc(q.hifzMarks ?? '—')})</span></td>
+                          <td style="font-size:0.74rem; color:var(--text-muted);">${esc(q.term || 'Oral Exam')}</td>
+                          <td style="text-align:center; font-weight:800;">${q.status === 'absent' ? 'AB' : `${sc} / ${mx}`}</td>
+                          <td style="text-align:center;">${q.status === 'absent' ? '—' : `${pct}%`}</td>
+                          <td style="text-align:center;"><span class="badge ${q.status === 'absent' ? 'badge-danger' : 'badge-info'}">${esc((q.status || 'checked').toUpperCase())}</span></td>
+                        </tr>`;
+                    }).join('')}
+                    ${(!stuMarks.length && !stuQuran.length) ? stuAssess.map((a) => `
+                      <tr>
+                        <td><strong>Overall Assessment</strong></td>
+                        <td style="font-size:0.74rem; color:var(--text-muted);">${esc(a.term || '')}</td>
+                        <td style="text-align:center; font-weight:800;">${esc(a.totalScored ?? '—')} / ${esc(a.totalMax ?? '—')}</td>
+                        <td style="text-align:center;">${esc(a.percentage ?? '—')}%</td>
+                        <td style="text-align:center;"><span class="badge badge-info">${esc(a.grade || '—')}</span></td>
+                      </tr>`).join('') : ''}
+                  </tbody>
+                </table>
+              </div>
+            ` : '<div class="sp-empty">No examination marks or Quran evaluations recorded yet.</div>'}
+          </div>
+        </div>
+
+        <!-- TAB 4: FINANCE, LEAVES & SICKBAY -->
+        <div class="sp-pane" data-sp-pane="finance" style="display:none;">
+          <div class="sp-info-grid">
+            <div class="sp-card">
+              <div class="sp-card-title">Fee Invoices (${stuInvoices.length}) &amp; Exam Fees (${stuExamFees.length})</div>
+              <div class="sp-kv"><span>Total Billed / Paid</span><strong>₹${feeBilled.toLocaleString('en-IN')} / ₹${feePaid.toLocaleString('en-IN')}</strong></div>
+              <div class="sp-kv"><span>Balance Due</span><strong style="color:${feeBalance > 0 ? '#ef4444' : '#10b981'};">₹${feeBalance.toLocaleString('en-IN')}</strong></div>
+              <div class="sp-kv"><span>Exam Fees Paid</span><strong style="color:#1A659F;">₹${examFeePaid.toLocaleString('en-IN')}</strong></div>
+              ${stuExamFees.slice(0, 4).map((f) => `<div class="sp-kv"><span>${esc(f.term || 'Exam Fee')} (${esc(f.receiptNo || '')})</span><strong>₹${Number(f.amount || 0).toLocaleString('en-IN')}</strong></div>`).join('')}
+            </div>
+
+            <div class="sp-card">
+              <div class="sp-card-title">Pocket Money Ledger (${stuPocket.length})</div>
+              <div class="sp-kv"><span>Current Balance</span><strong style="color:${pocketBal < 0 ? '#ef4444' : '#10b981'};">₹${pocketBal.toLocaleString('en-IN')}</strong></div>
+              ${stuPocket.slice(0, 5).map((t) => `<div class="sp-kv"><span>${esc(t.txDate ? formatDateDDMMYYYY(t.txDate) : '')} &bull; ${esc(t.category || t.txType || '')}</span><strong style="color:${String(t.txType).toLowerCase() === 'debit' ? '#ef4444' : '#10b981'};">${String(t.txType).toLowerCase() === 'debit' ? '−' : '+'}₹${Number(t.amount || 0).toLocaleString('en-IN')}</strong></div>`).join('') || '<div class="sp-empty" style="margin-top:6px;">No pocket money transactions.</div>'}
+            </div>
+
+            <div class="sp-card">
+              <div class="sp-card-title">Leave / Gate Pass History (${stuLeaves.length})</div>
+              ${stuLeaves.length ? stuLeaves.slice(0, 6).map((l) => `
                 <div class="sp-kv">
                   <span>${esc(formatDateDDMMYYYY(l.fromDate))} – ${esc(formatDateDDMMYYYY(l.toDate))} (${esc(l.leaveType || 'Leave')})</span>
                   <span class="badge ${l.actualReturn ? 'badge-success' : 'badge-warning'}" style="font-size:0.64rem;">${l.actualReturn ? 'Returned' : esc(l.status || 'Active')}</span>
                 </div>`).join('') : '<div class="sp-empty">No leaves recorded.</div>'}
             </div>
+
             <div class="sp-card">
-              <div class="sp-card-title">Recent Sickbay History (${stuSick.length})</div>
-              ${stuSick.length ? stuSick.slice(0, 4).map((sk) => `
+              <div class="sp-card-title">Sickbay History (${stuSick.length})</div>
+              ${stuSick.length ? stuSick.slice(0, 6).map((sk) => `
                 <div class="sp-kv">
-                  <span>${esc(sk.reason || 'Health Visit')}</span>
+                  <span>${esc(sk.reason || 'Health Visit')}${sk.markedAt ? ` (${esc(formatDateDDMMYYYY(sk.markedAt))})` : ''}</span>
                   <span style="font-size:0.72rem; color:var(--text-muted);">${esc(sk.status || '')}</span>
                 </div>`).join('') : '<div class="sp-empty">No sickbay records.</div>'}
             </div>
           </div>
-        ` : ''}
+        </div>
 
-        ${StudentModule.buildStudentDocsHtml('prof', profileDocs)}
+        <!-- TAB 5: DOCUMENTS -->
+        <div class="sp-pane" data-sp-pane="docs" style="display:none;">
+          ${StudentModule.buildStudentDocsHtml('prof', profileDocs)}
+        </div>
       </div>
     `;
 
@@ -2106,6 +2161,55 @@ export class StudentModule {
       ov.innerHTML = `<div style="position:relative;width:min(360px,100%);background:#0f172a;border-radius:20px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.55);"><button type="button" style="position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.72);color:#fff;font-size:20px;cursor:pointer;">&times;</button><img src="${esc(src)}" alt="${esc(s.fullName || 'Student')}" style="width:100%;max-height:68vh;object-fit:contain;display:block;background:#020617;"><div style="padding:12px 16px;text-align:center;color:#f8fafc;"><div style="font-weight:800;">${esc(s.fullName || 'Student')}</div><div style="font-size:0.78rem;color:#7dd3fc;">${esc([s.admissionNo, s.level || s.grade].filter(Boolean).join(' • '))}</div></div></div>`;
       ov.addEventListener('click', (e) => { if (e.target === ov || e.target.tagName === 'BUTTON') ov.remove(); });
       document.body.appendChild(ov);
+    });
+
+    // 5-tab switcher + quick header actions inside Student Profile popup
+    document.querySelectorAll('[data-sp-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.spTab;
+        document.querySelectorAll('[data-sp-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sp-pane]').forEach((p) => { p.style.display = p.dataset.spPane === key ? 'block' : 'none'; });
+      });
+    });
+    document.getElementById('btn-prof-copy-reg')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(String(s.admissionNo || '')); } catch (_) {}
+      UIComponents.showToast(`Copied Reg No: ${s.admissionNo}`, 'success');
+    });
+    document.getElementById('btn-prof-open-id')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      import('./id-cards-module.js').then(({ IdCardsModule }) => {
+        IdCardsModule.openExactCr80PrintWindow([s], { mode: 'single', isStudent: true });
+      }).catch(() => {});
+    });
+    const profQuickFile = document.getElementById('prof-quick-photo-file');
+    document.getElementById('btn-prof-add-photo')?.addEventListener('click', () => profQuickFile?.click());
+    profQuickFile?.addEventListener('change', async () => {
+      const file = profQuickFile.files && profQuickFile.files[0];
+      if (!file) return;
+      try {
+        UIComponents.showToast('Uploading student photograph...', 'info');
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = (e) => resolve(e.target.result);
+          r.onerror = () => reject(new Error('Could not read file'));
+          r.readAsDataURL(file);
+        });
+        let finalPhoto = await compressImageDataUrl(dataUrl, { maxWidth: 360, maxHeight: 480, quality: 0.78 }).catch(() => dataUrl);
+        if (mediaService.isProxyEnabled()) {
+          const folder = String(s.admissionNo || s.id || 'STU').trim();
+          const up = await mediaService.uploadPhoto({ dataUrl: finalPhoto, folder, fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`, alreadyCompressed: true, timeoutMs: 4000 }).catch(() => null);
+          if (up?.url) finalPhoto = up.url;
+        }
+        if (s.id && !String(s.id).startsWith('std-')) {
+          await dbService.update('students', s.id, { photo: finalPhoto });
+        }
+        s.photo = finalPhoto;
+        UIComponents.showToast('Student photograph uploaded!', 'success');
+        StudentModule.openStudentProfileModal(s, container);
+        StudentModule.render(container);
+      } catch (err) {
+        UIComponents.showToast(`Photo upload failed: ${err?.message || 'Error'}`, 'danger');
+      }
     });
 
     document.getElementById('btn-modal-download-student-report')?.addEventListener('click', () => {
