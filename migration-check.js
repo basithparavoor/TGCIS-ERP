@@ -93,6 +93,12 @@ const isMissingObject = (error) => {
  * unreachable/offline database reports nothing.
  */
 export async function checkMigration() {
+  // Skip re-probing 18 tables/columns on every reload once verified in this browser session
+  try {
+    const cachedOk = sessionStorage.getItem('tgcis_migration_ok_v1');
+    if (cachedOk === '1') return { tables: [], columns: [] };
+  } catch (_) {}
+
   const client = dbService.getClient ? dbService.getClient() : null;
   if (!client) return { tables: [], columns: [] };
 
@@ -132,6 +138,8 @@ export async function checkMigration() {
 
   if (missingTables.length || missingColumns.length) {
     banner(missingTables.sort(), missingColumns.sort());
+  } else {
+    try { sessionStorage.setItem('tgcis_migration_ok_v1', '1'); } catch (_) {}
   }
   return { tables: missingTables.sort(), columns: missingColumns.sort() };
 }
