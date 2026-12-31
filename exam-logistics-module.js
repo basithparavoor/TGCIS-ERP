@@ -491,8 +491,6 @@ export class ExamLogisticsModule {
                 ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-export"><i data-lucide="download"></i> CSV</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-print" title="Download formatted A4 Landscape Master Timetable PDF"><i data-lucide="file-down"></i> Timetable PDF</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-regno-sheet" title="Download Permanent Student Register Number Notice Board PDF"><i data-lucide="clipboard-list"></i> Reg No. Sheet</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-add"><i data-lucide="plus"></i> Single Paper</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-tt-add-day"><i data-lucide="calendar-plus"></i> Add Exam Day (Multi-Level)</button>
             </div>
@@ -1148,23 +1146,6 @@ export class ExamLogisticsModule {
         ...this._timetable.map((t) => [formatDateDDMMYYYY(t.examDate), getDayName(t.examDate), formatTime12h(t.startTime), formatTime12h(t.endTime), t.examStream || 'School Exam', t.term || '', t.levelOrClass || '', t.subject || '', t.maxMarks ?? 100, t.passMarks ?? 33])
       ]);
       UIComponents.showToast('Timetable exported to CSV.', 'success');
-    });
-    container.querySelector('#btn-tt-print')?.addEventListener('click', () => {
-      const sf = this._streamFilter || 'all';
-      const filtered = this._timetable.filter((t) => {
-        if (this._termFilter !== 'all' && t.term !== this._termFilter) return false;
-        if (sf !== 'all' && (t.examStream || 'School Exam') !== sf) return false;
-        return true;
-      });
-      const termsInView = Array.from(new Set(filtered.map((t) => t.term).filter(Boolean)));
-      ExamLogisticsModule.printMasterTimetablePdf({
-        timetable: filtered.length ? filtered : this._timetable,
-        termLabel: this._termFilter !== 'all' ? this._termFilter : (termsInView.length === 1 ? termsInView[0] : 'Complete Examination Timetable'),
-        streamLabel: sf !== 'all' ? sf : 'All Streams'
-      });
-    });
-    container.querySelector('#btn-tt-regno-sheet')?.addEventListener('click', () => {
-      ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []);
     });
     container.querySelector('#btn-seating-regno-sheet')?.addEventListener('click', () => {
       ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []);
