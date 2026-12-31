@@ -295,33 +295,14 @@ export class PocketMoneyModule {
 
     return `
       <div style="display:flex; flex-direction:column; gap:18px;">
-        <!-- Assign Level (1-8) to Staff -->
-        <div class="card">
-          <div class="card-header ind-roster-header">
-            <div class="ind-roster-header-inner">
-              <div class="ind-roster-heading">
-                <h3 class="card-title">Assign Levels (1–8) to Staff Custodians</h3>
-                <p class="card-desc" style="margin-top:2px;">Assign which staff member manages pocket money &amp; welfare for each Level of students.</p>
-              </div>
-              <div class="ind-roster-controls">
-                ${canManage ? `<button type="button" class="btn btn-primary btn-sm" id="btn-pm-assign-level"><i data-lucide="user-plus"></i> Assign Level to Staff</button>` : ''}
-              </div>
-            </div>
+        <!-- Level Teachers Shortcut (moved to Academics -> Level Teachers) -->
+        <div class="card" style="padding:13px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(26,101,159,0.05); border:1px solid rgba(26,101,159,0.2);">
+          <div style="font-size:0.84rem; color:var(--text-main);">
+            <strong>Level Teachers &amp; Custodians</strong> are now managed under <strong>Academics &rarr; Level Teachers</strong> (assign multiple levels per teacher &amp; multiple teachers per level).
           </div>
-          ${this._levelAssignments.length ? `
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px;">
-              ${this._levelAssignments.map((a) => `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; background:var(--bg-subtle, #f8fafc);">
-                  <div>
-                    <span class="badge badge-info" style="margin-bottom:4px;">${esc(a.level)}</span>
-                    <div style="font-weight:700; font-size:0.9rem;">${esc(a.staffName)}</div>
-                    <div style="font-size:0.74rem; color:var(--text-muted);">${esc(a.roleLabel || 'Level Custodian')}</div>
-                  </div>
-                  ${canManage ? `<button type="button" class="tms-table-action-btn btn-sla-del" data-id="${esc(a.id)}" style="color:#ef4444;" title="Remove assignment"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
-                </div>
-              `).join('')}
-            </div>
-          ` : '<p style="text-align:center; color:var(--text-muted); padding:20px; margin:0;">No level custodians assigned yet. Click "Assign Level to Staff" to link a staff member to Level 1–8.</p>'}
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-pm-goto-level-teachers" style="border-radius:10px; font-weight:700; white-space:nowrap;">
+            <i data-lucide="users"></i> Manage Level Teachers
+          </button>
         </div>
 
         <!-- Staff Wallets (Cash in Hand) -->
@@ -559,16 +540,14 @@ export class PocketMoneyModule {
       container.querySelectorAll('.pm-stu-check').forEach((c) => { c.checked = e.target.checked; });
     });
 
-    // Wallet & Level Assignment events
-    container.querySelector('#btn-pm-assign-level')?.addEventListener('click', () => this.openAssignLevelModal());
+    // Wallet & Level Teachers shortcut events
+    container.querySelector('#btn-pm-goto-level-teachers')?.addEventListener('click', () => {
+      try { sessionStorage.setItem('tgcis_acad_open_tab', 'level-teachers'); } catch (_) {}
+      window.location.hash = '#/academics';
+    });
     container.querySelector('#btn-pm-handover-new')?.addEventListener('click', () => this.openHandoverModal(null));
     container.querySelectorAll('.btn-settle-wallet').forEach((b) => b.addEventListener('click', () => {
       this.openHandoverModal({ id: b.dataset.staffId, name: b.dataset.staffName, amount: Number(b.dataset.amount || 0) });
-    }));
-    container.querySelectorAll('.btn-sla-del').forEach((b) => b.addEventListener('click', async () => {
-      await dbService.delete('staff_level_assignments', b.dataset.id);
-      UIComponents.showToast('Level assignment removed.', 'success');
-      await this.render(container);
     }));
 
     // Write full student data to NFC card
@@ -668,46 +647,8 @@ export class PocketMoneyModule {
   }
 
   static openAssignLevelModal() {
-    UIComponents.openModal({
-      title: 'Assign Level (1–8) to Staff Custodian',
-      bodyHtml: `
-        <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Select Staff Member *</label>
-          <select class="form-select" id="sla-staff">
-            ${this._staff.map((st) => `<option value="${esc(st.id)}">${esc(st.name)} (${esc(st.role)})</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Select Level (1–8) *</label>
-          <select class="form-select" id="sla-level">
-            ${LEVELS.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Role Label</label>
-          <input class="form-input" id="sla-role" value="Level Custodian" placeholder="e.g. Warden / Class Mentor">
-        </div>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-sla-save">Assign Level</button>
-      `,
-      maxWidth: '480px'
-    });
-    document.getElementById('btn-sla-save')?.addEventListener('click', async () => {
-      const sid = document.getElementById('sla-staff')?.value;
-      const st = this._staff.find((x) => x.id === sid);
-      const level = document.getElementById('sla-level')?.value;
-      if (!st || !level) return;
-      await dbService.insert('staff_level_assignments', {
-        schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
-        staffId: st.id, staffName: st.name, level,
-        roleLabel: document.getElementById('sla-role')?.value.trim() || 'Level Custodian'
-      });
-      UIComponents.closeModal();
-      UIComponents.showToast(`Assigned ${level} to ${st.name}.`, 'success');
-      await this.render(this._container);
-    });
+    try { sessionStorage.setItem('tgcis_acad_open_tab', 'level-teachers'); } catch (_) {}
+    window.location.hash = '#/academics';
   }
 
   static openHandoverModal(preset) {

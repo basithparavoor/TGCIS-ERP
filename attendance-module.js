@@ -2970,7 +2970,7 @@ export class AttendanceModule {
 
         ${!canCreate ? `
           <div class="card" style="padding:14px 18px; background:rgba(245,158,11,0.1); border:1.5px solid #F59E0B; color:var(--text-primary, #92400E); font-size:0.84rem;">
-            <strong>Level assignment needed:</strong> Ask the Principal or Admin to assign your Level under <strong>Pocket Money → Level Assignments</strong>. Once assigned, you can take General Attendance for your level students here.
+            <strong>Level assignment needed:</strong> Ask the Principal or Admin to assign your Level under <strong>Academics &rarr; Level Teachers</strong>. Once assigned, you can take General Attendance for your level students here.
           </div>
         ` : ''}
 
