@@ -37,6 +37,28 @@ import { institutionService } from './institution-service.js';
 
 const esc = (v) => UIComponents.escapeHtml(v);
 const ACAD_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8'];
+const LEVEL_DUTY_PERMS = [
+  { key: 'attendance',   label: 'Attendance',      mod: 'attendance' },
+  { key: 'leave',        label: 'Leave & Outpass', mod: 'student-leave' },
+  { key: 'pocket-money', label: 'Pocket Money',    mod: 'pocket-money' },
+  { key: 'students',     label: 'Management',      mod: 'students' },
+  { key: 'sickbay',      label: 'Sickbay',         mod: 'sickbay' },
+  { key: 'exams',        label: 'Exams / Marks',   mod: 'examinations' },
+  { key: 'reports',      label: 'Reports',         mod: 'reports' }
+];
+const parseLevelRoleAndDuties = (roleLabel = '') => {
+  const raw = String(roleLabel || '').trim();
+  const match = raw.match(/^(.*?)\s*(?:·|-)?\s*\[([^\]]+)\]\s*$/);
+  if (!match) return { title: raw || 'Level Teacher', duties: [] };
+  const title = match[1].trim() || 'Level Teacher';
+  const duties = match[2].split(',').map((s) => s.trim()).filter(Boolean);
+  return { title, duties };
+};
+const formatLevelRoleAndDuties = (title, dutyLabels = []) => {
+  const cleanTitle = String(title || '').trim() || 'Level Teacher';
+  if (!dutyLabels || !dutyLabels.length) return cleanTitle;
+  return `${cleanTitle} · [${dutyLabels.join(', ')}]`;
+};
 
 const DEFAULT_SUBJECTS = [
   { id: 'subj-eng', code: 'ENG-101', name: 'English Language & Literature', classification: 'Theory + Practical', credits: 6, hod: 'Senior English Faculty', lab: 'No' },
@@ -70,7 +92,7 @@ const DEFAULT_SYLLABUS = [];
 export class AcademicModule {
   static async render(container) {
     this._container = container;
-    const [dbSubjects, dbClasses, dbPeriods, dbSessions, dbSyllabus, staff, rawLevelAssigns] = await Promise.all([
+    const [dbSubjects, dbClasses, dbPeriods, dbSessions, dbSyllabus, staff, rawProfiles, rawLevelAssigns] = await Promise.all([
       dbService.select('academic_subjects'),
       dbService.select('academic_classes'),
       dbService.select('academic_periods'),
@@ -79,7 +101,8 @@ export class AcademicModule {
         if (res && res.length && res[0].value) return res[0].value;
         return dbService.getLocal('syllabus_topics') || [];
       }).catch(() => dbService.getLocal('syllabus_topics') || []),
-      dbService.select('staff_directory'),
+      dbService.select('staff_directory').catch(() => []),
+      dbService.select('profiles').catch(() => []),
       dbService.select('staff_level_assignments', null, navigator.onLine !== false).catch(() => [])
     ]);
 
@@ -90,7 +113,55 @@ export class AcademicModule {
       return !sid || sid === 'all' || sid === activeSchool;
     };
 
-    this._staff = (staff || []).filter(matchSchool).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    // Unify ALL teachers/staff from staff_directory + profiles (deduped by id / email / name)
+    const unifiedMap = new Map();
+    const seenEmail = new Set();
+    const seenName = new Set();
+    const addUnified = (entry) => {
+      if (!entry || !entry.name) return;
+      const em = String(entry.email || '').toLowerCase().trim();
+      const nm = String(entry.name || '').toLowerCase().trim();
+      if (unifiedMap.has(entry.id)) return;
+      if (em && seenEmail.has(em)) {
+        const existing = Array.from(unifiedMap.values()).find((x) => String(x.email || '').toLowerCase().trim() === em);
+        if (existing && !existing.profileId && entry.profileId) existing.profileId = entry.profileId;
+        return;
+      }
+      if (!em && nm && seenName.has(nm)) return;
+      unifiedMap.set(entry.id, entry);
+      if (em) seenEmail.add(em);
+      if (nm) seenName.add(nm);
+    };
+    (staff || []).forEach((s) => {
+      const nm = String(s.name || s.fullName || '').trim();
+      if (!nm) return;
+      addUnified({
+        id: s.id,
+        profileId: s.profileId || s.userId || null,
+        name: nm,
+        email: s.email || '',
+        designation: s.designation || s.role || 'Teacher / Staff',
+        role: s.role || 'teacher'
+      });
+    });
+    (rawProfiles || []).forEach((p) => {
+      const role = String(p.role || '').toLowerCase().trim();
+      if (!role || ['student', 'parent', 'pending'].includes(role)) return;
+      const nm = String(p.name || p.fullName || '').trim();
+      if (!nm) return;
+      addUnified({
+        id: p.id,
+        profileId: p.id,
+        name: nm,
+        email: p.email || '',
+        designation: p.title || p.designation || p.role || 'Staff',
+        role: p.role || 'staff',
+        customModules: p.custom_modules || p.customModules || null
+      });
+    });
+
+    this._profiles = rawProfiles || [];
+    this._staff = Array.from(unifiedMap.values()).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     this._levelAssignments = (rawLevelAssigns || []).filter(matchSchool);
     this._ltViewMode = this._ltViewMode || 'level'; // 'level' | 'teacher'
     this._ltSearch = this._ltSearch || '';
@@ -256,17 +327,20 @@ export class AcademicModule {
             </div>
             ${list.length ? `
               <div style="display:flex; flex-direction:column; gap:6px;">
-                ${list.map((a) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:9px; background:rgba(26,101,159,0.06); border:1px solid rgba(26,101,159,0.18);">
-                    <div style="min-width:0;">
+                ${list.map((a) => {
+                  const parsed = parseLevelRoleAndDuties(a.roleLabel);
+                  return `
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:9px; background:rgba(26,101,159,0.06); border:1px solid rgba(26,101,159,0.18);">
+                    <div style="min-width:0; flex:1;">
                       <div style="font-size:0.84rem; font-weight:700; color:var(--text-main, #0f172a); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(a.staffName || 'Staff')}</div>
-                      <div style="font-size:0.69rem; color:var(--text-muted);">${esc(a.roleLabel || 'Level Teacher')}</div>
+                      <div style="font-size:0.69rem; color:var(--text-muted);">${esc(parsed.title)}</div>
+                      ${parsed.duties.length ? `<div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:4px;">${parsed.duties.map((d) => `<span style="font-size:0.62rem; font-weight:700; padding:1px 6px; border-radius:999px; background:rgba(26,101,159,0.12); color:#1A659F; border:1px solid rgba(26,101,159,0.22);">${esc(d)}</span>`).join('')}</div>` : ''}
                     </div>
                     <button type="button" class="tms-table-action-btn btn-lt-del" data-id="${esc(a.id)}" title="Unassign ${esc(a.staffName || 'staff')} from ${esc(lv)}" style="color:#ef4444; width:26px; height:26px; flex-shrink:0;">
                       <i data-lucide="x" style="width:13px;height:13px;"></i>
                     </button>
-                  </div>
-                `).join('')}
+                  </div>`;
+                }).join('')}
               </div>
             ` : `<div style="font-size:0.78rem; color:var(--text-muted); padding:10px; border:1px dashed var(--border-color, #cbd5e1); border-radius:9px; text-align:center;">No teachers assigned yet</div>`}
           </div>`;
@@ -380,23 +454,63 @@ export class AcademicModule {
   static openAssignLevelTeachersModal({ mode = 'level', presetLevel = ACAD_LEVELS[0], presetStaffId = '' } = {}) {
     const staffList = this._staff || [];
     if (!staffList.length) {
-      UIComponents.showToast('No staff members found in Staff Directory yet.', 'warning');
+      UIComponents.showToast('No teachers or staff members found yet.', 'warning');
       return;
     }
     const activeMode = mode === 'teacher' ? 'teacher' : 'level';
     let selectedStaffId = presetStaffId || staffList[0].id;
     let selectedLevel = presetLevel || ACAD_LEVELS[0];
+    let pickedTeacherIds = new Set(
+      (this._levelAssignments || []).filter((a) => a.level === selectedLevel).map((a) => a.staffId)
+    );
+    let pickedLevels = new Set(
+      (this._levelAssignments || []).filter((a) => a.staffId === selectedStaffId).map((a) => a.level)
+    );
+
+    const sampleAssign = (activeMode === 'teacher'
+      ? (this._levelAssignments || []).find((a) => a.staffId === selectedStaffId)
+      : (this._levelAssignments || []).find((a) => a.level === selectedLevel)) || null;
+    const initParsed = parseLevelRoleAndDuties(sampleAssign?.roleLabel || '');
+    let pickedDutyKeys = new Set(
+      initParsed.duties.length
+        ? LEVEL_DUTY_PERMS.filter((d) => initParsed.duties.some((x) => x.toLowerCase() === d.label.toLowerCase() || x.toLowerCase() === d.key.toLowerCase())).map((d) => d.key)
+        : ['attendance', 'leave', 'students']
+    );
+    let roleTitleVal = initParsed.title || 'Level Teacher';
+
+    const dutySectionHtml = () => `
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <label class="form-label" style="margin:0; font-weight:700;">Permissions / Duties for Assigned Level(s) *</label>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="btn btn-secondary btn-xs" id="lt-d-all">All</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="lt-d-none">Clear</button>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:7px;">
+          ${LEVEL_DUTY_PERMS.map((dp) => `
+            <label style="display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid var(--border-color, #cbd5e1); border-radius:9px; cursor:pointer; background:rgba(26,101,159,0.04);">
+              <input type="checkbox" class="lt-duty-chk" value="${esc(dp.key)}" ${pickedDutyKeys.has(dp.key) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#1A659F; flex-shrink:0;">
+              <span style="font-size:0.8rem; font-weight:700;">${esc(dp.label)}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div style="font-size:0.71rem; color:var(--text-muted); margin-top:4px;">Checked duties are saved with the assignment and automatically enabled on the teacher’s module permissions.</div>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-weight:700;">Role Title</label>
+        <input type="text" class="form-input" id="lt-m-role" value="${esc(roleTitleVal)}" placeholder="e.g. Level Teacher, Mentor, Warden">
+      </div>
+    `;
 
     const renderBody = (m) => {
-      const assigns = this._levelAssignments || [];
       if (m === 'teacher') {
-        const assignedSet = new Set(assigns.filter((a) => a.staffId === selectedStaffId).map((a) => a.level));
         return `
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-weight:700;">Select Teacher / Staff Member *</label>
+              <label class="form-label" style="font-weight:700;">Select Teacher / Staff Member * <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(${staffList.length} available)</span></label>
               <select class="form-select" id="lt-m-staff">
-                ${staffList.map((st) => `<option value="${esc(st.id)}" ${st.id === selectedStaffId ? 'selected' : ''}>${esc(st.name)} (${esc(st.designation || st.role || 'Faculty')})</option>`).join('')}
+                ${staffList.map((st) => `<option value="${esc(st.id)}" ${st.id === selectedStaffId ? 'selected' : ''}>${esc(st.name)} — ${esc(st.designation || st.role || 'Faculty')}</option>`).join('')}
               </select>
             </div>
             <div>
@@ -407,23 +521,24 @@ export class AcademicModule {
                   <button type="button" class="btn btn-secondary btn-xs" id="lt-m-none">Clear</button>
                 </div>
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(115px, 1fr)); gap:7px;">
                 ${ACAD_LEVELS.map((lv) => `
-                  <label style="display:flex; align-items:center; gap:8px; padding:9px 11px; border:1px solid var(--border-color, #cbd5e1); border-radius:10px; cursor:pointer; background:rgba(26,101,159,0.04);">
-                    <input type="checkbox" class="lt-m-chk" value="${esc(lv)}" ${assignedSet.has(lv) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#1A659F;">
-                    <span style="font-size:0.84rem; font-weight:700;">${esc(lv)}</span>
+                  <label style="display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid var(--border-color, #cbd5e1); border-radius:9px; cursor:pointer; background:rgba(26,101,159,0.04);">
+                    <input type="checkbox" class="lt-m-chk" value="${esc(lv)}" ${pickedLevels.has(lv) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#1A659F;">
+                    <span style="font-size:0.83rem; font-weight:700;">${esc(lv)}</span>
                   </label>
                 `).join('')}
               </div>
             </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-weight:700;">Role Label</label>
-              <input type="text" class="form-input" id="lt-m-role" value="Level Teacher / Custodian" placeholder="e.g. Mentor, Warden, Level Custodian">
-            </div>
+            ${dutySectionHtml()}
           </div>
         `;
       }
-      const assignedSet = new Set(assigns.filter((a) => a.level === selectedLevel).map((a) => a.staffId));
+
+      const selectedStaffChips = Array.from(pickedTeacherIds)
+        .map((tid) => staffList.find((x) => x.id === tid))
+        .filter(Boolean);
+
       return `
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div class="form-group" style="margin:0;">
@@ -433,37 +548,35 @@ export class AcademicModule {
             </select>
           </div>
           <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-              <label class="form-label" style="margin:0; font-weight:700;">Assign Teacher(s) * <span style="font-weight:400; color:var(--text-muted); font-size:0.76rem;">(tick multiple)</span></label>
-              <div style="display:flex; gap:6px;">
-                <button type="button" class="btn btn-secondary btn-xs" id="lt-m-all">Select All</button>
-                <button type="button" class="btn btn-secondary btn-xs" id="lt-m-none">Clear</button>
-              </div>
+            <label class="form-label" style="font-weight:700; margin-bottom:6px; display:block;">Add Teacher(s) from Dropdown * <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(${staffList.length} available)</span></label>
+            <div style="display:flex; gap:8px; align-items:stretch;">
+              <select class="form-select" id="lt-m-teacher-pick" style="flex:1; min-width:0;">
+                <option value="">-- Choose a teacher to add --</option>
+                ${staffList.map((st) => `<option value="${esc(st.id)}">${esc(st.name)} — ${esc(st.designation || st.role || 'Faculty')}${pickedTeacherIds.has(st.id) ? ' (Added)' : ''}</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-lt-add-teacher-chip" style="white-space:nowrap; font-weight:700; border-radius:10px;">
+                <i data-lucide="plus"></i> Add
+              </button>
             </div>
-            <input type="search" class="form-input" id="lt-m-filter" placeholder="Filter staff name..." style="margin-bottom:8px; height:36px; border-radius:9px;">
-            <div id="lt-m-staff-grid" style="max-height:240px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:7px; padding-right:2px;">
-              ${staffList.map((st) => `
-                <label class="lt-m-staff-item" data-name="${esc(String(st.name || '').toLowerCase())}" style="display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border-color, #cbd5e1); border-radius:10px; cursor:pointer; background:rgba(26,101,159,0.04);">
-                  <input type="checkbox" class="lt-m-chk" value="${esc(st.id)}" ${assignedSet.has(st.id) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#1A659F; flex-shrink:0;">
-                  <div style="min-width:0;">
-                    <div style="font-size:0.82rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(st.name)}</div>
-                    <div style="font-size:0.69rem; color:var(--text-muted);">${esc(st.designation || st.role || 'Faculty')}</div>
-                  </div>
-                </label>
-              `).join('')}
+            <div id="lt-m-picked-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; min-height:28px;">
+              ${selectedStaffChips.length ? selectedStaffChips.map((st) => `
+                <span style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:rgba(26,101,159,0.12); color:#1A659F; border:1px solid rgba(26,101,159,0.28);">
+                  ${esc(st.name)}
+                  <button type="button" class="lt-remove-chip" data-tid="${esc(st.id)}" style="border:none; background:none; color:#ef4444; cursor:pointer; padding:0; display:inline-flex; line-height:1;">
+                    <i data-lucide="x" style="width:13px;height:13px;"></i>
+                  </button>
+                </span>
+              `).join('') : '<span style="font-size:0.78rem; color:var(--text-muted);">No teachers selected yet. Choose from the dropdown above and click Add.</span>'}
             </div>
           </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700;">Role Label</label>
-            <input type="text" class="form-input" id="lt-m-role" value="Level Teacher / Custodian" placeholder="e.g. Mentor, Warden, Level Custodian">
-          </div>
+          ${dutySectionHtml()}
         </div>
       `;
     };
 
     UIComponents.openModal({
-      title: 'Assign Level Teachers & Mentors',
-      maxWidth: '620px',
+      title: 'Assign Level Teachers & Permissions',
+      maxWidth: '640px',
       bodyHtml: `
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; background:rgba(148,163,184,0.14); border-radius:11px; margin-bottom:14px;">
           <button type="button" class="btn btn-sm ${activeMode === 'level' ? 'btn-primary' : 'btn-secondary'}" id="lt-tab-mode-level" style="border-radius:8px; font-weight:700;">Level → Multi Teachers</button>
@@ -473,72 +586,134 @@ export class AcademicModule {
       `,
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-lt-m-save"><i data-lucide="check"></i> Save Assignments</button>
+        <button type="button" class="btn btn-primary" id="btn-lt-m-save"><i data-lucide="check"></i> Save Assignments &amp; Permissions</button>
       `
     });
 
     let curMode = activeMode;
+    const captureDutiesFromDom = () => {
+      const rEl = document.getElementById('lt-m-role');
+      if (rEl) roleTitleVal = rEl.value;
+      const dChks = document.querySelectorAll('.lt-duty-chk');
+      if (dChks.length) {
+        pickedDutyKeys = new Set(Array.from(dChks).filter((c) => c.checked).map((c) => c.value));
+      }
+      const lChks = document.querySelectorAll('.lt-m-chk');
+      if (lChks.length && curMode === 'teacher') {
+        pickedLevels = new Set(Array.from(lChks).filter((c) => c.checked).map((c) => c.value));
+      }
+    };
+    const rerenderBody = () => {
+      document.getElementById('lt-m-body').innerHTML = renderBody(curMode);
+      wireInner();
+      UIComponents.refreshIcons();
+    };
     const wireInner = () => {
+      document.getElementById('lt-d-all')?.addEventListener('click', () => {
+        pickedDutyKeys = new Set(LEVEL_DUTY_PERMS.map((d) => d.key));
+        document.querySelectorAll('.lt-duty-chk').forEach((c) => { c.checked = true; });
+      });
+      document.getElementById('lt-d-none')?.addEventListener('click', () => {
+        pickedDutyKeys.clear();
+        document.querySelectorAll('.lt-duty-chk').forEach((c) => { c.checked = false; });
+      });
       document.getElementById('lt-m-all')?.addEventListener('click', () => {
-        document.querySelectorAll('.lt-m-chk').forEach((c) => {
-          const item = c.closest('.lt-m-staff-item');
-          if (!item || item.style.display !== 'none') c.checked = true;
-        });
+        pickedLevels = new Set(ACAD_LEVELS);
+        document.querySelectorAll('.lt-m-chk').forEach((c) => { c.checked = true; });
       });
       document.getElementById('lt-m-none')?.addEventListener('click', () => {
+        pickedLevels.clear();
         document.querySelectorAll('.lt-m-chk').forEach((c) => { c.checked = false; });
       });
       document.getElementById('lt-m-staff')?.addEventListener('change', (e) => {
+        captureDutiesFromDom();
         selectedStaffId = e.target.value;
-        document.getElementById('lt-m-body').innerHTML = renderBody('teacher');
-        wireInner();
+        pickedLevels = new Set((this._levelAssignments || []).filter((a) => a.staffId === selectedStaffId).map((a) => a.level));
+        rerenderBody();
       });
       document.getElementById('lt-m-level')?.addEventListener('change', (e) => {
+        captureDutiesFromDom();
         selectedLevel = e.target.value;
-        document.getElementById('lt-m-body').innerHTML = renderBody('level');
-        wireInner();
+        pickedTeacherIds = new Set((this._levelAssignments || []).filter((a) => a.level === selectedLevel).map((a) => a.staffId));
+        rerenderBody();
       });
-      document.getElementById('lt-m-filter')?.addEventListener('input', (e) => {
-        const needle = e.target.value.trim().toLowerCase();
-        document.querySelectorAll('.lt-m-staff-item').forEach((el) => {
-          el.style.display = !needle || String(el.dataset.name || '').includes(needle) ? 'flex' : 'none';
-        });
+      document.getElementById('btn-lt-add-teacher-chip')?.addEventListener('click', () => {
+        captureDutiesFromDom();
+        const tid = document.getElementById('lt-m-teacher-pick')?.value;
+        if (!tid) { UIComponents.showToast('Select a teacher from the dropdown first.', 'warning'); return; }
+        pickedTeacherIds.add(tid);
+        rerenderBody();
       });
+      document.getElementById('lt-m-teacher-pick')?.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        captureDutiesFromDom();
+        pickedTeacherIds.add(e.target.value);
+        rerenderBody();
+      });
+      document.querySelectorAll('.lt-remove-chip').forEach((b) => b.addEventListener('click', () => {
+        captureDutiesFromDom();
+        pickedTeacherIds.delete(b.dataset.tid);
+        rerenderBody();
+      }));
     };
     const switchMode = (m) => {
+      captureDutiesFromDom();
       curMode = m;
       const bL = document.getElementById('lt-tab-mode-level');
       const bT = document.getElementById('lt-tab-mode-teacher');
-      if (bL) { bL.className = `btn btn-sm ${m === 'level' ? 'btn-primary' : 'btn-secondary'}`; }
-      if (bT) { bT.className = `btn btn-sm ${m === 'teacher' ? 'btn-primary' : 'btn-secondary'}`; }
-      document.getElementById('lt-m-body').innerHTML = renderBody(m);
-      wireInner();
+      if (bL) bL.className = `btn btn-sm ${m === 'level' ? 'btn-primary' : 'btn-secondary'}`;
+      if (bT) bT.className = `btn btn-sm ${m === 'teacher' ? 'btn-primary' : 'btn-secondary'}`;
+      rerenderBody();
     };
     document.getElementById('lt-tab-mode-level')?.addEventListener('click', () => switchMode('level'));
     document.getElementById('lt-tab-mode-teacher')?.addEventListener('click', () => switchMode('teacher'));
     wireInner();
     UIComponents.refreshIcons();
 
+    const syncTeacherProfileModules = async (staffObj, dutyKeys) => {
+      if (!staffObj || !dutyKeys.length) return;
+      const email = String(staffObj.email || '').toLowerCase().trim();
+      const prof = (this._profiles || []).find((pr) =>
+        pr.id === staffObj.profileId || pr.id === staffObj.id || (email && String(pr.email || '').toLowerCase().trim() === email)
+      );
+      if (!prof || !prof.id) return;
+      const existingCustom = (prof.custom_modules && typeof prof.custom_modules === 'object') ? { ...prof.custom_modules } : ((prof.customModules && typeof prof.customModules === 'object') ? { ...prof.customModules } : {});
+      let changed = false;
+      LEVEL_DUTY_PERMS.forEach((dp) => {
+        if (dutyKeys.includes(dp.key) && existingCustom[dp.mod] !== 'full') {
+          existingCustom[dp.mod] = 'full';
+          changed = true;
+        }
+      });
+      if (changed) {
+        await dbService.update('profiles', prof.id, { custom_modules: existingCustom }).catch(() => {});
+      }
+    };
+
     document.getElementById('btn-lt-m-save')?.addEventListener('click', async () => {
+      captureDutiesFromDom();
       const btn = document.getElementById('btn-lt-m-save');
-      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
-      const roleLabel = (document.getElementById('lt-m-role')?.value || '').trim() || 'Level Teacher / Custodian';
-      const checkedVals = new Set(Array.from(document.querySelectorAll('.lt-m-chk:checked')).map((c) => c.value));
+      const dutyKeys = Array.from(pickedDutyKeys);
+      const dutyLabels = LEVEL_DUTY_PERMS.filter((d) => pickedDutyKeys.has(d.key)).map((d) => d.label);
+      const roleLabel = formatLevelRoleAndDuties(roleTitleVal, dutyLabels);
       const activeSchoolId = institutionService.getActiveSchoolId();
       const schoolId = activeSchoolId && activeSchoolId !== 'all' ? activeSchoolId : 'tgcis';
       const existing = this._levelAssignments || [];
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
 
       try {
         if (curMode === 'teacher') {
           const st = staffList.find((x) => x.id === selectedStaffId);
           if (!st) return;
           const forTeacher = existing.filter((a) => a.staffId === st.id);
-          const curLevels = new Set(forTeacher.map((a) => a.level));
-          const toAdd = Array.from(checkedVals).filter((lv) => !curLevels.has(lv));
-          const toDel = forTeacher.filter((a) => !checkedVals.has(a.level));
+          const toAdd = Array.from(pickedLevels).filter((lv) => !forTeacher.some((a) => a.level === lv));
+          const toUpd = forTeacher.filter((a) => pickedLevels.has(a.level));
+          const toDel = forTeacher.filter((a) => !pickedLevels.has(a.level));
 
           await Promise.all([
             ...toDel.map((a) => dbService.delete('staff_level_assignments', a.id)),
+            ...toUpd.map((a) => dbService.update('staff_level_assignments', a.id, { roleLabel, staffName: st.name })),
             ...toAdd.map((lv) => dbService.insert('staff_level_assignments', {
               id: `SLA-${st.id.replace(/[^a-z0-9]/gi, '').slice(0, 8)}-${lv.replace(/\s+/g, '')}-${Date.now().toString(36)}`,
               school_id: schoolId,
@@ -548,15 +723,17 @@ export class AcademicModule {
               roleLabel
             }))
           ]);
-          UIComponents.showToast(`Updated levels for ${st.name}: ${checkedVals.size} level(s) assigned.`, 'success');
+          await syncTeacherProfileModules(st, dutyKeys);
+          UIComponents.showToast(`Updated ${st.name}: ${pickedLevels.size} level(s), ${dutyLabels.length} permission(s).`, 'success');
         } else {
           const forLevel = existing.filter((a) => a.level === selectedLevel);
-          const curStaffIds = new Set(forLevel.map((a) => a.staffId));
-          const toAdd = Array.from(checkedVals).filter((sid) => !curStaffIds.has(sid));
-          const toDel = forLevel.filter((a) => !checkedVals.has(a.staffId));
+          const toAdd = Array.from(pickedTeacherIds).filter((sid) => !forLevel.some((a) => a.staffId === sid));
+          const toUpd = forLevel.filter((a) => pickedTeacherIds.has(a.staffId));
+          const toDel = forLevel.filter((a) => !pickedTeacherIds.has(a.staffId));
 
           await Promise.all([
             ...toDel.map((a) => dbService.delete('staff_level_assignments', a.id)),
+            ...toUpd.map((a) => dbService.update('staff_level_assignments', a.id, { roleLabel })),
             ...toAdd.map((sid) => {
               const st = staffList.find((x) => x.id === sid);
               if (!st) return Promise.resolve();
@@ -570,7 +747,10 @@ export class AcademicModule {
               });
             })
           ]);
-          UIComponents.showToast(`Updated ${selectedLevel}: ${checkedVals.size} teacher(s) assigned.`, 'success');
+          await Promise.all(
+            Array.from(pickedTeacherIds).map((sid) => syncTeacherProfileModules(staffList.find((x) => x.id === sid), dutyKeys))
+          );
+          UIComponents.showToast(`Updated ${selectedLevel}: ${pickedTeacherIds.size} teacher(s), ${dutyLabels.length} permission(s).`, 'success');
         }
 
         const fresh = await dbService.select('staff_level_assignments', null, true).catch(() => []);
@@ -588,7 +768,7 @@ export class AcademicModule {
         }
       } catch (err) {
         UIComponents.showToast(`Could not save assignments: ${err?.message || 'Error'}`, 'danger');
-        if (btn) { btn.disabled = false; btn.textContent = 'Save Assignments'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Save Assignments & Permissions'; }
       }
     });
   }
