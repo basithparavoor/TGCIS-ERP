@@ -1906,13 +1906,15 @@ export class StudentModule {
           </div>
         </div>
 
-        <!-- 5-Tab Segmented Navigation -->
-        <div class="sp-tabs" id="sp-tabs-bar">
-          <button type="button" class="sp-tab active" data-sp-tab="overview"><i data-lucide="layout-grid"></i> Overview</button>
-          <button type="button" class="sp-tab" data-sp-tab="attendance"><i data-lucide="calendar-check"></i> Attendance <span class="sp-tab-cnt">${attTotal}</span></button>
-          <button type="button" class="sp-tab" data-sp-tab="marks"><i data-lucide="award"></i> Marks <span class="sp-tab-cnt">${stuMarks.length + stuQuran.length}</span></button>
-          <button type="button" class="sp-tab" data-sp-tab="finance"><i data-lucide="wallet"></i> Finance &amp; Care <span class="sp-tab-cnt">${stuInvoices.length + stuExamFees.length + stuLeaves.length + stuSick.length}</span></button>
-          <button type="button" class="sp-tab" data-sp-tab="docs"><i data-lucide="folder-open"></i> Docs <span class="sp-tab-cnt">${Object.values(profileDocs || {}).filter(Boolean).length}</span></button>
+        <!-- Section Switcher Dropdown (TGCIS / INDUCCION style — zero cut-off on mobile) -->
+        <div class="sp-tab-select-wrap">
+          <select id="sp-tab-select" class="form-select" aria-label="Select profile section">
+            <option value="overview" selected>Overview — Profile, Family &amp; Details</option>
+            <option value="attendance">Attendance (${attTotal} session${attTotal === 1 ? '' : 's'})</option>
+            <option value="marks">Marks &amp; Quran (${stuMarks.length + stuQuran.length})</option>
+            <option value="finance">Finance &amp; Care (${stuInvoices.length + stuExamFees.length + stuLeaves.length + stuSick.length})</option>
+            <option value="docs">Documents (${Object.values(profileDocs || {}).filter(Boolean).length})</option>
+          </select>
         </div>
 
         <!-- TAB 1: OVERVIEW -->
@@ -2163,13 +2165,12 @@ export class StudentModule {
       document.body.appendChild(ov);
     });
 
-    // 5-tab switcher + quick header actions inside Student Profile popup
-    document.querySelectorAll('[data-sp-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.spTab;
-        document.querySelectorAll('[data-sp-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('[data-sp-pane]').forEach((p) => { p.style.display = p.dataset.spPane === key ? 'block' : 'none'; });
-      });
+    // Dropdown section switcher + quick header actions inside Student Profile popup
+    UIComponents.enhanceAllSelects();
+    document.getElementById('sp-tab-select')?.addEventListener('change', (e) => {
+      const key = e.target.value;
+      document.querySelectorAll('[data-sp-pane]').forEach((p) => { p.style.display = p.dataset.spPane === key ? 'block' : 'none'; });
+      UIComponents.refreshIcons();
     });
     document.getElementById('btn-prof-copy-reg')?.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(String(s.admissionNo || '')); } catch (_) {}
