@@ -7067,3 +7067,19 @@ body.dark-hall-mode .exam-stream-badge.stream-school {
   color: #7DD3FC;
   border-color: rgba(56, 189, 248, 0.38);
 }
+
+.regno-modal-banner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #EEF5FA;
+  border: 1px solid #BFDBFE;
+  color: #0B2239;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+html.dark-hall-mode .regno-modal-banner,
+body.dark-hall-mode .regno-modal-banner {
+  background: rgba(26, 101, 159, 0.18);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #E2E8F0;
+}

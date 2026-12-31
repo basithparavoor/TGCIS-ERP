@@ -4202,13 +4202,13 @@ export class ExamLogisticsModule {
 
     UIComponents.openModal({
       title: 'Permanent Register Number — Notice Board Sheet',
-      content: `
+      bodyHtml: `
         <div style="display:flex; flex-direction:column; gap:14px;">
-          <div style="padding:10px 12px; border-radius:10px; background:#eef5fa; border:1px solid #bfdbfe; color:#0b2239; font-size:0.83rem; line-height:1.45;">
+          <div class="regno-modal-banner">
             Prints the official <strong>TGCIS Permanent Register Number (CIS26XXXX)</strong> directory — valid for <strong>all academic sessions &amp; examinations</strong> — ready to stick on campus notice boards.
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-size:0.78rem;">Print Layout</label>
               <select class="form-select" id="regno-nb-layout">
