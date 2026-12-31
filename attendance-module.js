@@ -1646,6 +1646,9 @@ export class AttendanceModule {
           <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-face-cam" style="font-weight:700; border-radius:9999px;">
             <i data-lucide="camera"></i> <span id="lbl-toggle-face-cam">Turn On Webcam</span>
           </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-flip-face-cam" style="font-weight:700; border-radius:9999px;" title="Switch between Front and Back Camera">
+            <i data-lucide="switch-camera"></i> <span id="lbl-flip-face-cam">Back Cam</span>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-face-autoverify" data-auto="1" style="font-weight:700; border-radius:9999px; color:#059669; border-color:#A7F3D0; background:#ECFDF5;">
             <span style="width:7px; height:7px; border-radius:50%; background:#10B981; display:inline-block;"></span>
             <span id="lbl-face-autoverify">Auto-Verify: ON</span>
@@ -1711,6 +1714,14 @@ export class AttendanceModule {
     const placeholderEl = viewport.querySelector('#face-camera-placeholder');
     const toggleCamBtn = viewport.querySelector('#btn-toggle-face-cam');
     const toggleCamLbl = viewport.querySelector('#lbl-toggle-face-cam');
+    const flipCamBtn = viewport.querySelector('#btn-flip-face-cam');
+    const flipCamLbl = viewport.querySelector('#lbl-flip-face-cam');
+    let faceFacingMode = (localStorage.getItem('tgcis_face_cam_facing') === 'environment') ? 'environment' : 'user';
+    const syncFaceFlipUi = () => {
+      if (flipCamLbl) flipCamLbl.innerText = faceFacingMode === 'environment' ? 'Front Cam' : 'Back Cam';
+      if (videoEl) videoEl.style.transform = faceFacingMode === 'user' ? 'scaleX(-1)' : 'none';
+    };
+    syncFaceFlipUi();
     const verifyBtn = viewport.querySelector('#btn-snapshot-verify-face');
     const select = viewport.querySelector('#face-student-select');
     const matchSelectBtn = viewport.querySelector('#btn-face-match-select');
@@ -1882,7 +1893,7 @@ export class AttendanceModule {
       if (!CameraManager.isLive() || !videoEl || !videoEl.videoWidth) {
         if (opts.silent) return null;
         showFaceStatus('Starting webcam to verify face…', 'info');
-        const camRes = await CameraManager.startCamera(videoEl, { facingMode: 'user' });
+        const camRes = await CameraManager.startCamera(videoEl, { facingMode: faceFacingMode });
         if (!camRes.success) {
           AttendanceAudio.playError();
           showFaceStatus(`NOT FOUND — Camera unavailable (${camRes.error}). Allow camera permission and retry.`, 'error');
@@ -1985,8 +1996,9 @@ export class AttendanceModule {
 
     // Camera Handler
     const startFaceCamera = async () => {
-      const res = await CameraManager.startCamera(videoEl, { facingMode: 'user' });
+      const res = await CameraManager.startCamera(videoEl, { facingMode: faceFacingMode });
       if (res.success) {
+        syncFaceFlipUi();
         videoEl.style.display = 'block';
         placeholderEl.style.display = 'none';
         toggleCamLbl.innerText = 'Stop Webcam';
@@ -1995,6 +2007,18 @@ export class AttendanceModule {
         UIComponents.showToast(`Camera activation error: ${res.error}`, 'warning');
       }
     };
+
+    flipCamBtn?.addEventListener('click', async () => {
+      faceFacingMode = faceFacingMode === 'environment' ? 'user' : 'environment';
+      try { localStorage.setItem('tgcis_face_cam_facing', faceFacingMode); } catch (_) {}
+      syncFaceFlipUi();
+      if (CameraManager.isLive()) {
+        stopAutoVerifyLoop();
+        CameraManager.stopCamera();
+        await startFaceCamera();
+      }
+      UIComponents.showToast(`Switched to ${faceFacingMode === 'environment' ? 'Back' : 'Front'} Camera.`, 'info');
+    });
 
     const stopFaceCamera = () => {
       stopAutoVerifyLoop();
@@ -3361,6 +3385,7 @@ export class AttendanceModule {
             <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
               <select id="ga-quick-face-sel" class="form-select" style="height:34px; width:auto; max-width:220px; border-radius:8px; font-size:0.8rem;"></select>
               <button type="button" class="btn btn-primary btn-sm" id="btn-ga-face-verify-now" style="background:#10B981; border:none; border-radius:8px; font-weight:700;">Verify &amp; Mark P</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-flip-cam" style="border-radius:8px; font-weight:700;" title="Switch Front / Back Camera"><i data-lucide="switch-camera" style="width:14px; height:14px;"></i> <span id="lbl-ga-flip-cam">Back Cam</span></button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-face-cam-close" style="border-radius:8px;">Close Cam</button>
             </div>
           </div>
@@ -3569,25 +3594,42 @@ export class AttendanceModule {
       if (e.key === 'Enter') { e.preventDefault(); runQuickLookup('Scan'); }
     });
 
-    document.getElementById('btn-ga-scan-face')?.addEventListener('click', async () => {
-      const wrap = document.getElementById('ga-quick-scan-input-wrap');
-      if (wrap) wrap.style.display = 'none';
+    let gaFacingMode = (localStorage.getItem('tgcis_face_cam_facing') === 'environment') ? 'environment' : 'user';
+    const startGaCamStream = async () => {
+      stopGaCam();
       const camWrap = document.getElementById('ga-quick-cam-wrap');
       const video = document.getElementById('ga-quick-video');
-      const sel = document.getElementById('ga-quick-face-sel');
-      const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
-      if (sel) {
-        sel.innerHTML = `<option value="">-- Auto-Match Any Student in Scope --</option>` + pool.map(s => `<option value="${esc(s.id)}">${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('');
-      }
+      const flipLbl = document.getElementById('lbl-ga-flip-cam');
       if (camWrap) camWrap.style.display = 'flex';
+      if (flipLbl) flipLbl.textContent = gaFacingMode === 'environment' ? 'Front Cam' : 'Back Cam';
+      if (video) video.style.transform = gaFacingMode === 'user' ? 'scaleX(-1)' : 'none';
       try {
         if (navigator.mediaDevices?.getUserMedia) {
-          gaCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+          gaCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: gaFacingMode }, audio: false });
           if (video) { video.srcObject = gaCamStream; await video.play(); }
         }
       } catch (err) {
         UIComponents.showToast(`Camera unavailable: ${err.message}. You can still pick the student below.`, 'warning');
       }
+    };
+
+    document.getElementById('btn-ga-scan-face')?.addEventListener('click', async () => {
+      const wrap = document.getElementById('ga-quick-scan-input-wrap');
+      if (wrap) wrap.style.display = 'none';
+      const sel = document.getElementById('ga-quick-face-sel');
+      const pool = getScopedStudents(scopeEl?.value || initialScope, dateEl?.value || defaultDate);
+      if (sel) {
+        sel.innerHTML = `<option value="">-- Auto-Match Any Student in Scope --</option>` + pool.map(s => `<option value="${esc(s.id)}">${esc(s.fullName)} (${esc(s.admissionNo || '')})</option>`).join('');
+      }
+      await startGaCamStream();
+      UIComponents.refreshIcons();
+    });
+
+    document.getElementById('btn-ga-flip-cam')?.addEventListener('click', async () => {
+      gaFacingMode = gaFacingMode === 'environment' ? 'user' : 'environment';
+      try { localStorage.setItem('tgcis_face_cam_facing', gaFacingMode); } catch (_) {}
+      await startGaCamStream();
+      UIComponents.showToast(`Switched to ${gaFacingMode === 'environment' ? 'Back' : 'Front'} Camera.`, 'info');
     });
 
     document.getElementById('btn-ga-face-verify-now')?.addEventListener('click', async (e) => {

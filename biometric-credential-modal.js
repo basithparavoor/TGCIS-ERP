@@ -257,6 +257,9 @@ export class BiometricCredentialModal {
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-start-cam" style="border-radius:10px; font-weight:700;">
                   <i data-lucide="camera"></i> <span id="lbl-modal-cam">Open Camera</span>
                 </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-flip-cam" style="border-radius:10px; font-weight:700;" title="Switch Front / Back Camera">
+                  <i data-lucide="switch-camera"></i> <span id="lbl-modal-flip-cam">Back Cam</span>
+                </button>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-modal-snap-face" style="border-radius:10px; font-weight:700; background:#0E623B; border-color:#0E623B;">
                   <i data-lucide="aperture"></i> Capture Face ID
                 </button>
@@ -470,8 +473,30 @@ export class BiometricCredentialModal {
     const placeholderEl = modal.querySelector('#modal-face-placeholder');
     const startCamBtn = modal.querySelector('#btn-modal-start-cam');
     const startCamLbl = modal.querySelector('#lbl-modal-cam');
+    const flipCamBtn = modal.querySelector('#btn-modal-flip-cam');
+    const flipCamLbl = modal.querySelector('#lbl-modal-flip-cam');
     const snapFaceBtn = modal.querySelector('#btn-modal-snap-face');
     const tokenLbl = modal.querySelector('#modal-face-token-lbl');
+    let modalFacingMode = (localStorage.getItem('tgcis_face_cam_facing') === 'environment') ? 'environment' : 'user';
+
+    const syncModalFlipUi = () => {
+      if (flipCamLbl) flipCamLbl.innerText = modalFacingMode === 'environment' ? 'Front Cam' : 'Back Cam';
+      if (videoEl) videoEl.style.transform = modalFacingMode === 'user' ? 'scaleX(-1)' : 'none';
+    };
+    syncModalFlipUi();
+
+    const startModalStream = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 480, facingMode: modalFacingMode }, audio: false });
+      mediaStream = stream;
+      syncModalFlipUi();
+      if (videoEl) {
+        videoEl.srcObject = stream;
+        videoEl.style.display = 'block';
+        if (previewEl) previewEl.style.display = 'none';
+        if (placeholderEl) placeholderEl.style.display = 'none';
+      }
+      startCamLbl.innerText = 'Stop Camera';
+    };
 
     startCamBtn?.addEventListener('click', async () => {
       if (mediaStream) {
@@ -481,19 +506,26 @@ export class BiometricCredentialModal {
         startCamLbl.innerText = 'Open Camera';
       } else {
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 480, facingMode: 'user' }, audio: false });
-          mediaStream = stream;
-          if (videoEl) {
-            videoEl.srcObject = stream;
-            videoEl.style.display = 'block';
-            if (previewEl) previewEl.style.display = 'none';
-            if (placeholderEl) placeholderEl.style.display = 'none';
-          }
-          startCamLbl.innerText = 'Stop Camera';
+          await startModalStream();
         } catch (e) {
           UIComponents.showToast(`Camera activation error: ${e.message}`, 'warning');
         }
       }
+    });
+
+    flipCamBtn?.addEventListener('click', async () => {
+      modalFacingMode = modalFacingMode === 'environment' ? 'user' : 'environment';
+      try { localStorage.setItem('tgcis_face_cam_facing', modalFacingMode); } catch (_) {}
+      syncModalFlipUi();
+      if (mediaStream) {
+        stopModalCamera();
+        try {
+          await startModalStream();
+        } catch (e) {
+          UIComponents.showToast(`Camera switch error: ${e.message}`, 'warning');
+        }
+      }
+      UIComponents.showToast(`Switched to ${modalFacingMode === 'environment' ? 'Back' : 'Front'} Camera.`, 'info');
     });
 
     let capturedFaceDescriptors = [];
