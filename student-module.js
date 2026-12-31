@@ -547,8 +547,18 @@ export class StudentModule {
             <p style="margin:0 0 6px 0; font-size:0.84rem; color:#64748B;">
               Upload or update student passport photograph. The photo will automatically sync to ID cards, attendance sheets, and profile views.
             </p>
-            <div style="font-size:0.74rem; color:#94A3B8; font-family:var(--font-mono);">
-              JPG, PNG or WebP • Max size: 2MB • Aspect: 3:4
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div style="font-size:0.74rem; color:#94A3B8; font-family:var(--font-mono);">
+                JPG, PNG or WebP • Max size: 2MB • Aspect: 3:4
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="ed-photo-upload-btn" style="padding:5px 11px; font-size:0.76rem;">
+                  <i data-lucide="upload" style="width:13px;height:13px;"></i> ${s.photo ? 'Change Photo' : 'Upload Photo'}
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ed-photo-del" style="display:${s.photo ? 'inline-flex' : 'none'}; padding:5px 11px; font-size:0.76rem; color:#dc2626; border-color:#fca5a5;">
+                  <i data-lucide="trash-2" style="width:13px;height:13px;"></i> Delete Photo
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -664,31 +674,56 @@ export class StudentModule {
       getFolder: () => (document.getElementById('ed-admission')?.value.trim() || s.admissionNo || s.id || 'STU')
     });
 
-    // Photo file picker
+    // Photo file picker & delete
     const photoBox = document.getElementById('ed-photo-box');
     const photoFile = document.getElementById('ed-photo-file');
     const photoPreview = document.getElementById('ed-photo-preview');
     const photoEmpty = document.getElementById('ed-photo-empty');
-    let uploadedPhotoUrl = s.photo || '';
+    const photoUploadBtn = document.getElementById('ed-photo-upload-btn');
+    const photoDelBtn = document.getElementById('ed-photo-del');
+    let uploadedPhotoUrl = s.photo || null;
+
+    const syncPhotoState = () => {
+      const has = Boolean(uploadedPhotoUrl);
+      if (photoPreview) {
+        photoPreview.src = uploadedPhotoUrl || '';
+        photoPreview.style.display = has ? 'block' : 'none';
+      }
+      if (photoEmpty) photoEmpty.style.display = has ? 'none' : 'flex';
+      if (photoDelBtn) photoDelBtn.style.display = has ? 'inline-flex' : 'none';
+      if (photoUploadBtn) photoUploadBtn.innerHTML = `<i data-lucide="upload" style="width:13px;height:13px;"></i> ${has ? 'Change Photo' : 'Upload Photo'}`;
+      UIComponents.refreshIcons();
+    };
 
     if (photoBox && photoFile) {
       photoBox.addEventListener('click', () => photoFile.click());
+      photoUploadBtn?.addEventListener('click', () => photoFile.click());
       photoFile.addEventListener('change', () => {
         const file = photoFile.files && photoFile.files[0];
         if (file) {
           const reader = new FileReader();
           reader.onload = (e) => {
             uploadedPhotoUrl = e.target.result;
-            if (photoPreview) {
-              photoPreview.src = uploadedPhotoUrl;
-              photoPreview.style.display = 'block';
-            }
-            if (photoEmpty) photoEmpty.style.display = 'none';
+            syncPhotoState();
           };
           reader.readAsDataURL(file);
         }
       });
     }
+
+    photoDelBtn?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: 'Delete Student Photograph?',
+        message: `Remove the photograph from ${s.fullName || 'this student'}? Click "Save Changes" afterwards to confirm.`,
+        confirmText: 'Delete Photo',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      uploadedPhotoUrl = null;
+      if (photoFile) photoFile.value = '';
+      syncPhotoState();
+      UIComponents.showToast('Photo cleared. Click Save Changes to update the student record.', 'info');
+    });
 
     document.getElementById('ed-cancel')?.addEventListener('click', () => UIComponents.closeModal());
     document.getElementById('ed-save')?.addEventListener('click', async () => {
@@ -707,7 +742,7 @@ export class StudentModule {
         isOrphan: Boolean(document.getElementById('ed-is-orphan')?.checked),
         guardianPhone: document.getElementById('ed-phone').value.trim(),
         status: document.getElementById('ed-status').value,
-        photo: uploadedPhotoUrl,
+        photo: uploadedPhotoUrl || null,
         school_id: document.getElementById('ed-school')?.value || s.school_id || 'tgcis',
         schoolId: document.getElementById('ed-school')?.value || s.schoolId || 'tgcis',
         documents: edDocs,
@@ -1458,8 +1493,11 @@ export class StudentModule {
       <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif); padding:4px 0;">
         <!-- Top Profile Banner (Image 3 Match) -->
         <div style="display:flex; gap:20px; align-items:center; margin-bottom:20px;">
-          <div style="width:76px; height:76px; border-radius:50%; overflow:hidden; background:#E2E8F0; border:2.5px solid #E2E8F0; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:2.2rem; font-weight:800; color:#1E293B;">
-            ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '<svg width=18 height=18 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:17px;height:17px;color:#64748b;"></i>'}
+          <div style="display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0;">
+            <div id="prof-photo-wrap" style="width:76px; height:76px; border-radius:50%; overflow:hidden; background:#E2E8F0; border:2.5px solid #E2E8F0; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:2.2rem; font-weight:800; color:#1E293B;">
+              ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '<svg width=18 height=18 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:24px;height:24px;color:#64748b;"></i>'}
+            </div>
+            ${s.photo ? `<button type="button" id="btn-prof-del-photo" style="border:none; background:none; color:#dc2626; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Delete student photo"><i data-lucide="trash-2" style="width:11px;height:11px;"></i> Remove Photo</button>` : ''}
           </div>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
@@ -1559,6 +1597,34 @@ export class StudentModule {
             UIComponents.showToast('Document saved locally; cloud sync failed: ' + (err.message || err), 'warning');
           }
         }
+      }
+    });
+
+    document.getElementById('btn-prof-del-photo')?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: 'Delete Student Photograph?',
+        message: `Permanently remove the photograph from ${s.fullName || 'this student'}?`,
+        confirmText: 'Delete Photo',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      try {
+        if (s.id && !String(s.id).startsWith('std-')) {
+          await dbService.update('students', s.id, { photo: null });
+        }
+        s.photo = null;
+        if ('avatar' in s) s.avatar = null;
+        try { await auditService.log('STUDENT_PHOTO_DELETED', 'STUDENTS', { studentId: s.id, admissionNo: s.admissionNo, name: s.fullName }, s.id); } catch (_) {}
+        const wrap = document.getElementById('prof-photo-wrap');
+        if (wrap) {
+          wrap.innerHTML = '<i data-lucide="user" style="width:24px;height:24px;color:#64748b;"></i>';
+        }
+        document.getElementById('btn-prof-del-photo')?.remove();
+        UIComponents.refreshIcons();
+        UIComponents.showToast('Student photo deleted.', 'success');
+        StudentModule.render(container);
+      } catch (err) {
+        UIComponents.showToast(`Failed to delete photo: ${err?.message || err}`, 'danger');
       }
     });
 
