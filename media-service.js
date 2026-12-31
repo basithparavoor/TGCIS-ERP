@@ -71,8 +71,10 @@ export const mediaService = {
    * Upload a photo Data URL (already cropped 3:4).
    * Returns a compact proxy URL (when configured) or compressed JPEG Data URL fallback.
    */
-  async uploadPhoto({ dataUrl, folder = 'Unsorted', fileName = 'photo.jpg' }) {
-    const compressed = await compressImageDataUrl(dataUrl, { maxWidth: 420, maxHeight: 560, quality: 0.82 });
+  async uploadPhoto({ dataUrl, folder = 'Unsorted', fileName = 'photo.jpg', alreadyCompressed = false, timeoutMs = 4000 }) {
+    const compressed = alreadyCompressed
+      ? dataUrl
+      : await compressImageDataUrl(dataUrl, { maxWidth: 360, maxHeight: 480, quality: 0.78 });
     const workerUrl = getMediaWorkerUrl();
     if (!workerUrl) return { url: compressed, provider: 'inline-compressed', fileId: null };
 
@@ -80,19 +82,26 @@ export const mediaService = {
     if (!token) return { url: compressed, provider: 'inline-compressed', fileId: null };
 
     const { mimeType, base64 } = splitDataUrl(compressed);
-    const res = await fetch(`${workerUrl}/upload`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ folder, fileName, mimeType, base64, visibility: 'photo' })
-    });
-    const out = await res.json().catch(() => ({ ok: false }));
-    if (!res.ok || !out.ok || !out.url) {
-      throw new Error(out.error || 'Photo upload via Drive proxy failed');
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(`${workerUrl}/upload`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ folder, fileName, mimeType, base64, visibility: 'photo' }),
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      });
+      const out = await res.json().catch(() => ({ ok: false }));
+      if (!res.ok || !out.ok || !out.url) {
+        throw new Error(out.error || 'Photo upload via Drive proxy failed');
+      }
+      return { url: out.url, provider: 'drive-proxy', fileId: out.fileId };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    return { url: out.url, provider: 'drive-proxy', fileId: out.fileId };
   },
 
   /**

@@ -687,6 +687,7 @@ export class StudentModule {
     const photoDelBtn = document.getElementById('ed-photo-del');
     let uploadedPhotoUrl = s.photo || null;
     let photoChanged = false;
+    let photoPreUploadPromise = null;
 
     const syncPhotoState = () => {
       const has = Boolean(uploadedPhotoUrl);
@@ -709,12 +710,32 @@ export class StudentModule {
         const reader = new FileReader();
         reader.onload = async (e) => {
           try {
-            // Auto-compress raw phone/camera photos immediately (~25-45 KB) so save & sync never choke
-            const compressed = await compressImageDataUrl(e.target.result, { maxWidth: 420, maxHeight: 560, quality: 0.82 });
+            // Instant single-pass compression (~18-26 KB) for crisp ID cards & blazing fast saves
+            const compressed = await compressImageDataUrl(e.target.result, { maxWidth: 360, maxHeight: 480, quality: 0.78 });
             uploadedPhotoUrl = compressed || e.target.result;
             photoChanged = true;
             syncPhotoState();
-            UIComponents.showToast('Photo ready (auto-compressed). Click Save Changes.', 'info');
+
+            // Pre-upload in background immediately so Save Changes is instant!
+            if (mediaService.isProxyEnabled()) {
+              const folder = (document.getElementById('ed-admission')?.value || '').trim() || s.admissionNo || s.id || 'STU';
+              photoPreUploadPromise = mediaService.uploadPhoto({
+                dataUrl: uploadedPhotoUrl,
+                folder,
+                fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`,
+                alreadyCompressed: true,
+                timeoutMs: 3500
+              }).then((up) => {
+                if (up?.url && photoChanged) {
+                  uploadedPhotoUrl = up.url;
+                  if (photoPreview) photoPreview.src = up.url;
+                  return up.url;
+                }
+                return uploadedPhotoUrl;
+              }).catch(() => uploadedPhotoUrl);
+            } else {
+              photoPreUploadPromise = null;
+            }
           } catch (err) {
             uploadedPhotoUrl = e.target.result;
             photoChanged = true;
@@ -735,6 +756,7 @@ export class StudentModule {
       if (!ok) return;
       uploadedPhotoUrl = null;
       photoChanged = true;
+      photoPreUploadPromise = null;
       if (photoFile) photoFile.value = '';
       syncPhotoState();
       UIComponents.showToast('Photo cleared. Click Save Changes to update the student record.', 'info');
@@ -753,25 +775,12 @@ export class StudentModule {
       }
 
       try {
-        let finalPhotoUrl = uploadedPhotoUrl || null;
-        // Upload new photo via Drive Proxy when available; fall back seamlessly to tiny compressed JPEG (~30 KB)
-        if (photoChanged && finalPhotoUrl && String(finalPhotoUrl).startsWith('data:image/')) {
-          const compressed = await compressImageDataUrl(finalPhotoUrl, { maxWidth: 420, maxHeight: 560, quality: 0.8 });
-          finalPhotoUrl = compressed;
-          if (mediaService.isProxyEnabled()) {
-            try {
-              const folder = (document.getElementById('ed-admission')?.value || '').trim() || s.admissionNo || s.id || 'STU';
-              const up = await mediaService.uploadPhoto({
-                dataUrl: compressed,
-                folder,
-                fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`
-              });
-              if (up?.url) finalPhotoUrl = up.url;
-            } catch (proxyErr) {
-              console.warn('Drive proxy photo upload unavailable; saving compressed inline photo:', proxyErr?.message || proxyErr);
-            }
-          }
+        // Reuse background pre-upload if running (max ~3.5s timeout, zero double compression!)
+        if (photoPreUploadPromise) {
+          uploadedPhotoUrl = await photoPreUploadPromise;
+          photoPreUploadPromise = null;
         }
+        const finalPhotoUrl = uploadedPhotoUrl || null;
 
         const primaryPhone = (document.getElementById('ed-phone')?.value || '').trim();
         const ext = StudentModule.readExtendedStudentFields('ed', primaryPhone);
@@ -801,10 +810,11 @@ export class StudentModule {
         } else {
           Object.assign(s, updatedData);
         }
-        await auditService.log('STUDENT_UPDATED', 'STUDENTS', { studentId: s.id, name, photoChanged }, s.id);
 
-        UIComponents.showToast('Student record saved successfully.', 'success');
+        // Close & notify immediately — audit log runs non-blocking in background
         UIComponents.closeModal();
+        UIComponents.showToast('Student record saved!', 'success');
+        auditService.log('STUDENT_UPDATED', 'STUDENTS', { studentId: s.id, name, photoChanged }, s.id).catch(() => {});
         StudentModule.render(container);
       } catch (err) {
         console.error('Failed to save student record:', err);
