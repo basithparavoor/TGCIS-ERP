@@ -280,6 +280,12 @@ export class ExamLogisticsModule {
         await QuranExamModule.render(qMount, { students: this._students, staff: this._staff });
       }
     }
+    if (this._subTab === 'seating' && this._isQuranExamDay(this._selectedDate)) {
+      const sqMount = container.querySelector('#seating-quran-mount');
+      if (sqMount) {
+        await QuranExamModule.render(sqMount, { students: this._students, staff: this._staff });
+      }
+    }
     UIComponents.refreshIcons();
     UIComponents.enhanceAllSelects();
   }
@@ -503,7 +509,45 @@ export class ExamLogisticsModule {
   /* ------------------------------------------------------------------ */
   /* TAB 3: Daily Hall Arrangement (Stored per Date, No-Mix Levels!)    */
   /* ------------------------------------------------------------------ */
+  static _isQuranExamDay(examDate) {
+    if (!examDate) return false;
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    if (!dayPapers.length) return false;
+    return dayPapers.every((p) => /(quran|qur'an|hifz)/i.test(String(p.subject || '')));
+  }
+
   static _renderSeatingView() {
+    const examDatesAll = this._getExamDates();
+    const dateOptsAll = Array.from(new Set([...examDatesAll, this._selectedDate].filter(Boolean))).sort();
+    if (this._isQuranExamDay(this._selectedDate)) {
+      const dayPapersQ = this._timetable.filter((t) => t.examDate === this._selectedDate);
+      const timeLbl = dayPapersQ[0] ? fmtTimeRange(dayPapersQ[0].startTime, dayPapersQ[0].endTime) : '';
+      return `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card" style="padding:14px 16px; border-left:4px solid #059669; background:#f0fdf4;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+              <div>
+                <div style="font-size:0.72rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#059669; margin-bottom:2px;">
+                  Quran &amp; Hifz Oral Exam Day &bull; No Mixed Bench Seating
+                </div>
+                <h3 class="card-title" style="margin:0;">Daily Hall Arrangement — ${esc(fmtDateFull(this._selectedDate))}</h3>
+                <p class="card-desc" style="margin-top:3px;">
+                  All students of each level sit together in their own hall (<strong>Level 4 &amp; Level 5 combined in Q4</strong>)${timeLbl ? ` &bull; Time: <strong>${esc(timeLbl)}</strong>` : ''}. Each hall invigilator calls students one by one to check Recitation &amp; Hifz marks.
+                </p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select class="form-select" id="seating-date-select" style="height:38px; min-width:190px; border-radius:12px; font-weight:700;">
+                  ${dateOptsAll.map((d) => `<option value="${esc(d)}" ${d === this._selectedDate ? 'selected' : ''}>${esc(fmtDateFull(d))}${this._isQuranExamDay(d) ? ' (Quran)' : ''}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" data-exlog-tab="quran"><i data-lucide="book-open"></i> Open Full Quran Tab</button>
+              </div>
+            </div>
+          </div>
+          <div id="seating-quran-mount"></div>
+        </div>
+      `;
+    }
+
     if (!this._halls.length) {
       return `
         <div class="card" style="text-align:center; padding:36px 20px;">
@@ -582,7 +626,7 @@ export class ExamLogisticsModule {
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <select class="form-select" id="seating-date-select" style="height:38px; min-width:190px; border-radius:12px; font-weight:700;">
-                  ${dateOpts.map((d) => `<option value="${esc(d)}" ${d === this._selectedDate ? 'selected' : ''}>${esc(fmtDateFull(d))}</option>`).join('')}
+                  ${dateOpts.map((d) => `<option value="${esc(d)}" ${d === this._selectedDate ? 'selected' : ''}>${esc(fmtDateFull(d))}${this._isQuranExamDay(d) ? ' (Quran)' : ''}</option>`).join('')}
                 </select>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-day-generate"><i data-lucide="wand-2"></i> Generate No-Mix Arrangement</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-invig" title="Rotate different invigilators across halls for every exam day"><i data-lucide="refresh-cw"></i> Rotate Invigilators</button>
@@ -2033,6 +2077,13 @@ export class ExamLogisticsModule {
   /* ANTI-MIXING DAILY HALL ARRANGEMENT GENERATOR                       */
   /* ------------------------------------------------------------------ */
   static async generateDayArrangement(examDate) {
+    if (this._isQuranExamDay(examDate)) {
+      UIComponents.showToast(`${formatDateDDMMYYYY(examDate)} is a Quran & Hifz Oral Exam day (no mixed seating). Use the level-wise Quran Halls (Q1–Q4) below.`, 'info');
+      this._selectedDate = examDate;
+      this._subTab = 'seating';
+      await this.render(this._container);
+      return;
+    }
     if (!this._halls.length) { UIComponents.showToast('Add at least one Exam Hall first.', 'warning'); return; }
     const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
     if (!dayPapers.length) {
