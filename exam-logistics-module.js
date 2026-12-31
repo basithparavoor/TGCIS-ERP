@@ -663,6 +663,7 @@ export class ExamLogisticsModule {
                 </select>
               </div>
               <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-print-day-essentials" title="Print Cover Summary, Notice Board, Door Sheets, Sign Sheets & Envelope Stickers for all halls in one PDF"><i data-lucide="package-check"></i> Print All Day Essentials</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-door-sheet"><i data-lucide="file-text"></i> Door Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-sign-sheet"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-one" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
@@ -1161,6 +1162,7 @@ export class ExamLogisticsModule {
       UIComponents.showToast('Day arrangement cleared.', 'info');
       await this.render(container);
     });
+    container.querySelector('#btn-print-day-essentials')?.addEventListener('click', () => this.printAllDayEssentials(this._selectedDate));
     container.querySelector('#btn-print-door-sheet')?.addEventListener('click', () => this.printDoorSheet(this._selectedDate, this._selectedHallId));
     container.querySelector('#btn-print-sign-sheet')?.addEventListener('click', () => this.printSignSheet(this._selectedDate, this._selectedHallId));
     container.querySelector('#btn-print-envelope-one')?.addEventListener('click', () => this.printEnvelopeStickers(this._selectedDate, this._selectedHallId));
@@ -2358,15 +2360,34 @@ export class ExamLogisticsModule {
   /* ------------------------------------------------------------------ */
   /* PRINTABLE A5: HALL ENVELOPE STICKER (Question / Answer / Sign)     */
   /* ------------------------------------------------------------------ */
-  static printEnvelopeStickers(examDate, onlyHallId = null) {
-    const arrangement = this._getDayArrangement(examDate);
+  static _buildEnvelopeStickerHtml(h, examDate, arrangement, dayPapers, isLast = false) {
     const allSeats = arrangement?.seats || [];
-    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
-    const targetHalls = onlyHallId ? this._halls.filter((h) => h.id === onlyHallId) : this._halls;
-    if (!targetHalls.length) {
-      UIComponents.showToast('No exam halls found to print envelope sticker.', 'warning');
-      return;
-    }
+    const hallSeats = allSeats.filter((s) => s.hallId === h.id);
+    const levelsInHall = hallSeats.length
+      ? Array.from(new Set(hallSeats.map((s) => s.level).filter(Boolean))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      : Array.from(new Set(dayPapers.map((p) => p.levelOrClass).filter(Boolean)));
+    const levelCounts = new Map();
+    hallSeats.forEach((s) => {
+      const k = s.level || 'Unassigned';
+      levelCounts.set(k, (levelCounts.get(k) || 0) + 1);
+    });
+    const countBreakdown = Array.from(levelCounts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+      .map(([lv, cnt]) => `${esc(lv)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
+
+    const subjectsInHall = hallSeats.length
+      ? Array.from(new Set(hallSeats.map((s) => s.subject).filter(Boolean)))
+      : Array.from(new Set(dayPapers.map((p) => p.subject).filter(Boolean)));
+    const termNames = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean)));
+    const examName = termNames.join(' / ') || 'Official Examination';
+    const timeStr = dayPapers.length
+      ? fmtTimeRange(dayPapers.map((p) => p.startTime).filter(Boolean).sort()[0], dayPapers.map((p) => p.endTime).filter(Boolean).sort().slice(-1)[0])
+      : '—';
+
+    const invEntry = arrangement?.invigilators?.[h.id]
+      || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)
+      || (h.invigilatorName ? { name: h.invigilatorName } : null);
+    const invName = invEntry?.name || invEntry?.staffName || '';
 
     const chk = (label, qty = false) => `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0; border-bottom:0.5px dashed #cbd5e1;">
@@ -2377,135 +2398,294 @@ export class ExamLogisticsModule {
         ${qty ? '<span style="font-size:8.2px; color:#475569; white-space:nowrap;">Qty: _______</span>' : ''}
       </div>`;
 
-    const pagesHtml = targetHalls.map((h, idx) => {
-      const hallSeats = allSeats.filter((s) => s.hallId === h.id);
-      const levelsInHall = hallSeats.length
-        ? Array.from(new Set(hallSeats.map((s) => s.level).filter(Boolean))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-        : Array.from(new Set(dayPapers.map((p) => p.levelOrClass).filter(Boolean)));
-      const levelCounts = new Map();
-      hallSeats.forEach((s) => {
-        const k = s.level || 'Unassigned';
-        levelCounts.set(k, (levelCounts.get(k) || 0) + 1);
-      });
-      const countBreakdown = Array.from(levelCounts.entries())
-        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
-        .map(([lv, cnt]) => `${esc(lv)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
+    return `
+      <div style="position:relative; overflow:hidden; box-sizing:border-box; ${isLast ? '' : 'page-break-after:always; break-after:page;'} padding:8px 6px 6px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        ${renderPdfWatermarkImg(0.032, 180)}
+        <div style="position:relative; z-index:1;">
+          ${renderPdfBrandHeader({
+            compact: true,
+            logoSize: 38,
+            badge: 'Envelope Sticker',
+            refNo: `${h.hallCode}-${examDate}`,
+            docTitle: 'Examination Hall Envelope Label'
+          })}
 
-      const subjectsInHall = hallSeats.length
-        ? Array.from(new Set(hallSeats.map((s) => s.subject).filter(Boolean)))
-        : Array.from(new Set(dayPapers.map((p) => p.subject).filter(Boolean)));
-      const termNames = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean)));
-      const examName = termNames.join(' / ') || 'Official Examination';
-      const timeStr = dayPapers.length
-        ? fmtTimeRange(dayPapers.map((p) => p.startTime).filter(Boolean).sort()[0], dayPapers.map((p) => p.endTime).filter(Boolean).sort().slice(-1)[0])
-        : '—';
-
-      const invEntry = arrangement?.invigilators?.[h.id]
-        || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)
-        || (h.invigilatorName ? { name: h.invigilatorName } : null);
-      const invName = invEntry?.name || invEntry?.staffName || '';
-
-      return `
-        <div style="position:relative; overflow:hidden; box-sizing:border-box; ${idx < targetHalls.length - 1 ? 'page-break-after:always; break-after:page;' : ''} border:2px dashed #1A659F; border-radius:8px; padding:10px 12px 9px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-          ${renderPdfWatermarkImg(0.032, 180)}
-          <div style="position:relative; z-index:1;">
-            ${renderPdfBrandHeader({
-              compact: true,
-              logoSize: 38,
-              badge: 'Envelope Sticker',
-              refNo: `${h.hallCode}-${examDate}`,
-              docTitle: 'Examination Hall Envelope Label (A5)'
-            })}
-
-            <!-- Prominent Hall + Date Banner (Light, print-friendly) -->
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:7px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-              <div>
-                <div style="font-size:7.6px; font-weight:800; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">${esc(examName)}</div>
-                <div style="font-size:17px; font-weight:900; color:#0b2239; line-height:1.15;">HALL ${esc(h.hallCode)} &mdash; ${esc(h.hallName)}</div>
-              </div>
-              <div style="text-align:right; flex-shrink:0; font-size:8.6px; line-height:1.35; border-left:1px solid #bfdbfe; padding-left:9px;">
-                <div style="font-weight:800; color:#0b2239;">${esc(fmtDateFull(examDate))}</div>
-                <div style="color:#334155;">${esc(timeStr)}</div>
-              </div>
+          <!-- Prominent Hall + Date Banner (Light, print-friendly) -->
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:7px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            <div>
+              <div style="font-size:7.6px; font-weight:800; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">${esc(examName)}</div>
+              <div style="font-size:17px; font-weight:900; color:#0b2239; line-height:1.15;">HALL ${esc(h.hallCode)} &mdash; ${esc(h.hallName)}</div>
             </div>
-
-            <!-- Hall Details Grid -->
-            <table style="width:100%; border-collapse:collapse; font-size:9.3px; margin-bottom:8px;">
-              <tr>
-                <td style="width:30%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Total Students</td>
-                <td style="border:1px solid #cbd5e1; padding:5px 7px;">
-                  <strong style="font-size:13px; color:#1A659F;">${hallSeats.length || '____'}</strong>
-                  ${countBreakdown ? `<span style="font-size:8px; color:#475569; margin-left:6px;">(${countBreakdown})</span>` : ''}
-                </td>
-              </tr>
-              <tr>
-                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Level(s) in Hall</td>
-                <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:700;">${esc(levelsInHall.join(', ') || '—')}</td>
-              </tr>
-              <tr>
-                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Subject(s) Today</td>
-                <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800; color:#0b2239;">${esc(subjectsInHall.join(', ') || '—')}</td>
-              </tr>
-              <tr>
-                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td>
-                <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${invName ? esc(invName) : '________________________________'}</td>
-              </tr>
-            </table>
-
-            <!-- Envelope Contents Checklist -->
-            <div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; background:#f8fafc; font-size:8.9px; margin-bottom:8px;">
-              <div style="font-size:8px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:3px;">Envelope Contents Checklist (Tick &amp; Count)</div>
-              ${chk('Question Papers (Level-wise Packets)', true)}
-              ${chk('Answer Sheets / Written Booklets', true)}
-              ${chk('Sitting-Order Sign Sheet (Signed)', false)}
-              ${chk('Absentee / Malpractice / Extra Note', false)}
-              ${chk('Unused / Extra Blank Sheets', true)}
+            <div style="text-align:right; flex-shrink:0; font-size:8.6px; line-height:1.35; border-left:1px solid #bfdbfe; padding-left:9px;">
+              <div style="font-weight:800; color:#0b2239;">${esc(fmtDateFull(examDate))}</div>
+              <div style="color:#334155;">${esc(timeStr)}</div>
             </div>
-
-            <!-- Post-Exam Count Strip -->
-            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:16px; text-align:center; font-size:8.4px;">
-              <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
-                <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Present</div>
-                <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
-              </div>
-              <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
-                <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Absent</div>
-                <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
-              </div>
-              <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
-                <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Total Scripts</div>
-                <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
-              </div>
-            </div>
-
-            <!-- Signatures Row -->
-            <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-top:8px;">
-              <tr>
-                <td style="width:40%; vertical-align:bottom;">
-                  <div style="height:38px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div>
-                  <div style="font-weight:800; color:#0b2239;">Invigilator's Signature</div>
-                  <div style="font-size:7.8px; color:#475569;">${invName ? esc(invName) : 'Name: _________________'}</div>
-                </td>
-                <td style="width:20%; text-align:center; vertical-align:middle;">
-                  <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
-                </td>
-                <td style="width:40%; vertical-align:bottom; text-align:right;">
-                  <div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
-                  <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
-                  <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
-                </td>
-              </tr>
-            </table>
-            ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'A5 Envelope Sticker • Paste Outside Exam Hall Packet', marginTop: '8px' })}
           </div>
+
+          <!-- Hall Details Grid -->
+          <table style="width:100%; border-collapse:collapse; font-size:9.3px; margin-bottom:8px;">
+            <tr>
+              <td style="width:30%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Total Students</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px;">
+                <strong style="font-size:13px; color:#1A659F;">${hallSeats.length || '____'}</strong>
+                ${countBreakdown ? `<span style="font-size:8px; color:#475569; margin-left:6px;">(${countBreakdown})</span>` : ''}
+              </td>
+            </tr>
+            <tr>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Level(s) in Hall</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:700;">${esc(levelsInHall.join(', ') || '—')}</td>
+            </tr>
+            <tr>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Subject(s) Today</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800; color:#0b2239;">${esc(subjectsInHall.join(', ') || '—')}</td>
+            </tr>
+            <tr>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${invName ? esc(invName) : '________________________________'}</td>
+            </tr>
+          </table>
+
+          <!-- Envelope Contents Checklist -->
+          <div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; background:#f8fafc; font-size:8.9px; margin-bottom:8px;">
+            <div style="font-size:8px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:3px;">Envelope Contents Checklist (Tick &amp; Count)</div>
+            ${chk('Question Papers (Level-wise Packets)', true)}
+            ${chk('Answer Sheets / Written Booklets', true)}
+            ${chk('Sitting-Order Sign Sheet (Signed)', false)}
+            ${chk('Absentee / Malpractice / Extra Note', false)}
+            ${chk('Unused / Extra Blank Sheets', true)}
+          </div>
+
+          <!-- Post-Exam Count Strip -->
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:16px; text-align:center; font-size:8.4px;">
+            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
+              <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Present</div>
+              <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
+            </div>
+            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
+              <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Absent</div>
+              <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
+            </div>
+            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; background:#ffffff;">
+              <div style="color:#64748b; font-weight:700; text-transform:uppercase; font-size:7px;">Total Scripts</div>
+              <div style="font-weight:900; font-size:11px; margin-top:2px;">_____</div>
+            </div>
+          </div>
+
+          <!-- Signatures Row -->
+          <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-top:8px;">
+            <tr>
+              <td style="width:40%; vertical-align:bottom;">
+                <div style="height:38px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div>
+                <div style="font-weight:800; color:#0b2239;">Invigilator's Signature</div>
+                <div style="font-size:7.8px; color:#475569;">${invName ? esc(invName) : 'Name: _________________'}</div>
+              </td>
+              <td style="width:20%; text-align:center; vertical-align:middle;">
+                <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
+              </td>
+              <td style="width:40%; vertical-align:bottom; text-align:right;">
+                <div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
+                <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
+                <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
+              </td>
+            </tr>
+          </table>
+          ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Envelope Sticker • Paste Outside Exam Hall Packet', marginTop: '8px' })}
         </div>
-      `;
-    }).join('');
+      </div>
+    `;
+  }
+
+  static printEnvelopeStickers(examDate, onlyHallId = null) {
+    const arrangement = this._getDayArrangement(examDate);
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    const targetHalls = onlyHallId ? this._halls.filter((h) => h.id === onlyHallId) : this._halls;
+    if (!targetHalls.length) {
+      UIComponents.showToast('No exam halls found to print envelope sticker.', 'warning');
+      return;
+    }
+    const pagesHtml = targetHalls.map((h, idx) =>
+      this._buildEnvelopeStickerHtml(h, examDate, arrangement, dayPapers, idx === targetHalls.length - 1)
+    ).join('');
 
     exportPdf(`Envelope Sticker — ${fmtDateFull(examDate)}`, pagesHtml, {
       filename: `Envelope_Sticker_${examDate}_${onlyHallId ? (targetHalls[0].hallCode || 'Hall') : 'All_Halls'}_A5`,
       category: 'EXM',
       pageSize: 'A5',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* SINGLE-CLICK ALL DAY ESSENTIALS PACKET (A4)                        */
+  /* Cover Summary + Notice Board + Door Sheets + Sign Sheets + Labels  */
+  /* ------------------------------------------------------------------ */
+  static printAllDayEssentials(examDate) {
+    const arr = this._getDayArrangement(examDate);
+    if (!arr || !(arr.seats || []).length) {
+      UIComponents.showToast('Generate the hall arrangement for this day first.', 'warning');
+      return;
+    }
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    const termNames = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean)));
+    const examName = termNames.join(' / ') || 'Official Examination';
+    const timeStr = dayPapers.length
+      ? fmtTimeRange(dayPapers.map((p) => p.startTime).filter(Boolean).sort()[0], dayPapers.map((p) => p.endTime).filter(Boolean).sort().slice(-1)[0])
+      : '—';
+    const activeHalls = this._halls.filter((h) => (arr.seats || []).some((s) => s.hallId === h.id));
+    if (!activeHalls.length) {
+      UIComponents.showToast('No seated halls found for this day.', 'warning');
+      return;
+    }
+
+    const parts = [];
+
+    // 1. Cover Summary Page
+    const summaryRows = activeHalls.map((h) => {
+      const hSeats = (arr.seats || []).filter((s) => s.hallId === h.id);
+      const lvs = Array.from(new Set(hSeats.map((s) => s.level).filter(Boolean))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ');
+      const subjs = Array.from(new Set(hSeats.map((s) => s.subject).filter(Boolean))).join(', ');
+      const inv = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || 'Unassigned';
+      return `
+        <tr>
+          <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:800; color:#1A659F;">${esc(h.hallCode)} — ${esc(h.hallName)}</td>
+          <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:800;">${hSeats.length}</td>
+          <td style="border:1px solid #cbd5e1; padding:7px 8px;">${esc(lvs || '—')}</td>
+          <td style="border:1px solid #cbd5e1; padding:7px 8px;">${esc(subjs || '—')}</td>
+          <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700;">${esc(inv)}</td>
+        </tr>`;
+    }).join('');
+    parts.push(`
+      <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:12px;">
+        ${renderPdfWatermarkImg(0.035, 300)}
+        ${renderPdfBrandHeader({
+          badge: 'Day Packet',
+          refNo: examDate,
+          date: formatDateDDMMYYYY(examDate),
+          docTitle: 'All Examination Day Essentials — Complete Hall Packet',
+          docSubtitle: `${examName} • ${fmtDateFull(examDate)} • ${timeStr}`
+        })}
+        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:8px; padding:10px 14px; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:11px;">
+          <div><strong>Date:</strong> ${esc(fmtDateFull(examDate))}</div>
+          <div><strong>Time:</strong> ${esc(timeStr)}</div>
+          <div><strong>Active Halls:</strong> ${activeHalls.length}</div>
+          <div><strong>Total Students:</strong> ${arr.seats.length}</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:16px;">
+          <thead>
+            <tr style="background:#eef5fa; color:#0b2239;">
+              <th style="border:1px solid #64748b; padding:7px 8px; text-align:left;">Hall</th>
+              <th style="border:1px solid #64748b; padding:7px 8px; width:74px;">Students</th>
+              <th style="border:1px solid #64748b; padding:7px 8px; text-align:left;">Levels</th>
+              <th style="border:1px solid #64748b; padding:7px 8px; text-align:left;">Subjects</th>
+              <th style="border:1px solid #64748b; padding:7px 8px; text-align:left;">Invigilator</th>
+            </tr>
+          </thead>
+          <tbody>${summaryRows}</tbody>
+        </table>
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:11px 14px; background:#f8fafc; font-size:10.5px; line-height:1.7;">
+          <strong>Packet Contents (included in this single PDF):</strong><br>
+          1. <strong>Main Notice Board</strong> — ${activeHalls.length} page(s) (Reg IDs only, no seat map)<br>
+          2. <strong>Door Seating Sheets</strong> — ${activeHalls.length} page(s) (Reg ID + Seat No., stick outside each hall door)<br>
+          3. <strong>Attendance &amp; Signature Sheets</strong> — ${activeHalls.length} page(s) (sitting order with signature boxes)<br>
+          4. <strong>Envelope Stickers (Borderless)</strong> — ${activeHalls.length} page(s) (paste outside each hall's packet)
+        </div>
+        <div style="margin-top:42px; text-align:right; font-size:11px;">
+          <div style="display:inline-block; min-width:220px; border-top:1.5px solid #0b2239; padding-top:4px; text-align:center;">
+            <strong>Controller of Examinations</strong><br>
+            <span style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</span>
+          </div>
+        </div>
+        ${renderPdfMiniFooter({ refNo: examDate, note: 'Complete Exam Day Packet Cover Sheet' })}
+      </div>`);
+
+    // 2. Notice Board Pages (Reg IDs Only)
+    activeHalls.forEach((h) => {
+      const hSeats = (arr.seats || []).filter((s) => s.hallId === h.id)
+        .sort((a, b) => String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''), undefined, { numeric: true }));
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:18px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.04, 290)}
+          ${renderPdfBrandHeader({ badge: 'Notice Board', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: `Main Notice Board — ${h.hallName} (${h.hallCode})`, docSubtitle: `${fmtDateFull(examDate)} • Total Students: ${hSeats.length}` })}
+          <div style="text-align:center; background:#eef5fa; border:1px solid #93c5fd; border-radius:10px; padding:10px 16px; margin-bottom:14px;">
+            <div style="font-size:24px; color:#1A659F; font-weight:900;">${esc(h.hallName)} (${esc(h.hallCode)})</div>
+            <div style="font-size:12.5px; font-weight:700; color:#0b2239;">${esc(fmtDateFull(examDate))} &bull; Total Students: <span style="color:#1A659F;">${hSeats.length}</span></div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
+            ${hSeats.map((s) => `<div style="border:1.6px solid #0f172a; border-radius:8px; padding:12px 6px; text-align:center; font-size:16.5px; font-weight:900;">${esc(s.admissionNo || s.studentName)}</div>`).join('')}
+          </div>
+          ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Main Notice Board — Reg IDs Only', marginTop: '18px' })}
+        </div>`);
+    });
+
+    // 3. Door Sheets (Reg ID + Seat No.)
+    activeHalls.forEach((h) => {
+      const seats = (arr.seats || []).filter((s) => s.hallId === h.id).sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
+      const invName = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || 'Unassigned';
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.04, 280)}
+          ${renderPdfBrandHeader({ badge: 'Door Display', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Hall Door Seating Arrangement — Outside Display', docSubtitle: `${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)}` })}
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:12.5px;">
+            <div><strong>Hall:</strong> <span style="color:#1A659F; font-weight:800;">${esc(h.hallName)} (${esc(h.hallCode)})</span></div>
+            <div><strong>Total:</strong> ${seats.length}</div>
+            <div><strong>Invigilator:</strong> ${esc(invName)}</div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
+            ${seats.map((s) => `<div style="border:1.5px solid #0f172a; border-radius:7px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><strong>${esc(s.admissionNo || s.studentName)}</strong><span style="background:#1A659F; color:#fff; font-weight:800; padding:2px 9px; border-radius:5px;">${esc(s.seatNo)}</span></div>`).join('')}
+          </div>
+          ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Exam Hall Door Chart', marginTop: '16px' })}
+        </div>`);
+    });
+
+    // 4. Sign Sheets (Sitting Order)
+    activeHalls.forEach((h) => {
+      const seats = (arr.seats || []).filter((s) => s.hallId === h.id).sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
+      const invName = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || '_______________________';
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:12px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.036, 280)}
+          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Examination Attendance & Signature Sheet', docSubtitle: `${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}` })}
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#eef5fa;">
+                <th style="border:1px solid #334155; padding:6px 5px; width:52px;">Seat</th>
+                <th style="border:1px solid #334155; padding:6px 7px; width:100px;">Reg ID</th>
+                <th style="border:1px solid #334155; padding:6px 7px; text-align:left;">Student Name</th>
+                <th style="border:1px solid #334155; padding:6px 5px; width:68px;">Level</th>
+                <th style="border:1px solid #334155; padding:6px 5px;">Subject</th>
+                <th style="border:1px solid #334155; padding:6px 7px; width:130px;">Signature</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${seats.map((s) => `
+                <tr>
+                  <td style="border:1px solid #475569; padding:8px 5px; text-align:center; font-weight:800;">${esc(s.seatNo)}</td>
+                  <td style="border:1px solid #475569; padding:8px 7px; font-weight:700;">${esc(s.admissionNo)}</td>
+                  <td style="border:1px solid #475569; padding:8px 7px; font-weight:600;">${esc(s.studentName)}</td>
+                  <td style="border:1px solid #475569; padding:8px 5px; text-align:center;">${esc(s.level)}</td>
+                  <td style="border:1px solid #475569; padding:8px 5px;">${esc(s.subject)}</td>
+                  <td style="border:1px solid #475569; padding:8px 7px;">&nbsp;</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:40px; font-size:11.5px;">
+            <div style="text-align:center; min-width:190px;"><div style="border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Invigilator Signature</strong></div><div style="font-size:10.5px; color:#334155;">Name: <strong>${esc(invName)}</strong></div></div>
+            <div style="text-align:center; min-width:210px;"><div style="border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Controller of Examinations</strong></div><div style="font-size:11px; color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></div>
+          </div>
+          ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Official Hall Attendance Sheet', marginTop: '16px' })}
+        </div>`);
+    });
+
+    // 5. Borderless Envelope Stickers (1 per hall)
+    activeHalls.forEach((h, idx) => {
+      parts.push(this._buildEnvelopeStickerHtml(h, examDate, arr, dayPapers, idx === activeHalls.length - 1));
+    });
+
+    exportPdf(`All Day Essentials — ${fmtDateFull(examDate)}`, parts.join(''), {
+      filename: `All_Day_Essentials_${examDate}`,
+      category: 'EXM',
+      pageSize: 'A4',
       showHeader: false,
       showFooter: false
     });

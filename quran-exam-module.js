@@ -164,6 +164,7 @@ export class QuranExamModule {
               </div>
               <div class="ind-roster-controls">
                 ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-add"><i data-lucide="plus"></i> Add Hall</button>` : ''}
+                ${this._halls.length ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-print-all" title="Print Notice Sheets, Sign Sheets, Score Sheets & Envelope Stickers for all halls in one PDF"><i data-lucide="package-check"></i> Print All Essentials</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sheet"><i data-lucide="printer"></i> Score Sheet PDF</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sign"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-notice"><i data-lucide="layout-list"></i> Notice Sheet PDF</button>` : ''}
@@ -491,6 +492,9 @@ export class QuranExamModule {
       await this._markAbsent(activeHall, stu);
     }));
 
+    container.querySelector('#btn-qh-print-all')?.addEventListener('click', () => {
+      this.printAllDayEssentials();
+    });
     container.querySelector('#btn-qh-print-sheet')?.addEventListener('click', () => {
       if (activeHall) this.printHallScoreSheet(activeHall);
     });
@@ -1084,7 +1088,7 @@ export class QuranExamModule {
       </div>`;
 
     const html = `
-      <div style="position:relative; overflow:hidden; box-sizing:border-box; border:2px dashed #1A659F; border-radius:8px; padding:10px 12px 9px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div style="position:relative; overflow:hidden; box-sizing:border-box; padding:8px 6px 6px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
         ${renderPdfWatermarkImg(0.032, 180)}
         <div style="position:relative; z-index:1;">
           ${renderPdfBrandHeader({
@@ -1161,6 +1165,96 @@ export class QuranExamModule {
       filename: `Quran_Envelope_Sticker_${hall.hallCode}_${hall.examDate || 'Exam'}_A5`,
       category: 'EXM',
       pageSize: 'A5',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
+  static printAllDayEssentials() {
+    if (!this._halls.length) {
+      UIComponents.showToast('No Quran exam halls configured.', 'warning');
+      return;
+    }
+    const parts = [];
+    this._halls.forEach((hall, hIdx) => {
+      const list = this._getHallStudents(hall);
+      const lvs = this._getHallLevels(hall);
+      const lvsStr = lvs.join(' & ');
+      const dateStr = hall.examDate ? formatDateDDMMYYYY(hall.examDate) : '—';
+      const recMax = Number(hall.recitationMax || 50);
+      const hifzMax = Number(hall.hifzMax || 50);
+      const totMax = recMax + hifzMax;
+      const invName = hall.invigilatorName || '_______________________';
+      const levelCounts = new Map();
+      list.forEach((s) => { const k = s.level || 'Unassigned'; levelCounts.set(k, (levelCounts.get(k) || 0) + 1); });
+      const countBreakdown = Array.from(levelCounts.entries()).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([lv, cnt]) => `${esc(lv)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
+
+      // 1. Notice Sheet
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:12px;">
+          ${renderPdfWatermarkImg(0.035, 280)}
+          ${renderPdfBrandHeader({ logoSize: 52, badge: 'Notice Board', refNo: hall.hallCode, docTitle: `Quran & Hifz Oral Exam — Hall Notice (${hall.hallCode})`, docSubtitle: `${hall.term || ''} • ${lvsStr}` })}
+          <div style="text-align:center; background:#eef5fa; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:12px;">
+            <div style="font-size:18px; font-weight:900; color:#0b2239;">${esc(hall.hallName)}</div>
+            <div style="font-size:11px; color:#334155; margin-top:3px;">Levels: <strong>${esc(lvsStr)}</strong> &bull; Invigilator: <strong>${esc(hall.invigilatorName || 'TBA')}</strong> &bull; Students: <strong>${list.length}</strong> &bull; Date: <strong>${esc(dateStr)}</strong></div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+            ${list.map((s, i) => `<div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 8px; background:#f8fafc; font-size:9.8px;"><div style="display:flex; justify-content:space-between; font-weight:800; color:#1A659F;"><span>#${i + 1} ${esc(s.admissionNo || '—')}</span><span style="color:#475569; font-size:8.4px;">${esc(s.level || '')}</span></div><div style="font-weight:700; color:#0b2239;">${esc(String(s.fullName || '').toUpperCase())}</div></div>`).join('')}
+          </div>
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Notice Sheet • ${hall.hallCode}`, marginTop: '14px' })}
+        </div>`);
+
+      // 2. Sign Sheet
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px;">
+          ${renderPdfWatermarkImg(0.036, 280)}
+          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: hall.hallCode, date: dateStr, docTitle: 'Quran & Hifz Examination Attendance & Signature Sheet', docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${lvsStr} • ${dateStr} • Total: ${list.length}` })}
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #334155; padding:7px 5px; width:42px;">#</th><th style="border:1px solid #334155; padding:7px 7px; width:100px; text-align:left;">Reg ID</th><th style="border:1px solid #334155; padding:7px 7px; text-align:left;">Student Name</th><th style="border:1px solid #334155; padding:7px 5px; width:70px;">Level</th><th style="border:1px solid #334155; padding:7px 7px; width:145px;">Signature</th></tr></thead>
+            <tbody>${list.map((s, i) => `<tr><td style="border:1px solid #475569; padding:10px 5px; text-align:center; font-weight:800;">${i + 1}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #475569; padding:10px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #475569; padding:10px 7px;">&nbsp;</td></tr>`).join('')}</tbody>
+          </table>
+          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10.5px;"><tr><td style="width:45%;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; text-align:right;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px; margin-left:auto;"></div><strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Sign Sheet • ${hall.hallCode}` })}
+        </div>`);
+
+      // 3. Score Sheet
+      parts.push(`
+        <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px;">
+          ${renderPdfWatermarkImg(0.035, 280)}
+          ${renderPdfBrandHeader({ logoSize: 50, badge: 'Quran & Hifz', refNo: hall.hallCode, docTitle: `Quran & Hifz Oral Exam Score Sheet — ${hall.hallName}`, docSubtitle: `${hall.term || ''} • ${lvsStr} • Invigilator: ${hall.invigilatorName || 'Unassigned'}` })}
+          <table style="width:100%; border-collapse:collapse; font-size:9.5px;">
+            <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #64748b; padding:5px 4px; width:30px;">#</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left; width:82px;">Reg ID</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Student Name</th><th style="border:1px solid #64748b; padding:5px 5px; width:56px;">Level</th><th style="border:1px solid #64748b; padding:5px 5px; width:68px;">Recitation (/${recMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:62px;">Hifz (/${hifzMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:60px;">Total (/${totMax})</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Remarks</th></tr></thead>
+            <tbody>${list.map((s, i) => { const ev = this._getEval(hall.id, s.id); return `<tr><td style="border:1px solid #94a3b8; padding:6px 4px; text-align:center;">${i + 1}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.recitationMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.hifzMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:800;">${ev?.totalMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-size:8.4px;">${esc(ev?.remarks || '')}</td></tr>`; }).join('')}</tbody>
+          </table>
+          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10px;"><tr><td style="width:45%;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; text-align:right;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px; margin-left:auto;"></div><strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Score Sheet • ${hall.hallCode}` })}
+        </div>`);
+
+      // 4. Borderless Envelope Sticker
+      const isLast = hIdx === this._halls.length - 1;
+      parts.push(`
+        <div style="position:relative; overflow:hidden; ${isLast ? '' : 'page-break-after:always; break-after:page;'} padding:8px 6px 6px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.032, 180)}
+          ${renderPdfBrandHeader({ compact: true, logoSize: 38, badge: 'Envelope Sticker', refNo: `${hall.hallCode}-QURAN`, docTitle: 'Quran & Hifz Exam Envelope Label' })}
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:7px 10px; margin-bottom:8px;">
+            <div><div style="font-size:7.6px; font-weight:800; color:#1A659F; text-transform:uppercase;">${esc(hall.term || 'Official Examination')}</div><div style="font-size:17px; font-weight:900; color:#0b2239;">HALL ${esc(hall.hallCode)} &mdash; ${esc(hall.hallName)}</div></div>
+            <div style="text-align:right; border-left:1px solid #bfdbfe; padding-left:9px; font-size:8.6px;"><div style="font-weight:800;">${esc(dateStr)}</div><div>${esc(fmtTime12(hall.startTime))} – ${esc(fmtTime12(hall.endTime))}</div></div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:9.3px; margin-bottom:8px;">
+            <tr><td style="width:30%; background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Total Students</td><td style="border:1px solid #cbd5e1; padding:5px 7px;"><strong style="font-size:13px; color:#1A659F;">${list.length}</strong> ${countBreakdown ? `<span style="font-size:8px; color:#475569; margin-left:6px;">(${countBreakdown})</span>` : ''}</td></tr>
+            <tr><td style="background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Level(s) in Hall</td><td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:700;">${esc(lvs.join(', '))}</td></tr>
+            <tr><td style="background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Exam Subject</td><td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">QURAN &amp; HIFZ ORAL EXAM</td></tr>
+            <tr><td style="background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td><td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${esc(invName)}</td></tr>
+          </table>
+          <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-top:26px;"><tr><td style="width:40%;"><div style="height:36px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div><strong>Invigilator's Signature</strong><div style="font-size:7.8px; color:#475569;">${esc(invName)}</div></td><td style="width:20%; text-align:center;"><div style="display:inline-flex; width:54px; height:54px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800;">SEAL</div></td><td style="width:40%; text-align:right;"><div style="height:36px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div><strong>Controller of Examinations</strong><div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'Envelope Sticker • Quran & Hifz Exam Packet', marginTop: '8px' })}
+        </div>`);
+    });
+
+    exportPdf('All Quran Exam Essentials', parts.join(''), {
+      filename: `All_Quran_Exam_Essentials_${this._halls[0]?.examDate || 'Exam'}`,
+      category: 'EXM',
+      pageSize: 'A4',
       showHeader: false,
       showFooter: false
     });
