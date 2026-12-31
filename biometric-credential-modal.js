@@ -110,8 +110,19 @@ export class BiometricCredentialModal {
     const isFullyEnrolled = nfcEnabled && faceIdEnrolled;
 
     let mediaStream = null;
+    let guidedTimer = null;
+    let guidedBusy = false;
+
+    const stopGuidedLoop = () => {
+      if (guidedTimer) {
+        clearInterval(guidedTimer);
+        guidedTimer = null;
+      }
+      guidedBusy = false;
+    };
 
     const stopModalCamera = () => {
+      stopGuidedLoop();
       if (mediaStream) {
         try { mediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
         mediaStream = null;
@@ -245,14 +256,34 @@ export class BiometricCredentialModal {
           </div>
 
           <div class="bio-modal-face-grid">
-            <!-- Separate Face ID Biometric Camera Viewfinder (never displays or overwrites official photograph) -->
-            <div class="bio-modal-viewfinder">
+            <!-- Guided Face ID Camera Viewfinder (Apple Face ID-style 3-angle ring & directional arrows) -->
+            <div class="bio-modal-viewfinder" id="bio-face-vf">
               <video id="modal-face-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
               <img id="modal-face-preview" src="" alt="Face ID Capture Preview" style="width:100%; height:100%; object-fit:cover; display:none;">
               <div id="modal-face-placeholder" style="text-align:center; color:#7DD3FC; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px;">
                 <i data-lucide="scan-face" style="width:48px; height:48px; margin-bottom:6px; color:${hasRealFaceTemplate ? '#10B981' : '#7DD3FC'};"></i>
-                <div style="font-size:0.74rem; font-weight:800; color:${hasRealFaceTemplate ? '#6EE7B7' : '#BAE6FD'};">${hasRealFaceTemplate ? 'FACE ID ENROLLED' : 'STAND IN FRAME'}</div>
-                <div style="font-size:0.66rem; color:#94A3B8; margin-top:3px;">${hasRealFaceTemplate ? `${existingFaceSamples} angle${existingFaceSamples === 1 ? '' : 's'} saved • Open cam to re-capture` : 'Biometric scan only (separate from Photo)'}</div>
+                <div style="font-size:0.74rem; font-weight:800; color:${hasRealFaceTemplate ? '#6EE7B7' : '#BAE6FD'};">${hasRealFaceTemplate ? 'FACE ID ENROLLED' : 'GUIDED FACE ID SCAN'}</div>
+                <div style="font-size:0.66rem; color:#94A3B8; margin-top:3px;">${hasRealFaceTemplate ? `${existingFaceSamples} angle${existingFaceSamples === 1 ? '' : 's'} saved • Open cam to re-capture` : 'Tap Open Camera for 3-angle guided capture'}</div>
+              </div>
+
+              <!-- Live Guided Oval Ring + 3-Step Progress Arcs + Arrow Marks -->
+              <div id="modal-face-guide-hud" class="face-guide-hud" style="display:none;">
+                <svg viewBox="0 0 220 220" class="face-guide-svg" aria-hidden="true">
+                  <!-- Base oval -->
+                  <ellipse cx="110" cy="108" rx="68" ry="86" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="3.5" stroke-dasharray="6 5" />
+                  <!-- 3 progress arcs: Center (top), Left, Right -->
+                  <path id="fg-arc-0" d="M 62 42 A 68 86 0 0 1 158 42" fill="none" stroke="rgba(56,189,248,0.32)" stroke-width="5" stroke-linecap="round" />
+                  <path id="fg-arc-1" d="M 50 156 A 68 86 0 0 1 56 50" fill="none" stroke="rgba(56,189,248,0.32)" stroke-width="5" stroke-linecap="round" />
+                  <path id="fg-arc-2" d="M 164 50 A 68 86 0 0 1 170 156" fill="none" stroke="rgba(56,189,248,0.32)" stroke-width="5" stroke-linecap="round" />
+                </svg>
+
+                <!-- Animated Left / Right / Center Directional Arrow Badge -->
+                <div id="fg-arrow-left" class="fg-arrow fg-arrow-left" style="display:none;">&#8592;</div>
+                <div id="fg-arrow-right" class="fg-arrow fg-arrow-right" style="display:none;">&#8594;</div>
+                <div id="fg-arrow-center" class="fg-arrow fg-arrow-center" style="display:none;">&#9679;</div>
+
+                <!-- Live Instruction Pill -->
+                <div id="fg-instruction-pill" class="fg-instruction-pill">Look straight ahead</div>
               </div>
 
               <!-- HUD corner reticles -->
@@ -508,7 +539,134 @@ export class BiometricCredentialModal {
     const flipCamLbl = modal.querySelector('#lbl-modal-flip-cam');
     const snapFaceBtn = modal.querySelector('#btn-modal-snap-face');
     const tokenLbl = modal.querySelector('#modal-face-token-lbl');
+    const guideHud = modal.querySelector('#modal-face-guide-hud');
+    const fgPill = modal.querySelector('#fg-instruction-pill');
+    const fgArrowL = modal.querySelector('#fg-arrow-left');
+    const fgArrowR = modal.querySelector('#fg-arrow-right');
+    const fgArrowC = modal.querySelector('#fg-arrow-center');
+    const fgArcs = [
+      modal.querySelector('#fg-arc-0'),
+      modal.querySelector('#fg-arc-1'),
+      modal.querySelector('#fg-arc-2')
+    ];
     let modalFacingMode = (localStorage.getItem('tgcis_face_cam_facing') === 'environment') ? 'environment' : 'user';
+    let capturedFaceDescriptors = [];
+    let capturedFaceDescriptorToken = '';
+
+    const GUIDE_STEPS = [
+      { pose: 'center', prompt: 'Look straight ahead & hold still', hold: 'HOLD STILL… Capturing center' },
+      { pose: 'left',   prompt: '← Turn face slightly LEFT',        hold: 'HOLD STILL… Capturing left' },
+      { pose: 'right',  prompt: 'Turn face slightly RIGHT →',       hold: 'HOLD STILL… Capturing right' }
+    ];
+
+    const setGuideUi = (stepIdx, statusMsg = null, state = 'normal') => {
+      if (!guideHud) return;
+      guideHud.style.display = 'block';
+      const step = GUIDE_STEPS[Math.min(stepIdx, 2)];
+      fgArcs.forEach((arc, idx) => {
+        if (!arc) return;
+        if (idx < stepIdx) arc.setAttribute('stroke', '#10B981');
+        else if (idx === stepIdx) arc.setAttribute('stroke', state === 'ready' ? '#22C55E' : '#38BDF8');
+        else arc.setAttribute('stroke', 'rgba(255,255,255,0.22)');
+      });
+      if (fgArrowL) fgArrowL.style.display = (stepIdx === 1 && state !== 'done') ? 'flex' : 'none';
+      if (fgArrowR) fgArrowR.style.display = (stepIdx === 2 && state !== 'done') ? 'flex' : 'none';
+      if (fgArrowC) fgArrowC.style.display = (stepIdx === 0 && state !== 'done') ? 'flex' : 'none';
+      if (fgPill) {
+        fgPill.textContent = statusMsg || step.prompt;
+        fgPill.className = `fg-instruction-pill state-${state}`;
+      }
+    };
+
+    const startGuidedLoop = () => {
+      stopGuidedLoop();
+      if (capturedFaceDescriptors.length >= 3) capturedFaceDescriptors = [];
+      let stableHits = 0;
+      setGuideUi(capturedFaceDescriptors.length);
+
+      guidedTimer = setInterval(async () => {
+        if (!mediaStream || !videoEl || !videoEl.isConnected || !videoEl.videoWidth) {
+          stopGuidedLoop();
+          return;
+        }
+        if (guidedBusy) return;
+        const stepIdx = capturedFaceDescriptors.length;
+        if (stepIdx >= 3) {
+          stopGuidedLoop();
+          return;
+        }
+        const targetStep = GUIDE_STEPS[stepIdx];
+        guidedBusy = true;
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.min(640, videoEl.videoWidth || 320);
+          canvas.height = Math.round((canvas.width / (videoEl.videoWidth || 320)) * (videoEl.videoHeight || 240));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+          const isMirrored = modalFacingMode === 'user';
+          const det = await detectAndDescribe(canvas, null, { isReference: false, strictSingleFace: true, isMirrored, allowTurn: true });
+          if (!det.found) {
+            stableHits = 0;
+            const errMsg = {
+              TOO_MANY_FACES: 'Only 1 person in frame',
+              TOO_SMALL: 'Move closer to camera',
+              TILTED: 'Keep head level (don’t tilt)',
+              NO_FACE: 'Center face inside oval'
+            }[det.reason] || 'Center face inside oval';
+            setGuideUi(stepIdx, errMsg, 'warn');
+            return;
+          }
+
+          if (det.pose !== targetStep.pose) {
+            stableHits = 0;
+            setGuideUi(stepIdx, targetStep.prompt, 'normal');
+            return;
+          }
+
+          stableHits++;
+          if (stableHits < 2) {
+            setGuideUi(stepIdx, targetStep.hold, 'ready');
+            return;
+          }
+
+          // Pose held steady for 2 ticks -> capture cleanly!
+          stableHits = 0;
+          CredentialAudio.playShutter();
+          capturedFaceDescriptors.push(det.descriptor);
+          capturedFaceDescriptorToken = serializeDescriptorList(capturedFaceDescriptors);
+          const faceEnabledChk = modal.querySelector('#modal-face-enabled');
+          if (faceEnabledChk) {
+            faceEnabledChk.checked = true;
+            const sld = modal.querySelector('#modal-face-slider');
+            if (sld) sld.style.background = '#1A659F';
+          }
+          const n = capturedFaceDescriptors.length;
+          if (tokenLbl) {
+            tokenLbl.innerText = n >= 3 ? 'FD2 Multi-Angle (3/3 angles READY)' : `Capturing (${n}/3 angles ready)`;
+            tokenLbl.dataset.rawToken = capturedFaceDescriptorToken;
+            tokenLbl.style.color = '#059669';
+          }
+          if (n >= 3) {
+            setGuideUi(3, '✓ All 3 angles captured! Click Save', 'done');
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            if (previewEl) { previewEl.src = dataUrl; previewEl.style.display = 'block'; }
+            stopModalCamera();
+            if (videoEl) videoEl.style.display = 'none';
+            if (startCamLbl) startCamLbl.innerText = 'Re-Scan Face';
+            CredentialAudio.playSuccess();
+            UIComponents.showToast('3/3 guided Face ID angles captured! Click Save & Issue to persist.', 'success');
+          } else {
+            CredentialAudio.playChirp();
+            setGuideUi(n, `✓ Saved ${n}/3! ${GUIDE_STEPS[n].prompt}`, 'normal');
+          }
+        } catch (_) {
+          // ignore transient frame errors
+        } finally {
+          guidedBusy = false;
+        }
+      }, 450);
+    };
 
     const syncModalFlipUi = () => {
       if (flipCamLbl) flipCamLbl.innerText = modalFacingMode === 'environment' ? 'Front Cam' : 'Back Cam';
@@ -527,13 +685,16 @@ export class BiometricCredentialModal {
         if (placeholderEl) placeholderEl.style.display = 'none';
       }
       startCamLbl.innerText = 'Stop Camera';
+      startGuidedLoop();
     };
 
     startCamBtn?.addEventListener('click', async () => {
       if (mediaStream) {
         stopModalCamera();
+        if (guideHud) guideHud.style.display = 'none';
         if (videoEl) videoEl.style.display = 'none';
         if (previewEl && previewEl.src) previewEl.style.display = 'block';
+        else if (placeholderEl) placeholderEl.style.display = 'flex';
         startCamLbl.innerText = 'Open Camera';
       } else {
         try {
@@ -558,9 +719,6 @@ export class BiometricCredentialModal {
       }
       UIComponents.showToast(`Switched to ${modalFacingMode === 'environment' ? 'Back' : 'Front'} Camera.`, 'info');
     });
-
-    let capturedFaceDescriptors = [];
-    let capturedFaceDescriptorToken = '';
 
     snapFaceBtn?.addEventListener('click', async () => {
       if (!videoEl || !videoEl.srcObject || !videoEl.videoWidth) {
@@ -648,6 +806,7 @@ export class BiometricCredentialModal {
 
     modal.querySelector('#btn-modal-remove-face')?.addEventListener('click', () => {
       stopModalCamera();
+      if (guideHud) guideHud.style.display = 'none';
       capturedFaceDescriptors = [];
       capturedFaceDescriptorToken = '';
       const faceChk = modal.querySelector('#modal-face-enabled');

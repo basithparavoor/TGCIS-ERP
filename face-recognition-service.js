@@ -195,6 +195,36 @@ function getEyeTiltDegrees(landmarks) {
   }
 }
 
+/**
+ * Estimate horizontal head yaw ratio from 68-point facial landmarks.
+ * Returns normalized ratio in [-1, +1]:
+ *   ~0.0  = looking straight ahead
+ *   >0.16 = turned toward image-right (viewer's right if unmirrored, viewer's left if mirrored)
+ *   <-0.16 = turned toward image-left
+ */
+function getYawRatio(landmarks) {
+  try {
+    const nose = landmarks.getNose();
+    const jaw = landmarks.getJawOutline();
+    if (!nose?.length || !jaw || jaw.length < 17) return 0;
+    const noseTip = nose[3] || nose[Math.floor(nose.length / 2)];
+    const leftJaw = jaw[0];
+    const rightJaw = jaw[16];
+    const faceWidth = Math.max(1, Math.hypot(rightJaw.x - leftJaw.x, rightJaw.y - leftJaw.y));
+    const midX = (leftJaw.x + rightJaw.x) / 2;
+    return Number((((noseTip.x - midX) / faceWidth) * 2).toFixed(3));
+  } catch (_) {
+    return 0;
+  }
+}
+
+export function classifyPose(yawRatio, isMirrored = true) {
+  // Map image-space nose offset to physical viewer direction
+  const effective = isMirrored ? -yawRatio : yawRatio;
+  if (Math.abs(effective) <= 0.14) return 'center';
+  return effective < 0 ? 'left' : 'right';
+}
+
 function loadImageForFace(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -269,8 +299,12 @@ export async function detectAndDescribe(element, onStatus = null, options = {}) 
   }
 
   const tiltDeg = getEyeTiltDegrees(det.landmarks);
+  const allowTurn = Boolean(options.allowTurn);
+  const yawRatio = getYawRatio(det.landmarks);
+  const pose = classifyPose(yawRatio, Boolean(options.isMirrored));
+
   if (!isRef && tiltDeg > FACE_MAX_TILT_DEG) {
-    return { found: false, reason: 'TILTED', tiltDeg: Math.round(tiltDeg) };
+    return { found: false, reason: 'TILTED', tiltDeg: Math.round(tiltDeg), yawRatio, pose };
   }
 
   return {
@@ -278,7 +312,10 @@ export async function detectAndDescribe(element, onStatus = null, options = {}) 
     descriptor: det.descriptor,
     box,
     score: det.detection?.score || 0,
-    tiltDeg: Number(tiltDeg.toFixed(1))
+    tiltDeg: Number(tiltDeg.toFixed(1)),
+    yawRatio,
+    pose,
+    allowTurn
   };
 }
 
@@ -499,6 +536,7 @@ export default {
   ensureFaceModels,
   isEnrolledDescriptorToken,
   detectAndDescribe,
+  classifyPose,
   serializeDescriptor,
   serializeDescriptorList,
   parseDescriptor,
