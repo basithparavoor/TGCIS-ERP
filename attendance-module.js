@@ -20,6 +20,7 @@ import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 import { StudentLeaveService } from './student-leave-service.js';
 import { authService } from './auth-service.js';
+import { PermissionEngine } from './permission-engine.js';
 import { matchFrameAgainstStudents } from './face-recognition-service.js';
 
 export const DEFAULT_CLASSROOMS = [];
@@ -211,8 +212,11 @@ export class AttendanceModule {
     }).catch(() => {});
 
     const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
-    const scopedStudents = window.institutionService ? window.institutionService.filterByActiveSchool(allStudents || []) : (allStudents || []);
+    const campusStudents = window.institutionService ? window.institutionService.filterByActiveSchool(allStudents || []) : (allStudents || []);
+    const assignedLevels = PermissionEngine.getUserAssignedLevels(allLevelAssigns || [], allStaffDir || []);
+    const scopedStudents = PermissionEngine.filterByAssignedLevels(campusStudents, assignedLevels);
 
+    this._assignedLevels = assignedLevels;
     this._students = scopedStudents || [];
     this._generalSessions = (allGeneralSessions || []).filter(s => {
       if (activeSchoolId === 'all') return true;

@@ -5,6 +5,7 @@
 
 import { dbService } from './supabase-client.js';
 import { authService } from './auth-service.js';
+import { PermissionEngine } from './permission-engine.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -44,20 +45,30 @@ export class SickbayModule {
     let rawStudents = [];
     let rawDorms = [];
     let rawLogs = [];
+    let rawLevelAssigns = [];
+    let rawStaffDir = [];
     try {
-      [rawStudents, rawDorms, rawLogs] = await Promise.all([
+      [rawStudents, rawDorms, rawLogs, rawLevelAssigns, rawStaffDir] = await Promise.all([
         dbService.select('students'),
         dbService.select('dormitories').catch(() => []),
-        dbService.select('student_sick_logs').catch(() => [])
+        dbService.select('student_sick_logs').catch(() => []),
+        dbService.select('staff_level_assignments').catch(() => []),
+        dbService.select('staff_directory').catch(() => [])
       ]);
     } catch (e) {
       console.warn('Sickbay load error:', e);
     }
 
-    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+    const assignedLevels = PermissionEngine.getUserAssignedLevels(rawLevelAssigns, rawStaffDir);
+    const campusStudents = institutionService.filterByActiveSchool(rawStudents || []);
+    this._students = PermissionEngine.filterByAssignedLevels(campusStudents, assignedLevels)
       .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+    const restrictByLevel = Array.isArray(assignedLevels) && assignedLevels.length > 0;
+    const allowedSickIds = new Set(this._students.map((s) => s.id));
     this._dorms = rawDorms || [];
-    this._logs = (rawLogs || []).sort((a, b) => new Date(b.markedAt || b.createdAt || 0) - new Date(a.markedAt || a.createdAt || 0));
+    this._logs = (rawLogs || [])
+      .filter((l) => !restrictByLevel || allowedSickIds.has(l.studentId))
+      .sort((a, b) => new Date(b.markedAt || b.createdAt || 0) - new Date(a.markedAt || a.createdAt || 0));
 
     const dormMap = new Map(this._dorms.map((d) => [d.id, d.roomName]));
     const sickStudents = this._students.filter((s) => Boolean(s.isSick));

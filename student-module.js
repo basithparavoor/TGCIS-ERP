@@ -49,9 +49,15 @@ export const STUDENT_IMPORT_FIELDS = [
 
 export class StudentModule {
   static async render(container) {
-    const rawStudents = (await dbService.select('students')) || [];
+    const [rawStudents, rawLevelAssigns, rawStaffDir] = await Promise.all([
+      dbService.select('students'),
+      dbService.select('staff_level_assignments').catch(() => []),
+      dbService.select('staff_directory').catch(() => [])
+    ]);
     const allStudents = rawStudents || [];
-    const students = institutionService.filterByActiveSchool(allStudents);
+    const campusStudents = institutionService.filterByActiveSchool(allStudents);
+    const assignedLevels = PermissionEngine.getUserAssignedLevels(rawLevelAssigns, rawStaffDir);
+    const students = PermissionEngine.filterByAssignedLevels(campusStudents, assignedLevels);
     const esc = (v) => UIComponents.escapeHtml(v);
     const canManage = PermissionEngine.can(CAPABILITIES.MANAGE_STUDENTS);
     const getBioStatus = (s) => {
@@ -84,7 +90,9 @@ export class StudentModule {
           title: 'Student Lifecycle & Directory',
           subtitle: 'Student information system, admissions pipeline, guardian records, and printable biometric ID cards.',
           breadcrumbs: [{ label: 'Student Directory' }],
-          badge: `${students.length} Enrolled`,
+          badge: (Array.isArray(assignedLevels) && assignedLevels.length > 0)
+            ? `${students.length} Students · ${assignedLevels.join(', ')}`
+            : `${students.length} Enrolled`,
           actionsHtml: `
             <button class="btn btn-secondary" id="btn-infirmary-roster"><i data-lucide="cross"></i> Medical Roster</button>
             <button class="btn btn-secondary" id="btn-students-portal-creds" style="color:#0b2239; border-color:#cbd5e1; font-weight:700;"><i data-lucide="key-round"></i> Portals &amp; Credentials</button>

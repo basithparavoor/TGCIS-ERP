@@ -72,10 +72,15 @@ export class PocketMoneyModule {
     const activeSchoolId = institutionService.getActiveSchoolId();
     const matchSchool = (r) => !activeSchoolId || activeSchoolId === 'all' || !r.schoolId || r.schoolId === activeSchoolId;
 
-    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+    const assignedLevels = PermissionEngine.getUserAssignedLevels(rawLevels, rawStaff);
+    const campusStudents = institutionService.filterByActiveSchool(rawStudents || []);
+    this._students = PermissionEngine.filterByAssignedLevels(campusStudents, assignedLevels)
       .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
+    const restrictByLevel = Array.isArray(assignedLevels) && assignedLevels.length > 0;
+    const allowedPmStuIds = new Set(this._students.map((s) => s.id));
 
     this._txs = (rawTxs || []).filter(matchSchool)
+      .filter((t) => !restrictByLevel || allowedPmStuIds.has(t.studentId))
       .sort((a, b) => new Date(b.txDate || b.createdAt || 0) - new Date(a.txDate || a.createdAt || 0) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
     this._handovers = (rawHandovers || []).filter(matchSchool)

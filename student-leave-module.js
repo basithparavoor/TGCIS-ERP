@@ -8,6 +8,7 @@
 
 import { dbService } from './supabase-client.js';
 import { authService } from './auth-service.js';
+import { PermissionEngine } from './permission-engine.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -50,21 +51,35 @@ export class StudentLeaveModule {
     let rawStudents = [];
     let rawStaff = [];
     let rawLeaves = [];
+    let rawLevelAssigns = [];
     const forceCloud = navigator.onLine !== false;
     try {
-      [rawStudents, rawStaff, rawLeaves] = await Promise.all([
+      [rawStudents, rawStaff, rawLeaves, rawLevelAssigns] = await Promise.all([
         dbService.select('students', null, false).catch(() => []),
         dbService.select('staff_directory').catch(() => []),
-        StudentLeaveService.getLeaves(forceCloud).catch(() => [])
+        StudentLeaveService.getLeaves(forceCloud).catch(() => []),
+        dbService.select('staff_level_assignments').catch(() => [])
       ]);
     } catch (e) {
       console.warn('StudentLeaveModule load error:', e);
     }
 
-    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+    const assignedLevels = PermissionEngine.getUserAssignedLevels(rawLevelAssigns, rawStaff);
+    const campusStudents = institutionService.filterByActiveSchool(rawStudents || []);
+    this._students = PermissionEngine.filterByAssignedLevels(campusStudents, assignedLevels)
       .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
     this._staff = (rawStaff || []).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-    this._leaves = (rawLeaves || []).sort((a, b) => {
+    const allowedStuIds = new Set(this._students.map((s) => s.id));
+    const allowedAdmNos = new Set(this._students.map((s) => s.admissionNo).filter(Boolean));
+    const restrictByLevel = Array.isArray(assignedLevels) && assignedLevels.length > 0;
+    this._leaves = (rawLeaves || [])
+      .filter((l) => {
+        if (!restrictByLevel) return true;
+        if (l.studentId && allowedStuIds.has(l.studentId)) return true;
+        if (l.admissionNo && allowedAdmNos.has(l.admissionNo)) return true;
+        return assignedLevels.some((lv) => String(lv).trim().toLowerCase() === String(l.level || '').trim().toLowerCase());
+      })
+      .sort((a, b) => {
       const ta = new Date(a.outAt || a.createdAt || a.fromDate || 0).getTime();
       const tb = new Date(b.outAt || b.createdAt || b.fromDate || 0).getTime();
       return tb - ta;

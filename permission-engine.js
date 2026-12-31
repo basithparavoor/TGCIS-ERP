@@ -343,6 +343,70 @@ export class PermissionEngine {
         return false;
     }
   }
+
+  /**
+   * Returns `null` when the current user can view ALL levels (Admin, Principal, Founder, Accountant, etc.),
+   * or an array of assigned level names (e.g. ['Level 1', 'Level 2']) when restricted by staff_level_assignments.
+   * Returns `[]` if a non-privileged user has no level assignments yet.
+   */
+  static getUserAssignedLevels(levelAssignments = [], staffDir = []) {
+    const user = this._user();
+    if (!user) return [];
+    const role = String(user.role || '').toLowerCase().trim();
+    const unrestrictedRoles = [
+      'super_admin', 'central_admin', 'admin', 'principal',
+      'chairman', 'founder', 'md', 'dmd', 'academic_director',
+      'deputy_director', 'coordinator', 'accountant', 'finance'
+    ];
+    if (this._isSuperAdmin(user) || unrestrictedRoles.includes(role)) {
+      return null;
+    }
+
+    const uId = String(user.id || '').trim();
+    const uEmail = String(user.email || '').toLowerCase().trim();
+    const uName = String(user.name || '').toLowerCase().trim();
+
+    const matchedStaffIds = new Set();
+    if (uId) matchedStaffIds.add(uId);
+    (staffDir || []).forEach((st) => {
+      if (!st) return;
+      const sEmail = String(st.email || '').toLowerCase().trim();
+      const sName = String(st.name || '').toLowerCase().trim();
+      if ((uEmail && sEmail && sEmail === uEmail) || (uName && sName && sName === uName)) {
+        if (st.id) matchedStaffIds.add(String(st.id).trim());
+      }
+    });
+
+    const assignedSet = new Set();
+    (levelAssignments || []).forEach((a) => {
+      if (!a || !a.level) return;
+      const aStaffId = String(a.staffId || a.staff_id || '').trim();
+      const aStaffName = String(a.staffName || a.staff_name || '').toLowerCase().trim();
+      if ((aStaffId && matchedStaffIds.has(aStaffId)) || (uName && aStaffName && aStaffName === uName)) {
+        assignedSet.add(String(a.level).trim());
+      }
+    });
+
+    if (user.assignedLevel && /^level\s*\d/i.test(String(user.assignedLevel))) {
+      assignedSet.add(String(user.assignedLevel).trim());
+    }
+    if (user.assignedClass && /^level\s*\d/i.test(String(user.assignedClass))) {
+      assignedSet.add(String(user.assignedClass).trim());
+    }
+
+    return Array.from(assignedSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  /**
+   * Filters a list of students (or any level-tagged rows) strictly to the user's assigned levels.
+   * When `assignedLevels` is `null` (unrestricted role) or `[]` (no level assignment), returns items unchanged.
+   */
+  static filterByAssignedLevels(items = [], assignedLevels = null, getLevel = (x) => x?.level) {
+    if (!Array.isArray(items)) return [];
+    if (!Array.isArray(assignedLevels) || assignedLevels.length === 0) return items;
+    const allowed = new Set(assignedLevels.map((l) => String(l || '').trim().toLowerCase()));
+    return items.filter((item) => allowed.has(String(getLevel(item) || '').trim().toLowerCase()));
+  }
 }
 
 export default PermissionEngine;
