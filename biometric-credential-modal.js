@@ -111,88 +111,90 @@ export class BiometricCredentialModal {
     };
 
     const bodyHtml = `
-      <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif); color:#0F172A;">
+      <div class="bio-modal-root">
         <!-- Person Header Card -->
-        <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:16px; padding:16px 20px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-          <div style="display:flex; align-items:center; gap:14px;">
-            <div class="tms-student-avatar" style="width:56px; height:56px; border:2.5px solid #10B981; border-radius:50%; overflow:hidden; background:#E2E8F0; display:flex; align-items:center; justify-content:center; font-size:1.6rem;">
+        <div class="bio-modal-hero">
+          <div class="bio-modal-hero-left">
+            <div class="tms-student-avatar bio-modal-avatar">
               ${p.photo || p.avatar ? `<img src="${esc(p.photo || p.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:20px;height:20px;color:#64748b;"></i>'}
             </div>
-            <div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <h3 style="margin:0; font-size:1.25rem; font-weight:800; color:#0F172A;">${esc(name)}</h3>
-                <span class="tms-id-badge">${esc(idKey)}</span>
+            <div style="min-width:0; flex:1;">
+              <div class="bio-modal-name-row">
+                <h3 class="bio-modal-name">${esc(name)}</h3>
+                <span class="tms-id-badge" style="flex-shrink:0;">${esc(idKey)}</span>
               </div>
-              <div style="font-size:0.82rem; color:#64748B; margin-top:2px;">
+              <div class="bio-modal-sub">
                 ${esc(roleLabel)} • ${isStudent ? `Gender: ${esc(p.gender || 'Boy')}` : 'Authorized Campus Faculty'}
               </div>
             </div>
           </div>
-          <div>
+          <div class="bio-modal-status-wrap">
             ${isFullyEnrolled ? `
-              <span class="badge badge-success" style="padding:6px 14px; font-size:0.78rem; font-weight:800; border-radius:9999px;">
-                <span class="live-pulse-dot" style="width:7px; height:7px; margin-right:4px;"></span> SMART CREDENTIALS ACTIVE
+              <span class="badge badge-success bio-modal-status-badge">
+                <span class="live-pulse-dot" style="width:7px; height:7px; margin-right:4px;"></span> ACTIVE
               </span>
             ` : (nfcEnabled || faceIdEnrolled ? `
-              <span class="badge badge-warning" style="padding:6px 14px; font-size:0.78rem; font-weight:800; border-radius:9999px;">
+              <span class="badge badge-warning bio-modal-status-badge">
                 PARTIAL ENROLLMENT
               </span>
             ` : `
-              <span class="badge" style="background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1; padding:6px 14px; font-size:0.78rem; font-weight:800; border-radius:9999px;">
+              <span class="badge bio-modal-status-badge" style="background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1;">
                 UNENROLLED
               </span>
             `)}
           </div>
         </div>
 
-        <!-- Credential Mode Tabs -->
-        <div style="display:flex; gap:8px; border-bottom:1.5px solid #E2E8F0; margin-bottom:20px; padding-bottom:4px;">
-          <button type="button" class="btn btn-sm btn-cred-tab ${'active'}" data-tab="nfc" style="font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px;">
-            <i data-lucide="radio"></i> 1. Contactless NFC / RFID
+        <!-- Credential Mode Tabs (3-up clean segmented bar on mobile, zero overflow) -->
+        <div class="bio-modal-tabs">
+          <button type="button" class="btn btn-sm btn-cred-tab bio-modal-tab active" data-tab="nfc">
+            <i data-lucide="radio"></i>
+            <span class="bio-tab-lbl-full">1. Contactless NFC / RFID</span>
+            <span class="bio-tab-lbl-short">NFC / RFID</span>
           </button>
-          <button type="button" class="btn btn-sm btn-cred-tab" data-tab="face" style="font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px;">
-            <i data-lucide="scan-face"></i> 2. AI Face ID Vision
+          <button type="button" class="btn btn-sm btn-cred-tab bio-modal-tab" data-tab="face">
+            <i data-lucide="scan-face"></i>
+            <span class="bio-tab-lbl-full">2. AI Face ID Vision</span>
+            <span class="bio-tab-lbl-short">Face ID</span>
           </button>
-          <button type="button" class="btn btn-sm btn-cred-tab" data-tab="finger" style="font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px;">
-            <i data-lucide="fingerprint"></i> 3. Biometrics &amp; Access
+          <button type="button" class="btn btn-sm btn-cred-tab bio-modal-tab" data-tab="finger">
+            <i data-lucide="fingerprint"></i>
+            <span class="bio-tab-lbl-full">3. Biometrics &amp; Access</span>
+            <span class="bio-tab-lbl-short">Biometrics</span>
           </button>
         </div>
 
         <!-- TAB 1: NFC & RFID Contactless Smart Badge -->
         <div id="cred-pane-nfc" class="cred-pane">
-          <div style="background:#eef5fa; border:1px solid #F7E8B5; border-radius:14px; padding:16px; margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#134e7a; font-size:0.95rem;">Contactless Smart Card Status</strong>
-                <div style="font-size:0.8rem; color:#134e7a;">Enable 13.56MHz Mifare RFID &amp; NFC chip authorization for gate access and attendance.</div>
+          <div class="bio-modal-banner">
+            <div class="bio-modal-banner-row">
+              <div style="min-width:0; flex:1;">
+                <strong class="bio-modal-banner-title">Contactless Smart Card Status</strong>
+                <div class="bio-modal-banner-sub">Enable 13.56MHz Mifare RFID &amp; NFC chip authorization for gate access and attendance.</div>
               </div>
-              <label style="position:relative; display:inline-block; width:48px; height:26px;">
+              <label class="bio-modal-switch">
                 <input type="checkbox" id="modal-nfc-enabled" ${nfcEnabled ? 'checked' : ''} style="opacity:0; width:0; height:0;">
                 <span style="position:absolute; cursor:pointer; inset:0; background:${nfcEnabled ? '#1A659F' : '#CBD5E1'}; border-radius:26px; transition:0.2s;" id="modal-nfc-slider"></span>
               </label>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+          <div class="bio-modal-grid-2">
             <div>
-              <label style="display:block; font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">
-                Physical NFC Card UID:
-              </label>
-              <div style="display:flex; gap:8px;">
-                <input type="text" id="modal-nfc-uid" class="form-input font-mono" value="${esc(rfidCardId || '04:A2:8F:B1')}" placeholder="e.g. 04:A2:8F:B1" style="font-weight:700; font-size:1rem; border-radius:10px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-detect-nfc" title="Tap physical card to auto-detect UID" style="border-radius:10px; font-weight:700; white-space:nowrap;">
+              <label class="bio-modal-label">Physical NFC Card UID:</label>
+              <div class="bio-modal-uid-row">
+                <input type="text" id="modal-nfc-uid" class="form-input font-mono" value="${esc(rfidCardId || '04:A2:8F:B1')}" placeholder="e.g. 04:A2:8F:B1" style="font-weight:700; font-size:0.95rem; border-radius:10px; min-width:0; flex:1;">
+                <button type="button" class="btn btn-secondary btn-sm bio-modal-detect-btn" id="btn-modal-detect-nfc" title="Tap physical card to auto-detect UID">
                   <i data-lucide="scan"></i> Tap to Detect
                 </button>
               </div>
-              <div style="font-size:0.74rem; color:#64748B; margin-top:4px;">
+              <div class="bio-modal-hint">
                 Tap physical card to USB reader or Android Web NFC sensor.
               </div>
             </div>
 
             <div>
-              <label style="display:block; font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">
-                Chip Architecture:
-              </label>
+              <label class="bio-modal-label">Chip Architecture:</label>
               <select id="modal-nfc-type" class="form-select" style="border-radius:10px;">
                 <option value="13.56MHz Mifare Classic 1K" ${nfcCardType.includes('Mifare') ? 'selected' : ''}>13.56MHz Mifare Classic 1K (Standard)</option>
                 <option value="13.56MHz NTAG213/215/216" ${nfcCardType.includes('NTAG') ? 'selected' : ''}>13.56MHz NTAG213/215/216 NFC Forum</option>
@@ -203,17 +205,17 @@ export class BiometricCredentialModal {
           </div>
 
           <!-- Quick UID generator / simulation triggers -->
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:space-between; padding:12px; background:#F8FAFC; border-radius:12px; border:1px solid #E2E8F0;">
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <span style="font-size:0.78rem; font-weight:700; color:#64748B;">Quick UID Tools:</span>
+          <div class="bio-modal-tools">
+            <div class="bio-modal-tools-left">
+              <span class="bio-modal-tools-title">Quick UID Tools:</span>
               <button type="button" class="btn btn-outline btn-xs" id="btn-gen-random-uid" style="border-radius:9999px;">
-                <i data-lucide="zap" class="ui-ico"></i> Generate Secure Mifare UID
+                <i data-lucide="zap" class="ui-ico"></i> Generate UID
               </button>
               <button type="button" class="btn btn-outline btn-xs" id="btn-test-nfc-chirp" style="border-radius:9999px;">
-                <i data-lucide="volume-2" class="ui-ico"></i> Test NFC Sound
+                <i data-lucide="volume-2" class="ui-ico"></i> Test Sound
               </button>
             </div>
-            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-remove-nfc" style="border-radius:9999px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; font-weight:700;">
+            <button type="button" class="btn btn-secondary btn-xs bio-modal-danger-btn" id="btn-modal-remove-nfc">
               <i data-lucide="trash-2" class="ui-ico"></i> Remove NFC Card
             </button>
           </div>
@@ -221,27 +223,27 @@ export class BiometricCredentialModal {
 
         <!-- TAB 2: AI Face ID & Biometric Vision -->
         <div id="cred-pane-face" class="cred-pane" style="display:none;">
-          <div style="background:#eef5fa; border:1px solid #F7E8B5; border-radius:14px; padding:16px; margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#134e7a; font-size:0.95rem;">AI Face ID Enrollment Status</strong>
-                <div style="font-size:0.8rem; color:#134e7a;">Enable contactless neural facial recognition for campus kiosks.</div>
+          <div class="bio-modal-banner">
+            <div class="bio-modal-banner-row">
+              <div style="min-width:0; flex:1;">
+                <strong class="bio-modal-banner-title">AI Face ID Enrollment Status</strong>
+                <div class="bio-modal-banner-sub">Enable contactless neural facial recognition for campus kiosks.</div>
               </div>
-              <label style="position:relative; display:inline-block; width:48px; height:26px;">
+              <label class="bio-modal-switch">
                 <input type="checkbox" id="modal-face-enabled" ${faceIdEnrolled ? 'checked' : ''} style="opacity:0; width:0; height:0;">
                 <span style="position:absolute; cursor:pointer; inset:0; background:${faceIdEnrolled ? '#1A659F' : '#CBD5E1'}; border-radius:26px; transition:0.2s;" id="modal-face-slider"></span>
               </label>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:center;">
+          <div class="bio-modal-face-grid">
             <!-- Camera / Photo Viewfinder -->
-            <div style="width:100%; max-width:280px; height:240px; margin:0 auto; border-radius:18px; overflow:hidden; background:#0F172A; border:2px solid #10B981; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(16, 185, 129, 0.2);">
+            <div class="bio-modal-viewfinder">
               <video id="modal-face-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
               <img id="modal-face-preview" src="${esc(p.photo || p.avatar || '')}" style="width:100%; height:100%; object-fit:cover; display:${p.photo ? 'block' : 'none'};">
-              <div id="modal-face-placeholder" style="text-align:center; color:#E5C158; display:${p.photo ? 'none' : 'block'};">
-                <i data-lucide="scan-face" style="width:54px; height:54px; margin-bottom:6px;"></i>
-                <div style="font-size:0.75rem; font-weight:700;">STAND IN FRAME</div>
+              <div id="modal-face-placeholder" style="text-align:center; color:#7DD3FC; display:${p.photo ? 'none' : 'block'};">
+                <i data-lucide="scan-face" style="width:50px; height:50px; margin-bottom:6px;"></i>
+                <div style="font-size:0.74rem; font-weight:700;">STAND IN FRAME</div>
               </div>
 
               <!-- HUD corner reticles -->
@@ -252,8 +254,8 @@ export class BiometricCredentialModal {
             </div>
 
             <!-- Face Actions & Quality Insights -->
-            <div>
-              <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <div class="bio-modal-face-actions">
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-start-cam" style="border-radius:10px; font-weight:700;">
                   <i data-lucide="camera"></i> <span id="lbl-modal-cam">Open Camera</span>
                 </button>
@@ -263,28 +265,28 @@ export class BiometricCredentialModal {
                 <button type="button" class="btn btn-primary btn-sm" id="btn-modal-snap-face" style="border-radius:10px; font-weight:700; background:#0E623B; border-color:#0E623B;">
                   <i data-lucide="aperture"></i> Capture Face ID
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-remove-face" style="border-radius:10px; font-weight:700; color:#DC2626; border-color:#FECACA; background:#FEF2F2;">
+                <button type="button" class="btn btn-secondary btn-sm bio-modal-danger-btn" id="btn-modal-remove-face" style="border-radius:10px;">
                   <i data-lucide="trash-2"></i> Remove Face ID
                 </button>
               </div>
 
-              <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:0.82rem;">
-                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                  <span style="color:#64748B; font-weight:700;">Biometric Signature:</span>
-                  <span class="font-mono" style="font-weight:800; color:#0F172A;" id="modal-face-token-lbl">${esc(faceToken || 'NEURAL-EMB-PENDING')}</span>
+              <div class="bio-modal-info-card">
+                <div class="bio-modal-info-row">
+                  <span>Biometric Signature:</span>
+                  <strong class="font-mono" id="modal-face-token-lbl" style="word-break:break-word; text-align:right;">${esc(faceToken || 'NEURAL-EMB-PENDING')}</strong>
                 </div>
-                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                  <span style="color:#64748B; font-weight:700;">Verification Confidence:</span>
-                  <span style="font-weight:800; color:#059669;">${esc(faceConfidence)}</span>
+                <div class="bio-modal-info-row">
+                  <span>Verification Confidence:</span>
+                  <strong style="color:#059669;">${esc(faceConfidence)}</strong>
                 </div>
-                <div style="display:flex; justify-content:space-between;">
-                  <span style="color:#64748B; font-weight:700;">Quality Metric:</span>
-                  <span style="font-weight:700; color:#0F172A;">128-Point Mesh OK</span>
+                <div class="bio-modal-info-row" style="margin-bottom:0;">
+                  <span>Quality Metric:</span>
+                  <strong>68-Point Mesh OK</strong>
                 </div>
               </div>
 
-              <div style="font-size:0.75rem; color:#64748B;">
-                Photo is processed into a secure irreversible mathematical biometric embedding.
+              <div class="bio-modal-hint">
+                Face is processed into an irreversible 128-D mathematical embedding (up to 3 angles).
               </div>
             </div>
           </div>
@@ -292,24 +294,22 @@ export class BiometricCredentialModal {
 
         <!-- TAB 3: Fingerprint & Facility Access Permissions -->
         <div id="cred-pane-finger" class="cred-pane" style="display:none;">
-          <div style="background:#eef5fa; border:1px solid #F7E8B5; border-radius:14px; padding:16px; margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#134e7a; font-size:0.95rem;">Fingerprint Biometric Sensor Status</strong>
-                <div style="font-size:0.8rem; color:#134e7a;">Optical / capacitive biometric turnstile check-in.</div>
+          <div class="bio-modal-banner">
+            <div class="bio-modal-banner-row">
+              <div style="min-width:0; flex:1;">
+                <strong class="bio-modal-banner-title">Fingerprint Biometric Sensor Status</strong>
+                <div class="bio-modal-banner-sub">Optical / capacitive biometric turnstile check-in.</div>
               </div>
-              <label style="position:relative; display:inline-block; width:48px; height:26px;">
+              <label class="bio-modal-switch">
                 <input type="checkbox" id="modal-fp-enabled" ${fingerprintEnrolled ? 'checked' : ''} style="opacity:0; width:0; height:0;">
                 <span style="position:absolute; cursor:pointer; inset:0; background:${fingerprintEnrolled ? '#1A659F' : '#CBD5E1'}; border-radius:26px; transition:0.2s;" id="modal-fp-slider"></span>
               </label>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+          <div class="bio-modal-grid-2">
             <div>
-              <label style="display:block; font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">
-                Registered Finger:
-              </label>
+              <label class="bio-modal-label">Registered Finger:</label>
               <select id="modal-fp-finger" class="form-select" style="border-radius:10px;">
                 <option value="Right Index Finger" selected>Right Index Finger (Primary)</option>
                 <option value="Right Thumb">Right Thumb</option>
@@ -319,41 +319,37 @@ export class BiometricCredentialModal {
             </div>
 
             <div>
-              <label style="display:block; font-size:0.82rem; font-weight:700; color:#475569; margin-bottom:6px;">
-                Biometric Template ID:
-              </label>
+              <label class="bio-modal-label">Biometric Template ID:</label>
               <input type="text" id="modal-fp-token" class="form-input font-mono" value="${esc(fingerprintToken || `BIO-FP-${idKey}-01`)}" style="font-weight:700; border-radius:10px;">
             </div>
           </div>
 
           <!-- Access Permissions Matrix -->
-          <div style="border:1px solid #E2E8F0; border-radius:12px; padding:14px; background:#FFFFFF;">
-            <div style="font-size:0.82rem; font-weight:800; color:#0F172A; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:10px;">
-              Authorized Facility Zones:
-            </div>
-            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; font-size:0.84rem;">
+          <div class="bio-modal-zones-card">
+            <div class="bio-modal-zones-title">Authorized Facility Zones:</div>
+            <div class="bio-modal-zones-grid">
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Campus Main Gate
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Campus Main Gate
               </label>
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Central Library
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Central Library
               </label>
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Computer Science Lab
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Computer Science Lab
               </label>
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Hostel Gate Pass
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Hostel Gate Pass
               </label>
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Dining Hall / Canteen
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Dining Hall / Canteen
               </label>
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" checked style="accent-color:#0E623B;"> Examination Hall
+                <input type="checkbox" checked style="accent-color:#1A659F;"> Examination Hall
               </label>
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; margin-top:12px;">
-            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-remove-fp" style="border-radius:9999px; color:#DC2626; border-color:#FECACA; background:#FEF2F2; font-weight:700;">
+            <button type="button" class="btn btn-secondary btn-xs bio-modal-danger-btn" id="btn-modal-remove-fp">
               <i data-lucide="trash-2" class="ui-ico"></i> Remove Fingerprint Data
             </button>
           </div>
@@ -362,16 +358,16 @@ export class BiometricCredentialModal {
     `;
 
     const footerHtml = `
-      <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <div class="bio-modal-footer">
+        <div class="bio-modal-footer-left">
           <button class="btn btn-secondary" id="btn-modal-cred-cancel" style="border-radius:12px; font-weight:700; padding:10px 18px;">
             Cancel
           </button>
-          <button type="button" class="btn btn-secondary" id="btn-modal-cred-remove-all" style="border-radius:12px; font-weight:700; padding:10px 16px; color:#DC2626; border-color:#FECACA; background:#FEF2F2;">
-            <i data-lucide="trash-2"></i> Remove All Biometrics
+          <button type="button" class="btn btn-secondary bio-modal-danger-btn" id="btn-modal-cred-remove-all" style="border-radius:12px; padding:10px 14px;">
+            <i data-lucide="trash-2"></i> <span class="bio-tab-lbl-full">Remove All Biometrics</span><span class="bio-tab-lbl-short">Remove All</span>
           </button>
         </div>
-        <button class="btn btn-primary" id="btn-modal-cred-save" style="border-radius:12px; font-weight:700; padding:10px 24px; background:#0E623B; border-color:#0E623B;">
+        <button class="btn btn-primary bio-modal-save-btn" id="btn-modal-cred-save">
           <i data-lucide="check"></i> Save &amp; Issue Smart Credentials
         </button>
       </div>

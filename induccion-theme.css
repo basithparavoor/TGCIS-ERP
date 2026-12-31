@@ -7605,3 +7605,419 @@ body.dark-hall-mode .sp-card-title {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ===== Biometric / Smart Credentials Modal — Responsive & Dark Hall Mode ===== */
+.bio-modal-root {
+  font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
+  color: var(--text-main, #0F172A);
+}
+.bio-modal-hero {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.bio-modal-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.bio-modal-avatar {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border: 2.5px solid #1A659F;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #EEF5FA;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bio-modal-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bio-modal-name {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.2;
+}
+.bio-modal-sub {
+  font-size: 0.79rem;
+  color: #64748B;
+  margin-top: 2px;
+}
+.bio-modal-status-badge {
+  padding: 5px 12px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  border-radius: 9999px !important;
+  white-space: nowrap;
+}
+.bio-modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+}
+.bio-modal-tab {
+  font-weight: 700 !important;
+  border-radius: 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  font-size: 0.8rem !important;
+  min-width: 0;
+  white-space: nowrap;
+  border: none !important;
+  background: transparent;
+  color: #475569;
+}
+.bio-modal-tab.active {
+  background: #1A659F !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(26, 101, 159, 0.25);
+}
+.bio-tab-lbl-short { display: none; }
+.bio-modal-banner {
+  background: #EEF5FA;
+  border: 1px solid #BFDBFE;
+  border-radius: 14px;
+  padding: 13px 14px;
+  margin-bottom: 16px;
+}
+.bio-modal-banner-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.bio-modal-banner-title {
+  display: block;
+  color: #0B2239;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.bio-modal-banner-sub {
+  font-size: 0.77rem;
+  color: #334155;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.bio-modal-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.bio-modal-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.bio-modal-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 5px;
+}
+.bio-modal-uid-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.bio-modal-detect-btn {
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bio-modal-hint {
+  font-size: 0.73rem;
+  color: #64748B;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.bio-modal-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px;
+  background: #F8FAFC;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+}
+.bio-modal-tools-left {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bio-modal-tools-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #64748B;
+}
+.bio-modal-danger-btn {
+  color: #DC2626 !important;
+  border-color: #FECACA !important;
+  background: #FEF2F2 !important;
+  border-radius: 9999px !important;
+  font-weight: 700 !important;
+}
+.bio-modal-face-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.bio-modal-viewfinder {
+  width: 100%;
+  max-width: 260px;
+  height: 230px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0F172A;
+  border: 2px solid #1A659F;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(11, 34, 57, 0.22);
+}
+.bio-modal-face-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bio-modal-face-actions .btn {
+  justify-content: center;
+  white-space: nowrap;
+}
+.bio-modal-info-card {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+}
+.bio-modal-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 5px;
+  color: #475569;
+}
+.bio-modal-info-row strong {
+  color: #0F172A;
+}
+.bio-modal-zones-card {
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 13px;
+  background: #FFFFFF;
+}
+.bio-modal-zones-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0F172A;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+.bio-modal-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  font-size: 0.82rem;
+}
+.bio-modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bio-modal-footer-left {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bio-modal-save-btn {
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  padding: 10px 22px !important;
+  background: #1A659F !important;
+  border-color: #1A659F !important;
+}
+
+@media (max-width: 640px) {
+  .bio-modal-hero {
+    padding: 12px;
+    gap: 8px;
+  }
+  .bio-modal-avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .bio-modal-name {
+    font-size: 0.96rem;
+  }
+  .bio-modal-status-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+  }
+  .bio-tab-lbl-full { display: none; }
+  .bio-tab-lbl-short { display: inline; }
+  .bio-modal-tab {
+    flex-direction: column !important;
+    gap: 3px !important;
+    padding: 8px 4px !important;
+    font-size: 0.72rem !important;
+  }
+  .bio-modal-tab svg,
+  .bio-modal-tab i {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  .bio-modal-grid-2,
+  .bio-modal-face-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .bio-modal-viewfinder {
+    max-width: 100%;
+    height: 220px;
+  }
+  .bio-modal-uid-row {
+    flex-direction: column;
+  }
+  .bio-modal-detect-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .bio-modal-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bio-modal-tools-left {
+    width: 100%;
+  }
+  .bio-modal-tools-title {
+    width: 100%;
+  }
+  .bio-modal-tools .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .bio-modal-zones-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 0.78rem;
+  }
+  .bio-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .bio-modal-footer-left {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .bio-modal-footer-left .btn,
+  .bio-modal-save-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Dark Hall Mode Support */
+body.dark-hall-mode .bio-modal-hero,
+html.dark-hall-mode .bio-modal-hero,
+body.dark-hall-mode .bio-modal-tools,
+html.dark-hall-mode .bio-modal-tools,
+body.dark-hall-mode .bio-modal-info-card,
+html.dark-hall-mode .bio-modal-info-card,
+body.dark-hall-mode .bio-modal-zones-card,
+html.dark-hall-mode .bio-modal-zones-card {
+  background: #141E2E !important;
+  border-color: #243347 !important;
+  color: #E2E8F0 !important;
+}
+body.dark-hall-mode .bio-modal-name,
+html.dark-hall-mode .bio-modal-name,
+body.dark-hall-mode .bio-modal-info-row strong,
+html.dark-hall-mode .bio-modal-info-row strong,
+body.dark-hall-mode .bio-modal-zones-title,
+html.dark-hall-mode .bio-modal-zones-title {
+  color: #F8FAFC !important;
+}
+body.dark-hall-mode .bio-modal-sub,
+html.dark-hall-mode .bio-modal-sub,
+body.dark-hall-mode .bio-modal-label,
+html.dark-hall-mode .bio-modal-label,
+body.dark-hall-mode .bio-modal-hint,
+html.dark-hall-mode .bio-modal-hint,
+body.dark-hall-mode .bio-modal-info-row,
+html.dark-hall-mode .bio-modal-info-row,
+body.dark-hall-mode .bio-modal-tools-title,
+html.dark-hall-mode .bio-modal-tools-title {
+  color: #94A3B8 !important;
+}
+body.dark-hall-mode .bio-modal-tabs,
+html.dark-hall-mode .bio-modal-tabs {
+  background: #0F172A !important;
+  border-color: #243347 !important;
+}
+body.dark-hall-mode .bio-modal-tab,
+html.dark-hall-mode .bio-modal-tab {
+  color: #CBD5E1 !important;
+}
+body.dark-hall-mode .bio-modal-banner,
+html.dark-hall-mode .bio-modal-banner {
+  background: rgba(26, 101, 159, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+body.dark-hall-mode .bio-modal-banner-title,
+html.dark-hall-mode .bio-modal-banner-title {
+  color: #BAE6FD !important;
+}
+body.dark-hall-mode .bio-modal-banner-sub,
+html.dark-hall-mode .bio-modal-banner-sub {
+  color: #CBD5E1 !important;
+}
+body.dark-hall-mode .bio-modal-danger-btn,
+html.dark-hall-mode .bio-modal-danger-btn {
+  background: rgba(220, 38, 38, 0.15) !important;
+  border-color: rgba(248, 113, 113, 0.38) !important;
+  color: #FCA5A5 !important;
+}
