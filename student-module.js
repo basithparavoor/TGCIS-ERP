@@ -55,7 +55,8 @@ export class StudentModule {
     const esc = (v) => UIComponents.escapeHtml(v);
     const canManage = PermissionEngine.can(CAPABILITIES.MANAGE_STUDENTS);
     const getBioStatus = (s) => {
-      const hasFace = Boolean(s.faceIdEnrolled || s.faceToken || s.face_token);
+      const fTok = String(s.faceToken || s.face_token || '');
+      const hasFace = fTok.startsWith('FD2:') || fTok.startsWith('FD1:');
       const hasNfc = Boolean(s.rfidCardId || s.rfid_uid || s.nfcUid || s.nfc_uid);
       const hasFp = Boolean(s.fingerprintEnrolled || s.fingerprintToken || s.fingerprint_token);
       return { hasFace, hasNfc, hasFp, count: (hasFace ? 1 : 0) + (hasNfc ? 1 : 0) + (hasFp ? 1 : 0) };
@@ -395,7 +396,7 @@ export class StudentModule {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const students = this._students || [];
     const bioState = (s) => ({
-      face: Boolean(s.faceIdEnrolled || s.faceToken || s.face_token),
+      face: (() => { const t = String(s.faceToken || s.face_token || ''); return t.startsWith('FD2:') || t.startsWith('FD1:'); })(),
       nfc: Boolean(s.rfidCardId || s.rfid_uid || s.nfcUid || s.nfc_uid),
       fp: Boolean(s.fingerprintEnrolled || s.fingerprintToken || s.fingerprint_token)
     });
@@ -1816,7 +1817,7 @@ export class StudentModule {
     const bedLabel = s.dormSeatNo || s.hostelBed || '—';
 
     // Biometrics
-    const hasFace = Boolean(s.faceIdEnrolled || s.face_id_enrolled || s.faceToken || s.face_token);
+    const hasFace = (() => { const t = String(s.faceToken || s.face_token || ''); return t.startsWith('FD2:') || t.startsWith('FD1:'); })();
     const hasNfc = Boolean(s.nfcEnabled || s.nfc_enabled || s.nfcUid || s.nfc_uid || s.nfcTagId || s.nfc_tag_id || s.rfidCardId);
     const hasFp = Boolean(s.fingerprintEnrolled || s.fingerprint_enrolled || s.fingerprintToken || s.fingerprint_token);
     const isOrphan = Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN');

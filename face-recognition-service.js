@@ -327,42 +327,21 @@ function describeFailureReason(det) {
 }
 
 /**
- * Resolve a student's enrolled 128-D descriptor list from:
- *   1. Enrolled `faceToken` / `face_token` (`FD2:` multi-sample or `FD1:` single-sample)
- *   2. Explicit `faceIdEnrolled === true` student photo fallback (strict quality gate)
+ * Resolve a student's enrolled 128-D descriptor list strictly from:
+ *   `faceToken` / `face_token` (`FD2:` multi-sample or `FD1:` single-sample).
+ * Official student photograph (`student.photo`) is kept strictly separate and is NEVER used for Face ID matching.
  */
 export async function getStudentDescriptors(student) {
   if (!student) return [];
   const rawToken = student.faceToken || student.face_token || '';
-  const photo = student.photo || '';
-  const enrolled = Boolean(student.faceIdEnrolled || student.face_id_enrolled);
-  const cacheKey = `${rawToken.slice(0, 48)}|${rawToken.length}|${enrolled ? 1 : 0}|${photo.slice(0, 64)}`;
+  const cacheKey = `${rawToken.slice(0, 48)}|${rawToken.length}`;
 
   const cached = _descriptorCache.get(student.id);
   if (cached && cached.key === cacheKey) return cached.descriptors;
 
   const parsedList = parseDescriptorList(rawToken);
-  if (parsedList.length) {
-    _descriptorCache.set(student.id, { key: cacheKey, descriptors: parsedList });
-    return parsedList;
-  }
-
-  // Only fall back to photo when Face ID was explicitly marked enrolled
-  if (enrolled && photo && (photo.startsWith('data:image') || photo.startsWith('http'))) {
-    try {
-      const img = await loadImageForFace(photo);
-      const res = await detectAndDescribe(img, null, { isReference: true, minScore: 0.65 });
-      const list = res.found ? [res.descriptor] : [];
-      _descriptorCache.set(student.id, { key: cacheKey, descriptors: list });
-      return list;
-    } catch (_) {
-      _descriptorCache.set(student.id, { key: cacheKey, descriptors: [] });
-      return [];
-    }
-  }
-
-  _descriptorCache.set(student.id, { key: cacheKey, descriptors: [] });
-  return [];
+  _descriptorCache.set(student.id, { key: cacheKey, descriptors: parsedList });
+  return parsedList;
 }
 
 export async function getStudentDescriptor(student) {
@@ -434,16 +413,16 @@ export async function matchFrameAgainstStudents(videoEl, students = [], specific
     };
   }
 
-  // 1-to-N matching strictly across enrolled Face ID templates ONLY (never random ID thumbnails)
+  // 1-to-N matching strictly across enrolled Face ID biometric templates ONLY (NEVER student.photo)
   const candidates = (students || []).filter((s) => {
     const tok = s.faceToken || s.face_token || '';
-    return isEnrolledDescriptorToken(tok) || (Boolean(s.faceIdEnrolled || s.face_id_enrolled) && Boolean(s.photo));
+    return isEnrolledDescriptorToken(tok);
   });
 
   if (!candidates.length) {
     return {
       status: 'NO_ENROLLED',
-      message: 'No students have a verified Face ID enrolled yet. Enroll student Face ID via webcam first (ID photos alone are disabled to prevent false matches).'
+      message: 'No students have a Face ID biometric template enrolled yet. Capture Face ID in Smart Biometrics first (official student photographs are separate and never used for Face ID matching).'
     };
   }
 

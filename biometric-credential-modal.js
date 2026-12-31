@@ -9,6 +9,7 @@
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
+import { mediaService, compressImageDataUrl } from './media-service.js';
 import { detectAndDescribe, serializeDescriptorList, parseDescriptorList, isEnrolledDescriptorToken, clearFaceDescriptorCache } from './face-recognition-service.js';
 
 class CredentialAudio {
@@ -88,13 +89,20 @@ export class BiometricCredentialModal {
     const name = isStudent ? (p.fullName || 'Student') : (p.name || 'Staff Member');
     const roleLabel = isStudent ? `Class ${p.grade || 'STD-I'}` : (p.designation || p.department || 'Faculty');
 
-    // Current smart credentials or defaults
+    // Current smart credentials — strictly separate from official student photograph (`p.photo`)
     const rfidCardId = p.rfidCardId || p.rfid_uid || p.nfcUid || '';
     const nfcEnabled = p.nfcEnabled !== false && !!rfidCardId;
     const nfcCardType = p.nfcCardType || '13.56MHz Mifare Classic 1K';
-    const faceIdEnrolled = p.faceIdEnrolled || !!p.faceToken || !!p.photo;
-    const faceToken = p.faceToken || (faceIdEnrolled ? `NEURAL-EMB-${idKey}-${Math.random().toString(36).substring(2, 7).toUpperCase()}` : '');
-    const faceConfidence = p.faceConfidence || '99.2%';
+    const rawFaceToken = String(p.faceToken || p.face_token || '');
+    const hasRealFaceTemplate = isEnrolledDescriptorToken(rawFaceToken);
+    const existingFaceSamples = hasRealFaceTemplate ? parseDescriptorList(rawFaceToken).length : 0;
+    const faceIdEnrolled = Boolean(hasRealFaceTemplate && p.faceIdEnrolled !== false);
+    const faceToken = hasRealFaceTemplate ? rawFaceToken : '';
+    const faceTokenLabel = hasRealFaceTemplate
+      ? `${rawFaceToken.startsWith('FD2:') ? 'FD2 Multi-Angle' : 'FD1 Verified'} (${existingFaceSamples}/3 sample${existingFaceSamples === 1 ? '' : 's'})`
+      : 'NOT ENROLLED';
+    const faceConfidence = hasRealFaceTemplate ? (p.faceConfidence || '128-D Verified') : '—';
+    const officialPhotoInitial = p.photo || p.avatar || '';
     const fingerprintEnrolled = p.fingerprintEnrolled || !!p.fingerprintToken;
     const fingerprintToken = p.fingerprintToken || (fingerprintEnrolled ? `BIO-FP-${idKey}-01` : '');
 
@@ -237,13 +245,14 @@ export class BiometricCredentialModal {
           </div>
 
           <div class="bio-modal-face-grid">
-            <!-- Camera / Photo Viewfinder -->
+            <!-- Separate Face ID Biometric Camera Viewfinder (never displays or overwrites official photograph) -->
             <div class="bio-modal-viewfinder">
               <video id="modal-face-video" autoplay playsinline muted style="width:100%; height:100%; object-fit:cover; display:none;"></video>
-              <img id="modal-face-preview" src="${esc(p.photo || p.avatar || '')}" style="width:100%; height:100%; object-fit:cover; display:${p.photo ? 'block' : 'none'};">
-              <div id="modal-face-placeholder" style="text-align:center; color:#7DD3FC; display:${p.photo ? 'none' : 'block'};">
-                <i data-lucide="scan-face" style="width:50px; height:50px; margin-bottom:6px;"></i>
-                <div style="font-size:0.74rem; font-weight:700;">STAND IN FRAME</div>
+              <img id="modal-face-preview" src="" alt="Face ID Capture Preview" style="width:100%; height:100%; object-fit:cover; display:none;">
+              <div id="modal-face-placeholder" style="text-align:center; color:#7DD3FC; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px;">
+                <i data-lucide="scan-face" style="width:48px; height:48px; margin-bottom:6px; color:${hasRealFaceTemplate ? '#10B981' : '#7DD3FC'};"></i>
+                <div style="font-size:0.74rem; font-weight:800; color:${hasRealFaceTemplate ? '#6EE7B7' : '#BAE6FD'};">${hasRealFaceTemplate ? 'FACE ID ENROLLED' : 'STAND IN FRAME'}</div>
+                <div style="font-size:0.66rem; color:#94A3B8; margin-top:3px;">${hasRealFaceTemplate ? `${existingFaceSamples} angle${existingFaceSamples === 1 ? '' : 's'} saved • Open cam to re-capture` : 'Biometric scan only (separate from Photo)'}</div>
               </div>
 
               <!-- HUD corner reticles -->
@@ -272,22 +281,48 @@ export class BiometricCredentialModal {
 
               <div class="bio-modal-info-card">
                 <div class="bio-modal-info-row">
-                  <span>Biometric Signature:</span>
-                  <strong class="font-mono" id="modal-face-token-lbl" style="word-break:break-word; text-align:right;">${esc(faceToken || 'NEURAL-EMB-PENDING')}</strong>
+                  <span>Face ID Template:</span>
+                  <strong class="font-mono" id="modal-face-token-lbl" data-raw-token="${esc(faceToken)}" style="word-break:break-word; text-align:right; color:${hasRealFaceTemplate ? '#059669' : '#64748B'};">${esc(faceTokenLabel)}</strong>
                 </div>
                 <div class="bio-modal-info-row">
-                  <span>Verification Confidence:</span>
-                  <strong style="color:#059669;">${esc(faceConfidence)}</strong>
+                  <span>Verification Mode:</span>
+                  <strong style="color:#1A659F;">Strict 128-D (≤ 0.39)</strong>
                 </div>
                 <div class="bio-modal-info-row" style="margin-bottom:0;">
                   <span>Quality Metric:</span>
-                  <strong>68-Point Mesh OK</strong>
+                  <strong>${esc(faceConfidence)} • 68-Point Mesh</strong>
                 </div>
               </div>
 
               <div class="bio-modal-hint">
-                Face is processed into an irreversible 128-D mathematical embedding (up to 3 angles).
+                Face ID is stored as an irreversible 128-D biometric template (up to 3 angles). It is completely separate from the student’s official photograph below.
               </div>
+            </div>
+          </div>
+
+          <!-- Separate Official Student Photograph Card (See / Edit / Delete independently) -->
+          <div class="bio-modal-info-card" style="margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 200px;">
+              <div id="bio-official-photo-wrap" style="width:52px; height:64px; border-radius:8px; overflow:hidden; border:1.5px solid #BFDBFE; background:#EEF5FA; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                ${officialPhotoInitial
+                  ? `<img id="bio-official-photo-img" src="${esc(officialPhotoInitial)}" alt="Official Photograph" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" data-att-photo-popup="1" data-photo-name="${esc(name)}" data-photo-reg="${esc(idKey)}" data-photo-level="${esc(roleLabel)}">`
+                  : `<i data-lucide="image-off" style="width:20px; height:20px; color:#94A3B8;"></i>`}
+              </div>
+              <div style="min-width:0;">
+                <div style="font-size:0.84rem; font-weight:800; color:var(--text-main, #0F172A);">Official Student Photograph</div>
+                <div class="bio-modal-hint" style="margin-top:2px;" id="bio-official-photo-status">
+                  ${officialPhotoInitial ? 'Used on ID Cards, Hall Tickets, Profile &amp; Tables (NOT used for Face ID).' : 'No photograph uploaded yet. Separate from Face ID.'}
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="bio-official-photo-file" accept="image/*" style="display:none;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bio-upload-photo" style="border-radius:9px; font-weight:700;">
+                <i data-lucide="upload"></i> ${officialPhotoInitial ? 'Change Photo' : 'Upload Photo'}
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm bio-modal-danger-btn" id="btn-bio-del-photo" style="border-radius:9px; display:${officialPhotoInitial ? 'inline-flex' : 'none'};">
+                <i data-lucide="trash-2"></i> Delete
+              </button>
             </div>
           </div>
         </div>
@@ -625,9 +660,9 @@ export class BiometricCredentialModal {
       }
       if (videoEl) videoEl.style.display = 'none';
       if (previewEl) { previewEl.src = ''; previewEl.style.display = 'none'; }
-      if (placeholderEl) placeholderEl.style.display = 'block';
+      if (placeholderEl) placeholderEl.style.display = 'flex';
       if (startCamLbl) startCamLbl.innerText = 'Open Camera';
-      UIComponents.showToast('Face ID cleared. Click Save to apply.', 'info');
+      UIComponents.showToast('Face ID cleared (official photograph kept). Click Save to apply.', 'info');
     });
 
     modal.querySelector('#btn-modal-remove-fp')?.addEventListener('click', () => {
@@ -666,10 +701,97 @@ export class BiometricCredentialModal {
       try {
         auditService.log('BIOMETRIC_CREDENTIALS_REMOVED', `All biometric/face/NFC credentials removed for ${name} (${idKey}).`, { id: p.id });
       } catch (e) {}
-      UIComponents.showToast(`Removed all biometric & face data for ${name}.`, 'info');
+      UIComponents.showToast(`Removed all biometric & Face ID data for ${name}. Official photograph kept.`, 'info');
       UIComponents.closeModal();
       if (typeof onSave === 'function') onSave({ ...p, ...cleared });
       window.dispatchEvent(new CustomEvent('tms_student_biometrics_updated', { detail: { id: p.id, updates: cleared } }));
+    });
+
+    // Separate Official Student Photograph controls (never touches Face ID template)
+    let officialPhotoValue = officialPhotoInitial;
+    let officialPhotoChanged = false;
+    let officialPhotoUploadPromise = null;
+    const offPhotoWrap = modal.querySelector('#bio-official-photo-wrap');
+    const offPhotoFile = modal.querySelector('#bio-official-photo-file');
+    const offPhotoUploadBtn = modal.querySelector('#btn-bio-upload-photo');
+    const offPhotoDelBtn = modal.querySelector('#btn-bio-del-photo');
+    const offPhotoStatus = modal.querySelector('#bio-official-photo-status');
+    const heroAvatarEl = modal.querySelector('.bio-modal-avatar');
+
+    const syncOfficialPhotoUi = () => {
+      const has = Boolean(officialPhotoValue);
+      if (offPhotoWrap) {
+        offPhotoWrap.innerHTML = has
+          ? `<img id="bio-official-photo-img" src="${esc(officialPhotoValue)}" alt="Official Photograph" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" data-att-photo-popup="1" data-photo-name="${esc(name)}" data-photo-reg="${esc(idKey)}" data-photo-level="${esc(roleLabel)}">`
+          : `<i data-lucide="image-off" style="width:20px; height:20px; color:#94A3B8;"></i>`;
+      }
+      if (heroAvatarEl) {
+        heroAvatarEl.innerHTML = has
+          ? `<img src="${esc(officialPhotoValue)}" style="width:100%;height:100%;object-fit:cover;">`
+          : `<i data-lucide="user" style="width:20px;height:20px;color:#64748b;"></i>`;
+      }
+      if (offPhotoUploadBtn) offPhotoUploadBtn.innerHTML = `<i data-lucide="upload"></i> ${has ? 'Change Photo' : 'Upload Photo'}`;
+      if (offPhotoDelBtn) offPhotoDelBtn.style.display = has ? 'inline-flex' : 'none';
+      if (offPhotoStatus) {
+        offPhotoStatus.textContent = has
+          ? 'Used on ID Cards, Hall Tickets, Profile & Tables (NOT used for Face ID).'
+          : 'No photograph uploaded yet. Click Save to persist removal.';
+      }
+      UIComponents.refreshIcons();
+    };
+
+    offPhotoUploadBtn?.addEventListener('click', () => offPhotoFile?.click());
+    offPhotoFile?.addEventListener('change', () => {
+      const file = offPhotoFile.files && offPhotoFile.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const compressed = await compressImageDataUrl(ev.target.result, { maxWidth: 360, maxHeight: 480, quality: 0.78 }).catch(() => ev.target.result);
+          officialPhotoValue = compressed;
+          officialPhotoChanged = true;
+          syncOfficialPhotoUi();
+          if (mediaService.isProxyEnabled()) {
+            const folder = String(idKey || 'STU').trim();
+            officialPhotoUploadPromise = mediaService.uploadPhoto({
+              dataUrl: compressed,
+              folder,
+              fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`,
+              alreadyCompressed: true,
+              timeoutMs: 3500
+            }).then((up) => {
+              if (up?.url && officialPhotoChanged) {
+                officialPhotoValue = up.url;
+                syncOfficialPhotoUi();
+                return up.url;
+              }
+              return officialPhotoValue;
+            }).catch(() => officialPhotoValue);
+          } else {
+            officialPhotoUploadPromise = null;
+          }
+          UIComponents.showToast('Official photograph updated! Click Save to persist.', 'info');
+        } catch (err) {
+          UIComponents.showToast(`Photo error: ${err?.message || 'Could not process image'}`, 'danger');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    offPhotoDelBtn?.addEventListener('click', async () => {
+      const ok = await UIComponents.confirm({
+        title: 'Delete Official Photograph?',
+        message: `Remove the official photograph for ${name}? Their Face ID biometric template will NOT be affected.`,
+        confirmText: 'Delete Photo',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
+      officialPhotoValue = '';
+      officialPhotoChanged = true;
+      officialPhotoUploadPromise = null;
+      if (offPhotoFile) offPhotoFile.value = '';
+      syncOfficialPhotoUi();
+      UIComponents.showToast('Photograph removed (Face ID kept). Click Save to persist.', 'info');
     });
 
     // Save and Persist
@@ -686,19 +808,23 @@ export class BiometricCredentialModal {
         saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving Credentials...';
       }
 
+      if (officialPhotoUploadPromise) {
+        officialPhotoValue = await officialPhotoUploadPromise;
+        officialPhotoUploadPromise = null;
+      }
+
       const isNfcOn = modal.querySelector('#modal-nfc-enabled')?.checked;
       const isFaceOn = modal.querySelector('#modal-face-enabled')?.checked;
       const isFpOn = modal.querySelector('#modal-fp-enabled')?.checked;
       const uidVal = modal.querySelector('#modal-nfc-uid')?.value.trim();
       const nfcTypeVal = modal.querySelector('#modal-nfc-type')?.value;
       const fpTokenVal = modal.querySelector('#modal-fp-token')?.value.trim();
-      const updatedPhoto = previewEl && previewEl.src && !previewEl.src.includes('data:image') ? p.photo : (previewEl?.src || p.photo);
 
       const faceRemoved = !isFaceOn || tokenLbl?.innerText === 'REMOVED';
-      const finalFaceToken = (isFaceOn && !faceRemoved)
-        ? (capturedFaceDescriptorToken || tokenLbl?.dataset?.rawToken || (isEnrolledDescriptorToken(String(p.faceToken || '')) ? p.faceToken : '') || faceToken)
-        : '';
+      const candidateToken = capturedFaceDescriptorToken || tokenLbl?.dataset?.rawToken || faceToken;
+      const finalFaceToken = (isFaceOn && !faceRemoved && isEnrolledDescriptorToken(candidateToken)) ? candidateToken : '';
       const faceCount = parseDescriptorList(finalFaceToken).length;
+      const realFaceEnrolled = Boolean(isFaceOn && !faceRemoved && finalFaceToken);
       clearFaceDescriptorCache(p.id);
       const updates = {
         rfidCardId: isNfcOn ? uidVal : '',
@@ -707,14 +833,17 @@ export class BiometricCredentialModal {
         nfcEnabled: Boolean(isNfcOn && uidVal),
         nfcCardType: nfcTypeVal,
         nfcIssuedDate: new Date().toISOString().split('T')[0],
-        faceIdEnrolled: Boolean(isFaceOn && !faceRemoved),
+        faceIdEnrolled: realFaceEnrolled,
         faceToken: finalFaceToken,
-        faceConfidence: (isFaceOn && !faceRemoved) ? (faceCount >= 2 ? `High-Precision (${faceCount} angles)` : (isEnrolledDescriptorToken(finalFaceToken) ? '128-D Verified' : 'Photo Match')) : '',
-        photo: faceRemoved ? (p.photo || '') : (updatedPhoto || p.photo),
+        faceConfidence: realFaceEnrolled ? (faceCount >= 2 ? `High-Precision (${faceCount} angles)` : '128-D Verified') : '',
         fingerprintEnrolled: Boolean(isFpOn && fpTokenVal),
         fingerprintToken: isFpOn ? fpTokenVal : '',
-        biometricStatus: (isNfcOn || isFaceOn || isFpOn) ? 'Active' : 'Unenrolled'
+        biometricStatus: (isNfcOn || realFaceEnrolled || isFpOn) ? 'Active' : 'Unenrolled'
       };
+      // Strictly ONLY update `photo` if user explicitly uploaded/deleted the Official Photograph
+      if (officialPhotoChanged) {
+        updates.photo = officialPhotoValue || null;
+      }
 
       const collection = isStudent ? 'students' : 'staff_directory';
       await dbService.update(collection, p.id, updates);
