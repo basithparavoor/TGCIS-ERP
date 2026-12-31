@@ -214,15 +214,55 @@ export class ExamLogisticsModule {
     this._students = institutionService.filterByActiveSchool(rawStudents || [])
       .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
 
-    // Unified staff list
-    const staffMap = new Map();
-    (rawStaff || []).forEach((s) => { if (s.name || s.fullName) staffMap.set(s.id, { id: s.id, name: s.name || s.fullName, role: s.designation || s.role || 'Faculty' }); });
-    (rawProfiles || []).forEach((p) => {
-      if (p.role && !['student', 'parent', 'pending'].includes(p.role) && (p.fullName || p.name)) {
-        if (!staffMap.has(p.id)) staffMap.set(p.id, { id: p.id, name: p.fullName || p.name, role: p.role });
-      }
+    // Unified, deduplicated staff list (merge staff_directory + profiles by email / normalized name / id)
+    // Prefer profiles UUID as `id` so logged-in user.id matches handover/collector assignments,
+    // while keeping the richer staff_directory name & designation.
+    const normName = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normEmail = (v) => String(v || '').trim().toLowerCase();
+    const staffEntries = [];
+    const findMatch = (id, email, name) => staffEntries.find((e) =>
+      (id && e.id === id) ||
+      (email && e.email && e.email === email) ||
+      (name && e.normName && e.normName === name)
+    );
+    (rawStaff || []).forEach((s) => {
+      const displayName = String(s.name || s.fullName || '').trim();
+      if (!displayName) return;
+      const email = normEmail(s.email);
+      const nn = normName(displayName);
+      if (findMatch(s.id, email, nn)) return;
+      staffEntries.push({
+        id: s.id,
+        email,
+        normName: nn,
+        name: displayName,
+        role: s.designation || s.role || 'Faculty'
+      });
     });
-    this._staff = Array.from(staffMap.values()).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    (rawProfiles || []).forEach((p) => {
+      if (!p.role || ['student', 'parent', 'pending'].includes(p.role)) return;
+      const displayName = String(p.fullName || p.name || '').trim();
+      if (!displayName) return;
+      const email = normEmail(p.email);
+      const nn = normName(displayName);
+      const existing = findMatch(p.id, email, nn);
+      if (existing) {
+        // Upgrade ID to auth profile UUID so teacher login matches assignedTeacherId cleanly
+        if (p.id && /^[0-9a-f-]{32,36}$/i.test(String(p.id))) existing.id = p.id;
+        if (!existing.email && email) existing.email = email;
+        return;
+      }
+      staffEntries.push({
+        id: p.id,
+        email,
+        normName: nn,
+        name: displayName,
+        role: p.role
+      });
+    });
+    this._staff = staffEntries
+      .map(({ id, name, role, email }) => ({ id, name, role, email }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
     if (!this._selectedHallId || !this._halls.some((h) => h.id === this._selectedHallId)) {
       this._selectedHallId = this._halls[0]?.id || '';
