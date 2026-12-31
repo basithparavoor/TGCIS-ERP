@@ -368,7 +368,10 @@ export class StudentLeaveModule {
           gatePassNo: leave.gatePassNo || `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
           updatedAt: nowIso
         };
-        await dbService.update('student_leaves', leave.id, updates);
+        const saved = await dbService.update('student_leaves', leave.id, updates);
+      if (saved && saved._syncError) {
+        UIComponents.showToast(`Updated locally, but cloud sync failed: ${saved._syncError}`, 'warning');
+      }
         try { await dbService.update('students', leave.studentId, { leaveStatus: 'approved', activeLeaveId: leave.id }); } catch (_) {}
         UIComponents.showToast(`Approved & Gate Pass issued for ${leave.studentName}. Attendance locked as ON LEAVE.`, 'success');
         this.render(container);
@@ -692,7 +695,11 @@ export class StudentLeaveModule {
         createdAt: new Date().toISOString()
       };
 
-      await dbService.insert('student_leaves', record);
+      const saved = await dbService.insert('student_leaves', record);
+      if (saved && saved._syncError) {
+        UIComponents.showToast(`Saved locally, but cloud sync failed: ${saved._syncError}`, 'warning');
+        return;
+      }
       try {
         await dbService.update('students', studentId, {
           leaveStatus: 'approved',
@@ -812,7 +819,10 @@ export class StudentLeaveModule {
         updatedAt: new Date().toISOString()
       };
 
-      await dbService.update('student_leaves', leave.id, updates);
+      const saved = await dbService.update('student_leaves', leave.id, updates);
+      if (saved && saved._syncError) {
+        UIComponents.showToast(`Updated locally, but cloud sync failed: ${saved._syncError}`, 'warning');
+      }
       try {
         await dbService.update('students', leave.studentId, { leaveStatus: null, activeLeaveId: null });
       } catch (_) {}
