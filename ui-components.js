@@ -793,6 +793,103 @@ export class UIComponents {
       });
     });
   }
+
+  /**
+   * Premium Asynchronous Input Prompt Modal (replaces native browser prompt()).
+   * Matches TGCIS Royal Blue Light & Dark Hall Mode .tms-confirm-box design.
+   */
+  static prompt({
+    title = 'Enter Value',
+    message = '',
+    defaultValue = '',
+    placeholder = '',
+    prefix = '',
+    confirmText = 'OK',
+    cancelText = 'Cancel',
+    type = 'info',
+    icon = 'edit-3'
+  } = {}) {
+    return new Promise((resolve) => {
+      const existing = document.getElementById('tms-confirm-overlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'tms-confirm-overlay';
+      overlay.className = 'tms-confirm-overlay';
+
+      let iconColor = '#1A659F';
+      let iconBg = 'rgba(26, 101, 159, 0.1)';
+      let iconBorder = 'rgba(26, 101, 159, 0.25)';
+      let btnBg = '#1A659F';
+      if (type === 'danger' || type === 'error') {
+        iconColor = '#ef4444';
+        iconBg = 'rgba(239, 68, 68, 0.1)';
+        iconBorder = 'rgba(239, 68, 68, 0.25)';
+        btnBg = '#dc2626';
+      } else if (type === 'warning') {
+        iconColor = '#d97706';
+        iconBg = 'rgba(245, 158, 11, 0.12)';
+        iconBorder = 'rgba(245, 158, 11, 0.28)';
+        btnBg = '#d97706';
+      }
+
+      const safeMsg = this.escapeHtml(message).replace(/\n/g, '<br>');
+
+      overlay.innerHTML = `
+        <div class="tms-confirm-box" style="text-align:left;">
+          <div style="text-align:center;">
+            <div class="tms-confirm-icon-wrap" style="background: ${iconBg}; border: 1px solid ${iconBorder}; color: ${iconColor};">
+              <i data-lucide="${icon}" style="width: 26px; height: 26px;"></i>
+            </div>
+            <h3 class="tms-confirm-title">${this.escapeHtml(title)}</h3>
+            ${message ? `<p class="tms-confirm-message" style="margin-bottom: 14px;">${safeMsg}</p>` : ''}
+          </div>
+          <div style="display:flex; align-items:stretch; border:1.5px solid #93C5FD; border-radius:12px; overflow:hidden; background:var(--surface, #fff); margin-bottom:18px; box-shadow:0 0 0 3px rgba(26,101,159,0.12);">
+            ${prefix ? `<span style="display:inline-flex; align-items:center; padding:0 12px; font-weight:800; font-size:0.9rem; background:rgba(26,101,159,0.1); color:#1A659F; border-right:1px solid #93C5FD; flex-shrink:0;">${this.escapeHtml(prefix)}</span>` : ''}
+            <input type="text" id="tms-prompt-input" class="form-input" value="${this.escapeHtml(defaultValue)}" placeholder="${this.escapeHtml(placeholder)}" style="border:none !important; box-shadow:none !important; border-radius:0 !important; flex:1; min-width:0; height:42px; font-weight:700; font-size:0.95rem; background:transparent;">
+          </div>
+          <div class="tms-confirm-actions" style="justify-content: flex-end; gap:8px;">
+            <button type="button" class="btn btn-secondary" id="tms-prompt-cancel" style="border-radius:10px; font-weight:700; min-width:96px;">${this.escapeHtml(cancelText)}</button>
+            <button type="button" class="btn btn-primary" id="tms-prompt-ok" style="border-radius:10px; font-weight:700; min-width:110px; background:${btnBg}; border-color:${btnBg};">${this.escapeHtml(confirmText)}</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+      this.refreshIcons();
+
+      const inputEl = overlay.querySelector('#tms-prompt-input');
+      requestAnimationFrame(() => {
+        overlay.classList.add('active');
+        if (inputEl) {
+          inputEl.focus();
+          try { inputEl.select(); } catch (_) {}
+        }
+      });
+
+      const finish = (val) => {
+        overlay.classList.remove('active');
+        window.removeEventListener('keydown', handleKey);
+        setTimeout(() => overlay.remove(), 220);
+        resolve(val);
+      };
+
+      const handleKey = (e) => {
+        if (e.key === 'Escape') finish(null);
+        else if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(inputEl ? inputEl.value : '');
+        }
+      };
+
+      window.addEventListener('keydown', handleKey);
+      overlay.querySelector('#tms-prompt-cancel')?.addEventListener('click', () => finish(null));
+      overlay.querySelector('#tms-prompt-ok')?.addEventListener('click', () => finish(inputEl ? inputEl.value : ''));
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) finish(null);
+      });
+    });
+  }
 }
 
 export default UIComponents;

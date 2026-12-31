@@ -863,8 +863,14 @@ export class AttendanceModule {
       });
     });
 
-    modal.querySelector('#btn-session-quick-face')?.addEventListener('click', () => {
-      const target = prompt('Quick Face / Biometric Check-in — Enter Reg ID or Name (or scan using Face Terminal):', '');
+    modal.querySelector('#btn-session-quick-face')?.addEventListener('click', async () => {
+      const target = await UIComponents.prompt({
+        title: 'Quick Face / Biometric Check-in',
+        message: 'Enter student Reg ID or Name (or scan using the Face Terminal).',
+        placeholder: 'e.g. CIS260001 or name',
+        confirmText: 'Mark Present',
+        icon: 'scan-face'
+      });
       if (!target) return;
       const q = target.trim().toLowerCase();
       const stu = students.find(s => String(s.admissionNo || '').toLowerCase() === q || String(s.rfidCardId || s.rfid_uid || '').toLowerCase() === q || String(s.fullName || '').toLowerCase().includes(q));
@@ -889,8 +895,14 @@ export class AttendanceModule {
       AttendanceAudio.playSuccess();
     });
 
-    modal.querySelector('#btn-session-quick-nfc')?.addEventListener('click', () => {
-      const target = prompt('Tap NFC card / Scan QR code (or type UID / Reg ID):', '');
+    modal.querySelector('#btn-session-quick-nfc')?.addEventListener('click', async () => {
+      const target = await UIComponents.prompt({
+        title: 'NFC Card / QR Code Check-in',
+        message: 'Tap NFC card, scan QR code, or enter UID / Reg ID below.',
+        placeholder: 'Card UID or Reg ID',
+        confirmText: 'Find & Mark',
+        icon: 'radio'
+      });
       if (!target) return;
       const q = target.trim().toLowerCase();
       const stu = students.find(s => String(s.rfidCardId || s.rfid_uid || s.nfcUid || '').toLowerCase() === q || String(s.admissionNo || '').toLowerCase() === q);

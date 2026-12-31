@@ -949,14 +949,28 @@ export class AdminModule {
   static async bulkDelete() {
     const ids = Array.from(this._selected || []);
     if (!ids.length) return;
-    if (!confirm(`Permanently delete ${ids.length} application(s) and their parent credentials? This cannot be undone.`)) return;
+    const ok = await UIComponents.confirm({
+      title: `Delete ${ids.length} Application(s)?`,
+      message: `Permanently delete ${ids.length} application(s) and their parent credentials? This cannot be undone.`,
+      confirmText: 'Delete',
+      type: 'danger',
+      icon: 'trash-2'
+    });
+    if (!ok) return;
     await this.deleteApplications(ids);
   }
 
   static async deletePendingApplications() {
     const pending = (this._apps || []).filter((a) => a.status === 'Submitted' || a.status === 'Under Verification');
     if (!pending.length) { UIComponents.showToast('No pending applications to delete.', 'info'); return; }
-    const confirmName = prompt(`CAUTION: You are about to delete ALL ${pending.length} pending application(s). Type "DELETE" to confirm:`);
+    const confirmName = await UIComponents.prompt({
+      title: `Delete ALL ${pending.length} Pending Application(s)?`,
+      message: 'This action cannot be undone. Type DELETE below to confirm.',
+      placeholder: 'DELETE',
+      confirmText: 'Delete All',
+      type: 'danger',
+      icon: 'alert-triangle'
+    });
     if (confirmName !== 'DELETE') return;
     await this.deleteApplications(pending.map((a) => a.id));
   }
@@ -4602,7 +4616,14 @@ export class AdminModule {
         const userId = row.dataset.id;
         const userEmail = row.dataset.email;
 
-        if (!confirm(`Are you sure you want to REJECT and block access for ${userEmail}?\nThey will be shown the access rejected message and prevented from entering the ERP.`)) {
+        const ok = await UIComponents.confirm({
+          title: 'Reject & Block Access?',
+          message: `Reject and block access for ${userEmail}? They will be shown the access rejected message and prevented from entering the ERP.`,
+          confirmText: 'Reject & Block',
+          type: 'danger',
+          icon: 'shield-x'
+        });
+        if (!ok) {
           return;
         }
 
@@ -5156,7 +5177,14 @@ export class AdminModule {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.id;
         const p = pendingList.find((u) => u.id === id);
-        if (!confirm(`Reject access for ${p?.name || p?.email}?`)) return;
+        const ok = await UIComponents.confirm({
+          title: 'Reject Access Request?',
+          message: `Reject access for ${p?.name || p?.email}?`,
+          confirmText: 'Reject',
+          type: 'danger',
+          icon: 'user-x'
+        });
+        if (!ok) return;
         await dbService.update('profiles', id, { role: 'rejected', approvalStatus: 'rejected', isActive: false });
         await auditService.log('USER_REJECTED', 'GOVERNANCE', { userId: id });
         UIComponents.showToast('Account application rejected', 'warning');
@@ -6268,7 +6296,14 @@ export class AdminModule {
     document.getElementById('ue-cancel').addEventListener('click', () => UIComponents.closeModal());
 
     document.getElementById('ue-delete').addEventListener('click', async () => {
-      if (!confirm(`Permanently delete ${p.name || p.email}? This removes their login, profile and access. This cannot be undone.`)) return;
+      const ok = await UIComponents.confirm({
+        title: 'Delete User Permanently?',
+        message: `Permanently delete ${p.name || p.email}? This removes their login, profile and access. This cannot be undone.`,
+        confirmText: 'Delete User',
+        type: 'danger',
+        icon: 'trash-2'
+      });
+      if (!ok) return;
       const res = await authService.adminDeleteUser(p.id);
       if (!res.success) { UIComponents.showToast(`Could not delete the user: ${res.error}`, 'danger'); return; }
       await auditService.log('USER_DELETED', 'GOVERNANCE', { userId: p.id, email: p.email });
@@ -6746,7 +6781,15 @@ export class AdminModule {
         const userId = btn.dataset.id;
         const currentTgi = btn.dataset.tgi || '';
         const staffName = btn.dataset.name || 'Staff';
-        const newTgi = prompt(`Assign / Edit TGI ID for ${staffName} (e.g. 001, 002):\nNote: Prefix "TGI" is automatically attached.`, currentTgi);
+        const newTgi = await UIComponents.prompt({
+          title: 'Assign / Edit TGI ID',
+          message: `Assign or edit the official TGI ID for ${staffName} (e.g. 001, 002). Prefix "TGI-" is attached automatically.`,
+          defaultValue: currentTgi,
+          placeholder: '001',
+          prefix: 'TGI-',
+          confirmText: 'Save TGI ID',
+          icon: 'id-card'
+        });
         if (newTgi !== null) {
           const clean = newTgi.trim().replace(/^TGI-?/i, '');
           await OnboardingService.saveStaffMeta(userId, { tgiId: clean });
@@ -6777,7 +6820,14 @@ export class AdminModule {
       btn.addEventListener('click', async () => {
         const userId = btn.dataset.id;
         const staffName = btn.dataset.name || 'Staff Member';
-        if (!confirm(`Lock profile self-editing immediately for ${staffName}?`)) return;
+        const ok = await UIComponents.confirm({
+          title: 'Lock Profile Editing?',
+          message: `Lock profile self-editing immediately for ${staffName}?`,
+          confirmText: 'Lock Now',
+          type: 'warning',
+          icon: 'lock'
+        });
+        if (!ok) return;
         await OnboardingService.saveStaffMeta(userId, {
           editWindowExtensionUntil: new Date(Date.now() - 1000).toISOString()
         });
