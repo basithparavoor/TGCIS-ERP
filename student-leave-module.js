@@ -41,6 +41,9 @@ export class StudentLeaveModule {
         const activeCont = this._container;
         if (!activeCont || !document.body.contains(activeCont)) return;
         if (!activeCont.querySelector('#student-leave-table')) return;
+        // Do not disrupt an open modal or active typing in search input
+        if (document.querySelector('#global-modal-overlay.is-open, #global-modal-overlay[style*="display: flex"], #global-modal-overlay[style*="display:flex"]')) return;
+        if (document.activeElement && document.activeElement.id === 'sl-search-input') return;
         this.render(activeCont);
       });
     }
