@@ -343,7 +343,10 @@ export class StudentModule {
             <div class="ind-mobile-row student-mobile-row" data-student-mobile="${esc(s.id)}" data-level="${esc(s.level || '')}" data-grade="${esc(s.grade || s.class || '')}" data-orphan="${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? '1' : '0'}">
               <div class="ind-mobile-row-top">
                 <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
-                  ${canManage ? `<input type="checkbox" class="student-row-check-mobile tms-table-checkbox" value="${esc(s.id)}" style="margin-top:3px;">` : ''}
+                  ${canManage ? `<input type="checkbox" class="student-row-check-mobile tms-table-checkbox" value="${esc(s.id)}" style="margin-top:9px; flex-shrink:0;">` : ''}
+                  <div class="tms-student-avatar" style="width:38px; height:38px; border-radius:50%; overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#eef5fa; border:1.5px solid #bfdbfe; color:#64748b;">
+                    ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" data-att-photo-popup="1" data-photo-name="${esc(s.fullName || 'Student')}" data-photo-reg="${esc(s.admissionNo || '')}" data-photo-level="${esc(s.level || s.grade || '')}" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" onerror="this.parentElement.innerHTML = '<svg width=17 height=17 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:17px; height:17px; color:#64748b;"></i>'}
+                  </div>
                   <div style="min-width:0;">
                     <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
                     <div class="ind-mobile-row-sub">
