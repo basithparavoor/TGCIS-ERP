@@ -99,7 +99,12 @@ export class QuranExamModule {
     }
 
     const activeSchoolId = institutionService.getActiveSchoolId();
-    const matchSchool = (r) => !activeSchoolId || activeSchoolId === 'all' || !r.schoolId || r.schoolId === activeSchoolId;
+    // Strict campus scope: records without schoolId belong strictly to TGCIS-MAJHIKHANDA ('tgcis')
+    const matchSchool = (r) => {
+      const rowSid = String(r?.schoolId || r?.school_id || 'tgcis').toLowerCase();
+      if (!activeSchoolId || activeSchoolId === 'all') return true;
+      return rowSid === String(activeSchoolId).toLowerCase();
+    };
 
     this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) =>
       String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true })
@@ -546,8 +551,12 @@ export class QuranExamModule {
           <label class="form-label" style="font-weight:700;">Assigned Invigilator / Examiner</label>
           <select class="form-select" id="qh-m-inv">
             <option value="">-- Unassigned --</option>
+            <option value="__external__" ${(hall?.invigilatorId && String(hall.invigilatorId).startsWith('ext_')) || (!hall?.invigilatorId && hall?.invigilatorName) ? 'selected' : ''}>+ External / Guest Invigilator (Not Staff)</option>
             ${this._staff.map((st) => `<option value="${esc(st.id)}" ${hall?.invigilatorId === st.id ? 'selected' : ''}>${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('')}
           </select>
+          <div id="qh-m-ext-wrap" style="display:${(hall?.invigilatorId && String(hall.invigilatorId).startsWith('ext_')) || (!hall?.invigilatorId && hall?.invigilatorName) ? 'block' : 'none'}; margin-top:8px;">
+            <input class="form-input" id="qh-m-ext-name" value="${esc(((hall?.invigilatorId && String(hall.invigilatorId).startsWith('ext_')) || (!hall?.invigilatorId && hall?.invigilatorName)) ? (hall?.invigilatorName || '') : '')}" placeholder="EXTERNAL EXAMINER FULL NAME" style="text-transform:uppercase;">
+          </div>
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Exam Date</label>
@@ -586,6 +595,11 @@ export class QuranExamModule {
       `
     });
 
+    document.getElementById('qh-m-inv')?.addEventListener('change', (e) => {
+      const ew = document.getElementById('qh-m-ext-wrap');
+      if (ew) ew.style.display = e.target.value === '__external__' ? 'block' : 'none';
+    });
+
     document.getElementById('btn-qh-m-save')?.addEventListener('click', async () => {
       const hallCode = document.getElementById('qh-m-code')?.value.trim().toUpperCase();
       const hallName = document.getElementById('qh-m-name')?.value.trim();
@@ -594,8 +608,21 @@ export class QuranExamModule {
         UIComponents.showToast('Please enter Hall Code, Hall Name, and pick at least one level.', 'warning');
         return;
       }
-      const invId = document.getElementById('qh-m-inv')?.value || null;
-      const invObj = this._staff.find((x) => x.id === invId);
+      const rawInv = document.getElementById('qh-m-inv')?.value || null;
+      let invId = null;
+      let invName = null;
+      if (rawInv === '__external__') {
+        invName = (document.getElementById('qh-m-ext-name')?.value || '').trim().toUpperCase();
+        if (!invName) {
+          UIComponents.showToast('Please enter the external invigilator name.', 'warning');
+          return;
+        }
+        invId = (hall?.invigilatorId && String(hall.invigilatorId).startsWith('ext_')) ? hall.invigilatorId : `ext_${Date.now().toString(36)}`;
+      } else if (rawInv) {
+        const invObj = this._staff.find((x) => x.id === rawInv);
+        invId = rawInv;
+        invName = invObj?.name || null;
+      }
       const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
       const id = hall?.id || `qh_${hallCode.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${Date.now().toString(36).slice(-4)}`;
 
@@ -606,7 +633,7 @@ export class QuranExamModule {
         hallName,
         levels,
         invigilatorId: invId,
-        invigilatorName: invObj?.name || null,
+        invigilatorName: invName,
         examDate: document.getElementById('qh-m-date')?.value || null,
         term: document.getElementById('qh-m-term')?.value.trim() || 'CIS FINAL EXAMINATION, JAN - 2027',
         startTime: document.getElementById('qh-m-start')?.value || '09:00',

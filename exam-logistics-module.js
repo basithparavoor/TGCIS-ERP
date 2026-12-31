@@ -106,18 +106,21 @@ export class ExamLogisticsModule {
   static _staff = [];
 
   static async _ensureCisJan2027Seeded(force = false) {
+    const activeSchool = institutionService.getActiveSchoolId();
+    // Seed CIS Jan 2027 timetable ONLY for TGCIS-MAJHIKHANDA ('tgcis')
+    if (activeSchool && activeSchool !== 'all' && activeSchool !== 'tgcis') return;
     if (!force) {
       try {
         if (localStorage.getItem(CIS_JAN_2027_SEED_KEY) === '1') return;
       } catch (_) {}
     }
     const existing = await dbService.select('exam_timetable').catch(() => []);
-    const hasSeed = (existing || []).some((t) => t.term === CIS_JAN_2027_TERM);
+    const hasSeed = (existing || []).some((t) => t.term === CIS_JAN_2027_TERM && (!t.schoolId || t.schoolId === 'tgcis'));
     if (hasSeed && !force) {
       try { localStorage.setItem(CIS_JAN_2027_SEED_KEY, '1'); } catch (_) {}
       return;
     }
-    const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+    const schoolId = 'tgcis';
     for (const day of CIS_JAN_2027_SCHEDULE) {
       for (const [level, subjects] of Object.entries(day.papers)) {
         for (const subject of subjects) {
@@ -142,17 +145,20 @@ export class ExamLogisticsModule {
   }
 
   static async _ensureHallsH1H4Seeded(force = false) {
+    const activeSchool = institutionService.getActiveSchoolId();
+    // Seed default H1-H4 halls ONLY for TGCIS-MAJHIKHANDA ('tgcis')
+    if (activeSchool && activeSchool !== 'all' && activeSchool !== 'tgcis') return;
     if (!force) {
       try {
         if (localStorage.getItem(HALLS_H1_H4_SEED_KEY) === '1') return;
       } catch (_) {}
     }
     const existing = await dbService.select('exam_halls').catch(() => []);
-    if ((existing || []).length > 0 && !force) {
+    if ((existing || []).some((h) => !h.schoolId || h.schoolId === 'tgcis') && !force) {
       try { localStorage.setItem(HALLS_H1_H4_SEED_KEY, '1'); } catch (_) {}
       return;
     }
-    const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+    const schoolId = 'tgcis';
     for (const h of DEFAULT_EXAM_HALLS_H1_H4) {
       await dbService.upsert('exam_halls', { ...h, schoolId });
     }
@@ -187,7 +193,12 @@ export class ExamLogisticsModule {
     }
 
     const activeSchoolId = institutionService.getActiveSchoolId();
-    const matchSchool = (r) => !activeSchoolId || activeSchoolId === 'all' || !r.schoolId || r.schoolId === activeSchoolId;
+    // Rows without schoolId belong strictly to TGCIS-MAJHIKHANDA ('tgcis') — never leak to other campuses!
+    const matchSchool = (r) => {
+      const rowSid = String(r?.schoolId || r?.school_id || 'tgcis').toLowerCase();
+      if (!activeSchoolId || activeSchoolId === 'all') return true;
+      return rowSid === String(activeSchoolId).toLowerCase();
+    };
 
     this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
@@ -224,6 +235,12 @@ export class ExamLogisticsModule {
 
     container.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:16px;">
+        ${(activeSchoolId && activeSchoolId !== 'all' && activeSchoolId !== 'tgcis') ? `
+          <div style="padding:11px 16px; border-radius:12px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-size:0.84rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+            <i data-lucide="info" style="width:16px;height:16px;flex-shrink:0;"></i>
+            <span>Current exam timetable, halls, exam fees, and arrangements are configured for <strong>TGCIS-MAJHIKHANDA</strong> only. Switch campus to TGCIS-MAJHIKHANDA to manage them, or add new campus-specific records below later.</span>
+          </div>
+        ` : ''}
         <!-- Mini KPI Bar -->
         <div class="kpi-grid">
           ${UIComponents.renderKpiCard({ title: 'Exam Halls', value: this._halls.length, icon: 'building-2', color: 'blue', subtitle: `${totalSeats} Persistent Seats` })}
@@ -976,7 +993,7 @@ export class ExamLogisticsModule {
             <tbody>
               ${this._invigilators.length ? this._invigilators.map((iv) => `
                 <tr>
-                  <td style="font-weight:700;">${esc(iv.staffName)}</td>
+                  <td style="font-weight:700;">${esc(iv.staffName)}${String(iv.staffId || '').startsWith('ext_') ? ' <span class="badge badge-secondary" style="font-size:0.65rem; margin-left:4px;">External</span>' : ''}</td>
                   <td><span class="badge badge-info">${esc(iv.roleLabel || 'Invigilator')}</span></td>
                   <td>${esc(iv.hallName || '—')}</td>
                   <td>${esc(iv.subject || 'General Duty')}</td>
@@ -2886,19 +2903,57 @@ export class ExamLogisticsModule {
   }
 
   static openInvigilatorModal() {
+    const examDates = this._getExamDates();
+    const getSlotForDate = (date) => {
+      const rows = this._timetable.filter((t) => t.examDate === date);
+      if (!rows.length) return { start: '', end: '', label: '' };
+      const starts = rows.map((r) => r.startTime).filter(Boolean).sort();
+      const ends = rows.map((r) => r.endTime).filter(Boolean).sort();
+      const subjects = Array.from(new Set(rows.map((r) => r.subject).filter(Boolean)));
+      return {
+        start: starts[0] || '',
+        end: ends[ends.length - 1] || '',
+        label: subjects.slice(0, 3).join(', ') + (subjects.length > 3 ? ` +${subjects.length - 3}` : '')
+      };
+    };
+    const defaultDate = examDates.includes(this._selectedDate) ? this._selectedDate : (examDates[0] || '');
+    const defaultSlot = getSlotForDate(defaultDate);
+
     const bodyHtml = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group" style="grid-column:1/-1;">
+        <div class="form-group" style="grid-column:1/-1; margin:0;">
+          <label class="form-label" style="font-weight:700;">Invigilator Type *</label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <label style="flex:1; min-width:170px; display:flex; align-items:center; gap:8px; padding:9px 12px; border:1.5px solid #bfdbfe; background:#eef5fa; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.84rem; color:#0b2239;">
+              <input type="radio" name="iv-mode" value="staff" checked style="accent-color:#1A659F;"> Existing Staff Member
+            </label>
+            <label style="flex:1; min-width:170px; display:flex; align-items:center; gap:8px; padding:9px 12px; border:1.5px solid var(--border-color); background:#f8fafc; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.84rem; color:#334155;">
+              <input type="radio" name="iv-mode" value="external" style="accent-color:#1A659F;"> External / Guest (Not Staff)
+            </label>
+          </div>
+        </div>
+        <div class="form-group" id="iv-staff-wrap" style="grid-column:1/-1;">
           <label class="form-label">Select Faculty / Staff *</label>
           <select class="form-select" id="iv-staff">
             <option value="">Choose staff member...</option>
             ${this._staff.map((st) => `<option value="${esc(st.id)}">${esc(st.name)} (${esc(st.role)})</option>`).join('')}
           </select>
         </div>
+        <div id="iv-ext-wrap" style="grid-column:1/-1; display:none; grid-template-columns:1.3fr 1fr; gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">External Invigilator Full Name *</label>
+            <input class="form-input" id="iv-ext-name" placeholder="e.g. USTAD RASHID ALIMI" style="text-transform:uppercase;">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Phone / Note (Optional)</label>
+            <input class="form-input" id="iv-ext-phone" placeholder="Mobile or reference">
+          </div>
+        </div>
         <div class="form-group">
           <label class="form-label">Duty Role</label>
           <select class="form-select" id="iv-role">
             <option value="Invigilator">Invigilator</option>
+            <option value="External Invigilator">External Invigilator</option>
             <option value="Chief Superintendent">Chief Superintendent</option>
             <option value="Reliever">Reliever</option>
           </select>
@@ -2911,20 +2966,27 @@ export class ExamLogisticsModule {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Date *</label>
-          <input type="date" class="form-input" id="iv-date" value="${esc(this._selectedDate || new Date().toISOString().slice(0, 10))}">
+          <label class="form-label">Exam Date * <span style="font-weight:400; color:var(--text-muted); font-size:0.75rem;">(Scheduled Dates Only)</span></label>
+          ${examDates.length ? `
+            <select class="form-select" id="iv-date">
+              ${examDates.map((d) => {
+                const slot = getSlotForDate(d);
+                return `<option value="${esc(d)}" ${d === defaultDate ? 'selected' : ''}>${esc(fmtDateFull(d))}${this._isQuranExamDay(d) ? ' [Quran]' : ''}${slot.start ? ` (${esc(fmtTimeRange(slot.start, slot.end))})` : ''}</option>`;
+              }).join('')}
+            </select>
+          ` : `<div style="padding:9px 12px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; font-size:0.8rem; font-weight:600;">No exam dates scheduled yet. Add an Exam Day in Timetable first.</div><input type="hidden" id="iv-date" value="">`}
         </div>
         <div class="form-group">
           <label class="form-label">Subject / Duty</label>
-          <input class="form-input" id="iv-subj" placeholder="e.g. General Duty / Morning Session">
+          <input class="form-input" id="iv-subj" value="${esc(defaultSlot.label || '')}" placeholder="Auto-filled from exam day">
         </div>
         <div class="form-group">
-          <label class="form-label">Start Time</label>
-          <input type="time" class="form-input" id="iv-start" value="09:30">
+          <label class="form-label">Start Time <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(Auto-detected)</span></label>
+          <input type="time" class="form-input" id="iv-start" value="${esc(defaultSlot.start)}" readonly style="background:#f1f5f9;">
         </div>
         <div class="form-group">
-          <label class="form-label">End Time</label>
-          <input type="time" class="form-input" id="iv-end" value="11:30">
+          <label class="form-label">End Time <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(Auto-detected)</span></label>
+          <input type="time" class="form-input" id="iv-end" value="${esc(defaultSlot.end)}" readonly style="background:#f1f5f9;">
         </div>
       </div>
     `;
@@ -2933,22 +2995,65 @@ export class ExamLogisticsModule {
       bodyHtml,
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-iv-save">Assign Duty</button>
+        <button type="button" class="btn btn-primary" id="btn-iv-save" ${examDates.length ? '' : 'disabled'}>Assign Duty</button>
       `,
-      maxWidth: '580px'
+      maxWidth: '600px'
     });
+
+    // Toggle staff vs external invigilator
+    document.querySelectorAll('input[name="iv-mode"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        const isExt = document.querySelector('input[name="iv-mode"]:checked')?.value === 'external';
+        const sw = document.getElementById('iv-staff-wrap');
+        const ew = document.getElementById('iv-ext-wrap');
+        if (sw) sw.style.display = isExt ? 'none' : 'block';
+        if (ew) ew.style.display = isExt ? 'grid' : 'none';
+        const roleSel = document.getElementById('iv-role');
+        if (roleSel && isExt && roleSel.value === 'Invigilator') roleSel.value = 'External Invigilator';
+        if (roleSel && !isExt && roleSel.value === 'External Invigilator') roleSel.value = 'Invigilator';
+      });
+    });
+
+    // Auto-detect start/end time & subject summary when exam date changes
+    document.getElementById('iv-date')?.addEventListener('change', (e) => {
+      const slot = getSlotForDate(e.target.value);
+      const startEl = document.getElementById('iv-start');
+      const endEl = document.getElementById('iv-end');
+      const subjEl = document.getElementById('iv-subj');
+      if (startEl) startEl.value = slot.start || '';
+      if (endEl) endEl.value = slot.end || '';
+      if (subjEl) subjEl.value = slot.label || '';
+    });
+
     document.getElementById('btn-iv-save')?.addEventListener('click', async () => {
-      const staffId = document.getElementById('iv-staff')?.value;
+      const isExt = document.querySelector('input[name="iv-mode"]:checked')?.value === 'external';
       const hallId = document.getElementById('iv-hall')?.value;
       const examDate = document.getElementById('iv-date')?.value;
-      if (!staffId || !hallId || !examDate) { UIComponents.showToast('Staff, hall, and date are required.', 'warning'); return; }
-      const st = this._staff.find((x) => x.id === staffId);
+      if (!examDate) { UIComponents.showToast('Please select a scheduled exam date.', 'warning'); return; }
+      if (!hallId) { UIComponents.showToast('Please select an exam hall.', 'warning'); return; }
+
+      let staffId = null;
+      let staffName = '';
+      if (isExt) {
+        const extName = (document.getElementById('iv-ext-name')?.value || '').trim().toUpperCase();
+        const extPhone = (document.getElementById('iv-ext-phone')?.value || '').trim();
+        if (!extName) { UIComponents.showToast('Please enter the external invigilator name.', 'warning'); return; }
+        staffId = `ext_${Date.now().toString(36)}`;
+        staffName = extPhone ? `${extName} (${extPhone})` : extName;
+      } else {
+        staffId = document.getElementById('iv-staff')?.value;
+        if (!staffId) { UIComponents.showToast('Please select a staff member.', 'warning'); return; }
+        const st = this._staff.find((x) => x.id === staffId);
+        staffName = st?.name || '';
+      }
+
       const h = this._halls.find((x) => x.id === hallId);
+      const activeSid = institutionService.getActiveSchoolId();
       await dbService.insert('exam_invigilators', {
-        schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
+        schoolId: (!activeSid || activeSid === 'all') ? 'tgcis' : activeSid,
         staffId,
-        staffName: st?.name || '',
-        roleLabel: document.getElementById('iv-role')?.value || 'Invigilator',
+        staffName,
+        roleLabel: document.getElementById('iv-role')?.value || (isExt ? 'External Invigilator' : 'Invigilator'),
         hallId,
         hallName: h ? `${h.hallCode} — ${h.hallName}` : '',
         examDate,
@@ -2957,7 +3062,7 @@ export class ExamLogisticsModule {
         endTime: document.getElementById('iv-end')?.value || ''
       });
       UIComponents.closeModal();
-      UIComponents.showToast('Invigilator duty assigned.', 'success');
+      UIComponents.showToast(`${isExt ? 'External' : 'Staff'} invigilator duty assigned for ${formatDateDDMMYYYY(examDate)}.`, 'success');
       await this.render(this._container);
     });
   }
