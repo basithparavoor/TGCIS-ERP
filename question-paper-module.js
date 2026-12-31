@@ -1273,10 +1273,10 @@ export class QuestionPaperModule {
     const isRtlPaper = paper.textDirection === 'rtl';
     const useArNum = Boolean(paper.arabicNumerals || false);
     const fmtNum = (n) => (useArNum ? toArabicDigits(n) : String(n));
-    const qWeight = paper.boldQuestions ? '700' : '500';
-    const baseFs = scale === 'compact' ? '8.2pt' : (scale === 'large' ? '9.8pt' : '8.9pt');
-    const qFs = scale === 'compact' ? (isRtlPaper ? '9.6pt' : '8.4pt') : (scale === 'large' ? (isRtlPaper ? '11.4pt' : '10pt') : (isRtlPaper ? '10.4pt' : '9.1pt'));
-    const optFs = scale === 'compact' ? (isRtlPaper ? '8.8pt' : '7.8pt') : (scale === 'large' ? (isRtlPaper ? '10.2pt' : '9.1pt') : (isRtlPaper ? '9.4pt' : '8.3pt'));
+    const qWeight = paper.boldQuestions ? '800' : '600';
+    const baseFs = scale === 'compact' ? '9.2pt' : (scale === 'large' ? '11.4pt' : '10.3pt');
+    const qFs = scale === 'compact' ? (isRtlPaper ? '10.8pt' : '9.5pt') : (scale === 'large' ? (isRtlPaper ? '14pt' : '12pt') : (isRtlPaper ? '12.6pt' : '10.8pt'));
+    const optFs = scale === 'compact' ? (isRtlPaper ? '9.8pt' : '8.8pt') : (scale === 'large' ? (isRtlPaper ? '12.2pt' : '10.8pt') : (isRtlPaper ? '11.2pt' : '9.8pt'));
     const dirAttr = isRtlPaper ? 'rtl' : 'ltr';
     const fontStack = isRtlPaper
       ? "'Noto Naskh Arabic','Amiri','Traditional Arabic','Anek Malayalam',serif"
@@ -1375,13 +1375,13 @@ export class QuestionPaperModule {
           : '';
 
         return `
-          <div style="break-inside:avoid; page-break-inside:avoid; margin-bottom:${scale === 'compact' ? '6px' : '8px'};">
+          <div style="break-inside:avoid; page-break-inside:avoid; margin-bottom:${scale === 'compact' ? '7px' : '10px'};">
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;" dir="${isAr ? 'rtl' : 'ltr'}">
-              <div style="flex:1; display:flex; gap:6px; align-items:flex-start; font-size:${qFs}; line-height:${isAr ? '1.6' : '1.45'}; color:#000000;">
-                <span style="font-weight:900; flex-shrink:0; min-width:18px;">${esc(qDisplayNo)}.</span>
+              <div style="flex:1; display:flex; gap:7px; align-items:flex-start; font-size:${qFs}; line-height:${isAr ? '1.65' : '1.48'}; color:#000000;">
+                <span style="font-weight:900; flex-shrink:0; min-width:20px;">${esc(qDisplayNo)}.</span>
                 <div style="flex:1; white-space:pre-line; font-weight:${qWeight};" dir="auto">${esc(qText || (isRtlPaper ? '(اكتب نص السؤال)' : '(Enter question text)'))}</div>
               </div>
-              <span style="font-size:${isRtlPaper ? '8.6pt' : '8pt'}; font-weight:800; color:#000000; white-space:nowrap; flex-shrink:0; min-width:28px; text-align:${isAr ? 'left' : 'right'}; padding-top:1px;">(${esc(fmtNum(q.marks ?? 0))})</span>
+              <span style="font-size:${isRtlPaper ? '10.2pt' : '9.6pt'}; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0; min-width:32px; text-align:${isAr ? 'left' : 'right'}; padding-top:1px;">(${esc(fmtNum(q.marks ?? 0))})</span>
             </div>
             ${optsHtml}
             ${keyHtml}
@@ -1391,13 +1391,13 @@ export class QuestionPaperModule {
       }).join('');
 
       return `
-        <div style="margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; border-top:1.3px solid #000000; border-bottom:1.3px solid #000000; background:#efefef; padding:4.5px 7px; margin-bottom:7px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div style="margin-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1.5px solid #000000; border-bottom:1.5px solid #000000; background:#efefef; padding:5.5px 8px; margin-bottom:9px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             <div style="min-width:0;">
-              <div style="font-size:${isRtlPaper ? '9.8pt' : '8.9pt'}; font-weight:900; color:#000000; letter-spacing:${isRtlPaper ? '0' : '0.04em'};">${esc(secHeadingDisp || (isRtlPaper ? 'القسم' : 'SECTION'))}</div>
-              ${sec.instruction ? `<div style="font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:600; color:#111111; font-style:${isRtlPaper ? 'normal' : 'italic'}; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
+              <div style="font-size:${isRtlPaper ? '11.4pt' : '10.4pt'}; font-weight:900; color:#000000; letter-spacing:${isRtlPaper ? '0' : '0.03em'}; -webkit-text-stroke:0.15px #000000;">${esc(secHeadingDisp || (isRtlPaper ? 'القسم' : 'SECTION'))}</div>
+              ${sec.instruction ? `<div style="font-size:${isRtlPaper ? '9.2pt' : '8.2pt'}; font-weight:600; color:#111111; font-style:${isRtlPaper ? 'normal' : 'italic'}; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
             </div>
-            <div style="font-size:${isRtlPaper ? '8.8pt' : '8.4pt'}; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;" dir="ltr">(${esc(formula)})</div>
+            <div style="font-size:${isRtlPaper ? '10.2pt' : '9.8pt'}; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;" dir="ltr">(${esc(formula)})</div>
           </div>
           ${qHtml}
         </div>`;
@@ -1410,76 +1410,83 @@ export class QuestionPaperModule {
         <div style="position:relative; z-index:1; flex:1;">
           ${paper.showBismillah ? `<div style="text-align:center; font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif; font-size:11.5pt; font-weight:700; color:#000000; margin-bottom:4px; line-height:1.3;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : ''}
 
-          <!-- Top Control Strip -->
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px; font-size:7.4pt; color:#000000;">
+          <!-- Top Control Strip (Rock-solid table boxes for CIS26 + 4 digits) -->
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; color:#000000;">
             ${(!isAnswerKey && paper.showRegStrip !== false) ? `
-              <div style="display:flex; align-items:center; gap:5px;">
-                <span style="font-weight:900; font-size:${isRtlPaper ? '8pt' : '7pt'};">${esc(L.regNo)}</span>
-                <span dir="ltr" style="display:inline-flex; align-items:center; border:1px solid #000000;">
-                  <span style="display:inline-flex; align-items:center; justify-content:center; padding:0 5px; height:16px; background:#efefef; border-right:1px solid #000000; font-weight:900; font-size:7.8pt; letter-spacing:0.05em;">CIS26</span>
-                  ${Array.from({ length: 4 }).map((_, i) => `<span style="display:inline-block; width:15px; height:16px; ${i < 3 ? 'border-right:1px solid #000000;' : ''} background:#ffffff;"></span>`).join('')}
-                </span>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-weight:900; font-size:${isRtlPaper ? '9pt' : '8pt'}; white-space:nowrap;">${esc(L.regNo)}</span>
+                <table dir="ltr" style="border-collapse:collapse; margin:0; padding:0;">
+                  <tr>
+                    <td style="border:1.3px solid #000000; background:#ededed; padding:0 6px; height:19px; font-weight:900; font-size:8.8pt; letter-spacing:0.06em; text-align:center; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact;">CIS26</td>
+                    <td style="border:1.3px solid #000000; width:19px; height:19px; background:#ffffff;">&nbsp;</td>
+                    <td style="border:1.3px solid #000000; width:19px; height:19px; background:#ffffff;">&nbsp;</td>
+                    <td style="border:1.3px solid #000000; width:19px; height:19px; background:#ffffff;">&nbsp;</td>
+                    <td style="border:1.3px solid #000000; width:19px; height:19px; background:#ffffff;">&nbsp;</td>
+                  </tr>
+                </table>
               </div>
-            ` : `<div dir="ltr"><span style="font-weight:800; font-size:7pt;">${esc(code)}</span></div>`}
+            ` : `<div dir="ltr"><span style="font-weight:800; font-size:7.6pt;">${esc(code)}</span></div>`}
             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <span dir="ltr" style="font-size:6.3pt; font-weight:700; color:#222222;">${esc(code)}</span>
-              <span style="display:inline-block; padding:1.5px 7px; border:1.3px solid #000000; font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:900; background:#f2f2f2;">${esc(setDisplay)}</span>
+              <span dir="ltr" style="font-size:6.8pt; font-weight:800; color:#111111;">${esc(code)}</span>
+              <span style="display:inline-block; padding:2px 8px; border:1.4px solid #000000; font-size:${isRtlPaper ? '8.8pt' : '8.2pt'}; font-weight:900; background:#ededed; -webkit-print-color-adjust:exact; print-color-adjust:exact;">${esc(setDisplay)}</span>
             </div>
           </div>
 
-          <!-- Classic Board Letterhead -->
-          <div style="border-top:2.2px solid #000000; border-bottom:1.4px solid #000000; padding:7px 4px 7px; text-align:center; margin-bottom:2px;">
-            <div style="display:flex; align-items:center; justify-content:center; gap:9px;">
-              <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.4);" />
+          <!-- Classic Board Letterhead (Bigger & Bolder Print-Grade) -->
+          <div style="border-top:2.4px solid #000000; border-bottom:1.5px solid #000000; padding:8px 4px 8px; text-align:center; margin-bottom:2px;">
+            <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+              <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:42px; height:42px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.45);" />
               <div style="text-align:center;">
-                <div style="font-size:${isRtlPaper ? '12.5pt' : '10.6pt'}; font-weight:900; color:#000000; line-height:1.18; letter-spacing:${isRtlPaper ? '0' : '0.03em'}; -webkit-text-stroke:0.2px #000000;">${esc(L.instTitle)}</div>
-                <div style="font-size:${isRtlPaper ? '6.2pt' : '7pt'}; font-weight:800; color:#000000; letter-spacing:0.06em; text-transform:uppercase; margin-top:2px;" dir="ltr">${esc(L.instSub)}</div>
+                <div style="font-size:${isRtlPaper ? '14.5pt' : '11.6pt'}; font-weight:900; color:#000000; line-height:1.15; letter-spacing:${isRtlPaper ? '0' : '0.02em'}; -webkit-text-stroke:0.28px #000000;">${esc(L.instTitle)}</div>
+                <div style="font-size:${isRtlPaper ? '6.6pt' : '7.5pt'}; font-weight:800; color:#000000; letter-spacing:0.055em; text-transform:uppercase; margin-top:2px;" dir="ltr">${esc(L.instSub)}</div>
               </div>
             </div>
-            <div style="margin-top:5px; display:inline-block; border-bottom:1.6px solid #000000; padding:0 12px 1.5px; font-size:${isRtlPaper ? '10.2pt' : '8.9pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.055em'}; color:#000000;">${esc(cleanTerm)}</div>
+            <div style="margin-top:6px; display:inline-block; border-bottom:1.8px solid #000000; padding:0 14px 2px; font-size:${isRtlPaper ? '11.8pt' : '10.1pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.05em'}; color:#000000; -webkit-text-stroke:0.2px #000000;">${esc(cleanTerm)}</div>
           </div>
 
-          ${stampText ? `<div style="text-align:center; font-size:${isRtlPaper ? '8pt' : '7.2pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.12em'}; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
+          ${stampText ? `<div style="text-align:center; font-size:${isRtlPaper ? '8.5pt' : '7.8pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.12em'}; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2.5px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
 
-          <!-- Balanced Board Exam Metadata Band (Pure B&W, NO Pass Marks) -->
-          <div style="display:flex; justify-content:space-between; align-items:stretch; border-bottom:1.8px solid #000000; padding:6px 2px 6px; margin-bottom:7px; gap:10px;">
-            <div style="flex:1; display:flex; flex-direction:column; gap:2.5px; font-size:${isRtlPaper ? '8.8pt' : '7.9pt'};">
-              <div><span style="font-weight:800;">${esc(L.subject)}</span> <strong style="font-size:${isRtlPaper ? '10.6pt' : '9.8pt'}; font-weight:900;">${esc(cleanSubject)}</strong></div>
-              <div><span style="font-weight:800;">${esc(L.date)}</span> <strong style="font-weight:800;">${esc(dateStr)}</strong></div>
-            </div>
-            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; border-left:1px solid #000000; border-right:1px solid #000000; padding:0 12px; text-align:center; flex-shrink:0;">
-              <div style="font-size:${isRtlPaper ? '7.2pt' : '6.4pt'}; font-weight:800; letter-spacing:${isRtlPaper ? '0' : '0.08em'};">${esc(L.levelHdr)}</div>
-              <div style="font-size:${isRtlPaper ? '10.2pt' : '9.6pt'}; font-weight:900; line-height:1.15;">${esc(cleanLevel)}</div>
-            </div>
-            <div style="flex:0.85; display:flex; flex-direction:column; align-items:flex-end; gap:2.5px; font-size:${isRtlPaper ? '8.8pt' : '7.9pt'}; text-align:${isRtlPaper ? 'left' : 'right'};">
-              <div><span style="font-weight:800;">${esc(L.time)}</span> <strong style="font-weight:900;">${esc(durationDisp)}</strong></div>
-              <div><span style="font-weight:800;">${esc(L.maxMarks)}</span> <strong style="font-size:${isRtlPaper ? '10.4pt' : '9.6pt'}; font-weight:900;">${esc(maxMarksDisp)}</strong></div>
-            </div>
-          </div>
+          <!-- Balanced Board Exam Metadata Band (Table for rock-solid vertical lines) -->
+          <table style="width:100%; border-collapse:collapse; border-bottom:2px solid #000000; margin-bottom:8px; color:#000000;">
+            <tr>
+              <td style="padding:6px 6px 6px 2px; vertical-align:middle; width:43%; font-size:${isRtlPaper ? '9.6pt' : '8.7pt'}; line-height:1.45;">
+                <div><span style="font-weight:800;">${esc(L.subject)}</span> <strong style="font-size:${isRtlPaper ? '11.8pt' : '11.2pt'}; font-weight:900; -webkit-text-stroke:0.2px #000000;">${esc(cleanSubject)}</strong></div>
+                <div><span style="font-weight:800;">${esc(L.date)}</span> <strong style="font-weight:800;">${esc(dateStr)}</strong></div>
+              </td>
+              <td style="border-left:1.2px solid #000000; border-right:1.2px solid #000000; padding:5px 8px; text-align:center; vertical-align:middle; width:24%;">
+                <div style="font-size:${isRtlPaper ? '7.8pt' : '7pt'}; font-weight:800; letter-spacing:${isRtlPaper ? '0' : '0.07em'};">${esc(L.levelHdr)}</div>
+                <div style="font-size:${isRtlPaper ? '11.4pt' : '10.8pt'}; font-weight:900; line-height:1.15; -webkit-text-stroke:0.18px #000000;">${esc(cleanLevel)}</div>
+              </td>
+              <td style="padding:6px 2px 6px 6px; vertical-align:middle; width:33%; text-align:${isRtlPaper ? 'left' : 'right'}; font-size:${isRtlPaper ? '9.6pt' : '8.7pt'}; line-height:1.45;">
+                <div><span style="font-weight:800;">${esc(L.time)}</span> <strong style="font-weight:900;">${esc(durationDisp)}</strong></div>
+                <div><span style="font-weight:800;">${esc(L.maxMarks)}</span> <strong style="font-size:${isRtlPaper ? '11.4pt' : '10.8pt'}; font-weight:900; -webkit-text-stroke:0.18px #000000;">${esc(maxMarksDisp)}</strong></div>
+              </td>
+            </tr>
+          </table>
 
           ${(!isAnswerKey && instrLines.length) ? `
-            <div style="margin-bottom:7px; padding:0 2px; font-size:${isRtlPaper ? '8.1pt' : '7.1pt'}; color:#000000; line-height:${isRtlPaper ? '1.52' : '1.38'};">
-              <div style="font-weight:900; font-size:${isRtlPaper ? '8.4pt' : '7.2pt'}; text-transform:${isRtlPaper ? 'none' : 'uppercase'}; letter-spacing:${isRtlPaper ? '0' : '0.06em'}; margin-bottom:2px;">${esc(L.instrHdr)}</div>
-              <ol style="margin:0; padding-${isRtlPaper ? 'right' : 'left'}:16px;">
-                ${instrLines.map((ln) => `<li style="margin-bottom:1px; font-weight:600;">${esc(ln)}</li>`).join('')}
+            <div style="margin-bottom:9px; padding:0 2px; font-size:${isRtlPaper ? '9.2pt' : '8.1pt'}; color:#000000; line-height:${isRtlPaper ? '1.55' : '1.42'};">
+              <div style="font-weight:900; font-size:${isRtlPaper ? '9.6pt' : '8.2pt'}; text-transform:${isRtlPaper ? 'none' : 'uppercase'}; letter-spacing:${isRtlPaper ? '0' : '0.05em'}; margin-bottom:2px;">${esc(L.instrHdr)}</div>
+              <ol style="margin:0; padding-${isRtlPaper ? 'right' : 'left'}:18px;">
+                ${instrLines.map((ln) => `<li style="margin-bottom:1.5px; font-weight:600;">${esc(ln)}</li>`).join('')}
               </ol>
             </div>
           ` : ''}
 
           <!-- Sections & Questions -->
-          ${sectionsHtml || `<div style="text-align:center; padding:26px 12px; color:#555555; font-size:8.5pt;">${isRtlPaper ? 'الصق أو أضف الأسئلة لإنشاء الورقة.' : 'Paste or add questions to build your A5 question paper.'}</div>`}
+          ${sectionsHtml || `<div style="text-align:center; padding:26px 12px; color:#555555; font-size:9.5pt;">${isRtlPaper ? 'الصق أو أضف الأسئلة لإنشاء الورقة.' : 'Paste or add questions to build your A5 question paper.'}</div>`}
 
           <!-- End Marker -->
-          <div style="margin-top:14px; text-align:center; font-size:${isRtlPaper ? '8.8pt' : '7.3pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.18em'}; color:#000000;">
+          <div style="margin-top:16px; text-align:center; font-size:${isRtlPaper ? '10pt' : '8.6pt'}; font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.16em'}; color:#000000;">
             &mdash;&mdash;&nbsp; * &nbsp;${esc(L.endPaper)}&nbsp; * &nbsp;&mdash;&mdash;
           </div>
         </div>
 
         <!-- Bottom Pinned Footer (Preview; Print uses running @page margin boxes) -->
-        <div class="qp-inflow-footer" style="position:relative; z-index:1; margin-top:14px; padding-top:5px; border-top:1px solid #000000; display:flex; justify-content:space-between; align-items:center; font-size:${isRtlPaper ? '7.5pt' : '6.7pt'}; color:#000000;">
-          <span dir="ltr" style="font-weight:700;">${esc(code)}</span>
+        <div class="qp-inflow-footer" style="position:relative; z-index:1; margin-top:14px; padding-top:5px; border-top:1.2px solid #000000; display:flex; justify-content:space-between; align-items:center; font-size:${isRtlPaper ? '8.4pt' : '7.8pt'}; color:#000000;">
+          <span dir="ltr" style="font-weight:800;">${esc(code)}</span>
           <span style="font-weight:900; letter-spacing:${isRtlPaper ? '0' : '0.06em'};">${esc(L.footerMid)}</span>
-          <span style="font-weight:800;">${esc(L.controller)}</span>
+          <span style="font-weight:900;">${esc(L.controller)}</span>
         </div>
       </div>`;
   }
@@ -1512,14 +1519,14 @@ export class QuestionPaperModule {
       }
       @page {
         size: A5 portrait;
-        margin: 6mm 6mm 11mm 6mm;
+        margin: 6mm 6mm 12mm 6mm;
         @bottom-left {
           content: "${leftTxt}";
           font-family: ${footerFont};
-          font-size: 6.9pt;
+          font-size: 7.8pt;
           font-weight: 800;
           color: #000000;
-          border-top: 0.8px solid #000000;
+          border-top: 1px solid #000000;
           padding-top: 3px;
           vertical-align: top;
           white-space: nowrap;
@@ -1527,11 +1534,11 @@ export class QuestionPaperModule {
         @bottom-center {
           content: ${pageCounterExpr};
           font-family: ${footerFont};
-          font-size: 7.2pt;
+          font-size: 8pt;
           font-weight: 900;
           letter-spacing: ${isRtlPaper ? '0' : '0.06em'};
           color: #000000;
-          border-top: 0.8px solid #000000;
+          border-top: 1px solid #000000;
           padding-top: 3px;
           vertical-align: top;
           white-space: nowrap;
@@ -1539,10 +1546,10 @@ export class QuestionPaperModule {
         @bottom-right {
           content: "${rightTxt}";
           font-family: ${footerFont};
-          font-size: 6.9pt;
+          font-size: 7.8pt;
           font-weight: 800;
           color: #000000;
-          border-top: 0.8px solid #000000;
+          border-top: 1px solid #000000;
           padding-top: 3px;
           vertical-align: top;
           white-space: nowrap;
@@ -1554,10 +1561,12 @@ export class QuestionPaperModule {
       html,
       {
         filename: `${tag}-${code}-A5`,
+        category: 'EXM',
         pageSize: 'A5',
         orientation: 'portrait',
         showHeader: false,
         showFooter: false,
+        showSerialStrip: false,
         styles: printStyles
       }
     );
