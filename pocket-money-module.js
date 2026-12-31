@@ -12,7 +12,6 @@ import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
-import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 
@@ -395,7 +394,6 @@ export class PocketMoneyModule {
               <th>STUDENT</th>
               <th>ID</th>
               <th>LEVEL</th>
-              <th>NFC CARD</th>
               <th style="text-align:right;">BALANCE</th>
               <th style="text-align:right;">ACTIONS</th>
             </tr>
@@ -404,18 +402,12 @@ export class PocketMoneyModule {
             ${paged.length ? paged.map((s) => {
               const bal = this._balMap.get(s.id) || 0;
               const balColor = bal < 0 ? '#dc2626' : (bal > 0 ? '#059669' : 'var(--text-muted)');
-              const hasNfc = Boolean(s.nfcTagId || s.rfidCardId || s.rfidUid);
               return `
                 <tr>
                   <td><input type="checkbox" class="pm-stu-check tms-table-checkbox" value="${esc(s.id)}"></td>
                   <td style="font-weight:700;">${esc(s.fullName)}</td>
                   <td><span class="tms-id-badge">${esc(s.admissionNo || '—')}</span></td>
                   <td>${s.level ? `<span class="badge badge-info">${esc(s.level)}</span>` : '—'}</td>
-                  <td>
-                    <button type="button" class="btn btn-secondary btn-sm pm-write-nfc" data-id="${esc(s.id)}" title="Write full student profile + balance to NFC card">
-                      <i data-lucide="radio" style="width:13px;height:13px;"></i> ${hasNfc ? 'Update NFC' : 'Write NFC'}
-                    </button>
-                  </td>
                   <td style="text-align:right; font-weight:800; color:${balColor}; font-variant-numeric:tabular-nums;">${fmtMoney(bal)}</td>
                   <td style="text-align:right; white-space:nowrap;">
                     <button type="button" class="btn btn-secondary btn-sm pm-quick-tx" data-id="${esc(s.id)}" data-type="credit" style="color:#059669;">+ Collect</button>
@@ -424,7 +416,7 @@ export class PocketMoneyModule {
                   </td>
                 </tr>
               `;
-            }).join('') : '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">No students match the selected filters.</td></tr>'}
+            }).join('') : '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No students match the selected filters.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -555,11 +547,7 @@ export class PocketMoneyModule {
       this.openHandoverModal({ id: b.dataset.staffId, name: b.dataset.staffName, amount: Number(b.dataset.amount || 0) });
     }));
 
-    // Write full student data to NFC card
-    container.querySelectorAll('.pm-write-nfc').forEach((b) => b.addEventListener('click', () => {
-      const s = this._students.find((x) => x.id === b.dataset.id);
-      if (s) NfcEnrollerModal.writeStudentCard({ ...s, pocketBalance: this._balMap.get(s.id) || 0 }, () => this.render(container));
-    }));
+    // NFC writing moved to ID Cards & Badges -> Write Bulk NFC / Write NFC
 
     container.querySelectorAll('.pm-quick-tx').forEach((b) => b.addEventListener('click', () => {
       const s = this._students.find((x) => x.id === b.dataset.id);

@@ -17,6 +17,7 @@ import { TMS_LOGO } from './logo.js';
 import { QRCodeGenerator } from './qr-generator.js';
 import { exportPdf, formatPdfFilename, nextDocumentSerial } from './export-utils.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
+import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 
 export const CARD_TEMPLATES = {
   Gold: {
@@ -131,6 +132,9 @@ export class IdCardsModule {
             <button class="btn btn-secondary" id="btn-open-3d-showcase">
               <i data-lucide="sparkles"></i> 3D Preview
             </button>
+            <button class="btn btn-secondary" id="btn-id-bulk-nfc-top" style="color:#1A659F; border-color:#93C5FD; font-weight:700;">
+              <i data-lucide="radio"></i> Write Bulk NFC
+            </button>
             <button class="btn btn-primary" id="btn-batch-print-id-cards">
               <i data-lucide="printer"></i> Batch CR-80 PDF
             </button>
@@ -195,6 +199,9 @@ export class IdCardsModule {
               <span style="font-size:0.72rem; color:var(--text-muted, #64748B); font-weight:600;">Exact ISO CR-80: ${this._cardOrientation === 'portrait' ? '53.98 × 85.6 mm' : '85.6 × 53.98 mm'}</span>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-id-batch-write-nfc" style="color:#1A659F; border-color:#93C5FD; font-weight:700; padding:6px 12px; border-radius:8px;">
+                <i data-lucide="radio" style="width:13px;"></i> Write Bulk NFC
+              </button>
               <button type="button" class="btn btn-primary btn-xs" id="btn-id-batch-selected-pdf" style="background:#1A659F; border:none; font-weight:700; padding:6px 12px; border-radius:8px;">
                 <i data-lucide="file-down" style="width:13px;"></i> Export Batch CR-80 PDF
               </button>
@@ -362,6 +369,16 @@ export class IdCardsModule {
     });
 
     // Bind Per-Card Actions
+    grid.querySelectorAll('.btn-write-single-nfc').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        const stu = (this._students || []).find(p => (p.id === id || p.admissionNo === id));
+        if (stu) {
+          NfcEnrollerModal.writeStudentCard(stu, () => this.renderCardsGrid(container));
+        }
+      });
+    });
+
     grid.querySelectorAll('.btn-enroll-biometrics').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.id;
@@ -427,6 +444,11 @@ export class IdCardsModule {
             <button type="button" class="btn btn-secondary btn-xs btn-preview-flip" data-id="${esc(idKey)}" title="Interactive 3D Flip Card">
               <i data-lucide="refresh-cw"></i> 3D Flip
             </button>
+            ${this._activeTab === 'students' ? `
+              <button type="button" class="btn btn-secondary btn-xs btn-write-single-nfc" data-id="${esc(idKey)}" title="Write full student data to NFC card" style="color:#1A659F; border-color:#93C5FD; font-weight:700;">
+                <i data-lucide="nfc"></i> ${hasNfc ? 'Update NFC' : 'Write NFC'}
+              </button>
+            ` : ''}
             <button type="button" class="btn btn-primary btn-xs btn-enroll-biometrics" data-id="${esc(idKey)}" title="Enroll NFC, Face ID & Biometrics">
               <i data-lucide="radio"></i> Biometrics
             </button>
@@ -826,6 +848,25 @@ export class IdCardsModule {
     };
 
     container.querySelector('#btn-id-batch-selected-pdf')?.addEventListener('click', launchBatchPdf);
+
+    const launchBulkNfc = () => {
+      if (this._activeTab !== 'students') {
+        UIComponents.showToast('Switch to the Students tab to write student NFC cards.', 'info');
+        return;
+      }
+      const list = this._visibleList || this._students || [];
+      const sel = this._selectedCardIds || new Set();
+      const target = sel.size
+        ? list.filter(item => sel.has(item.admissionNo || item.id))
+        : list;
+      if (!target.length) {
+        UIComponents.showToast('No students available for Bulk NFC writing.', 'warning');
+        return;
+      }
+      NfcEnrollerModal.openBulkWriteQueue(target, () => this.renderCardsGrid(container));
+    };
+    container.querySelector('#btn-id-batch-write-nfc')?.addEventListener('click', launchBulkNfc);
+    container.querySelector('#btn-id-bulk-nfc-top')?.addEventListener('click', launchBulkNfc);
 
     // Top action: Print Batch A4 Sheets (Dedicated exact CR-80 print window)
     container.querySelector('#btn-batch-print-id-cards')?.addEventListener('click', launchBatchPdf);

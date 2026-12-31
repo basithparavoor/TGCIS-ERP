@@ -685,4 +685,254 @@ export class NfcEnrollerModal {
       }
     });
   }
+
+  /**
+   * Guided Step-by-Step Bulk NFC Card Writer Queue
+   * Displays student photo, name, Reg ID, Level & details one-by-one.
+   * Tap card on Android Web NFC (or scan UID via USB reader) -> writes full data -> auto-advances to next student!
+   */
+  static openBulkWriteQueue(students = [], onDone = null) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const allList = (students || []).filter(Boolean);
+    if (!allList.length) {
+      UIComponents.showToast('No students available in the NFC write queue.', 'warning');
+      return;
+    }
+
+    const hasWebNfc = typeof window !== 'undefined' && 'NDEFReader' in window;
+    let onlyUnwritten = false;
+    let idx = 0;
+    const writtenIds = new Set();
+    let busy = false;
+    let advanceTimer = null;
+
+    const getQueue = () => {
+      if (!onlyUnwritten) return allList;
+      return allList.filter((s) => !writtenIds.has(s.id) && !(s.nfcTagId || s.rfidCardId || s.rfidUid));
+    };
+
+    UIComponents.openModal({
+      title: 'Bulk NFC Card Writer — One-by-One Queue',
+      maxWidth: '560px',
+      bodyHtml: `<div id="bnfc-root"></div>`,
+      footerHtml: `
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bnfc-prev" style="border-radius:10px; font-weight:700;">&larr; Prev</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bnfc-skip" style="border-radius:10px; font-weight:700;">Skip &rarr;</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-bnfc-done" style="border-radius:10px; font-weight:700; background:#1A659F; border-color:#1A659F;">Done</button>
+        </div>
+      `
+    });
+
+    const renderStep = () => {
+      clearTimeout(advanceTimer);
+      const root = document.getElementById('bnfc-root');
+      if (!root) return;
+      const queue = getQueue();
+
+      if (!queue.length) {
+        root.innerHTML = `
+          <div style="text-align:center; padding:26px 16px;">
+            <div style="width:62px; height:62px; border-radius:50%; background:rgba(16,185,129,0.14); color:#10B981; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">
+              <i data-lucide="check-circle-2" style="width:34px; height:34px;"></i>
+            </div>
+            <h3 style="margin:0 0 6px; font-weight:800;">All Cards Complete!</h3>
+            <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
+              <strong>${writtenIds.size}</strong> NFC card(s) written in this session.
+            </p>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bnfc-show-all" style="margin-top:14px; border-radius:10px;">Show All Students</button>
+          </div>`;
+        document.getElementById('btn-bnfc-show-all')?.addEventListener('click', () => { onlyUnwritten = false; idx = 0; renderStep(); });
+        UIComponents.refreshIcons();
+        return;
+      }
+
+      if (idx >= queue.length) idx = 0;
+      if (idx < 0) idx = 0;
+      const s = queue[idx];
+      const alreadyWritten = writtenIds.has(s.id) || Boolean(s.nfcTagId || s.rfidCardId || s.rfidUid);
+      const curUid = s.nfcTagId || s.rfidCardId || s.rfidUid || '';
+      const initials = String(s.fullName || 'S').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'ST';
+      const pct = Math.round(((idx + 1) / queue.length) * 100);
+      const fullPayload = this.buildStudentNfcPayload(s, false);
+      const compactPayload = this.buildStudentNfcPayload(s, true);
+      const fullJson = JSON.stringify(fullPayload);
+      const compactJson = JSON.stringify(compactPayload);
+
+      root.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Progress & Filter Bar -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="badge badge-info" style="font-weight:800;">Card ${idx + 1} of ${queue.length}</span>
+              <span class="badge badge-success" style="font-weight:800;">${writtenIds.size} Written</span>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:700; cursor:pointer; color:var(--text-muted);">
+              <input type="checkbox" id="bnfc-only-unwritten" ${onlyUnwritten ? 'checked' : ''} style="accent-color:#1A659F;"> Unwritten Only
+            </label>
+          </div>
+          <div style="height:6px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
+            <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #1A659F, #38BDF8); transition:width 0.25s ease;"></div>
+          </div>
+
+          <!-- Big Clear Student Identity Card -->
+          <div style="display:flex; align-items:center; gap:14px; padding:14px; border-radius:16px; background:rgba(26,101,159,0.06); border:1.5px solid rgba(26,101,159,0.28);">
+            <div style="width:74px; height:88px; border-radius:12px; overflow:hidden; flex-shrink:0; background:#eef5fa; border:2px solid #1A659F; display:flex; align-items:center; justify-content:center; color:#1A659F; font-weight:800; font-size:1.3rem;">
+              ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.textContent='${esc(initials)}';">` : esc(initials)}
+            </div>
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:1.05rem; font-weight:800; line-height:1.2;">${esc(s.fullName || 'Student')}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:5px;">
+                <span class="tms-id-badge">${esc(s.admissionNo || 'PENDING')}</span>
+                ${s.level ? `<span class="badge badge-info">${esc(s.level)}</span>` : ''}
+                ${(s.grade || s.class) ? `<span class="badge" style="background:rgba(148,163,184,0.16); color:var(--text-main);">${esc(s.grade || s.class)}</span>` : ''}
+              </div>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:5px;">
+                ${s.guardianPhone ? `Guardian: ${esc(s.guardianPhone)} &bull; ` : ''}${alreadyWritten ? `<strong style="color:#059669;">UID: ${esc(curUid || 'Linked')}</strong>` : '<span style="color:#d97706; font-weight:700;">No NFC Card Yet</span>'}
+              </div>
+            </div>
+          </div>
+
+          <!-- Card UID Input (works with USB RFID/NFC reader wedge!) -->
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700; font-size:0.8rem;">Tap card on USB reader (auto-saves on Enter) or enter UID:</label>
+            <input type="text" class="form-input font-mono" id="bnfc-uid-input" value="${esc(curUid)}" placeholder="Place blank card on reader..." style="height:42px; font-weight:700; font-size:0.95rem; border-radius:10px;">
+          </div>
+
+          <!-- Live Status Banner -->
+          <div id="bnfc-status" style="padding:10px 12px; border-radius:10px; font-size:0.82rem; font-weight:600; background:rgba(148,163,184,0.1); border:1px solid rgba(148,163,184,0.28);">
+            ${hasWebNfc ? 'Place this student’s blank NFC card on the back of your phone and tap <strong>Write NFC &amp; Next</strong>.' : 'Place card on USB reader (auto-advances) or click <strong>Save UID &amp; Next</strong>.'}
+          </div>
+
+          <!-- Primary Write Action -->
+          <button type="button" class="btn btn-primary" id="btn-bnfc-write-now" style="width:100%; height:44px; border-radius:12px; font-weight:800; font-size:0.94rem; background:#1A659F; border-color:#1A659F; justify-content:center;">
+            <i data-lucide="radio"></i> ${hasWebNfc ? 'Write NFC Card & Next Student' : 'Save Card UID & Next Student'}
+          </button>
+        </div>
+      `;
+
+      const statusEl = document.getElementById('bnfc-status');
+      const uidInp = document.getElementById('bnfc-uid-input');
+      const writeBtn = document.getElementById('btn-bnfc-write-now');
+
+      if (!hasWebNfc && uidInp) {
+        setTimeout(() => { uidInp.focus(); try { uidInp.select(); } catch (_) {} }, 60);
+      }
+
+      const persistAndAdvance = async (uid, payloadObj) => {
+        const cleanUid = String(uid || '').trim();
+        const updates = {
+          nfcTagId: cleanUid || s.nfcTagId || `TAG-${s.admissionNo || s.id}`,
+          nfcPayload: payloadObj,
+          nfcWrittenAt: new Date().toISOString(),
+          nfcEnabled: true,
+          biometricStatus: 'Active'
+        };
+        if (cleanUid) {
+          updates.rfidCardId = cleanUid;
+          updates.rfidUid = cleanUid;
+          updates.nfcUid = cleanUid;
+        }
+        await dbService.update('students', s.id, updates);
+        Object.assign(s, updates);
+        writtenIds.add(s.id);
+        auditService.log('NFC_BULK_CARD_WRITTEN', 'NFC', { student: s.fullName, uid: updates.nfcTagId }, s.id).catch(() => {});
+        EnrollerAudio.playSuccessChime();
+        if (statusEl) {
+          statusEl.style.background = 'rgba(16,185,129,0.14)';
+          statusEl.style.borderColor = '#10B981';
+          statusEl.style.color = '#059669';
+          statusEl.innerHTML = `&#10003; Written for <strong>${esc(s.fullName)}</strong>! Loading next student…`;
+        }
+        if (typeof onDone === 'function') onDone(s, updates);
+        advanceTimer = setTimeout(() => {
+          const nextQueue = getQueue();
+          if (!onlyUnwritten) idx = (idx + 1) % Math.max(1, nextQueue.length);
+          renderStep();
+        }, 950);
+      };
+
+      const doWrite = async () => {
+        if (busy) return;
+        busy = true;
+        if (writeBtn) { writeBtn.disabled = true; writeBtn.textContent = hasWebNfc ? 'Hold card steady on phone…' : 'Saving…'; }
+        try {
+          const typedUid = uidInp?.value.trim() || '';
+          if (hasWebNfc) {
+            if (statusEl) statusEl.innerHTML = 'Hold blank NFC card steady against your phone now…';
+            const writer = new window.NDEFReader();
+            let writtenPayload = fullPayload;
+            try {
+              await writer.write({
+                records: [{ recordType: 'mime', mediaType: 'application/json', data: new TextEncoder().encode(fullJson) }]
+              });
+            } catch (_) {
+              writtenPayload = compactPayload;
+              await writer.write({
+                records: [{ recordType: 'mime', mediaType: 'application/json', data: new TextEncoder().encode(compactJson) }]
+              });
+            }
+            await persistAndAdvance(typedUid || `TAG-${s.admissionNo || s.id}`, writtenPayload);
+          } else {
+            if (!typedUid) {
+              UIComponents.showToast('Scan a card on the USB reader or enter a Card UID first.', 'warning');
+              if (writeBtn) { writeBtn.disabled = false; writeBtn.innerHTML = '<i data-lucide="radio"></i> Save Card UID & Next Student'; UIComponents.refreshIcons(); }
+              return;
+            }
+            await persistAndAdvance(typedUid, fullPayload);
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.style.background = 'rgba(239,68,68,0.12)';
+            statusEl.style.borderColor = '#EF4444';
+            statusEl.style.color = '#DC2626';
+            statusEl.innerHTML = `Write failed: ${esc(err?.message || err)}`;
+          }
+          if (writeBtn) {
+            writeBtn.disabled = false;
+            writeBtn.innerHTML = `<i data-lucide="radio"></i> ${hasWebNfc ? 'Retry Write & Next' : 'Save Card UID & Next Student'}`;
+            UIComponents.refreshIcons();
+          }
+        } finally {
+          busy = false;
+        }
+      };
+
+      writeBtn?.addEventListener('click', doWrite);
+      uidInp?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          doWrite();
+        }
+      });
+      document.getElementById('bnfc-only-unwritten')?.addEventListener('change', (e) => {
+        onlyUnwritten = e.target.checked;
+        idx = 0;
+        renderStep();
+      });
+      UIComponents.refreshIcons();
+    };
+
+    document.getElementById('btn-bnfc-prev')?.addEventListener('click', () => {
+      const q = getQueue();
+      if (!q.length) return;
+      idx = (idx - 1 + q.length) % q.length;
+      renderStep();
+    });
+    document.getElementById('btn-bnfc-skip')?.addEventListener('click', () => {
+      const q = getQueue();
+      if (!q.length) return;
+      idx = (idx + 1) % q.length;
+      renderStep();
+    });
+    document.getElementById('btn-bnfc-done')?.addEventListener('click', () => {
+      clearTimeout(advanceTimer);
+      UIComponents.closeModal();
+      UIComponents.showToast(`NFC session finished (${writtenIds.size} card(s) written).`, 'success');
+    });
+
+    renderStep();
+  }
 }
