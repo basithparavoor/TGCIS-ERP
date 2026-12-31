@@ -400,6 +400,8 @@ export class StudentLeaveModule {
     const now = new Date();
     const defaultOut = toLocalDateTimeInput(now);
     const defaultExp = toLocalDateTimeInput(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0));
+    const [defaultOutDate, defaultOutTime] = defaultOut.split('T');
+    const [defaultExpDate, defaultExpTime] = defaultExp.split('T');
 
     const staffOptions = this._staff.map((st) => {
       const label = `${st.name}${st.designation ? ` (${st.designation})` : ''}`;
@@ -475,14 +477,32 @@ export class StudentLeaveModule {
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700;">Out Date &amp; Time *</label>
-            <input type="datetime-local" class="form-input" id="sl-f-out" value="${defaultOut}" required>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+          <div style="border:1px solid rgba(148,163,184,0.3); border-radius:12px; padding:10px 12px; background:rgba(26,101,159,0.04);">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--text-main, #0f172a); margin-bottom:8px;">Out Date &amp; Time *</div>
+            <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.7rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Date</label>
+                <input type="date" class="form-input" id="sl-f-out-date" value="${defaultOutDate}" required>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.7rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Time</label>
+                <input type="time" class="form-input" id="sl-f-out-time" value="${defaultOutTime}" required>
+              </div>
+            </div>
           </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700;">Expected Return</label>
-            <input type="datetime-local" class="form-input" id="sl-f-exp" value="${defaultExp}">
+          <div style="border:1px solid rgba(148,163,184,0.3); border-radius:12px; padding:10px 12px; background:rgba(26,101,159,0.04);">
+            <div style="font-size:0.78rem; font-weight:800; color:var(--text-main, #0f172a); margin-bottom:8px;">Expected Return</div>
+            <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.7rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Date</label>
+                <input type="date" class="form-input" id="sl-f-exp-date" value="${defaultExpDate}">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.7rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Time</label>
+                <input type="time" class="form-input" id="sl-f-exp-time" value="${defaultExpTime}">
+              </div>
+            </div>
           </div>
         </div>
 
@@ -496,7 +516,7 @@ export class StudentLeaveModule {
     UIComponents.openModal({
       title: 'Record Student Leave / Outpass Permission',
       bodyHtml,
-      maxWidth: '640px',
+      maxWidth: '680px',
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-sl-save-outpass"><i data-lucide="check-circle-2"></i> Issue Gate Pass &amp; Mark Out</button>
@@ -605,8 +625,12 @@ export class StudentLeaveModule {
       const reason = document.getElementById('sl-f-reason')?.value?.trim() || destination;
       const issuedBy = document.getElementById('sl-f-staff')?.value || user.name || 'Staff';
       const issuedByRole = document.getElementById('sl-f-role')?.value || 'Assigned Level Staff';
-      const outRaw = document.getElementById('sl-f-out')?.value;
-      const expRaw = document.getElementById('sl-f-exp')?.value;
+      const outDateVal = (document.getElementById('sl-f-out-date')?.value || '').trim();
+      const outTimeVal = (document.getElementById('sl-f-out-time')?.value || '').trim();
+      const expDateVal = (document.getElementById('sl-f-exp-date')?.value || '').trim();
+      const expTimeVal = (document.getElementById('sl-f-exp-time')?.value || '').trim();
+      const outRaw = outDateVal && outTimeVal ? `${outDateVal}T${outTimeVal}` : '';
+      const expRaw = expDateVal ? `${expDateVal}T${expTimeVal || '18:00'}` : '';
       const emergencyPhone = phoneInp?.value?.trim() || '';
 
       if (!studentId || !outRaw) {
@@ -616,9 +640,10 @@ export class StudentLeaveModule {
 
       const outDateObj = new Date(outRaw);
       const outIso = isNaN(outDateObj.getTime()) ? new Date().toISOString() : outDateObj.toISOString();
-      const fromDate = outIso.split('T')[0];
-      const expIso = expRaw ? new Date(expRaw).toISOString() : null;
-      const toDate = expIso ? expIso.split('T')[0] : fromDate;
+      const fromDate = outDateVal;
+      const expDateObj = expRaw ? new Date(expRaw) : null;
+      const expIso = expDateObj && !isNaN(expDateObj.getTime()) ? expDateObj.toISOString() : null;
+      const toDate = expDateVal || fromDate;
       const passNo = `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
       const schoolId = institutionService.getActiveSchoolId() || 'tgcis';
 
@@ -674,11 +699,14 @@ export class StudentLeaveModule {
 
     UIComponents.refreshIcons();
     UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
+    UIComponents.enhanceAllTimePickers();
   }
 
   static openMarkReturnModal(leave, container) {
     const user = authService.getCurrentUser() || {};
     const defaultRet = toLocalDateTimeInput(new Date());
+    const [defaultRetDate, defaultRetTime] = defaultRet.split('T');
     const liveDur = leave.outAt ? formatOutDuration(leave.outAt) : '—';
 
     const staffOptions = this._staff.map((st) => `
@@ -693,9 +721,15 @@ export class StudentLeaveModule {
             Out: <strong>${esc(leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate))}</strong> · Purpose: <strong>${esc(leave.leaveType || 'Outpass')}</strong> · Time Out so far: <strong id="sl-ret-dur-preview">${esc(liveDur)}</strong>
           </div>
         </div>
-        <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Return Date &amp; Time *</label>
-          <input type="datetime-local" class="form-input" id="sl-r-time" value="${defaultRet}" required>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Return Date *</label>
+            <input type="date" class="form-input" id="sl-r-date" value="${defaultRetDate}" required>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Return Time *</label>
+            <input type="time" class="form-input" id="sl-r-time" value="${defaultRetTime}" required>
+          </div>
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Verified / Marked Returned By *</label>
@@ -717,17 +751,30 @@ export class StudentLeaveModule {
       `
     });
 
-    const retInput = document.getElementById('sl-r-time');
+    const retDateInput = document.getElementById('sl-r-date');
+    const retTimeInput = document.getElementById('sl-r-time');
     const previewEl = document.getElementById('sl-ret-dur-preview');
-    retInput?.addEventListener('change', () => {
-      if (previewEl && leave.outAt && retInput.value) {
-        previewEl.textContent = formatOutDuration(leave.outAt, new Date(retInput.value).toISOString());
+    const getRetRaw = () => {
+      const d = (retDateInput?.value || '').trim();
+      const t = (retTimeInput?.value || '').trim();
+      return d && t ? `${d}T${t}` : '';
+    };
+    const updateDurPreview = () => {
+      const raw = getRetRaw();
+      if (previewEl && leave.outAt && raw) {
+        const dt = new Date(raw);
+        if (!isNaN(dt.getTime())) {
+          previewEl.textContent = formatOutDuration(leave.outAt, dt.toISOString());
+        }
       }
-    });
+    };
+    retDateInput?.addEventListener('change', updateDurPreview);
+    retTimeInput?.addEventListener('change', updateDurPreview);
 
     document.getElementById('btn-sl-confirm-return')?.addEventListener('click', async () => {
-      const retRaw = retInput?.value;
-      const retIso = retRaw ? new Date(retRaw).toISOString() : new Date().toISOString();
+      const retRaw = getRetRaw();
+      const retDateObj = retRaw ? new Date(retRaw) : null;
+      const retIso = retDateObj && !isNaN(retDateObj.getTime()) ? retDateObj.toISOString() : new Date().toISOString();
       const staffName = document.getElementById('sl-r-staff')?.value || user.name || 'Assigned Staff';
       const durationOut = leave.outAt ? formatOutDuration(leave.outAt, retIso) : '—';
       const durationMinutes = leave.outAt ? Math.max(0, Math.floor((new Date(retIso) - new Date(leave.outAt)) / 60000)) : 0;
@@ -758,6 +805,8 @@ export class StudentLeaveModule {
 
     UIComponents.refreshIcons();
     UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
+    UIComponents.enhanceAllTimePickers();
   }
 
   static printGatePass(leave) {
