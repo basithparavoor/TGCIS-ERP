@@ -1562,85 +1562,373 @@ export class StudentModule {
   /* Comprehensive 360-Degree Student Profile Viewer                    */
   /* ------------------------------------------------------------------ */
   static async openStudentProfileModal(student, container) {
-    const esc = (v) => UIComponents.escapeHtml(v);
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const s = student || {};
+    const sAdm = String(s.admissionNo || s.admission_no || '').trim().toUpperCase();
+    const matchStu = (r) => {
+      if (!r) return false;
+      const rid = r.studentId || r.student_id || '';
+      const rAdm = String(r.admissionNo || r.admission_no || '').trim().toUpperCase();
+      if (s.id && rid && rid === s.id) return true;
+      if (sAdm && rAdm && rAdm === sAdm) return true;
+      return false;
+    };
+
     const profileDocs = { ...(s.documents || {}) };
-    if (!STUDENT_DOC_SLOTS.some((sl) => profileDocs[sl.key]?.url || profileDocs[sl.key]?.dataUrl)) {
-      try {
-        const cands = await dbService.select('induccion_passed_candidates').catch(() => []);
-        const match = (Array.isArray(cands) ? cands : []).find((c) =>
-          (s.id && (c.admittedStudentId === s.id || c.admitted_student_id === s.id)) ||
-          (s.admissionNo && (c.admissionNo === s.admissionNo || c.admission_no === s.admissionNo))
-        );
-        if (match?.documents && typeof match.documents === 'object') {
-          Object.assign(profileDocs, match.documents);
-          s.documents = { ...profileDocs };
-        }
-      } catch (_) {}
+    const [
+      allAtt,
+      allGenSessions,
+      allMarks,
+      allQuranEvals,
+      allAssess,
+      allInvoices,
+      allExamFees,
+      allPocketTxs,
+      allLeaves,
+      allSickLogs,
+      allDorms,
+      allCands
+    ] = await Promise.all([
+      dbService.select('attendance_records').catch(() => []),
+      dbService.select('general_attendance_sessions').catch(() => []),
+      dbService.select('exam_marks').catch(() => []),
+      dbService.select('quran_exam_evaluations').catch(() => []),
+      dbService.select('exam_assessments').catch(() => []),
+      dbService.select('invoices').catch(() => []),
+      dbService.select('exam_fee_payments').catch(() => []),
+      dbService.select('pocket_money_transactions').catch(() => []),
+      dbService.select('student_leaves').catch(() => []),
+      dbService.select('student_sick_logs').catch(() => []),
+      dbService.select('dormitories').catch(() => []),
+      STUDENT_DOC_SLOTS.some((sl) => profileDocs[sl.key]?.url || profileDocs[sl.key]?.dataUrl)
+        ? Promise.resolve([])
+        : dbService.select('induccion_passed_candidates').catch(() => [])
+    ]);
+
+    if (Array.isArray(allCands) && allCands.length) {
+      const match = allCands.find((c) =>
+        (s.id && (c.admittedStudentId === s.id || c.admitted_student_id === s.id)) ||
+        (sAdm && String(c.admissionNo || c.admission_no || '').trim().toUpperCase() === sAdm)
+      );
+      if (match?.documents && typeof match.documents === 'object') {
+        Object.assign(profileDocs, match.documents);
+        s.documents = { ...profileDocs };
+      }
     }
 
+    // 1. Attendance Summary (Regular + General Attendance Sessions)
+    const attLogs = [];
+    const normStatus = (st) => {
+      const k = String(st || '').toUpperCase();
+      if (k === 'PRESENT' || k === 'P' || k === 'IN') return 'PRESENT';
+      if (k === 'LATE' || k === 'L') return 'LATE';
+      if (k === 'ABSENT' || k === 'A' || k === 'AB') return 'ABSENT';
+      if (k === 'LEAVE' || k === 'ON_LEAVE' || k === 'LV') return 'LEAVE';
+      if (k === 'SICK' || k === 'SK') return 'SICK';
+      return k || 'PRESENT';
+    };
+    (allAtt || []).filter(matchStu).forEach((a) => {
+      attLogs.push({
+        date: a.date || String(a.timestamp || '').slice(0, 10) || '',
+        label: a.sessionLabel || a.period || a.method || 'Daily Roll Call',
+        status: normStatus(a.status)
+      });
+    });
+    (allGenSessions || []).forEach((gs) => {
+      const entries = gs.entries;
+      let st = null;
+      if (Array.isArray(entries)) {
+        const hit = entries.find(matchStu);
+        if (hit) st = hit.status;
+      } else if (entries && typeof entries === 'object') {
+        if (s.id && entries[s.id] != null) st = typeof entries[s.id] === 'object' ? entries[s.id].status : entries[s.id];
+        else if (sAdm && entries[sAdm] != null) st = typeof entries[sAdm] === 'object' ? entries[sAdm].status : entries[sAdm];
+      }
+      if (st) {
+        attLogs.push({
+          date: gs.date || '',
+          label: gs.sessionName || 'General Attendance',
+          status: normStatus(st)
+        });
+      }
+    });
+    attLogs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const attCnt = { PRESENT: 0, LATE: 0, ABSENT: 0, LEAVE: 0, SICK: 0 };
+    attLogs.forEach((l) => { if (attCnt[l.status] !== undefined) attCnt[l.status]++; });
+    const attTotal = attLogs.length;
+    const attPresentEquiv = attCnt.PRESENT + attCnt.LATE;
+    const attPct = attTotal > 0 ? Math.round((attPresentEquiv / attTotal) * 1000) / 10 : null;
+    const attColor = attPct === null ? '#64748b' : (attPct >= 85 ? '#10b981' : (attPct >= 75 ? '#f59e0b' : '#ef4444'));
+
+    // 2. Exam Marks & Quran / Hifz Evaluations
+    const stuMarks = (allMarks || []).filter(matchStu).sort((a, b) => String(b.examDate || '').localeCompare(String(a.examDate || '')));
+    const stuQuran = (allQuranEvals || []).filter(matchStu);
+    const stuAssess = (allAssess || []).filter(matchStu);
+    let totalScored = 0;
+    let totalMax = 0;
+    stuMarks.forEach((m) => {
+      const mx = Number(m.maxMarks ?? 100);
+      if (mx > 0) {
+        totalMax += mx;
+        totalScored += m.isAbsent ? 0 : Number(m.marksObtained ?? 0);
+      }
+    });
+    stuQuran.forEach((q) => {
+      const mx = Number(q.totalMax ?? 0);
+      if (mx > 0 && q.totalMarks != null) {
+        totalMax += mx;
+        totalScored += Number(q.totalMarks || 0);
+      }
+    });
+    const marksPct = totalMax > 0 ? Math.round((totalScored / totalMax) * 1000) / 10 : null;
+
+    // 3. Fees & Exam Fees
+    const stuInvoices = (allInvoices || []).filter((i) => matchStu(i) || (s.fullName && String(i.studentName || '').trim().toUpperCase() === String(s.fullName).trim().toUpperCase()));
+    const stuExamFees = (allExamFees || []).filter(matchStu);
+    const feeBilled = stuInvoices.reduce((sum, i) => sum + Number(i.amount || 0), 0);
+    const feePaid = stuInvoices.reduce((sum, i) => sum + Number(i.paid || 0), 0);
+    const feeBalance = Math.max(0, feeBilled - feePaid);
+    const examFeePaid = stuExamFees.reduce((sum, f) => sum + Number(f.amount || 0), 0);
+
+    // 4. Pocket Money Balance
+    const stuPocket = (allPocketTxs || []).filter(matchStu).sort((a, b) => String(b.txDate || b.createdAt || '').localeCompare(String(a.txDate || a.createdAt || '')));
+    let pocketBal = Number(s.pocketBalance ?? 0);
+    if (stuPocket.length) {
+      pocketBal = stuPocket.reduce((acc, t) => {
+        const type = String(t.txType || '').toLowerCase();
+        const amt = Number(t.amount || 0);
+        if (/deposit|credit|in|add/.test(type)) return acc + amt;
+        if (/withdraw|debit|out|payout|spend|deduct/.test(type)) return acc - amt;
+        return acc;
+      }, 0);
+    }
+
+    // 5. Leaves & Sickbay
+    const stuLeaves = (allLeaves || []).filter(matchStu).sort((a, b) => String(b.fromDate || b.createdAt || '').localeCompare(String(a.fromDate || a.createdAt || '')));
+    const stuSick = (allSickLogs || []).filter(matchStu).sort((a, b) => String(b.markedAt || b.createdAt || '').localeCompare(String(a.markedAt || a.createdAt || '')));
+    const activeLeave = stuLeaves.find((l) => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
+    const dormObj = s.dormitoryId ? (allDorms || []).find((d) => d.id === s.dormitoryId) : null;
+    const hostelLabel = dormObj ? dormObj.roomName : (s.hostelRoom || 'Not Assigned');
+    const bedLabel = s.dormSeatNo || s.hostelBed || '—';
+
+    // Biometrics
+    const hasFace = Boolean(s.faceIdEnrolled || s.face_id_enrolled || s.faceToken || s.face_token);
+    const hasNfc = Boolean(s.nfcEnabled || s.nfc_enabled || s.nfcUid || s.nfc_uid || s.nfcTagId || s.nfc_tag_id || s.rfidCardId);
+    const hasFp = Boolean(s.fingerprintEnrolled || s.fingerprint_enrolled || s.fingerprintToken || s.fingerprint_token);
+    const isOrphan = Boolean(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN');
+    const waNum = String(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone || '').replace(/\D/g, '');
+
+    const stPillColor = (st) => {
+      if (st === 'PRESENT') return 'background:rgba(16,185,129,0.14); color:#10b981;';
+      if (st === 'LATE') return 'background:rgba(245,158,11,0.15); color:#d97706;';
+      if (st === 'ABSENT') return 'background:rgba(239,68,68,0.14); color:#ef4444;';
+      if (st === 'LEAVE') return 'background:rgba(59,130,246,0.15); color:#2563eb;';
+      if (st === 'SICK') return 'background:rgba(168,85,247,0.15); color:#7c3aed;';
+      return 'background:rgba(148,163,184,0.16); color:#64748b;';
+    };
+
     const bodyHtml = `
-      <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif); padding:4px 0;">
-        <!-- Top Profile Banner (Image 3 Match) -->
-        <div style="display:flex; gap:20px; align-items:center; margin-bottom:20px;">
+      <div class="sp-dossier">
+        <!-- Top Profile Header -->
+        <div class="sp-header">
           <div style="display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0;">
-            <div id="prof-photo-wrap" style="width:76px; height:76px; border-radius:50%; overflow:hidden; background:#E2E8F0; border:2.5px solid #E2E8F0; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:2.2rem; font-weight:800; color:#1E293B;">
-              ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML = '<svg width=18 height=18 viewBox=&quot;0 0 24 24&quot; fill=none stroke=&quot;#64748b&quot; stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=&quot;M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2&quot;/><circle cx=12 cy=7 r=4/></svg>';">` : '<i data-lucide="user" style="width:24px;height:24px;color:#64748b;"></i>'}
+            <div id="prof-photo-wrap" class="sp-avatar ${s.photo ? 'tms-student-avatar' : ''}">
+              ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.fullName || 'Student')}" data-att-photo-popup="1" data-photo-name="${esc(s.fullName || 'Student')}" data-photo-reg="${esc(s.admissionNo || '')}" data-photo-level="${esc(s.level || s.grade || '')}" style="width:100%;height:100%;object-fit:cover;cursor:zoom-in;" onerror="this.parentElement.innerHTML = '<i data-lucide=\\'user\\' style=\\'width:26px;height:26px;color:#64748b;\\'></i>';">` : '<i data-lucide="user" style="width:28px;height:28px;color:#64748b;"></i>'}
             </div>
-            ${s.photo ? `<button type="button" id="btn-prof-del-photo" style="border:none; background:none; color:#dc2626; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Delete student photo"><i data-lucide="trash-2" style="width:11px;height:11px;"></i> Remove Photo</button>` : ''}
+            ${s.photo ? `<button type="button" id="btn-prof-del-photo" style="border:none; background:none; color:#ef4444; font-size:0.7rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; gap:3px; border-radius:6px;" title="Delete student photo"><i data-lucide="trash-2" style="width:11px;height:11px;"></i> Remove Photo</button>` : ''}
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
-              <h3 style="margin:0; font-size:1.45rem; font-weight:800; color:#0F172A; letter-spacing:-0.02em;">
-                ${esc(s.fullName || 'Student')}
-              </h3>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
+              <h3 class="sp-name">${esc(s.fullName || 'Student')}</h3>
               <span class="tms-status-pill">${esc((s.status || 'Active').toLowerCase())}</span>
-              <span class="tms-id-badge" style="font-size:0.75rem; padding:3px 12px;">${esc(s.admissionNo || 'TPS-2026-001')}</span>
+              <span class="tms-id-badge" style="font-size:0.76rem; padding:3px 11px;">${esc(s.admissionNo || 'PENDING')}</span>
+              ${isOrphan ? '<span class="badge badge-danger" style="font-size:0.68rem;">ORPHAN</span>' : ''}
             </div>
-            <div style="font-size:0.86rem; color:#64748B; margin-bottom:4px;">
-              Gender: <strong style="color:#0F172A;">${esc(s.gender || '—')}</strong> • DOB: <strong style="color:#0F172A;">${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</strong> • Level: <strong style="color:#1A659F;">${esc(s.level || 'Not set')}</strong> • Class: <strong style="color:#0F172A;">${esc(s.grade || s.class || 'Not assigned')}</strong>${(s.isOrphan || s.is_orphan || String(s.category || '').toUpperCase() === 'ORPHAN') ? ' • <span class="badge badge-danger" style="font-size:0.68rem;">ORPHAN</span>' : ''}
+            <div class="sp-sub">
+              <strong>${esc(s.level || 'No Level')}</strong> &bull; ${esc(s.grade || s.class || 'No Class')} &bull; DOB: <strong>${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')}</strong> &bull; Blood: <strong style="color:#ef4444;">${esc(s.bloodGroup || s.blood_group || '—')}</strong>
             </div>
-            <div style="font-size:0.86rem; color:#64748B;">
-              Hostel: <strong style="color:#0F172A;">${esc(s.hostelBlock || 'Thaiba Boys Hostel Block A')}</strong> • Room: <strong style="color:#0F172A;">${esc(s.hostelRoom || 'Room 101')}</strong> • Bed: <strong style="color:#0F172A;">${esc(s.hostelBed || 'Bed 1')}</strong>
+            <div class="sp-sub" style="margin-top:3px;">
+              Dormitory: <strong>${esc(hostelLabel)}</strong> &bull; Bed/Seat: <strong>${esc(bedLabel)}</strong> &bull; Biometrics:
+              <span class="sp-bio-chip ${hasFace ? 'ok' : ''}">Face ${hasFace ? '✓' : '—'}</span>
+              <span class="sp-bio-chip ${hasNfc ? 'ok' : ''}">NFC ${hasNfc ? '✓' : '—'}</span>
+              <span class="sp-bio-chip ${hasFp ? 'ok' : ''}">FP ${hasFp ? '✓' : '—'}</span>
             </div>
+            ${activeLeave ? `<div class="sp-alert warn">Currently ON LEAVE (${esc(activeLeave.gatePassNo || 'Gate Pass')}) &bull; ${esc(formatDateDDMMYYYY(activeLeave.fromDate))} – ${esc(formatDateDDMMYYYY(activeLeave.toDate))}</div>` : ''}
+            ${s.isSick ? `<div class="sp-alert danger">Currently in SICKBAY ${s.sickReason ? `— ${esc(s.sickReason)}` : ''}</div>` : ''}
           </div>
         </div>
 
-        <hr style="border:none; border-top:1.5px solid #F1F5F9; margin:18px 0 22px 0;">
-
-        <!-- Complete Student Extended Information -->
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:18px; margin-bottom:16px;">
-          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
-            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">FAMILY &amp; GUARDIAN</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Father: <strong style="color:#0F172A;">${esc(s.fatherName || s.father_name || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Mother: <strong style="color:#0F172A;">${esc(s.motherName || s.mother_name || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Guardian: <strong style="color:#0F172A;">${esc(s.guardianName || s.parentName || '—')}</strong> ${s.guardianRelation || s.guardian_relation ? `<span class="badge badge-info" style="font-size:0.64rem;">${esc(s.guardianRelation || s.guardian_relation)}</span>` : ''}</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Phone: <strong class="font-mono" style="color:#0F172A;">${esc(s.guardianPhone || '—')}</strong>${s.altPhone || s.alt_phone ? ` • Alt: <strong class="font-mono">${esc(s.altPhone || s.alt_phone)}</strong>` : ''}</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">WhatsApp: <strong class="font-mono" style="color:#059669;">${esc(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155;">Email: <strong style="color:#0F172A;">${esc(s.email || '—')}</strong></div>
+        <!-- Live 360° Performance KPI Strip -->
+        <div class="sp-kpi-grid">
+          <div class="sp-kpi">
+            <div class="sp-kpi-lbl">Attendance Rate</div>
+            <div class="sp-kpi-val" style="color:${attColor};">${attPct !== null ? `${attPct}%` : '—'}</div>
+            <div class="sp-kpi-sub">${attTotal ? `${attPresentEquiv} of ${attTotal} sessions` : 'No logs yet'}</div>
           </div>
-
-          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
-            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">IDENTITY &amp; ADDRESS</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Blood Group: <strong style="color:#b91c1c;">${esc(s.bloodGroup || s.blood_group || '—')}</strong> • Aadhaar: <strong class="font-mono" style="color:#0F172A;">${esc(s.aadhaar || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Address: <strong style="color:#0F172A;">${esc(s.address || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">District: <strong style="color:#0F172A;">${esc(s.district || '—')}</strong> • State: <strong style="color:#0F172A;">${esc(s.state || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155;">PIN Code: <strong class="font-mono" style="color:#0F172A;">${esc(s.pinCode || s.pin_code || s.pin || '—')}</strong></div>
+          <div class="sp-kpi">
+            <div class="sp-kpi-lbl">Exam Marks Avg</div>
+            <div class="sp-kpi-val" style="color:${marksPct === null ? 'var(--text-muted)' : (marksPct >= 60 ? '#1A659F' : (marksPct >= 33 ? '#f59e0b' : '#ef4444'))};">${marksPct !== null ? `${marksPct}%` : '—'}</div>
+            <div class="sp-kpi-sub">${totalMax > 0 ? `${totalScored} / ${totalMax} marks` : 'No marks entered'}</div>
           </div>
-
-          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
-            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">PREVIOUS EDUCATION</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">Previous School: <strong style="color:#0F172A;">${esc(s.previousSchool || s.previous_school || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155;">Previous Madrassa: <strong style="color:#0F172A;">${esc(s.previousMadrassa || s.previous_madrassa || '—')}</strong></div>
+          <div class="sp-kpi">
+            <div class="sp-kpi-lbl">Fees Paid / Due</div>
+            <div class="sp-kpi-val" style="color:${feeBalance > 0 ? '#ef4444' : '#10b981'};">₹${feePaid.toLocaleString('en-IN')}</div>
+            <div class="sp-kpi-sub">Due: ₹${feeBalance.toLocaleString('en-IN')} &bull; Exam Fee: ₹${examFeePaid.toLocaleString('en-IN')}</div>
           </div>
-
-          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
-            <div style="font-size:0.72rem; font-weight:800; color:#1A659F; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:8px;">BANK ACCOUNT DETAILS</div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">A/C No: <strong class="font-mono" style="color:#0F172A;">${esc(s.bankAccountNo || s.bank_account_no || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155; margin-bottom:5px;">IFSC: <strong class="font-mono" style="color:#1A659F;">${esc(s.bankIfsc || s.bank_ifsc || '—')}</strong></div>
-            <div style="font-size:0.84rem; color:#334155;">Bank / Branch: <strong style="color:#0F172A;">${esc(s.bankName || s.bank_name || '—')}${(s.bankBranch || s.bank_branch) ? ` • ${esc(s.bankBranch || s.bank_branch)}` : ''}</strong></div>
+          <div class="sp-kpi">
+            <div class="sp-kpi-lbl">Pocket Money</div>
+            <div class="sp-kpi-val" style="color:${pocketBal < 0 ? '#ef4444' : '#10b981'};">₹${pocketBal.toLocaleString('en-IN')}</div>
+            <div class="sp-kpi-sub">${stuPocket.length} transaction(s)</div>
           </div>
         </div>
+
+        <!-- Attendance Breakdown & Recent Sessions -->
+        <div class="sp-card">
+          <div class="sp-card-title">Attendance Breakdown ${attPct !== null ? `<span class="badge ${attPct >= 85 ? 'badge-success' : (attPct >= 75 ? 'badge-warning' : 'badge-danger')}" style="margin-left:6px;">${attPct}%</span>` : ''}</div>
+          ${attTotal > 0 ? `
+            <div style="height:8px; width:100%; background:var(--border-color, #e2e8f0); border-radius:999px; overflow:hidden; margin-bottom:10px;">
+              <div style="height:100%; width:${Math.min(100, attPct || 0)}%; background:${attColor}; border-radius:999px;"></div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:${attLogs.length ? '10px' : '0'}; font-size:0.78rem; font-weight:700;">
+              <span class="sp-pill" style="${stPillColor('PRESENT')}">Present: ${attCnt.PRESENT}</span>
+              <span class="sp-pill" style="${stPillColor('ABSENT')}">Absent: ${attCnt.ABSENT}</span>
+              <span class="sp-pill" style="${stPillColor('LATE')}">Late: ${attCnt.LATE}</span>
+              <span class="sp-pill" style="${stPillColor('LEAVE')}">Leave: ${attCnt.LEAVE}</span>
+              <span class="sp-pill" style="${stPillColor('SICK')}">Sick: ${attCnt.SICK}</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${attLogs.slice(0, 8).map((l) => `
+                <span style="font-size:0.72rem; padding:3px 8px; border-radius:7px; border:1px solid var(--border-color); display:inline-flex; align-items:center; gap:5px;">
+                  <strong>${esc(l.date ? formatDateDDMMYYYY(l.date) : '—')}</strong>
+                  <span style="color:var(--text-muted);">${esc(l.label)}</span>
+                  <span style="font-weight:800; padding:0 5px; border-radius:4px; ${stPillColor(l.status)}">${esc(l.status)}</span>
+                </span>`).join('')}
+            </div>
+          ` : '<div class="sp-empty">No attendance records found for this student yet.</div>'}
+        </div>
+
+        <!-- Exam Marks & Quran Evaluation -->
+        <div class="sp-card">
+          <div class="sp-card-title">Examination Marks &amp; Quran Evaluation</div>
+          ${(stuMarks.length || stuQuran.length || stuAssess.length) ? `
+            <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:8px; overflow:hidden;">
+              <table class="tms-table tms-table-compact" style="width:100%; margin:0; font-size:0.8rem;">
+                <thead>
+                  <tr>
+                    <th>SUBJECT / EXAM</th>
+                    <th>DATE / TERM</th>
+                    <th style="text-align:center;">MARKS</th>
+                    <th style="text-align:center;">%</th>
+                    <th style="text-align:center;">STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${stuMarks.map((m) => {
+                    const mx = Number(m.maxMarks ?? 100);
+                    const sc = Number(m.marksObtained ?? 0);
+                    const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
+                    const resBadge = m.isAbsent
+                      ? '<span class="badge badge-danger">ABSENT</span>'
+                      : (m.result && /pass/i.test(m.result) || sc >= Number(m.passMarks ?? 33)
+                        ? `<span class="badge badge-success">${esc(m.grade || 'Pass')}</span>`
+                        : '<span class="badge badge-danger">Fail</span>');
+                    return `
+                      <tr>
+                        <td><strong>${esc(m.subject || '—')}</strong></td>
+                        <td style="font-size:0.74rem; color:var(--text-muted);">${esc(m.examDate ? formatDateDDMMYYYY(m.examDate) : '')} ${esc(m.term || '')}</td>
+                        <td style="text-align:center; font-weight:800;">${m.isAbsent ? 'AB' : `${sc} / ${mx}`}</td>
+                        <td style="text-align:center;">${m.isAbsent ? '—' : `${pct}%`}</td>
+                        <td style="text-align:center;">${resBadge}</td>
+                      </tr>`;
+                  }).join('')}
+                  ${stuQuran.map((q) => {
+                    const mx = Number(q.totalMax ?? 100);
+                    const sc = Number(q.totalMarks ?? 0);
+                    const pct = mx > 0 ? Math.round((sc / mx) * 100) : 0;
+                    return `
+                      <tr>
+                        <td><strong>QURAN &amp; HIFZ</strong> <span style="font-size:0.7rem; color:var(--text-muted);">(Rec: ${esc(q.recitationMarks ?? '—')} • Hifz: ${esc(q.hifzMarks ?? '—')})</span></td>
+                        <td style="font-size:0.74rem; color:var(--text-muted);">${esc(q.term || 'Oral Exam')}</td>
+                        <td style="text-align:center; font-weight:800;">${q.status === 'absent' ? 'AB' : `${sc} / ${mx}`}</td>
+                        <td style="text-align:center;">${q.status === 'absent' ? '—' : `${pct}%`}</td>
+                        <td style="text-align:center;"><span class="badge ${q.status === 'absent' ? 'badge-danger' : 'badge-info'}">${esc((q.status || 'checked').toUpperCase())}</span></td>
+                      </tr>`;
+                  }).join('')}
+                  ${(!stuMarks.length && !stuQuran.length) ? stuAssess.map((a) => `
+                    <tr>
+                      <td><strong>Overall Assessment</strong></td>
+                      <td style="font-size:0.74rem; color:var(--text-muted);">${esc(a.term || '')}</td>
+                      <td style="text-align:center; font-weight:800;">${esc(a.totalScored ?? '—')} / ${esc(a.totalMax ?? '—')}</td>
+                      <td style="text-align:center;">${esc(a.percentage ?? '—')}%</td>
+                      <td style="text-align:center;"><span class="badge badge-info">${esc(a.grade || '—')}</span></td>
+                    </tr>`).join('') : ''}
+                </tbody>
+              </table>
+            </div>
+          ` : '<div class="sp-empty">No examination marks or Quran evaluations recorded yet.</div>'}
+        </div>
+
+        <!-- Complete Student Information Grid -->
+        <div class="sp-info-grid">
+          <div class="sp-card">
+            <div class="sp-card-title">Family &amp; Guardian</div>
+            <div class="sp-kv"><span>Father</span><strong>${esc(s.fatherName || s.father_name || '—')}</strong></div>
+            <div class="sp-kv"><span>Mother</span><strong>${esc(s.motherName || s.mother_name || '—')}</strong></div>
+            <div class="sp-kv"><span>Guardian</span><strong>${esc(s.guardianName || s.parentName || '—')}${s.guardianRelation || s.guardian_relation ? ` <span class="badge badge-info" style="font-size:0.62rem;">${esc(s.guardianRelation || s.guardian_relation)}</span>` : ''}</strong></div>
+            <div class="sp-kv"><span>Primary Phone</span><strong class="font-mono">${esc(s.guardianPhone || '—')}</strong></div>
+            <div class="sp-kv"><span>Alt Phone</span><strong class="font-mono">${esc(s.altPhone || s.alt_phone || '—')}</strong></div>
+            <div class="sp-kv"><span>WhatsApp</span><strong class="font-mono">${waNum ? `<a href="https://wa.me/91${esc(waNum.slice(-10))}" target="_blank" style="color:#10b981; text-decoration:none;">${esc(s.whatsappPhone || s.whatsapp_phone || s.guardianPhone)} ↗</a>` : '—'}</strong></div>
+            <div class="sp-kv"><span>Email</span><strong>${esc(s.email || '—')}</strong></div>
+          </div>
+
+          <div class="sp-card">
+            <div class="sp-card-title">Identity, Address &amp; Health</div>
+            <div class="sp-kv"><span>Aadhaar No.</span><strong class="font-mono">${esc(s.aadhaar || '—')}</strong></div>
+            <div class="sp-kv"><span>Address</span><strong>${esc(s.address || '—')}</strong></div>
+            <div class="sp-kv"><span>District / State</span><strong>${esc(s.district || '—')} / ${esc(s.state || '—')}</strong></div>
+            <div class="sp-kv"><span>PIN Code</span><strong class="font-mono">${esc(s.pinCode || s.pin_code || s.pin || '—')}</strong></div>
+            <div class="sp-kv"><span>Allergies</span><strong>${esc(s.allergies || 'None')}</strong></div>
+            <div class="sp-kv"><span>Medical Notes</span><strong>${esc(s.medicalConditions || s.medical_conditions || 'None')}</strong></div>
+          </div>
+
+          <div class="sp-card">
+            <div class="sp-card-title">Previous Education</div>
+            <div class="sp-kv"><span>Previous School</span><strong>${esc(s.previousSchool || s.previous_school || '—')}</strong></div>
+            <div class="sp-kv"><span>Previous Madrassa</span><strong>${esc(s.previousMadrassa || s.previous_madrassa || '—')}</strong></div>
+            <div class="sp-kv"><span>Residential</span><strong>Hosteller</strong></div>
+            <div class="sp-kv"><span>Leave Records</span><strong>${stuLeaves.length} total</strong></div>
+            <div class="sp-kv"><span>Sickbay Visits</span><strong>${stuSick.length} total</strong></div>
+          </div>
+
+          <div class="sp-card">
+            <div class="sp-card-title">Bank Account Details</div>
+            <div class="sp-kv"><span>Account No.</span><strong class="font-mono">${esc(s.bankAccountNo || s.bank_account_no || '—')}</strong></div>
+            <div class="sp-kv"><span>IFSC Code</span><strong class="font-mono">${esc(s.bankIfsc || s.bank_ifsc || '—')}</strong></div>
+            <div class="sp-kv"><span>Bank Name</span><strong>${esc(s.bankName || s.bank_name || '—')}</strong></div>
+            <div class="sp-kv"><span>Branch</span><strong>${esc(s.bankBranch || s.bank_branch || '—')}</strong></div>
+          </div>
+        </div>
+
+        ${(stuLeaves.length || stuSick.length) ? `
+          <div class="sp-info-grid">
+            <div class="sp-card">
+              <div class="sp-card-title">Recent Leave / Gate Pass (${stuLeaves.length})</div>
+              ${stuLeaves.length ? stuLeaves.slice(0, 4).map((l) => `
+                <div class="sp-kv">
+                  <span>${esc(formatDateDDMMYYYY(l.fromDate))} – ${esc(formatDateDDMMYYYY(l.toDate))} (${esc(l.leaveType || 'Leave')})</span>
+                  <span class="badge ${l.actualReturn ? 'badge-success' : 'badge-warning'}" style="font-size:0.64rem;">${l.actualReturn ? 'Returned' : esc(l.status || 'Active')}</span>
+                </div>`).join('') : '<div class="sp-empty">No leaves recorded.</div>'}
+            </div>
+            <div class="sp-card">
+              <div class="sp-card-title">Recent Sickbay History (${stuSick.length})</div>
+              ${stuSick.length ? stuSick.slice(0, 4).map((sk) => `
+                <div class="sp-kv">
+                  <span>${esc(sk.reason || 'Health Visit')}</span>
+                  <span style="font-size:0.72rem; color:var(--text-muted);">${esc(sk.status || '')}</span>
+                </div>`).join('') : '<div class="sp-empty">No sickbay records.</div>'}
+            </div>
+          </div>
+        ` : ''}
 
         ${StudentModule.buildStudentDocsHtml('prof', profileDocs)}
       </div>
@@ -1672,7 +1960,7 @@ export class StudentModule {
       title: `Student Profile — ${esc(s.fullName || 'Student')}`,
       bodyHtml,
       footerHtml,
-      maxWidth: '760px'
+      maxWidth: '880px'
     });
 
     StudentModule.bindStudentDocsLogic('prof', profileDocs, {
@@ -1688,6 +1976,20 @@ export class StudentModule {
           }
         }
       }
+    });
+
+    document.querySelector('#prof-photo-wrap img')?.addEventListener('click', (ev) => {
+      if (typeof window !== 'undefined' && window._tgcisAttPhotoLbBound) return;
+      ev.stopPropagation();
+      const src = s.photo;
+      if (!src) return;
+      document.getElementById('tgcis-stu-photo-lb')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'tgcis-stu-photo-lb';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999999;background:rgba(11,34,57,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px;';
+      ov.innerHTML = `<div style="position:relative;width:min(360px,100%);background:#0f172a;border-radius:20px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.55);"><button type="button" style="position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.72);color:#fff;font-size:20px;cursor:pointer;">&times;</button><img src="${esc(src)}" alt="${esc(s.fullName || 'Student')}" style="width:100%;max-height:68vh;object-fit:contain;display:block;background:#020617;"><div style="padding:12px 16px;text-align:center;color:#f8fafc;"><div style="font-weight:800;">${esc(s.fullName || 'Student')}</div><div style="font-size:0.78rem;color:#7dd3fc;">${esc([s.admissionNo, s.level || s.grade].filter(Boolean).join(' • '))}</div></div></div>`;
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.tagName === 'BUTTON') ov.remove(); });
+      document.body.appendChild(ov);
     });
 
     document.getElementById('btn-prof-del-photo')?.addEventListener('click', async () => {
