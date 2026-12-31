@@ -105,6 +105,7 @@ export class StudentLeaveModule {
     const displayed = listByTab.filter(filterLeave);
 
     const levels = Array.from(new Set(this._students.map((s) => s.level).filter(Boolean))).sort();
+    const pendingQueueCount = (dbService.getQueue?.() || []).filter((q) => q && q.collection === 'student_leaves').length;
 
     container.innerHTML = `
       <div class="tms-content-wrapper">
@@ -112,7 +113,7 @@ export class StudentLeaveModule {
           title: 'Student Leave & Outpass',
           subtitle: 'Record campus departures (Home, Town/Purchase, Doctor), authorized staff/principal/mentor permission, return timestamps & exact time out.',
           breadcrumbs: [{ label: 'Students & Attendance' }, { label: 'Student Leave & Outpass' }],
-          badge: `${activeLeaves.length} Currently Out`,
+          badge: pendingQueueCount > 0 ? `${pendingQueueCount} Pending Sync · ${activeLeaves.length} Out` : `${activeLeaves.length} Currently Out`,
           actionsHtml: `
             <button type="button" class="btn btn-secondary" id="btn-sl-refresh" title="Sync latest leaves from server"><i data-lucide="refresh-cw"></i> Sync</button>
             <button type="button" class="btn btn-secondary" id="btn-sl-export"><i data-lucide="download"></i> Export CSV</button>
@@ -338,9 +339,14 @@ export class StudentLeaveModule {
     });
 
     container.querySelector('#btn-sl-refresh')?.addEventListener('click', async () => {
-      await dbService.select('student_leaves', null, true).catch(() => []);
-      await this.render(container);
-      UIComponents.showToast('Leave & Outpass list synced with campus server.', 'success');
+      try {
+        if (typeof dbService.processQueue === 'function') await dbService.processQueue();
+        await dbService.select('student_leaves', null, true);
+        await this.render(container);
+        UIComponents.showToast('Leave & Outpass synced with campus server.', 'success');
+      } catch (err) {
+        UIComponents.showToast(`Sync failed: ${err?.message || 'Check internet'}`, 'danger');
+      }
     });
 
     container.querySelector('#btn-sl-new')?.addEventListener('click', () => {
@@ -390,10 +396,23 @@ export class StudentLeaveModule {
           gatePassNo: leave.gatePassNo || `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
           updatedAt: nowIso
         };
-        const saved = await dbService.update('student_leaves', leave.id, updates);
-      if (saved && saved._syncError) {
-        UIComponents.showToast(`Updated locally, but cloud sync failed: ${saved._syncError}`, 'warning');
-      }
+        const activeSchool = institutionService.getActiveSchoolId();
+        const schoolId = leave.school_id || leave.schoolId || (activeSchool && activeSchool !== 'all' ? activeSchool : 'tgcis');
+        const fullRecord = {
+          ...leave,
+          ...updates,
+          school_id: schoolId,
+          studentName: leave.studentName || 'Student',
+          leaveType: leave.leaveType || 'Outpass',
+          reason: leave.reason || leave.leaveType || 'Campus Leave',
+          fromDate: leave.fromDate || nowIso.slice(0, 10),
+          toDate: leave.toDate || leave.fromDate || nowIso.slice(0, 10)
+        };
+        const saved = await dbService.upsert('student_leaves', fullRecord);
+        if (saved && saved._syncError) {
+          UIComponents.showToast(`Cloud sync failed: ${saved._syncError}`, 'danger');
+          return;
+        }
         try { await dbService.update('students', leave.studentId, { leaveStatus: 'approved', activeLeaveId: leave.id }); } catch (_) {}
         UIComponents.showToast(`Approved & Gate Pass issued for ${leave.studentName}. Attendance locked as ON LEAVE.`, 'success');
         this.render(container);
@@ -842,9 +861,22 @@ export class StudentLeaveModule {
         updatedAt: new Date().toISOString()
       };
 
-      const saved = await dbService.update('student_leaves', leave.id, updates);
+      const activeSchool = institutionService.getActiveSchoolId();
+      const schoolId = leave.school_id || leave.schoolId || (activeSchool && activeSchool !== 'all' ? activeSchool : 'tgcis');
+      const fullRecord = {
+        ...leave,
+        ...updates,
+        school_id: schoolId,
+        studentName: leave.studentName || 'Student',
+        leaveType: leave.leaveType || 'Outpass',
+        reason: leave.reason || leave.leaveType || 'Campus Leave',
+        fromDate: leave.fromDate || retIso.slice(0, 10),
+        toDate: leave.toDate || leave.fromDate || retIso.slice(0, 10)
+      };
+      const saved = await dbService.upsert('student_leaves', fullRecord);
       if (saved && saved._syncError) {
-        UIComponents.showToast(`Updated locally, but cloud sync failed: ${saved._syncError}`, 'warning');
+        UIComponents.showToast(`Cloud sync failed: ${saved._syncError}. Retry after checking connection.`, 'danger');
+        return;
       }
       try {
         await dbService.update('students', leave.studentId, { leaveStatus: null, activeLeaveId: null });
@@ -854,8 +886,8 @@ export class StudentLeaveModule {
       } catch (_) {}
 
       UIComponents.closeModal();
-      UIComponents.showToast(`${leave.studentName} marked RETURNED (${durationOut} out). Attendance unlocked!`, 'success');
-      window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: { id: leave.id, ...updates } }));
+      UIComponents.showToast(`${leave.studentName} marked RETURNED (${durationOut} out) & synced to cloud!`, 'success');
+      window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: fullRecord }));
       this.render(container);
     });
 

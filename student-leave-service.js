@@ -108,11 +108,11 @@ export class StudentLeaveService {
       }
     }
 
-    const currentSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'tps';
+    const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : '';
+    const currentSchoolId = activeSchoolId && activeSchoolId !== 'all' ? activeSchoolId : 'tgcis';
 
     const leaveRecord = {
       school_id: currentSchoolId,
-      schoolId: currentSchoolId,
       id: `LV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
       studentId,
       studentName,
@@ -172,7 +172,20 @@ export class StudentLeaveService {
       updatedAt: new Date().toISOString()
     };
 
-    await dbService.update('student_leaves', leave.id, updates);
+    const fullRecord = {
+      ...leave,
+      ...updates,
+      school_id: leave.school_id || leave.schoolId || 'tgcis',
+      studentName: leave.studentName || 'Student',
+      leaveType: leave.leaveType || 'Outpass',
+      reason: leave.reason || leave.leaveType || 'Campus Leave',
+      fromDate: leave.fromDate || new Date().toISOString().slice(0, 10),
+      toDate: leave.toDate || leave.fromDate || new Date().toISOString().slice(0, 10)
+    };
+    const saved = await dbService.upsert('student_leaves', fullRecord);
+    if (saved && saved._syncError) {
+      throw new Error(`Cloud sync failed: ${saved._syncError}`);
+    }
 
     // Also update student record with active leave badge
     try {
@@ -211,7 +224,20 @@ export class StudentLeaveService {
       updatedAt: new Date().toISOString()
     };
 
-    await dbService.update('student_leaves', leave.id, updates);
+    const fullRecord = {
+      ...leave,
+      ...updates,
+      school_id: leave.school_id || leave.schoolId || 'tgcis',
+      studentName: leave.studentName || 'Student',
+      leaveType: leave.leaveType || 'Outpass',
+      reason: leave.reason || leave.leaveType || 'Campus Leave',
+      fromDate: leave.fromDate || new Date().toISOString().slice(0, 10),
+      toDate: leave.toDate || leave.fromDate || new Date().toISOString().slice(0, 10)
+    };
+    const saved = await dbService.upsert('student_leaves', fullRecord);
+    if (saved && saved._syncError) {
+      throw new Error(`Cloud sync failed: ${saved._syncError}`);
+    }
 
     // Clear leaveStatus from student record
     try {
@@ -248,7 +274,20 @@ export class StudentLeaveService {
       updatedAt: new Date().toISOString()
     };
 
-    await dbService.update('student_leaves', leave.id, updates);
+    const fullRecord = {
+      ...leave,
+      ...updates,
+      school_id: leave.school_id || leave.schoolId || 'tgcis',
+      studentName: leave.studentName || 'Student',
+      leaveType: leave.leaveType || 'Outpass',
+      reason: leave.reason || leave.leaveType || 'Campus Leave',
+      fromDate: leave.fromDate || new Date().toISOString().slice(0, 10),
+      toDate: leave.toDate || leave.fromDate || new Date().toISOString().slice(0, 10)
+    };
+    const saved = await dbService.upsert('student_leaves', fullRecord);
+    if (saved && saved._syncError) {
+      throw new Error(`Cloud sync failed: ${saved._syncError}`);
+    }
 
     window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: { id: leave.id, ...updates } }));
     return { ...leave, ...updates };
