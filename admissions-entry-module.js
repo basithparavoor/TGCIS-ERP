@@ -22,13 +22,12 @@ import { BLOOD_GROUPS, buildStateOptionsHtml, buildDistrictOptionsHtml, fetchPin
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const AFFIDAVIT_STORAGE_KEY = 'tgcis_admission_affidavit_terms_v1';
 
-const DEFAULT_AFFIDAVIT_TEXT = `1. I/We confirm that the student and parent/guardian have read and understood the current TGCIS Student Rules, Regulations & Residential Life Manual and agree to follow it and all duly communicated institutional instructions. Ignorance of the rules shall not be an excuse.
-2. We understand the fees: admission ₹5,000 including first-year books (₹2,500 for eligible orphan students); monthly fee ₹1,000; examination ₹50 per exam; revaluation ₹100 per paper. A score above 80% in a semester examination qualifies the student for a 100% scholarship on the applicable fee for the immediately following semester. Examination fees are separate.
-3. We agree to the leave policy: maximum four leave occasions and an annual allowance of 44 days, subject to both limits. Planned leave requires a written application at least 48 hours in advance stating departure and expected return date/time. Extensions must be reported and approved before the return deadline. Unauthorised late return may incur ₹100 per day, subject to review of exceptional circumstances.
-4. We will follow communication and visit rules: one weekly scheduled parent call of up to seven minutes per student; parent calls through the official office number from 2:00 PM until Maghrib; Friday campus visits after informing the batch teacher on Thursday; meetings at reception/office only; and Friday outings with parents only with prior permission. Emergencies may be reported to the office at any time.
-5. We will follow the prescribed dress code, academic and examination requirements, prayer and daily timetable, hostel discipline, cleanliness, health and safety instructions. Personal mobile phones or electronic devices may not be kept or used without specific institutional authorisation.
-6. The student shall act respectfully and shall not engage in bullying, harassment, fighting, theft, substance use, property damage or conduct endangering others or disrupting the institution. Damage caused by the student may require reasonable compensation after review. The student shall not leave campus without prior permission.
-7. We understand that a reported violation may lead to counselling or proportionate disciplinary action after the student is given an opportunity to explain. We will cooperate with the institution and promptly report relevant medical, safety or emergency matters.`;
+const DEFAULT_AFFIDAVIT_TEXT = `1. We understand the fees: admission ₹5,000 including first-year books (₹2,500 for eligible orphan students); monthly fee ₹1,000; examination ₹50 per exam; revaluation ₹100 per paper. A score above 80% in a semester examination qualifies the student for a 100% scholarship on the applicable fee for the immediately following semester. Examination fees are separate.
+2. We agree to the leave policy: maximum four leave occasions and an annual allowance of 44 days, subject to both limits. Planned leave requires a written application at least 48 hours in advance stating departure and expected return date/time. Extensions must be reported and approved before the return deadline. Unauthorised late return may incur ₹100 per day, subject to review of exceptional circumstances.
+3. We will follow communication and visit rules: one weekly scheduled parent call of up to seven minutes per student; parent calls through the official office number from 2:00 PM until Maghrib; Friday campus visits after informing the batch teacher on Thursday; meetings at reception/office only; and Friday outings with parents only with prior permission. Emergencies may be reported to the office at any time.
+4. We will follow the prescribed dress code, academic and examination requirements, prayer and daily timetable, hostel discipline, cleanliness, health and safety instructions. Personal mobile phones or electronic devices may not be kept or used without specific institutional authorisation.
+5. The student shall act respectfully and shall not engage in bullying, harassment, fighting, theft, substance use, property damage or conduct endangering others or disrupting the institution. Damage caused by the student may require reasonable compensation after review. The student shall not leave campus without prior permission.
+6. We understand that a reported violation may lead to counselling or proportionate disciplinary action after the student is given an opportunity to explain. We will cooperate with the institution and promptly report relevant medical, safety or emergency matters.`;
 
 function getAffidavitText() {
   try { return localStorage.getItem(AFFIDAVIT_STORAGE_KEY) || DEFAULT_AFFIDAVIT_TEXT; } catch (_) { return DEFAULT_AFFIDAVIT_TEXT; }
@@ -2088,54 +2087,46 @@ export class AdmissionsEntryModule {
       {
         numEn: '1',
         numBn: '১',
-        enTitle: 'Rules & Institutional Manual',
-        bnTitle: 'নিয়মাবলি ও প্রাতিষ্ঠানিক নির্দেশিকা',
-        en: 'I/We confirm that the student and parent/guardian have read and understood the current TGCIS Student Rules, Regulations & Residential Life Manual and agree to abide by it and all duly communicated institutional instructions. Ignorance of the rules shall not be an excuse.',
-        bn: 'আমি/আমরা নিশ্চিত করছি যে, শিক্ষার্থী এবং পিতা-মাতা/অভিভাবক বর্তমান TGCIS ছাত্র বিধিমালা ও আবাসিক জীবন নির্দেশিকা পড়েছি ও বুঝেছি এবং প্রতিষ্ঠানের সকল নির্দেশনা মেনে চলতে সম্মত। নিয়ম না জানা কোনো অজুহাত হিসেবে গ্রহণযোগ্য হবে না।'
-      },
-      {
-        numEn: '2',
-        numBn: '২',
         enTitle: 'Fee Structure & Scholarship',
         bnTitle: 'ফি কাঠামো ও বৃত্তির নিয়ম',
         en: 'We understand the fees: admission ₹5,000 including first-year books (₹2,500 for eligible orphan students); monthly fee ₹1,000; examination ₹50 per exam; revaluation ₹100 per paper. A score above 80% in a semester examination qualifies the student for a 100% scholarship on the applicable fee for the immediately following semester. Examination fees are separate.',
         bn: 'আমরা ফি সম্পর্কে অবগত: ভর্তি ফি ₹৫,০০০ (প্রথম বর্ষের বইসহ; যোগ্য এতিম শিক্ষার্থীদের জন্য ₹২,৫০০); মাসিক ফি ₹১,০০০; পরীক্ষা ফি প্রতি পরীক্ষায় ₹৫০; পুনর্মূল্যায়ন ফি প্রতি পত্রে ₹১০০। কোনো সেমিস্টার পরীক্ষায় ৮০%-এর বেশি নম্বর পেলে পরবর্তী সেমিস্টারের প্রযোজ্য ফিতে ১০০% বৃত্তি পাবে। পরীক্ষার ফি আলাদা।'
       },
       {
-        numEn: '3',
-        numBn: '৩',
+        numEn: '2',
+        numBn: '২',
         enTitle: 'Leave & Return Policy',
         bnTitle: 'ছুটি ও প্রত্যাবর্তনের নীতিমালা',
         en: 'We agree to the leave policy: maximum four leave occasions and an annual allowance of 44 days, subject to both limits. Planned leave requires a written application at least 48 hours in advance stating departure and expected return date/time. Extensions must be reported and approved before the return deadline. Unauthorised late return may incur ₹100 per day, subject to review of exceptional circumstances.',
         bn: 'আমরা ছুটির নীতিমালায় সম্মত: বছরে সর্বোচ্চ ৪ বার এবং মোট ৪৪ দিন ছুটি প্রযোজ্য (উভয় সীমা সাপেক্ষে)। পরিকল্পিত ছুটির ক্ষেত্রে কমপক্ষে ৪৮ ঘণ্টা আগে যাওয়ার ও ফেরার তারিখ/সময় উল্লেখ করে লিখিত আবেদন করতে হবে। ছুটি বাড়াতে হলে নির্ধারিত সময়ের আগেই জানিয়ে অনুমোদন নিতে হবে। বিনা অনুমতিতে দেরিতে ফিরলে প্রতিদিন ₹১০০ জরিমানা হতে পারে (বিশেষ পরিস্থিতি পর্যালোচনা সাপেক্ষে)।'
       },
       {
-        numEn: '4',
-        numBn: '৪',
+        numEn: '3',
+        numBn: '৩',
         enTitle: 'Communication & Campus Visits',
         bnTitle: 'যোগাযোগ ও ক্যাম্পাস সাক্ষাতের নিয়ম',
         en: 'We will follow communication and visit rules: one weekly scheduled parent call of up to seven minutes per student; parent calls through the official office number from 2:00 PM until Maghrib; Friday campus visits after informing the batch teacher on Thursday; meetings at reception/office only; and Friday outings with parents only with prior permission. Emergencies may be reported to the office at any time.',
         bn: 'আমরা যোগাযোগ ও সাক্ষাতের নিয়ম মেনে চলব: সপ্তাহে নির্ধারিত সময়ে প্রতি শিক্ষার্থীর জন্য সর্বোচ্চ ৭ মিনিট ফোনে কথা; দুপুর ২:০০টা থেকে মাগরিব পর্যন্ত অফিসের নির্ধারিত নম্বরের মাধ্যমে যোগাযোগ; বৃহস্পতিবার ব্যাচ শিক্ষককে জানিয়ে শুক্রবার ক্যাম্পাসে সাক্ষাৎ; শুধুমাত্র রিসেপশন/অফিসে সাক্ষাৎ; এবং পূর্বানুমতি সাপেক্ষে শুক্রবার পিতা-মাতার সাথে বাইরে যাওয়া। জরুরি প্রয়োজনে যেকোনো সময় অফিসে জানানো যাবে।'
       },
       {
-        numEn: '5',
-        numBn: '৫',
+        numEn: '4',
+        numBn: '৪',
         enTitle: 'Dress Code, Discipline & Devices',
         bnTitle: 'পোশাকবিধি, শৃঙ্খলা ও ইলেকট্রনিক ডিভাইস',
         en: 'We will follow the prescribed dress code, academic and examination requirements, prayer and daily timetable, hostel discipline, cleanliness, health and safety instructions. Personal mobile phones or electronic devices may not be kept or used without specific institutional authorisation.',
         bn: 'আমরা নির্ধারিত পোশাকবিধি, শিক্ষা ও পরীক্ষার নিয়মাবলি, নামাজ ও দৈনন্দিন সময়সূচি, হোস্টেলের শৃঙ্খলা, পরিচ্ছন্নতা, স্বাস্থ্য ও নিরাপত্তা নির্দেশনা মেনে চলব। প্রতিষ্ঠানের বিশেষ অনুমতি ছাড়া ব্যক্তিগত মোবাইল ফোন বা ইলেকট্রনিক ডিভাইস রাখা বা ব্যবহার করা যাবে না।'
       },
       {
-        numEn: '6',
-        numBn: '৬',
+        numEn: '5',
+        numBn: '৫',
         enTitle: 'Conduct, Safety & Campus Bounds',
         bnTitle: 'আচরণ, নিরাপত্তা ও ক্যাম্পাস সীমানা',
         en: 'The student shall act respectfully and shall not engage in bullying, harassment, fighting, theft, substance use, property damage or conduct endangering others or disrupting the institution. Damage caused by the student may require reasonable compensation after review. The student shall not leave campus without prior permission.',
         bn: 'শিক্ষার্থী শালীন ও সম্মানজনক আচরণ করবে এবং বুলিং, হয়রানি, মারামারি, চুরি, মাদক ব্যবহার, সম্পত্তির ক্ষতি বা প্রতিষ্ঠানের শৃঙ্খলা ও অন্যদের নিরাপত্তা বিঘ্নিত হয় এমন কোনো কাজে জড়িত হবে না। কোনো ক্ষতি করলে পর্যালোচনা সাপেক্ষে যুক্তিসঙ্গত ক্ষতিপূরণ দিতে হতে পারে। পূর্বানুমতি ছাড়া ক্যাম্পাস ত্যাগ করা যাবে না।'
       },
       {
-        numEn: '7',
-        numBn: '৭',
+        numEn: '6',
+        numBn: '৬',
         enTitle: 'Disciplinary Review & Cooperation',
         bnTitle: 'শৃঙ্খলামূলক ব্যবস্থা ও সহযোগিতা',
         en: 'We understand that a reported violation may lead to counselling or proportionate disciplinary action after the student is given an opportunity to explain. We will cooperate with the institution and promptly report relevant medical, safety or emergency matters.',
@@ -2426,7 +2417,7 @@ export class AdmissionsEntryModule {
                 </tr>
               </thead>
               <tbody>
-                ${BILINGUAL_CLAUSES.slice(0, 4).map((cl, idx) => `
+                ${BILINGUAL_CLAUSES.slice(0, 3).map((cl, idx) => `
                   <tr class="aff-clause-row" style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
                     <td style="text-align:center; font-weight:800; color:#0b2239; font-size:12px; background:${idx % 2 === 0 ? '#f1f5f9' : '#e8eff6'};">
                       <div>${esc(cl.numEn)}</div>
@@ -2488,7 +2479,7 @@ export class AdmissionsEntryModule {
                 </tr>
               </thead>
               <tbody>
-                ${BILINGUAL_CLAUSES.slice(4).map((cl, idx) => `
+                ${BILINGUAL_CLAUSES.slice(3).map((cl, idx) => `
                   <tr class="aff-clause-row" style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
                     <td style="text-align:center; font-weight:800; color:#0b2239; font-size:12px; background:${idx % 2 === 0 ? '#f1f5f9' : '#e8eff6'};">
                       <div>${esc(cl.numEn)}</div>
