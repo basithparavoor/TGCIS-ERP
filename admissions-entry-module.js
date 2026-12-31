@@ -17,6 +17,7 @@ import { PermissionEngine } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, resolvePdfLogoUrl } from './export-utils.js';
 import { mediaService } from './media-service.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
+import { BLOOD_GROUPS, buildStateOptionsHtml, buildDistrictOptionsHtml, fetchPinDetails, fetchIfscDetails } from './india-location-data.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const AFFIDAVIT_STORAGE_KEY = 'tgcis_admission_affidavit_terms_v1';
@@ -1063,56 +1064,348 @@ export class AdmissionsEntryModule {
     await this.render(this._container);
   }
 
-  /* ── DESK 1: Data Collection ── */
+  /* ── DESK 1: Data Collection (ALL Student Fields) ── */
   static openDesk1Modal(c, user) {
     const extra = c.extraData || {};
+    const curState = extra.state || c.state || '';
+    const curDistrict = extra.district || c.district || '';
+    const curBlood = extra.bloodGroup || c.bloodGroup || '';
+    const curRelation = extra.guardianRelation || c.guardianRelation || 'Father';
+    const curPrimary = extra.parentPhone || c.parentPhone || '';
+    const curWaSame = extra.whatsappSame !== false && c.whatsappSame !== false;
+    const curWaPhone = extra.whatsappPhone || c.whatsappPhone || (curWaSame ? curPrimary : '');
+    const curFather = extra.fatherName || c.fatherName || (curRelation === 'Father' ? (extra.parentName || c.parentName || '') : '');
+    const curMother = extra.motherName || c.motherName || '';
+    const curGuardian = extra.parentName || c.parentName || extra.guardianName || c.guardianName || (curRelation === 'Father' ? curFather : (curRelation === 'Mother' ? curMother : ''));
+    const curOrphan = Boolean(extra.isOrphan || c.isOrphan || String(extra.category || c.category || '').toUpperCase() === 'ORPHAN');
+
+    const secTitle = (icon, label) => `
+      <div style="grid-column:1/-1; display:flex; align-items:center; gap:7px; font-size:0.78rem; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:var(--ind-brand, #1A659F); padding:6px 0 3px; border-bottom:1px solid var(--border-color); margin-top:4px;">
+        <i data-lucide="${icon}" style="width:14px; height:14px;"></i>
+        <span>${label}</span>
+      </div>`;
+
     UIComponents.openModal({
       title: `Desk 1 · Data Collection — ${c.fullName}`,
       bodyHtml: `
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div class="form-group"><label class="form-label">Level (1–8)</label><select class="form-select" id="d1-level"><option value="">Not Set</option>${(TMS_CONFIG.academic.levels || []).map((l) => `<option ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">School Class / Grade</label><input class="form-input" id="d1-class" value="${esc(extra.schoolClass || c.classGrade || '')}"></div>
-          <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" class="form-input" id="d1-dob" value="${esc((extra.dob || c.dob || '').slice(0, 10))}"></div>
-          <div class="form-group"><label class="form-label">Blood Group</label><input class="form-input" id="d1-blood" value="${esc(extra.bloodGroup || '')}" placeholder="O+, B+"></div>
-          <div class="form-group"><label class="form-label">Guardian Name</label><input class="form-input" id="d1-parent" value="${esc(extra.parentName || c.parentName || '')}"></div>
-          <div class="form-group"><label class="form-label">Guardian Phone</label><input class="form-input font-mono" id="d1-phone" value="${esc(extra.parentPhone || c.parentPhone || '')}"></div>
-          <div class="form-group"><label class="form-label">Aadhaar / ID Number</label><input class="form-input font-mono" id="d1-aadhaar" value="${esc(extra.aadhaar || '')}"></div>
-          <div class="form-group"><label class="form-label">Residential Status</label><input class="form-input" id="d1-res" value="Hosteller" readonly style="opacity:0.85;"></div>
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Previous School</label><input class="form-input" id="d1-prev" value="${esc(extra.prevSchool || c.institution || '')}"></div>
-          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Full Address</label><input class="form-input" id="d1-addr" value="${esc(extra.address || c.address || '')}"></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px 12px;">
+          ${secTitle('user', '1. Student Profile & Academic Placement')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Level (1–8) *</label>
+            <select class="form-select" id="d1-level">
+              <option value="">Not Set</option>
+              ${(TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8']).map((l) => `<option value="${esc(l)}" ${extra.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">School Class / Grade</label>
+            <input class="form-input" id="d1-class" value="${esc(extra.schoolClass || c.classGrade || '')}" placeholder="e.g. Class 6">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Date of Birth</label>
+            <input type="date" class="form-input" id="d1-dob" value="${esc((extra.dob || c.dob || '').slice(0, 10))}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Blood Group</label>
+            <select class="form-select" id="d1-blood">
+              <option value="">Select Blood Group</option>
+              ${(BLOOD_GROUPS || ['A+','A-','B+','B-','AB+','AB-','O+','O-']).map((bg) => `<option value="${esc(bg)}" ${curBlood === bg ? 'selected' : ''}>${esc(bg)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Aadhaar Number (12 digits)</label>
+            <input class="form-input font-mono" id="d1-aadhaar" maxlength="14" value="${esc(extra.aadhaar || c.aadhaar || '')}" placeholder="XXXX XXXX XXXX">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-input" id="d1-email" value="${esc(extra.email || c.email || '')}" placeholder="student/parent email">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Student Category</label>
+            <select class="form-select" id="d1-category">
+              <option value="General" ${!curOrphan ? 'selected' : ''}>General</option>
+              <option value="Orphan" ${curOrphan ? 'selected' : ''}>Orphan (Eligible Concession)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Residential Status</label>
+            <input class="form-input" id="d1-res" value="Hosteller" readonly style="opacity:0.85;">
+          </div>
+
+          ${secTitle('users', '2. Parents & Guardian Details')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Father's Name *</label>
+            <input class="form-input" id="d1-father" value="${esc(curFather)}" placeholder="FULL NAME">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Mother's Name</label>
+            <input class="form-input" id="d1-mother" value="${esc(curMother)}" placeholder="FULL NAME">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Guardian Relation</label>
+            <select class="form-select" id="d1-grel">
+              ${['Father', 'Mother', 'Uncle', 'Brother', 'Grandfather', 'Other'].map((r) => `<option value="${r}" ${curRelation === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Guardian Name *</label>
+            <input class="form-input" id="d1-parent" value="${esc(curGuardian)}" placeholder="Auto-filled if Father/Mother">
+          </div>
+
+          ${secTitle('phone', '3. Contact Numbers')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Primary Phone Number *</label>
+            <input class="form-input font-mono" id="d1-phone" value="${esc(curPrimary)}" placeholder="10-digit mobile">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Alternative Phone Number</label>
+            <input class="form-input font-mono" id="d1-alt-phone" value="${esc(extra.altPhone || c.altPhone || '')}" placeholder="Optional backup number">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>WhatsApp Number</span>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-weight:600; font-size:0.74rem; cursor:pointer; margin:0;">
+                <input type="checkbox" id="d1-wa-same" ${curWaSame ? 'checked' : ''}> Same as Primary
+              </label>
+            </label>
+            <input class="form-input font-mono" id="d1-wa-phone" value="${esc(curWaPhone)}" placeholder="WhatsApp number" ${curWaSame ? 'readonly style="opacity:0.8;"' : ''}>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Emergency Contact</label>
+            <input class="form-input font-mono" id="d1-emergency" value="${esc(extra.emergencyContact || c.emergencyContact || curPrimary)}" placeholder="Emergency phone">
+          </div>
+
+          ${secTitle('map-pin', '4. Detailed Residential Address')}
+          <div class="form-group" style="margin:0; grid-column:1/-1;">
+            <label class="form-label">Detailed Address (House / Village / Post Office)</label>
+            <input class="form-input" id="d1-addr" value="${esc(extra.address || c.address || '')}" placeholder="House No., Street, Village, PO">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">PIN Code <span id="d1-pin-status" style="font-size:0.72rem; color:var(--text-muted);"></span></label>
+            <input class="form-input font-mono" id="d1-pin" maxlength="6" value="${esc(extra.pinCode || c.pinCode || extra.pin || '')}" placeholder="6-digit PIN (auto-fills)">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">State</label>
+            <select class="form-select" id="d1-state">${buildStateOptionsHtml(curState)}</select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">District</label>
+            <select class="form-select" id="d1-district">${buildDistrictOptionsHtml(curState, curDistrict)}</select>
+          </div>
+
+          ${secTitle('book-open', '5. Previous Education')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Previous School</label>
+            <input class="form-input" id="d1-prev-school" value="${esc(extra.previousSchool || extra.prevSchool || c.previousSchool || c.institution || '')}" placeholder="Last attended school">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Previous Madrassa</label>
+            <input class="form-input" id="d1-prev-madrassa" value="${esc(extra.previousMadrassa || c.previousMadrassa || '')}" placeholder="Last attended madrassa">
+          </div>
+
+          ${secTitle('landmark', '6. Bank Account Details (Scholarships / Refunds)')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Bank Account Number</label>
+            <input class="form-input font-mono" id="d1-bank-ac" value="${esc(extra.bankAccountNo || c.bankAccountNo || '')}" placeholder="Account No.">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">IFSC Code <span id="d1-ifsc-status" style="font-size:0.72rem; color:var(--text-muted);"></span></label>
+            <input class="form-input font-mono" id="d1-bank-ifsc" maxlength="11" style="text-transform:uppercase;" value="${esc(extra.bankIfsc || c.bankIfsc || '')}" placeholder="e.g. SBIN0001234">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Bank Name</label>
+            <input class="form-input" id="d1-bank-name" value="${esc(extra.bankName || c.bankName || '')}" placeholder="Auto-fetched from IFSC">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Branch Name</label>
+            <input class="form-input" id="d1-bank-branch" value="${esc(extra.bankBranch || c.bankBranch || '')}" placeholder="Auto-fetched from IFSC">
+          </div>
+
+          ${secTitle('heart-pulse', '7. Medical & Health Notes (Optional)')}
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Allergies (if any)</label>
+            <input class="form-input" id="d1-allergies" value="${esc(extra.allergies || c.allergies || '')}" placeholder="e.g. None / Dust">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Medical Conditions</label>
+            <input class="form-input" id="d1-medical" value="${esc(extra.medicalConditions || c.medicalConditions || '')}" placeholder="e.g. None / Asthma">
+          </div>
         </div>
       `,
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" id="btn-d1-save-draft"><i data-lucide="save"></i> Save Draft</button>
         <button type="button" class="btn btn-primary" id="btn-d1-send"><i data-lucide="arrow-right"></i> Save &amp; Send to Desk 2</button>
       `,
-      maxWidth: '640px'
+      maxWidth: '780px'
     });
-    document.getElementById('btn-d1-send')?.addEventListener('click', async () => {
+    UIComponents.refreshIcons();
+
+    // Auto-fetch Guardian Name when relation is Father or Mother
+    const syncGuardianFromRel = () => {
+      const rel = document.getElementById('d1-grel')?.value;
+      const gInp = document.getElementById('d1-parent');
+      if (!gInp) return;
+      if (rel === 'Father') gInp.value = document.getElementById('d1-father')?.value.trim() || gInp.value;
+      else if (rel === 'Mother') gInp.value = document.getElementById('d1-mother')?.value.trim() || gInp.value;
+    };
+    document.getElementById('d1-grel')?.addEventListener('change', syncGuardianFromRel);
+    document.getElementById('d1-father')?.addEventListener('input', () => {
+      if (document.getElementById('d1-grel')?.value === 'Father') {
+        const gInp = document.getElementById('d1-parent');
+        if (gInp) gInp.value = document.getElementById('d1-father').value;
+      }
+    });
+    document.getElementById('d1-mother')?.addEventListener('input', () => {
+      if (document.getElementById('d1-grel')?.value === 'Mother') {
+        const gInp = document.getElementById('d1-parent');
+        if (gInp) gInp.value = document.getElementById('d1-mother').value;
+      }
+    });
+
+    // WhatsApp Same as Primary
+    const waChk = document.getElementById('d1-wa-same');
+    const waInp = document.getElementById('d1-wa-phone');
+    const pInp = document.getElementById('d1-phone');
+    const syncWa = () => {
+      if (!waChk || !waInp) return;
+      if (waChk.checked) {
+        waInp.value = pInp?.value.trim() || '';
+        waInp.readOnly = true;
+        waInp.style.opacity = '0.8';
+      } else {
+        waInp.readOnly = false;
+        waInp.style.opacity = '1';
+      }
+    };
+    waChk?.addEventListener('change', syncWa);
+    pInp?.addEventListener('input', () => { if (waChk?.checked && waInp) waInp.value = pInp.value; });
+
+    // State -> District dynamic dropdown
+    const stateSel = document.getElementById('d1-state');
+    const distSel = document.getElementById('d1-district');
+    stateSel?.addEventListener('change', () => {
+      if (distSel) distSel.innerHTML = buildDistrictOptionsHtml(stateSel.value, '');
+    });
+
+    // PIN Code auto-fetch State & District
+    const pinInp = document.getElementById('d1-pin');
+    const pinStatus = document.getElementById('d1-pin-status');
+    pinInp?.addEventListener('input', async () => {
+      const clean = pinInp.value.replace(/\D/g, '').slice(0, 6);
+      pinInp.value = clean;
+      if (clean.length !== 6) { if (pinStatus) pinStatus.textContent = ''; return; }
+      if (pinStatus) pinStatus.textContent = '(Fetching...)';
+      try {
+        const info = await fetchPinDetails(clean);
+        if (info?.state) {
+          if (stateSel) stateSel.value = info.state;
+          if (distSel) distSel.innerHTML = buildDistrictOptionsHtml(info.state, info.district || '');
+          if (pinStatus) pinStatus.textContent = info.district ? `(${info.district}, ${info.state})` : `(${info.state})`;
+        } else {
+          if (pinStatus) pinStatus.textContent = '(Not found)';
+        }
+      } catch (_) {
+        if (pinStatus) pinStatus.textContent = '';
+      }
+    });
+
+    // IFSC auto-fetch Bank Name & Branch
+    const ifscInp = document.getElementById('d1-bank-ifsc');
+    const ifscStatus = document.getElementById('d1-ifsc-status');
+    ifscInp?.addEventListener('input', async () => {
+      const clean = ifscInp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+      ifscInp.value = clean;
+      if (clean.length !== 11) { if (ifscStatus) ifscStatus.textContent = ''; return; }
+      if (ifscStatus) ifscStatus.textContent = '(Fetching...)';
+      try {
+        const info = await fetchIfscDetails(clean);
+        if (info?.bank) {
+          const bn = document.getElementById('d1-bank-name');
+          const bb = document.getElementById('d1-bank-branch');
+          if (bn) bn.value = info.bank;
+          if (bb && info.branch) bb.value = info.branch;
+          if (ifscStatus) ifscStatus.textContent = `(${info.bank})`;
+        } else {
+          if (ifscStatus) ifscStatus.textContent = '(Not found)';
+        }
+      } catch (_) {
+        if (ifscStatus) ifscStatus.textContent = '';
+      }
+    });
+
+    const collectAndSave = async (forwardToDesk2) => {
+      const fatherName = document.getElementById('d1-father')?.value.trim() || null;
+      const motherName = document.getElementById('d1-mother')?.value.trim() || null;
+      const guardianRelation = document.getElementById('d1-grel')?.value || 'Father';
+      const parentName = document.getElementById('d1-parent')?.value.trim() || (guardianRelation === 'Father' ? fatherName : (guardianRelation === 'Mother' ? motherName : null)) || c.parentName || null;
+      const parentPhone = document.getElementById('d1-phone')?.value.trim() || c.parentPhone || null;
+      const whatsappSame = Boolean(document.getElementById('d1-wa-same')?.checked);
+      const whatsappPhone = whatsappSame ? parentPhone : (document.getElementById('d1-wa-phone')?.value.trim() || null);
+      const category = document.getElementById('d1-category')?.value || 'General';
+      const isOrphan = category === 'Orphan';
+      const prevSchool = document.getElementById('d1-prev-school')?.value.trim() || null;
+
       const extraData = {
         ...extra,
         level: document.getElementById('d1-level')?.value || null,
         schoolClass: document.getElementById('d1-class')?.value.trim() || c.classGrade || null,
         dob: document.getElementById('d1-dob')?.value || c.dob || null,
-        bloodGroup: document.getElementById('d1-blood')?.value.trim() || null,
-        parentName: document.getElementById('d1-parent')?.value.trim() || c.parentName || null,
-        parentPhone: document.getElementById('d1-phone')?.value.trim() || c.parentPhone || null,
+        bloodGroup: document.getElementById('d1-blood')?.value || null,
         aadhaar: document.getElementById('d1-aadhaar')?.value.trim() || null,
+        email: document.getElementById('d1-email')?.value.trim() || null,
+        category,
+        isOrphan,
         residentialStatus: document.getElementById('d1-res')?.value || 'Hosteller',
-        prevSchool: document.getElementById('d1-prev')?.value.trim() || null,
-        address: document.getElementById('d1-addr')?.value.trim() || c.address || null
+        fatherName,
+        motherName,
+        guardianRelation,
+        parentName,
+        guardianName: parentName,
+        parentPhone,
+        altPhone: document.getElementById('d1-alt-phone')?.value.trim() || null,
+        whatsappSame,
+        whatsappPhone,
+        emergencyContact: document.getElementById('d1-emergency')?.value.trim() || parentPhone || null,
+        address: document.getElementById('d1-addr')?.value.trim() || c.address || null,
+        pinCode: document.getElementById('d1-pin')?.value.trim() || null,
+        state: document.getElementById('d1-state')?.value || null,
+        district: document.getElementById('d1-district')?.value || null,
+        prevSchool,
+        previousSchool: prevSchool,
+        previousMadrassa: document.getElementById('d1-prev-madrassa')?.value.trim() || null,
+        bankAccountNo: document.getElementById('d1-bank-ac')?.value.trim() || null,
+        bankIfsc: document.getElementById('d1-bank-ifsc')?.value.trim().toUpperCase() || null,
+        bankName: document.getElementById('d1-bank-name')?.value.trim() || null,
+        bankBranch: document.getElementById('d1-bank-branch')?.value.trim() || null,
+        allergies: document.getElementById('d1-allergies')?.value.trim() || null,
+        medicalConditions: document.getElementById('d1-medical')?.value.trim() || null
       };
-      await dbService.update('induccion_passed_candidates', c.id, {
+
+      const patch = {
         extraData,
-        pipelineStage: 'desk2_pending',
+        parentName: parentName || c.parentName || null,
+        parentPhone: parentPhone || c.parentPhone || null,
+        address: extraData.address || c.address || null,
+        dob: extraData.dob || c.dob || null,
+        isOrphan,
         desk1By: user.name || user.email || 'Desk 1',
         desk1At: new Date().toISOString()
-      });
-      await auditService.log('ADMISSION_DESK1_DONE', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+      };
+      if (forwardToDesk2) patch.pipelineStage = 'desk2_pending';
+
+      await dbService.update('induccion_passed_candidates', c.id, patch);
+      await auditService.log(forwardToDesk2 ? 'ADMISSION_DESK1_DONE' : 'ADMISSION_DESK1_DRAFT', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
       UIComponents.closeModal();
-      UIComponents.showToast(`${c.fullName} forwarded to Desk 2 (Photo, Docs & Fee).`, 'success');
+      UIComponents.showToast(
+        forwardToDesk2 ? `${c.fullName} forwarded to Desk 2 (Photo, Docs & Fee).` : `Draft saved for ${c.fullName}.`,
+        'success'
+      );
       await this.render(this._container);
-    });
+    };
+
+    document.getElementById('btn-d1-save-draft')?.addEventListener('click', () => collectAndSave(false));
+    document.getElementById('btn-d1-send')?.addEventListener('click', () => collectAndSave(true));
   }
 
   /* ── DESK 2: Photo (Camera OR Printer Scan), Documents, Fee Payment & Print ── */
@@ -1455,16 +1748,40 @@ export class AdmissionsEntryModule {
     let admittedStudentId = c.admittedStudentId || null;
     let assignedAdmissionNo = c.admissionNo || null;
     if (cm.isTransfer && admittedStudentId) {
-      // Internal transfer: move existing student from Choumini -> Main Campus, preserving Register ID
+      // Internal transfer: move existing student from Choumini -> Main Campus, preserving Register ID & all Desk 1 fields
       try {
         await dbService.update('students', admittedStudentId, {
           schoolId: 'tgcis',
           school_id: 'tgcis',
           level: extra.level || undefined,
           grade: extra.schoolClass || c.classGrade || undefined,
-          guardianName: extra.parentName || c.parentName || undefined,
+          dob: extra.dob || c.dob || undefined,
+          bloodGroup: extra.bloodGroup || undefined,
+          aadhaar: extra.aadhaar || undefined,
+          email: extra.email || undefined,
+          category: extra.category || undefined,
+          isOrphan: typeof extra.isOrphan === 'boolean' ? extra.isOrphan : undefined,
+          fatherName: extra.fatherName || undefined,
+          motherName: extra.motherName || undefined,
+          guardianRelation: extra.guardianRelation || undefined,
+          guardianName: extra.parentName || extra.guardianName || c.parentName || undefined,
           guardianPhone: extra.parentPhone || c.parentPhone || undefined,
+          altPhone: extra.altPhone || undefined,
+          whatsappSame: typeof extra.whatsappSame === 'boolean' ? extra.whatsappSame : undefined,
+          whatsappPhone: extra.whatsappPhone || undefined,
+          emergencyContact: extra.emergencyContact || extra.parentPhone || c.parentPhone || undefined,
           address: extra.address || c.address || undefined,
+          pinCode: extra.pinCode || undefined,
+          state: extra.state || undefined,
+          district: extra.district || undefined,
+          previousSchool: extra.previousSchool || extra.prevSchool || undefined,
+          previousMadrassa: extra.previousMadrassa || undefined,
+          bankAccountNo: extra.bankAccountNo || undefined,
+          bankIfsc: extra.bankIfsc || undefined,
+          bankName: extra.bankName || undefined,
+          bankBranch: extra.bankBranch || undefined,
+          allergies: extra.allergies || undefined,
+          medicalConditions: extra.medicalConditions || undefined,
           documents: (c.documents && Object.keys(c.documents).length) ? c.documents : undefined,
           photo: c.photoDataUrl || undefined
         });
@@ -1481,10 +1798,32 @@ export class AdmissionsEntryModule {
           level: extra.level || null,
           grade: extra.schoolClass || c.classGrade || null,
           section: 'A',
-          guardianName: extra.parentName || c.parentName || null,
-          guardianPhone: extra.parentPhone || c.parentPhone || null,
           bloodGroup: extra.bloodGroup || null,
+          aadhaar: extra.aadhaar || null,
+          email: extra.email || null,
+          category: extra.category || 'General',
+          isOrphan: Boolean(extra.isOrphan),
+          fatherName: extra.fatherName || null,
+          motherName: extra.motherName || null,
+          guardianRelation: extra.guardianRelation || null,
+          guardianName: extra.parentName || extra.guardianName || c.parentName || null,
+          guardianPhone: extra.parentPhone || c.parentPhone || null,
+          altPhone: extra.altPhone || null,
+          whatsappSame: extra.whatsappSame !== false,
+          whatsappPhone: extra.whatsappPhone || (extra.whatsappSame !== false ? (extra.parentPhone || c.parentPhone || null) : null),
+          emergencyContact: extra.emergencyContact || extra.parentPhone || c.parentPhone || null,
           address: extra.address || c.address || null,
+          pinCode: extra.pinCode || null,
+          state: extra.state || null,
+          district: extra.district || null,
+          previousSchool: extra.previousSchool || extra.prevSchool || null,
+          previousMadrassa: extra.previousMadrassa || null,
+          bankAccountNo: extra.bankAccountNo || null,
+          bankIfsc: extra.bankIfsc || null,
+          bankName: extra.bankName || null,
+          bankBranch: extra.bankBranch || null,
+          allergies: extra.allergies || null,
+          medicalConditions: extra.medicalConditions || null,
           residentialStatus: extra.residentialStatus || 'Hosteller',
           status: 'Active',
           schoolId: cm.id,
