@@ -22,6 +22,26 @@ ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS leave_status TEXT,
   ADD COLUMN IF NOT EXISTS active_leave_id TEXT;
 
+-- Ensure staff_level_assignments has all required columns for Level Teachers & Duty Permissions
+CREATE TABLE IF NOT EXISTS public.staff_level_assignments (
+  id TEXT PRIMARY KEY,
+  school_id TEXT DEFAULT 'tgcis',
+  staff_id TEXT NOT NULL,
+  staff_name TEXT,
+  level TEXT NOT NULL,
+  role_label TEXT DEFAULT 'Level Teacher',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE IF EXISTS public.staff_level_assignments
+  ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis',
+  ADD COLUMN IF NOT EXISTS staff_id TEXT,
+  ADD COLUMN IF NOT EXISTS staff_name TEXT,
+  ADD COLUMN IF NOT EXISTS level TEXT,
+  ADD COLUMN IF NOT EXISTS role_label TEXT DEFAULT 'Level Teacher',
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
 -- Fix any leave records saved while in Central Group HQ mode (school_id = 'all' or NULL)
 UPDATE public.student_leaves
 SET school_id = 'tgcis'

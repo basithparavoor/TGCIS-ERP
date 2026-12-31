@@ -711,7 +711,7 @@ export class AcademicModule {
           const toUpd = forTeacher.filter((a) => pickedLevels.has(a.level));
           const toDel = forTeacher.filter((a) => !pickedLevels.has(a.level));
 
-          await Promise.all([
+          const results = await Promise.all([
             ...toDel.map((a) => dbService.delete('staff_level_assignments', a.id)),
             ...toUpd.map((a) => dbService.update('staff_level_assignments', a.id, { roleLabel, staffName: st.name })),
             ...toAdd.map((lv) => dbService.insert('staff_level_assignments', {
@@ -723,6 +723,8 @@ export class AcademicModule {
               roleLabel
             }))
           ]);
+          const syncErr = results.find((r) => r && r._syncError)?._syncError;
+          if (syncErr) throw new Error(syncErr);
           await syncTeacherProfileModules(st, dutyKeys);
           UIComponents.showToast(`Updated ${st.name}: ${pickedLevels.size} level(s), ${dutyLabels.length} permission(s).`, 'success');
         } else {
@@ -731,7 +733,7 @@ export class AcademicModule {
           const toUpd = forLevel.filter((a) => pickedTeacherIds.has(a.staffId));
           const toDel = forLevel.filter((a) => !pickedTeacherIds.has(a.staffId));
 
-          await Promise.all([
+          const results = await Promise.all([
             ...toDel.map((a) => dbService.delete('staff_level_assignments', a.id)),
             ...toUpd.map((a) => dbService.update('staff_level_assignments', a.id, { roleLabel })),
             ...toAdd.map((sid) => {
@@ -747,6 +749,8 @@ export class AcademicModule {
               });
             })
           ]);
+          const syncErr = results.find((r) => r && r._syncError)?._syncError;
+          if (syncErr) throw new Error(syncErr);
           await Promise.all(
             Array.from(pickedTeacherIds).map((sid) => syncTeacherProfileModules(staffList.find((x) => x.id === sid), dutyKeys))
           );
