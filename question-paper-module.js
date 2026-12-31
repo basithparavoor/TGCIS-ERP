@@ -1234,12 +1234,12 @@ export class QuestionPaperModule {
 
       return `
         <div style="margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; border-top:1px solid #000000; border-bottom:1px solid #000000; background:#f5f5f5; padding:4px 7px; margin-bottom:7px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; border-top:1.3px solid #000000; border-bottom:1.3px solid #000000; background:#efefef; padding:4.5px 7px; margin-bottom:7px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             <div style="min-width:0;">
-              <div style="font-size:8.4pt; font-weight:900; color:#000000; letter-spacing:0.04em;">${esc(secHeading || 'SECTION')}</div>
-              ${sec.instruction ? `<div style="font-size:7.1pt; font-weight:500; color:#222222; font-style:italic; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
+              <div style="font-size:8.9pt; font-weight:900; color:#000000; letter-spacing:0.04em; -webkit-text-stroke:0.15px #000000;">${esc(secHeading || 'SECTION')}</div>
+              ${sec.instruction ? `<div style="font-size:7.2pt; font-weight:600; color:#111111; font-style:italic; margin-top:1px;">${esc(sec.instruction)}</div>` : ''}
             </div>
-            <div style="font-size:8pt; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;">(${esc(formula)})</div>
+            <div style="font-size:8.4pt; font-weight:900; color:#000000; white-space:nowrap; flex-shrink:0;">(${esc(formula)})</div>
           </div>
           ${qHtml}
         </div>`;
@@ -1267,41 +1267,41 @@ export class QuestionPaperModule {
             </div>
           </div>
 
-          <!-- Classic Board Letterhead -->
-          <div style="border-top:2px solid #000000; border-bottom:1px solid #000000; padding:7px 4px 6px; text-align:center; margin-bottom:2px;">
-            <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
-              <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:32px; height:32px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.35);" />
+          <!-- Classic Board Letterhead (Bold Print-Grade Hierarchy) -->
+          <div style="border-top:2.2px solid #000000; border-bottom:1.4px solid #000000; padding:7px 4px 7px; text-align:center; margin-bottom:2px;">
+            <div style="display:flex; align-items:center; justify-content:center; gap:9px;">
+              <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.4);" />
               <div style="text-align:center;">
-                <div style="font-size:9.8pt; font-weight:900; color:#000000; line-height:1.15; letter-spacing:0.025em;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-                <div style="font-size:6.6pt; font-weight:700; color:#222222; letter-spacing:0.08em; text-transform:uppercase; margin-top:1px;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>
+                <div style="font-size:10.6pt; font-weight:900; color:#000000; line-height:1.15; letter-spacing:0.03em; -webkit-text-stroke:0.25px #000000;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+                <div style="font-size:7pt; font-weight:800; color:#000000; letter-spacing:0.07em; text-transform:uppercase; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>
               </div>
             </div>
-            <div style="margin-top:4px; display:inline-block; border-bottom:1px solid #000000; padding:0 10px 1px; font-size:7.9pt; font-weight:800; letter-spacing:0.05em; color:#000000;">${esc(cleanTerm)}</div>
+            <div style="margin-top:5px; display:inline-block; border-bottom:1.6px solid #000000; padding:0 12px 1.5px; font-size:8.9pt; font-weight:900; letter-spacing:0.055em; color:#000000; -webkit-text-stroke:0.2px #000000;">${esc(cleanTerm)}</div>
           </div>
 
-          ${stampText ? `<div style="text-align:center; font-size:7pt; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
+          ${stampText ? `<div style="text-align:center; font-size:7.2pt; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; padding:2px 6px; margin:5px 0 3px;">${esc(stampText)}</div>` : ''}
 
-          <!-- Balanced Board Exam Metadata Band (Pure B&W, NO Pass Marks) -->
-          <div style="display:flex; justify-content:space-between; align-items:stretch; border-bottom:1.5px solid #000000; padding:5px 2px 6px; margin-bottom:6px; gap:10px;">
-            <div style="flex:1; display:flex; flex-direction:column; gap:2px; font-size:7.7pt;">
-              <div><span style="font-weight:700; color:#222222;">SUBJECT:</span> <strong style="font-size:9pt; font-weight:900; letter-spacing:0.02em;">${esc(cleanSubject)}</strong></div>
-              <div><span style="font-weight:700; color:#222222;">DATE:</span> <strong style="font-weight:700;">${esc(dateStr)}</strong></div>
+          <!-- Balanced Board Exam Metadata Band (Pure B&W, Bold, NO Pass Marks) -->
+          <div style="display:flex; justify-content:space-between; align-items:stretch; border-bottom:1.8px solid #000000; padding:6px 2px 6px; margin-bottom:7px; gap:10px;">
+            <div style="flex:1; display:flex; flex-direction:column; gap:2.5px; font-size:7.9pt;">
+              <div><span style="font-weight:800; color:#000000;">SUBJECT:</span> <strong style="font-size:9.8pt; font-weight:900; letter-spacing:0.025em; -webkit-text-stroke:0.18px #000000;">${esc(cleanSubject)}</strong></div>
+              <div><span style="font-weight:800; color:#000000;">DATE:</span> <strong style="font-weight:800;">${esc(dateStr)}</strong></div>
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; border-left:0.8px solid #888888; border-right:0.8px solid #888888; padding:0 12px; text-align:center; flex-shrink:0;">
-              <div style="font-size:6.2pt; font-weight:700; letter-spacing:0.08em; color:#333333;">CLASS / LEVEL</div>
-              <div style="font-size:8.8pt; font-weight:900; color:#000000; line-height:1.15;">${esc(cleanLevel)}</div>
+            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; border-left:1px solid #000000; border-right:1px solid #000000; padding:0 12px; text-align:center; flex-shrink:0;">
+              <div style="font-size:6.4pt; font-weight:800; letter-spacing:0.08em; color:#000000;">CLASS / LEVEL</div>
+              <div style="font-size:9.6pt; font-weight:900; color:#000000; line-height:1.15; -webkit-text-stroke:0.15px #000000;">${esc(cleanLevel)}</div>
             </div>
-            <div style="flex:0.85; display:flex; flex-direction:column; align-items:flex-end; gap:2px; font-size:7.7pt; text-align:right;">
-              <div><span style="font-weight:700; color:#222222;">TIME:</span> <strong style="font-weight:800;">${esc(paper.duration || '2 Hours')}</strong></div>
-              <div><span style="font-weight:700; color:#222222;">MAX. MARKS:</span> <strong style="font-size:8.8pt; font-weight:900;">${esc(paper.maxMarks ?? 100)}</strong></div>
+            <div style="flex:0.85; display:flex; flex-direction:column; align-items:flex-end; gap:2.5px; font-size:7.9pt; text-align:right;">
+              <div><span style="font-weight:800; color:#000000;">TIME:</span> <strong style="font-weight:900;">${esc(paper.duration || '2 Hours')}</strong></div>
+              <div><span style="font-weight:800; color:#000000;">MAX. MARKS:</span> <strong style="font-size:9.6pt; font-weight:900; -webkit-text-stroke:0.15px #000000;">${esc(paper.maxMarks ?? 100)}</strong></div>
             </div>
           </div>
 
           ${(!isAnswerKey && instrLines.length) ? `
-            <div style="margin-bottom:6px; padding:0 2px; font-size:7pt; color:#111111; line-height:1.38;">
-              <div style="font-weight:800; font-size:6.9pt; text-transform:uppercase; letter-spacing:0.06em; color:#000000; margin-bottom:2px;">Instructions to Candidates:</div>
+            <div style="margin-bottom:7px; padding:0 2px; font-size:7.1pt; color:#000000; line-height:1.38;">
+              <div style="font-weight:900; font-size:7.2pt; text-transform:uppercase; letter-spacing:0.06em; color:#000000; margin-bottom:2px;">Instructions to Candidates:</div>
               <ol style="margin:0; padding-left:15px;">
-                ${instrLines.map((ln) => `<li style="margin-bottom:1px;">${esc(ln)}</li>`).join('')}
+                ${instrLines.map((ln) => `<li style="margin-bottom:1px; font-weight:600;">${esc(ln)}</li>`).join('')}
               </ol>
             </div>
           ` : ''}
