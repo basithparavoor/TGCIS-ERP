@@ -91,6 +91,7 @@ export class ExamLogisticsModule {
   static _ticketLevelFilter = 'all';
   static _marksTermFilter = 'all';
   static _marksLevelFilter = 'all';
+  static _marksDateFilter = 'all';
   static _feeTermFilter = 'all';
   static _feeLevelFilter = 'all';
   static _feeStatusFilter = 'all';
@@ -1317,8 +1318,18 @@ export class ExamLogisticsModule {
     });
 
     // Marks & Results Workflow Events
+    container.querySelector('#mk-date-filter')?.addEventListener('change', (e) => { this._marksDateFilter = e.target.value; this.render(container); });
     container.querySelector('#mk-term-filter')?.addEventListener('change', (e) => { this._marksTermFilter = e.target.value; this.render(container); });
     container.querySelector('#mk-level-filter')?.addEventListener('change', (e) => { this._marksLevelFilter = e.target.value; this.render(container); });
+    container.querySelector('#btn-mk-day-stickers')?.addEventListener('click', () => {
+      const list = this._getFilteredMarksPapers();
+      if (!list.length) { UIComponents.showToast('No exam papers match the current filter.', 'warning'); return; }
+      this.printSubjectEnvelopeStickers(list);
+    });
+    container.querySelectorAll('.btn-mk-sticker').forEach((b) => b.addEventListener('click', () => {
+      const p = this._timetable.find((t) => t.id === b.dataset.id);
+      if (p) this.printSubjectEnvelopeStickers([p]);
+    }));
     container.querySelectorAll('.btn-mk-handover').forEach((b) => b.addEventListener('click', () => {
       const p = this._timetable.find((t) => t.id === b.dataset.id);
       if (p) this.openHandoverPaperModal(p);
@@ -1610,16 +1621,8 @@ export class ExamLogisticsModule {
       : (terms[0] || 'all');
     const levels = this._getFilterLevelsForTerm(activeTerm);
 
-    const filteredPapers = this._timetable.filter((t) => {
-      if (activeTerm !== 'all' && t.term !== activeTerm) return false;
-      if (this._marksLevelFilter !== 'all' && t.levelOrClass !== this._marksLevelFilter) return false;
-      if (!isAdmin) {
-        const assignedToMe = (t.assignedTeacherId && t.assignedTeacherId === user.id)
-          || (t.assignedTeacherName && user.name && t.assignedTeacherName.toLowerCase() === user.name.toLowerCase());
-        return assignedToMe;
-      }
-      return true;
-    });
+    const examDates = this._getExamDates();
+    const filteredPapers = this._getFilteredMarksPapers(activeTerm);
 
     const statusMeta = (st) => {
       if (st === 'published') return '<span class="badge badge-success">Published</span>';
@@ -1648,6 +1651,10 @@ export class ExamLogisticsModule {
                 </p>
               </div>
               <div class="ind-roster-controls">
+                <select class="form-select" id="mk-date-filter" style="height:38px; min-width:140px; border-radius:10px;">
+                  <option value="all" ${this._marksDateFilter === 'all' ? 'selected' : ''}>All Exam Days</option>
+                  ${examDates.map((d) => `<option value="${esc(d)}" ${this._marksDateFilter === d ? 'selected' : ''}>${esc(fmtDateFull(d))}</option>`).join('')}
+                </select>
                 <select class="form-select" id="mk-term-filter" style="height:38px; min-width:140px; border-radius:10px;">
                   <option value="all" ${activeTerm === 'all' ? 'selected' : ''}>All Seasons / Terms</option>
                   ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
@@ -1657,6 +1664,7 @@ export class ExamLogisticsModule {
                   ${levels.map((l) => `<option value="${esc(l)}" ${this._marksLevelFilter === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
                 </select>
                 ${isAdmin ? `
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-mk-day-stickers" title="Print borderless A5 subject envelope stickers for all listed papers"><i data-lucide="tags"></i> Subject Stickers (A5)</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-mk-notice-board"><i data-lucide="clipboard-list"></i> Notice Board Marklist</button>
                   <button type="button" class="btn btn-primary btn-sm" id="btn-mk-all-marklists"><i data-lucide="printer"></i> All Student Marklists</button>
                 ` : ''}
@@ -1710,6 +1718,7 @@ export class ExamLogisticsModule {
                           ${isAdmin ? `
                             <button type="button" class="btn btn-secondary btn-sm btn-mk-attendance" data-id="${esc(p.id)}" title="Record Exam Attendance from Sign Sheet"><i data-lucide="user-check"></i> Attendance</button>
                             <button type="button" class="btn btn-secondary btn-sm btn-mk-handover" data-id="${esc(p.id)}"><i data-lucide="send"></i> ${p.assignedTeacherName ? 'Reassign' : 'Handover'}</button>
+                            <button type="button" class="btn btn-secondary btn-sm btn-mk-sticker" data-id="${esc(p.id)}" title="Print borderless A5 Subject Answer-Paper Envelope Sticker"><i data-lucide="tag"></i> Sticker</button>
                           ` : ''}
                           <button type="button" class="btn btn-primary btn-sm btn-mk-enter" data-id="${esc(p.id)}"><i data-lucide="pen-line"></i> ${st === 'published' ? 'View' : 'Marks'}</button>
                           ${isAdmin && st === 'submitted' ? `
@@ -1776,44 +1785,269 @@ export class ExamLogisticsModule {
     `;
   }
 
+  static _getFilteredMarksPapers(activeTerm = null) {
+    const user = authService.getCurrentUser() || {};
+    const isAdmin = this._isAdminUser();
+    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
+    const effTerm = activeTerm !== null
+      ? activeTerm
+      : ((this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter)) ? this._marksTermFilter : (terms[0] || 'all'));
+    return this._timetable.filter((t) => {
+      if (effTerm !== 'all' && t.term !== effTerm) return false;
+      if (this._marksLevelFilter !== 'all' && t.levelOrClass !== this._marksLevelFilter) return false;
+      if (this._marksDateFilter !== 'all' && t.examDate !== this._marksDateFilter) return false;
+      if (!isAdmin) {
+        const assignedToMe = (t.assignedTeacherId && t.assignedTeacherId === user.id)
+          || (t.assignedTeacherName && user.name && t.assignedTeacherName.toLowerCase() === user.name.toLowerCase());
+        return assignedToMe;
+      }
+      return true;
+    });
+  }
+
+  static printSubjectEnvelopeStickers(papers) {
+    if (!papers || !papers.length) {
+      UIComponents.showToast('No exam papers selected to print stickers.', 'warning');
+      return;
+    }
+
+    const chk = (label, qty = false) => `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0; border-bottom:0.5px dashed #cbd5e1;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="display:inline-block; width:11px; height:11px; border:1.3px solid #0b2239; border-radius:2px; flex-shrink:0;"></span>
+          <span>${esc(label)}</span>
+        </div>
+        ${qty ? '<span style="font-size:8px; color:#475569; white-space:nowrap;">Qty: _______</span>' : ''}
+      </div>`;
+
+    const html = papers.map((p, idx) => {
+      const isLast = idx === papers.length - 1;
+      const students = this._students.filter((s) => matchStudentToTarget(s, p.levelOrClass));
+      const pAtt = this._examAttendance.filter((a) => a.paperId === p.id);
+      const pMarks = this._marks.filter((m) => m.paperId === p.id);
+      const absentCount = pAtt.length
+        ? pAtt.filter((a) => a.status === 'absent').length
+        : pMarks.filter((m) => m.isAbsent).length;
+      const presentCount = pAtt.length
+        ? pAtt.filter((a) => a.status === 'present').length
+        : (absentCount ? Math.max(0, students.length - absentCount) : null);
+      const enteredCount = pMarks.filter((m) => !m.isAbsent).length;
+
+      // Hall-wise script collection breakdown from day arrangement
+      const arr = this._getDayArrangement(p.examDate);
+      const hallCounts = new Map();
+      if (arr?.seats?.length) {
+        arr.seats.forEach((st) => {
+          if (String(st.level || '').toLowerCase() === String(p.levelOrClass || '').toLowerCase() &&
+              (!st.subject || String(st.subject).toLowerCase() === String(p.subject || '').toLowerCase())) {
+            const label = st.hallCode || st.hallName || 'Hall';
+            hallCounts.set(label, (hallCounts.get(label) || 0) + 1);
+          }
+        });
+      }
+      const hallBreakdown = Array.from(hallCounts.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+        .map(([hc, cnt]) => `${esc(hc)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
+
+      const teacherName = p.assignedTeacherName || '';
+      const handedStr = p.handedOverAt ? formatDateDDMMYYYY(String(p.handedOverAt).slice(0, 10)) : '____________';
+      const maxM = Number(p.maxMarks ?? 100);
+      const passM = Number(p.passMarks ?? 33);
+
+      return `
+        <div style="position:relative; overflow:hidden; box-sizing:border-box; ${isLast ? '' : 'page-break-after:always; break-after:page;'} padding:8px 6px 6px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${renderPdfWatermarkImg(0.032, 180)}
+          <div style="position:relative; z-index:1;">
+            ${renderPdfBrandHeader({
+              compact: true,
+              logoSize: 38,
+              badge: 'Valuation Packet',
+              refNo: `${p.levelOrClass || 'LVL'}-${p.examDate || ''}`,
+              docTitle: 'Subject Answer-Paper Envelope Sticker'
+            })}
+
+            <!-- Prominent Level + Subject Banner -->
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:7px 10px; margin-bottom:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+              <div style="min-width:0;">
+                <div style="font-size:7.6px; font-weight:800; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">${esc(p.term || 'Official Examination')} &bull; ${esc(p.levelOrClass || '')}</div>
+                <div style="font-size:17px; font-weight:900; color:#0b2239; line-height:1.15; text-transform:uppercase;">${esc(p.subject || 'SUBJECT')}</div>
+              </div>
+              <div style="text-align:right; flex-shrink:0; font-size:8.6px; line-height:1.35; border-left:1px solid #bfdbfe; padding-left:9px;">
+                <div style="font-weight:800; color:#0b2239;">${esc(p.examDate ? fmtDateFull(p.examDate) : '—')}</div>
+                <div style="color:#334155;">${esc(fmtTimeRange(p.startTime, p.endTime))}</div>
+              </div>
+            </div>
+
+            <!-- 4-Box Script Overview Strip -->
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px; text-align:center;">
+              <div style="border:1px solid #cbd5e1; border-radius:6px; padding:5px 4px; background:#f8fafc;">
+                <div style="font-size:6.8px; font-weight:700; color:#64748b; text-transform:uppercase;">Total Students</div>
+                <div style="font-size:14px; font-weight:900; color:#0b2239;">${students.length}</div>
+              </div>
+              <div style="border:1px solid #86efac; border-radius:6px; padding:5px 4px; background:#f0fdf4;">
+                <div style="font-size:6.8px; font-weight:700; color:#166534; text-transform:uppercase;">Present (Scripts)</div>
+                <div style="font-size:14px; font-weight:900; color:#15803d;">${presentCount !== null ? presentCount : '____'}</div>
+              </div>
+              <div style="border:1px solid #fca5a5; border-radius:6px; padding:5px 4px; background:#fef2f2;">
+                <div style="font-size:6.8px; font-weight:700; color:#991b1b; text-transform:uppercase;">Absent (AB)</div>
+                <div style="font-size:14px; font-weight:900; color:#dc2626;">${pAtt.length ? absentCount : (absentCount || '____')}</div>
+              </div>
+              <div style="border:1px solid #bfdbfe; border-radius:6px; padding:5px 4px; background:#eef5fa;">
+                <div style="font-size:6.8px; font-weight:700; color:#1A659F; text-transform:uppercase;">Marks Entered</div>
+                <div style="font-size:14px; font-weight:900; color:#1A659F;">${enteredCount}</div>
+              </div>
+            </div>
+
+            <!-- Subject & Handover Overview Table -->
+            <table style="width:100%; border-collapse:collapse; font-size:9.1px; margin-bottom:8px;">
+              <tr>
+                <td style="width:32%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Valuation Teacher</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px; font-weight:800; color:#0b2239;">${teacherName ? esc(teacherName) : '_____________________________'}</td>
+              </tr>
+              <tr>
+                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Collected From Halls</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">${hallBreakdown || 'All Halls Sorted Level-wise (H1–H4)'}</td>
+              </tr>
+              <tr>
+                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Marks Scheme</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">Max Marks: <strong>${maxM}</strong> &nbsp;&bull;&nbsp; Pass Marks: <strong>${passM}</strong> &nbsp;&bull;&nbsp; ${esc(p.examStream || 'Hostel Exam')}</td>
+              </tr>
+              <tr>
+                <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:4.5px 7px;">Handover / Return Date</td>
+                <td style="border:1px solid #cbd5e1; padding:4.5px 7px;">Given: <strong>${esc(handedStr)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; Returned: <strong>____________</strong></td>
+              </tr>
+            </table>
+
+            <!-- Packet Checklist -->
+            <div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; background:#f8fafc; font-size:8.7px; margin-bottom:14px;">
+              <div style="font-size:7.8px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:3px;">Subject Envelope Contents Checklist</div>
+              ${chk('Answer Sheets Arranged in Reg ID Order', true)}
+              ${chk('Question Paper Copy Enclosed', false)}
+              ${chk('Answer Key / Marking Scheme', false)}
+              ${chk('Absentee Students List Verified', false)}
+              ${chk('Marks Entered & Submitted in ERP Portal', false)}
+            </div>
+
+            <!-- Signatures Row -->
+            <table style="width:100%; border-collapse:collapse; font-size:8.7px; margin-top:6px;">
+              <tr>
+                <td style="width:40%; vertical-align:bottom;">
+                  <div style="height:36px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div>
+                  <div style="font-weight:800; color:#0b2239;">Valuation Teacher's Sign</div>
+                  <div style="font-size:7.7px; color:#475569;">${teacherName ? esc(teacherName) : 'Name: _________________'}</div>
+                </td>
+                <td style="width:20%; text-align:center; vertical-align:middle;">
+                  <div style="display:inline-flex; width:54px; height:54px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800;">SEAL</div>
+                </td>
+                <td style="width:40%; vertical-align:bottom; text-align:right;">
+                  <div style="height:36px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
+                  <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
+                  <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
+                </td>
+              </tr>
+            </table>
+            ${renderPdfMiniFooter({ refNo: `${p.levelOrClass || ''}-${p.subject || ''}`, note: 'Subject Answer-Paper Envelope Sticker • Paste Outside Subject Packet', marginTop: '8px' })}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const titleLbl = papers.length === 1
+      ? `Subject Envelope Sticker — ${papers[0].levelOrClass} ${papers[0].subject}`
+      : `Subject Envelope Stickers (${papers.length} Packets)`;
+    const fname = papers.length === 1
+      ? `Subject_Sticker_${papers[0].levelOrClass}_${papers[0].subject}_${papers[0].examDate || 'Exam'}_A5`
+      : `Subject_Stickers_${this._marksDateFilter !== 'all' ? this._marksDateFilter : 'All'}_${papers.length}_A5`;
+
+    exportPdf(titleLbl, html, {
+      filename: fname.replace(/[^a-zA-Z0-9_-]+/g, '_'),
+      category: 'EXM',
+      pageSize: 'A5',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
   static openHandoverPaperModal(paper) {
+    const isExtExisting = Boolean(paper.assignedTeacherId && String(paper.assignedTeacherId).startsWith('ext_'));
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.84rem;">
           <strong>${esc(paper.subject)}</strong> · ${esc(paper.levelOrClass)} · ${esc(formatDateDDMMYYYY(paper.examDate))} (${esc(paper.term || '')})
         </div>
         <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Evaluator Type *</label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <label style="flex:1; min-width:150px; display:flex; align-items:center; gap:8px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.82rem;">
+              <input type="radio" name="ho-mode" value="staff" ${!isExtExisting ? 'checked' : ''} style="accent-color:#1A659F;"> Staff Teacher
+            </label>
+            <label style="flex:1; min-width:150px; display:flex; align-items:center; gap:8px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.82rem;">
+              <input type="radio" name="ho-mode" value="external" ${isExtExisting ? 'checked' : ''} style="accent-color:#1A659F;"> External Examiner
+            </label>
+          </div>
+        </div>
+        <div class="form-group" id="ho-staff-wrap" style="margin:0; display:${!isExtExisting ? 'block' : 'none'};">
           <label class="form-label" style="font-weight:700;">Handover Answer Papers To Teacher *</label>
           <select class="form-select" id="ho-teacher">
             <option value="">— Select Teacher / Evaluator —</option>
             ${this._staff.map((st) => `<option value="${esc(st.id)}" ${paper.assignedTeacherId === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
           </select>
         </div>
+        <div class="form-group" id="ho-ext-wrap" style="margin:0; display:${isExtExisting ? 'block' : 'none'};">
+          <label class="form-label" style="font-weight:700;">External Examiner Full Name *</label>
+          <input class="form-input" id="ho-ext-name" value="${esc(isExtExisting ? (paper.assignedTeacherName || '') : '')}" placeholder="e.g. USTAD RASHID ALIMI" style="text-transform:uppercase;">
+        </div>
       </div>
     `;
     UIComponents.openModal({
       title: `Handover Exam Paper — ${paper.subject}`,
       bodyHtml,
-      maxWidth: '480px',
+      maxWidth: '500px',
       footerHtml: `
         <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" id="btn-ho-sticker" style="color:#1A659F; border-color:#bfdbfe;"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
         <button type="button" class="btn btn-primary" id="btn-ho-save"><i data-lucide="send"></i> Confirm Handover</button>
       `
     });
+    document.querySelectorAll('input[name="ho-mode"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        const isExt = document.querySelector('input[name="ho-mode"]:checked')?.value === 'external';
+        const sw = document.getElementById('ho-staff-wrap');
+        const ew = document.getElementById('ho-ext-wrap');
+        if (sw) sw.style.display = isExt ? 'none' : 'block';
+        if (ew) ew.style.display = isExt ? 'block' : 'none';
+      });
+    });
+    document.getElementById('btn-ho-sticker')?.addEventListener('click', () => {
+      this.printSubjectEnvelopeStickers([paper]);
+    });
     document.getElementById('btn-ho-save')?.addEventListener('click', async () => {
-      const tid = document.getElementById('ho-teacher')?.value;
-      const tObj = this._staff.find((s) => s.id === tid);
-      if (!tObj) { UIComponents.showToast('Please select a teacher.', 'warning'); return; }
-      await dbService.update('exam_timetable', paper.id, {
-        assignedTeacherId: tObj.id,
-        assignedTeacherName: tObj.name,
+      const isExt = document.querySelector('input[name="ho-mode"]:checked')?.value === 'external';
+      let tid = null;
+      let tName = '';
+      if (isExt) {
+        tName = (document.getElementById('ho-ext-name')?.value || '').trim().toUpperCase();
+        if (!tName) { UIComponents.showToast('Please enter the external examiner name.', 'warning'); return; }
+        tid = isExtExisting ? paper.assignedTeacherId : `ext_${Date.now().toString(36)}`;
+      } else {
+        tid = document.getElementById('ho-teacher')?.value;
+        const tObj = this._staff.find((s) => s.id === tid);
+        if (!tObj) { UIComponents.showToast('Please select a teacher.', 'warning'); return; }
+        tName = tObj.name;
+      }
+      const patch = {
+        assignedTeacherId: tid,
+        assignedTeacherName: tName,
         handedOverAt: new Date().toISOString(),
         marksStatus: paper.marksStatus === 'published' ? 'published' : 'handed_over'
-      });
+      };
+      await dbService.update('exam_timetable', paper.id, patch);
+      Object.assign(paper, patch);
       UIComponents.closeModal();
-      UIComponents.showToast(`Handed over ${paper.subject} papers to ${tObj.name}.`, 'success');
+      UIComponents.showToast(`Handed over ${paper.subject} (${paper.levelOrClass}) papers to ${tName}.`, 'success');
       await this.render(this._container);
     });
+    UIComponents.refreshIcons();
   }
 
   static _getExamAttendanceStatus(paperId, studentId) {
