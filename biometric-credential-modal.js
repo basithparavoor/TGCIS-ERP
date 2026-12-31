@@ -103,8 +103,8 @@ export class BiometricCredentialModal {
       : 'NOT ENROLLED';
     const faceConfidence = hasRealFaceTemplate ? (p.faceConfidence || '128-D Verified') : '—';
     const officialPhotoInitial = p.photo || p.avatar || '';
-    const fingerprintEnrolled = p.fingerprintEnrolled || !!p.fingerprintToken;
-    const fingerprintToken = p.fingerprintToken || (fingerprintEnrolled ? `BIO-FP-${idKey}-01` : '');
+    const fingerprintEnrolled = Boolean(p.fingerprintEnrolled && (p.fingerprintToken || p.fingerprint_token));
+    const fingerprintToken = String(p.fingerprintToken || p.fingerprint_token || '');
 
     // Overall Status
     const isFullyEnrolled = nfcEnabled && faceIdEnrolled;
@@ -381,12 +381,44 @@ export class BiometricCredentialModal {
                 <option value="Right Thumb">Right Thumb</option>
                 <option value="Left Index Finger">Left Index Finger</option>
                 <option value="Left Thumb">Left Thumb</option>
+                <option value="Right Middle Finger">Right Middle Finger</option>
+                <option value="Left Middle Finger">Left Middle Finger</option>
               </select>
             </div>
 
             <div>
-              <label class="bio-modal-label">Biometric Template ID:</label>
-              <input type="text" id="modal-fp-token" class="form-input font-mono" value="${esc(fingerprintToken || `BIO-FP-${idKey}-01`)}" style="font-weight:700; border-radius:10px;">
+              <label class="bio-modal-label">Scanner Type:</label>
+              <select id="modal-fp-scanner-mode" class="form-select" style="border-radius:10px;">
+                <option value="webauthn">Built-in / USB FIDO2 Sensor (WebAuthn)</option>
+                <option value="usb">USB Optical Scanner (Mantra / Morpho / SecuGen / HID)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Fingerprint Scan Panel -->
+          <div class="bio-modal-info-card" style="display:flex; flex-direction:column; gap:10px; padding:14px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                <div id="modal-fp-pad" style="width:58px; height:58px; border-radius:16px; background:rgba(26,101,159,0.1); border:2px dashed #1A659F; color:#1A659F; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s ease;">
+                  <i data-lucide="fingerprint" style="width:32px; height:32px;"></i>
+                </div>
+                <div style="min-width:0;">
+                  <div style="font-size:0.86rem; font-weight:800; color:var(--text-main, #0F172A);" id="modal-fp-status-title">${fingerprintEnrolled ? 'Fingerprint Enrolled' : 'Ready to Scan Fingerprint'}</div>
+                  <div class="bio-modal-hint" id="modal-fp-status-msg" style="margin-top:2px;">
+                    ${fingerprintEnrolled ? 'Re-scan anytime to replace this template, or click Remove below.' : 'Use your phone/laptop sensor now, or plug in a USB fingerprint scanner later.'}
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-modal-scan-fp" style="border-radius:10px; font-weight:800; background:#1A659F; border-color:#1A659F; white-space:nowrap;">
+                <i data-lucide="scan"></i> Scan &amp; Add Fingerprint
+              </button>
+            </div>
+            <div>
+              <label class="bio-modal-label" style="margin-bottom:4px;">Captured Fingerprint Template ID:</label>
+              <input type="text" id="modal-fp-token" class="form-input font-mono" value="${esc(fingerprintToken)}" placeholder="Scan finger or paste USB scanner template ID..." style="font-weight:700; border-radius:10px;">
+              <div class="bio-modal-hint" style="margin-top:3px;">
+                Supports built-in WebAuthn / Touch ID / Windows Hello right now, and any USB scanner output (Mantra / Morpho / SecuGen / ZKTeco) once connected.
+              </div>
             </div>
           </div>
 
@@ -824,13 +856,121 @@ export class BiometricCredentialModal {
       UIComponents.showToast('Face ID cleared (official photograph kept). Click Save to apply.', 'info');
     });
 
+    // Live Fingerprint Scan & Add (WebAuthn built-in / USB scanner ready)
+    const fpScanBtn = modal.querySelector('#btn-modal-scan-fp');
+    const fpTokInp = modal.querySelector('#modal-fp-token');
+    const fpChk = modal.querySelector('#modal-fp-enabled');
+    const fpSld = modal.querySelector('#modal-fp-slider');
+    const fpPad = modal.querySelector('#modal-fp-pad');
+    const fpTitle = modal.querySelector('#modal-fp-status-title');
+    const fpMsg = modal.querySelector('#modal-fp-status-msg');
+    const fpModeSel = modal.querySelector('#modal-fp-scanner-mode');
+    const fpFingerSel = modal.querySelector('#modal-fp-finger');
+
+    const markFpReady = (token, msg) => {
+      if (fpTokInp) fpTokInp.value = token;
+      if (fpChk) fpChk.checked = true;
+      if (fpSld) fpSld.style.background = '#1A659F';
+      if (fpPad) {
+        fpPad.style.background = 'rgba(16,185,129,0.14)';
+        fpPad.style.border = '2px solid #10B981';
+        fpPad.style.color = '#10B981';
+      }
+      if (fpTitle) fpTitle.textContent = 'Fingerprint Captured!';
+      if (fpMsg) fpMsg.textContent = msg;
+      CredentialAudio.playSuccess();
+    };
+
+    fpTokInp?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && fpTokInp.value.trim()) {
+        e.preventDefault();
+        markFpReady(fpTokInp.value.trim(), `USB scanner template captured for ${fpFingerSel?.value || 'Finger'}. Click Save to persist.`);
+      }
+    });
+
+    fpScanBtn?.addEventListener('click', async () => {
+      const scanMode = fpModeSel?.value || 'webauthn';
+      const fingerLabel = fpFingerSel?.value || 'Right Index Finger';
+
+      if (scanMode === 'usb') {
+        if (fpTitle) fpTitle.textContent = 'Waiting for USB Scanner…';
+        if (fpMsg) fpMsg.textContent = 'Place finger on your connected USB optical scanner (auto-captures on input + Enter).';
+        if (fpPad) { fpPad.style.border = '2px solid #38BDF8'; fpPad.style.background = 'rgba(56,189,248,0.14)'; }
+        if (fpTokInp) { fpTokInp.focus(); fpTokInp.select(); }
+        UIComponents.showToast('Ready for USB scanner input. Scan finger or paste template ID and press Enter.', 'info');
+        return;
+      }
+
+      // Built-in / FIDO2 Fingerprint via standard WebAuthn API
+      if (!window.PublicKeyCredential || !navigator.credentials?.create) {
+        if (fpTitle) fpTitle.textContent = 'Scanner Not Detected';
+        if (fpMsg) fpMsg.textContent = 'This browser does not support WebAuthn biometrics. Switch Scanner Type to "USB Optical Scanner" once you plug one in.';
+        UIComponents.showToast('WebAuthn fingerprint is not available in this browser.', 'warning');
+        return;
+      }
+
+      fpScanBtn.disabled = true;
+      const origHtml = fpScanBtn.innerHTML;
+      fpScanBtn.innerHTML = 'Scanning Sensor…';
+      if (fpTitle) fpTitle.textContent = `Place ${fingerLabel} on Sensor…`;
+      if (fpMsg) fpMsg.textContent = 'Follow your device or USB FIDO2 fingerprint prompt.';
+      if (fpPad) { fpPad.style.border = '2px solid #38BDF8'; fpPad.style.background = 'rgba(56,189,248,0.16)'; }
+
+      try {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        const userIdBytes = new TextEncoder().encode(String(p.id || idKey || 'tgcis-user').slice(0, 64));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'TGCIS ERP Biometrics' },
+            user: {
+              id: userIdBytes,
+              name: String(idKey || p.id || 'user'),
+              displayName: `${name} (${fingerLabel})`
+            },
+            pubKeyCredParams: [
+              { type: 'public-key', alg: -7 },
+              { type: 'public-key', alg: -257 }
+            ],
+            authenticatorSelection: {
+              userVerification: 'required',
+              residentKey: 'preferred'
+            },
+            timeout: 45000
+          }
+        });
+        if (!cred || !cred.rawId) throw new Error('No biometric credential returned.');
+        const hexId = Array.from(new Uint8Array(cred.rawId))
+          .slice(0, 10)
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('')
+          .toUpperCase();
+        const fCode = fingerLabel.split(/\s+/).map((w) => w[0]).join('').toUpperCase();
+        const token = `WEB-FP-${fCode}-${hexId}`;
+        markFpReady(token, `${fingerLabel} enrolled securely (${token}). Click Save & Issue to persist.`);
+        UIComponents.showToast(`Fingerprint captured for ${name}! Click Save to persist.`, 'success');
+      } catch (err) {
+        if (fpPad) { fpPad.style.border = '2px dashed #1A659F'; fpPad.style.background = 'rgba(26,101,159,0.1)'; }
+        if (fpTitle) fpTitle.textContent = 'Scan Cancelled / Unavailable';
+        if (fpMsg) fpMsg.textContent = err?.name === 'NotAllowedError'
+          ? 'Fingerprint prompt was cancelled or timed out. Tap Scan to retry.'
+          : (err?.message || 'Could not access fingerprint sensor. You can use a USB scanner once connected.');
+        UIComponents.showToast(`Fingerprint scan not completed: ${err?.name === 'NotAllowedError' ? 'Cancelled' : (err?.message || 'Error')}`, 'warning');
+      } finally {
+        fpScanBtn.disabled = false;
+        fpScanBtn.innerHTML = origHtml;
+        UIComponents.refreshIcons();
+      }
+    });
+
     modal.querySelector('#btn-modal-remove-fp')?.addEventListener('click', () => {
-      const fpTokInp = modal.querySelector('#modal-fp-token');
-      const fpChk = modal.querySelector('#modal-fp-enabled');
-      const fpSld = modal.querySelector('#modal-fp-slider');
       if (fpTokInp) fpTokInp.value = '';
       if (fpChk) fpChk.checked = false;
       if (fpSld) fpSld.style.background = '#CBD5E1';
+      if (fpPad) { fpPad.style.border = '2px dashed #1A659F'; fpPad.style.background = 'rgba(26,101,159,0.1)'; fpPad.style.color = '#1A659F'; }
+      if (fpTitle) fpTitle.textContent = 'Ready to Scan Fingerprint';
+      if (fpMsg) fpMsg.textContent = 'Fingerprint cleared. Click Save to apply.';
       UIComponents.showToast('Fingerprint template cleared. Click Save to apply.', 'info');
     });
 
