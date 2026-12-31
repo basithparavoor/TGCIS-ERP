@@ -491,7 +491,8 @@ export class ExamLogisticsModule {
                 ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-export"><i data-lucide="download"></i> CSV</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-print"><i data-lucide="printer"></i> Print</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-print" title="Download formatted A4 Landscape Master Timetable PDF"><i data-lucide="file-down"></i> Timetable PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-regno-sheet" title="Download Permanent Student Register Number Notice Board PDF"><i data-lucide="clipboard-list"></i> Reg No. Sheet</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-add"><i data-lucide="plus"></i> Single Paper</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-tt-add-day"><i data-lucide="calendar-plus"></i> Add Exam Day (Multi-Level)</button>
             </div>
@@ -713,6 +714,7 @@ export class ExamLogisticsModule {
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-one" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-all" title="A5 Envelope Stickers for all halls on this day"><i data-lucide="tags"></i> All Stickers (A5)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-notice-board"><i data-lucide="clipboard-list"></i> Notice Board (All Halls)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-regno-sheet" title="Download Permanent Student Register Numbers for Notice Board"><i data-lucide="hash"></i> Reg No. Sheet</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-export"><i data-lucide="download"></i> CSV</button>
               </div>
             </div>
@@ -1148,8 +1150,24 @@ export class ExamLogisticsModule {
       UIComponents.showToast('Timetable exported to CSV.', 'success');
     });
     container.querySelector('#btn-tt-print')?.addEventListener('click', () => {
-      const rows = this._timetable.map((t) => `<tr><td>${esc(fmtDateFull(t.examDate))}</td><td>${esc(fmtTimeRange(t.startTime, t.endTime))}</td><td>${esc(t.examStream || 'School Exam')}</td><td>${esc(t.levelOrClass || 'All')}</td><td><strong>${esc(t.subject)}</strong></td><td>${esc(t.maxMarks ?? 100)}</td></tr>`).join('');
-      exportPdf('Examination Timetable', `<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#eef5fa;"><th style="border:1px solid #475569;padding:6px;">Date &amp; Day</th><th style="border:1px solid #475569;padding:6px;">Time</th><th style="border:1px solid #475569;padding:6px;">Stream</th><th style="border:1px solid #475569;padding:6px;">Level / Class</th><th style="border:1px solid #475569;padding:6px;">Subject</th><th style="border:1px solid #475569;padding:6px;">Max</th></tr></thead><tbody>${rows}</tbody></table>`, { filename: 'Exam-Timetable' });
+      const sf = this._streamFilter || 'all';
+      const filtered = this._timetable.filter((t) => {
+        if (this._termFilter !== 'all' && t.term !== this._termFilter) return false;
+        if (sf !== 'all' && (t.examStream || 'School Exam') !== sf) return false;
+        return true;
+      });
+      const termsInView = Array.from(new Set(filtered.map((t) => t.term).filter(Boolean)));
+      ExamLogisticsModule.printMasterTimetablePdf({
+        timetable: filtered.length ? filtered : this._timetable,
+        termLabel: this._termFilter !== 'all' ? this._termFilter : (termsInView.length === 1 ? termsInView[0] : 'Complete Examination Timetable'),
+        streamLabel: sf !== 'all' ? sf : 'All Streams'
+      });
+    });
+    container.querySelector('#btn-tt-regno-sheet')?.addEventListener('click', () => {
+      ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []);
+    });
+    container.querySelector('#btn-seating-regno-sheet')?.addEventListener('click', () => {
+      ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []);
     });
 
     // Daily Hall Arrangement
@@ -3953,6 +3971,455 @@ export class ExamLogisticsModule {
       UIComponents.closeModal();
       UIComponents.showToast(`${isExt ? 'External' : 'Staff'} invigilator duty assigned for ${formatDateDDMMYYYY(examDate)}.`, 'success');
       await this.render(this._container);
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* SHARED HELPER: MASTER TIMETABLE MATRIX DATA & A4 LANDSCAPE PDF     */
+  /* ------------------------------------------------------------------ */
+  static buildMasterTimetableMatrix(timetable = []) {
+    const clean = (timetable || []).filter((t) => t && t.examDate);
+    const levelSet = new Set();
+    clean.forEach((t) => levelSet.add(String(t.levelOrClass || 'All').trim() || 'All'));
+    const sortedLevels = Array.from(levelSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    // Group rows by date + start + end + stream
+    const rowMap = new Map();
+    const timeFreq = new Map();
+    clean.forEach((t) => {
+      const stream = String(t.examStream || 'School Exam').trim();
+      const sTime = String(t.startTime || '').trim();
+      const eTime = String(t.endTime || '').trim();
+      const key = `${t.examDate}|${sTime}|${eTime}|${stream}`;
+      if (!rowMap.has(key)) {
+        rowMap.set(key, {
+          key,
+          examDate: t.examDate,
+          startTime: sTime,
+          endTime: eTime,
+          examStream: stream,
+          term: t.term || '',
+          byLevel: new Map(),
+          papers: [],
+          isQuranDay: false
+        });
+      }
+      const row = rowMap.get(key);
+      const lv = String(t.levelOrClass || 'All').trim() || 'All';
+      if (!row.byLevel.has(lv)) row.byLevel.set(lv, []);
+      row.byLevel.get(lv).push(t);
+      row.papers.push(t);
+      if (/\bquran|hifz\b/i.test(String(t.subject || ''))) row.isQuranDay = true;
+      const tRange = fmtTimeRange(sTime, eTime);
+      if (tRange && tRange !== '—') timeFreq.set(tRange, (timeFreq.get(tRange) || 0) + 1);
+    });
+
+    const rows = Array.from(rowMap.values()).sort((a, b) => {
+      const ka = `${a.examDate || ''} ${a.startTime || ''} ${a.examStream || ''}`;
+      const kb = `${b.examDate || ''} ${b.startTime || ''} ${b.examStream || ''}`;
+      return ka.localeCompare(kb);
+    });
+
+    const uniqueDates = Array.from(new Set(rows.map((r) => r.examDate).filter(Boolean))).sort();
+    const topTime = Array.from(timeFreq.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+    const dateRange = uniqueDates.length
+      ? (uniqueDates.length === 1
+        ? formatDateDDMMYYYY(uniqueDates[0])
+        : `${formatDateDDMMYYYY(uniqueDates[0])} – ${formatDateDDMMYYYY(uniqueDates[uniqueDates.length - 1])}`)
+      : '—';
+
+    return { sortedLevels, rows, uniqueDates, totalPapers: clean.length, topTime, dateRange };
+  }
+
+  static printMasterTimetablePdf({ timetable = [], termLabel = '', streamLabel = 'All Streams' } = {}) {
+    const m = this.buildMasterTimetableMatrix(timetable);
+    if (!m.rows.length) {
+      UIComponents.showToast('No exam timetable entries found to print.', 'warning');
+      return;
+    }
+
+    const terms = Array.from(new Set((timetable || []).map((t) => t.term).filter(Boolean)));
+    const activeTitle = termLabel || (terms.length === 1 ? terms[0] : 'Official Examination Timetable');
+    const todayStr = formatDateDDMMYYYY(new Date().toISOString().slice(0, 10));
+    const hasMixedStreams = new Set(m.rows.map((r) => r.examStream)).size > 1;
+    const isNarrow = m.sortedLevels.length <= 6;
+
+    const headCols = m.sortedLevels.map((lv) => `
+      <th style="border:1px solid #0b2239; padding:8px 6px; font-size:${isNarrow ? '11.5px' : '10px'}; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; text-align:center; background:#1A659F; color:#ffffff;">
+        ${esc(lv)}
+      </th>`).join('');
+
+    const bodyRows = m.rows.map((row, idx) => {
+      const bg = row.isQuranDay ? '#f0f9ff' : (idx % 2 === 1 ? '#f8fafc' : '#ffffff');
+      const dayName = getDayName(row.examDate);
+      const timeStr = fmtTimeRange(row.startTime, row.endTime);
+      const streamBadge = hasMixedStreams
+        ? `<div style="margin-top:3px;"><span style="display:inline-block; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:999px; background:${row.examStream.includes('Hostel') ? '#eef2ff' : '#eff6ff'}; color:${row.examStream.includes('Hostel') ? '#3730a3' : '#1A659F'}; border:1px solid ${row.examStream.includes('Hostel') ? '#c7d2fe' : '#bfdbfe'};">${esc(row.examStream)}</span></div>`
+        : '';
+
+      const levelCells = m.sortedLevels.map((lv) => {
+        const list = row.byLevel.get(lv) || [];
+        if (!list.length) {
+          return `<td style="border:1px solid #94a3b8; padding:8px 6px; text-align:center; color:#94a3b8; font-size:11px; background:${bg};">&mdash;</td>`;
+        }
+        const inner = list.map((p, pi) => {
+          const isQ = /\bquran|hifz\b/i.test(String(p.subject || ''));
+          return `
+            <div style="${pi > 0 ? 'margin-top:5px; padding-top:5px; border-top:1px dashed #cbd5e1;' : ''}">
+              <div style="font-size:${isNarrow ? '12px' : '10.5px'}; font-weight:800; color:#0b2239; line-height:1.25;">${esc(String(p.subject || '').toUpperCase())}</div>
+              ${isQ ? `<span style="display:inline-block; margin-top:2px; font-size:8px; font-weight:800; letter-spacing:0.05em; padding:1px 5px; border-radius:4px; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;">ORAL / HIFZ</span>` : ''}
+            </div>`;
+        }).join('');
+        return `<td style="border:1px solid #94a3b8; padding:8px 6px; text-align:center; vertical-align:middle; background:${bg};">${inner}</td>`;
+      }).join('');
+
+      return `
+        <tr>
+          <td style="border:1px solid #94a3b8; padding:8px 5px; text-align:center; font-size:10.5px; font-weight:700; color:#475569; background:${bg};">${idx + 1}</td>
+          <td style="border:1px solid #94a3b8; padding:8px 8px; vertical-align:middle; background:${bg}; white-space:nowrap;">
+            <div style="font-size:12px; font-weight:800; color:#0b2239;">${esc(formatDateDDMMYYYY(row.examDate))}</div>
+            <div style="font-size:10px; font-weight:600; color:#1A659F;">${esc(dayName)}</div>
+            ${row.isQuranDay ? `<span style="display:inline-block; margin-top:2px; font-size:8px; font-weight:800; padding:1px 5px; border-radius:4px; background:#dbeafe; color:#1e40af;">LEVEL-WISE HALLS</span>` : ''}
+          </td>
+          <td style="border:1px solid #94a3b8; padding:8px 7px; text-align:center; vertical-align:middle; font-size:10.5px; font-weight:700; color:#334155; background:${bg}; white-space:nowrap;">
+            ${esc(timeStr)}
+            ${streamBadge}
+          </td>
+          ${levelCells}
+        </tr>`;
+    }).join('');
+
+    const html = `
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:14px 18px 12px; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        ${renderPdfWatermarkImg(0.038, 280)}
+        <div style="position:relative; z-index:1;">
+          ${renderPdfBrandHeader({
+            badge: 'Master Timetable',
+            refNo: 'EXM-TT',
+            date: todayStr,
+            docTitle: activeTitle,
+            docSubtitle: `${streamLabel} • Official All-Levels Schedule • TGCIS-MAJHIKHANDA`,
+            compact: true,
+            logoSize: 50
+          })}
+
+          <!-- Summary Strip -->
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0 12px;">
+            <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:8px; padding:7px 10px;">
+              <div style="font-size:9px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.06em;">Exam Window</div>
+              <div style="font-size:12px; font-weight:800; color:#0b2239; margin-top:2px;">${esc(m.dateRange)}</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px;">
+              <div style="font-size:9px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.06em;">Standard Timing</div>
+              <div style="font-size:12px; font-weight:800; color:#0b2239; margin-top:2px;">${esc(m.topTime)}</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px;">
+              <div style="font-size:9px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.06em;">Days / Total Papers</div>
+              <div style="font-size:12px; font-weight:800; color:#0b2239; margin-top:2px;">${m.uniqueDates.length} Days &bull; ${m.totalPapers} Papers</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px;">
+              <div style="font-size:9px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.06em;">Levels Included</div>
+              <div style="font-size:11px; font-weight:800; color:#0b2239; margin-top:2px;">${esc(m.sortedLevels.join(', '))}</div>
+            </div>
+          </div>
+
+          <!-- Master Timetable Matrix -->
+          <table style="width:100%; border-collapse:collapse; table-layout:auto; margin-bottom:12px;">
+            <thead>
+              <tr>
+                <th style="border:1px solid #0b2239; padding:8px 5px; font-size:10px; font-weight:800; width:30px; background:#0b2239; color:#ffffff; text-align:center;">#</th>
+                <th style="border:1px solid #0b2239; padding:8px 8px; font-size:10.5px; font-weight:800; width:126px; background:#0b2239; color:#ffffff; text-align:left;">DATE &amp; DAY</th>
+                <th style="border:1px solid #0b2239; padding:8px 7px; font-size:10.5px; font-weight:800; width:132px; background:#0b2239; color:#ffffff; text-align:center;">TIME</th>
+                ${headCols}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+            </tbody>
+          </table>
+
+          <!-- Guidelines Box -->
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #1A659F; border-radius:6px; padding:8px 12px; margin-bottom:18px;">
+            <div style="font-size:9.5px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;">Important Examination Guidelines</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 18px; font-size:9.8px; color:#334155; line-height:1.4;">
+              <div>1. Report to your assigned examination hall <strong>15 minutes before</strong> start time.</div>
+              <div>2. Carry your printed QR-verified <strong>TGCIS Hall Ticket</strong> and required stationery.</div>
+              <div>3. <strong>Quran &amp; Hifz Oral Exam</strong> is held level-wise (Hall H1&ndash;H4); candidates are called one by one.</div>
+              <div>4. Write only your permanent <strong>TGCIS Register No. (CIS26XXXX)</strong> on all answer scripts.</div>
+            </div>
+          </div>
+
+          <!-- Official Signatures -->
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; padding:12px 10px 4px; font-size:10.5px;">
+            <div style="color:#64748b; font-size:9.5px;">
+              <strong>Official Notice Board Copy</strong><br/>
+              Thaiba Garden College of Integrated Studies (TGCIS-MAJHIKHANDA)
+            </div>
+            <div style="display:flex; gap:52px; align-items:flex-end;">
+              <div style="text-align:center; min-width:170px;">
+                <div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div>
+                <div style="font-size:9.5px; color:#475569;">Controller of Examinations</div>
+              </div>
+              <div style="text-align:center; min-width:180px;">
+                <div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div>
+                <div style="font-size:9.5px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div>
+              </div>
+            </div>
+          </div>
+
+          ${renderPdfMiniFooter({ refNo: 'MASTER-TIMETABLE', note: 'All-Levels Examination Timetable', marginTop: '10px' })}
+        </div>
+      </div>`;
+
+    const safeName = String(activeTitle).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'All';
+    exportPdf(activeTitle, html, {
+      filename: `Master-Exam-Timetable-${safeName}`,
+      orientation: 'landscape',
+      pageSize: 'A4',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* SHARED HELPER: PERMANENT REGISTER NUMBER NOTICE BOARD SHEET        */
+  /* ------------------------------------------------------------------ */
+  static openRegNoNoticeBoardModal(students = []) {
+    const list = (students || []).slice().sort((a, b) => {
+      const lvA = String(a.level || a.grade || 'Unassigned');
+      const lvB = String(b.level || b.grade || 'Unassigned');
+      const lvCmp = lvA.localeCompare(lvB, undefined, { numeric: true });
+      if (lvCmp !== 0) return lvCmp;
+      return String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true });
+    });
+
+    if (!list.length) {
+      UIComponents.showToast('No students found to generate the Register Number Notice Board sheet.', 'warning');
+      return;
+    }
+
+    const levels = Array.from(new Set(list.map((s) => String(s.level || s.grade || 'Unassigned').trim()))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    UIComponents.openModal({
+      title: 'Permanent Register Number — Notice Board Sheet',
+      content: `
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="padding:10px 12px; border-radius:10px; background:#eef5fa; border:1px solid #bfdbfe; color:#0b2239; font-size:0.83rem; line-height:1.45;">
+            Prints the official <strong>TGCIS Permanent Register Number (CIS26XXXX)</strong> directory — valid for <strong>all academic sessions &amp; examinations</strong> — ready to stick on campus notice boards.
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.78rem;">Print Layout</label>
+              <select class="form-select" id="regno-nb-layout">
+                <option value="per_level" selected>Large Print — 1 Page per Level (Recommended for Notice Board)</option>
+                <option value="compact_all">Compact Master List — All Levels Together</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.78rem;">Level Scope</label>
+              <select class="form-select" id="regno-nb-level">
+                <option value="all" selected>All Levels (${list.length} Students)</option>
+                ${levels.map((lv) => {
+                  const cnt = list.filter((s) => String(s.level || s.grade || 'Unassigned').trim() === lv).length;
+                  return `<option value="${esc(lv)}">${esc(lv)} (${cnt})</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:16px; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color);">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="regno-nb-show-class" checked> Show School Class
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="regno-nb-show-guardian"> Show Father / Guardian Name
+            </label>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" id="btn-regno-nb-csv"><i data-lucide="download"></i> Download CSV</button>
+        <button type="button" class="btn btn-primary" id="btn-regno-nb-pdf"><i data-lucide="file-down"></i> Print / Download PDF</button>
+      `
+    });
+    UIComponents.refreshIcons();
+
+    const getFiltered = () => {
+      const lv = document.getElementById('regno-nb-level')?.value || 'all';
+      return lv === 'all' ? list : list.filter((s) => String(s.level || s.grade || 'Unassigned').trim() === lv);
+    };
+
+    document.getElementById('btn-regno-nb-csv')?.addEventListener('click', () => {
+      const rows = getFiltered();
+      downloadCsv(`TGCIS_Permanent_Register_Numbers_${new Date().toISOString().slice(0, 10)}.csv`, [
+        ['SL', 'Permanent Reg No.', 'Student Name', 'Level', 'School Class', 'Father / Guardian', 'Validity'],
+        ...rows.map((s, i) => [
+          i + 1,
+          s.admissionNo || 'PENDING',
+          String(s.fullName || '').toUpperCase(),
+          s.level || '',
+          s.grade || s.class || '',
+          s.fatherName || s.guardianName || '',
+          'Permanent — Valid for All Sessions'
+        ])
+      ]);
+      UIComponents.showToast(`Exported ${rows.length} permanent register number(s) to CSV.`, 'success');
+    });
+
+    document.getElementById('btn-regno-nb-pdf')?.addEventListener('click', () => {
+      const layout = document.getElementById('regno-nb-layout')?.value || 'per_level';
+      const showClass = Boolean(document.getElementById('regno-nb-show-class')?.checked);
+      const showGuardian = Boolean(document.getElementById('regno-nb-show-guardian')?.checked);
+      const lv = document.getElementById('regno-nb-level')?.value || 'all';
+      const rows = getFiltered();
+      UIComponents.closeModal();
+      ExamLogisticsModule.printRegNoNoticeBoardPdf(rows, { layout, levelLabel: lv, showClass, showGuardian });
+    });
+  }
+
+  static printRegNoNoticeBoardPdf(students = [], { layout = 'per_level', levelLabel = 'all', showClass = true, showGuardian = false } = {}) {
+    const sorted = (students || []).slice().sort((a, b) => {
+      const lvA = String(a.level || a.grade || 'Unassigned');
+      const lvB = String(b.level || b.grade || 'Unassigned');
+      const lvCmp = lvA.localeCompare(lvB, undefined, { numeric: true });
+      if (lvCmp !== 0) return lvCmp;
+      return String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true });
+    });
+    if (!sorted.length) {
+      UIComponents.showToast('No students available for the Notice Board PDF.', 'warning');
+      return;
+    }
+
+    const todayStr = formatDateDDMMYYYY(new Date().toISOString().slice(0, 10));
+    const byLevel = new Map();
+    sorted.forEach((s) => {
+      const lv = String(s.level || s.grade || 'Unassigned').trim();
+      if (!byLevel.has(lv)) byLevel.set(lv, []);
+      byLevel.get(lv).push(s);
+    });
+    const levelKeys = Array.from(byLevel.keys()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    const permanentNoticeStrip = `
+      <div style="background:#eef5fa; border:1.5px solid #93c5fd; border-left:5px solid #1A659F; border-radius:8px; padding:8px 12px; margin:8px 0 12px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div style="font-size:10.5px; font-weight:900; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">Permanent Register Number &bull; Valid for All Academic Sessions &amp; Examinations</div>
+        <div style="font-size:9.8px; color:#334155; margin-top:2px; line-height:1.35;">This Register Number (<strong>CIS26XXXX</strong>) is permanent for every student across all seasons, classes, and exams. Use it on every answer sheet, hall ticket, attendance register, and official form.</div>
+      </div>`;
+
+    const buildTable = (rows, large = true) => {
+      const pad = large ? '8px 10px' : '5px 7px';
+      const fsName = large ? '12.5px' : '10.2px';
+      const fsReg = large ? '13.5px' : '10.8px';
+      return `
+        <table style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="border:1px solid #0b2239; padding:${pad}; font-size:${large ? '10.5px' : '9px'}; font-weight:800; background:#0b2239; color:#ffffff; text-align:center; width:38px;">SL</th>
+              <th style="border:1px solid #0b2239; padding:${pad}; font-size:${large ? '10.5px' : '9px'}; font-weight:800; background:#1A659F; color:#ffffff; text-align:center; width:${large ? '148px' : '116px'};">PERMANENT REG NO.</th>
+              <th style="border:1px solid #0b2239; padding:${pad}; font-size:${large ? '10.5px' : '9px'}; font-weight:800; background:#0b2239; color:#ffffff; text-align:left;">STUDENT FULL NAME</th>
+              ${showClass ? `<th style="border:1px solid #0b2239; padding:${pad}; font-size:${large ? '10.5px' : '9px'}; font-weight:800; background:#0b2239; color:#ffffff; text-align:center; width:${large ? '102px' : '82px'};">CLASS</th>` : ''}
+              ${showGuardian ? `<th style="border:1px solid #0b2239; padding:${pad}; font-size:${large ? '10.5px' : '9px'}; font-weight:800; background:#0b2239; color:#ffffff; text-align:left; width:150px;">FATHER / GUARDIAN</th>` : ''}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((s, i) => {
+              const bg = i % 2 === 1 ? '#f8fafc' : '#ffffff';
+              const reg = s.admissionNo || 'PENDING';
+              const guardian = s.fatherName || s.guardianName || '—';
+              return `
+                <tr>
+                  <td style="border:1px solid #94a3b8; padding:${pad}; text-align:center; font-size:${large ? '11.5px' : '9.5px'}; font-weight:700; color:#475569; background:${bg};">${i + 1}</td>
+                  <td style="border:1px solid #94a3b8; padding:${pad}; text-align:center; font-size:${fsReg}; font-weight:900; color:#1A659F; letter-spacing:0.04em; background:#f0f7fc; white-space:nowrap;">${esc(reg)}</td>
+                  <td style="border:1px solid #94a3b8; padding:${pad}; font-size:${fsName}; font-weight:800; color:#0b2239; background:${bg};">${esc(String(s.fullName || '').toUpperCase())}</td>
+                  ${showClass ? `<td style="border:1px solid #94a3b8; padding:${pad}; text-align:center; font-size:${large ? '11px' : '9.3px'}; font-weight:700; color:#334155; background:${bg}; white-space:nowrap;">${esc(s.grade || s.class || '—')}</td>` : ''}
+                  ${showGuardian ? `<td style="border:1px solid #94a3b8; padding:${pad}; font-size:${large ? '10.8px' : '9.2px'}; color:#334155; background:${bg};">${esc(String(guardian).toUpperCase())}</td>` : ''}
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    };
+
+    let bodyHtml = '';
+    if (layout === 'compact_all') {
+      const blocks = levelKeys.map((lv) => {
+        const rows = byLevel.get(lv) || [];
+        return `
+          <div style="margin-bottom:14px; break-inside:avoid; page-break-inside:avoid;">
+            <div style="background:#0b2239; color:#ffffff; padding:5px 10px; border-radius:6px 6px 0 0; display:flex; justify-content:space-between; align-items:center; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+              <span style="font-size:11.5px; font-weight:900; letter-spacing:0.04em; text-transform:uppercase;">${esc(lv)}</span>
+              <span style="font-size:9.5px; font-weight:700; color:#bae6fd;">${rows.length} Student${rows.length === 1 ? '' : 's'}</span>
+            </div>
+            ${buildTable(rows, false)}
+          </div>`;
+      }).join('');
+
+      bodyHtml = `
+        <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:14px 16px; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${renderPdfWatermarkImg(0.035, 250)}
+          <div style="position:relative; z-index:1;">
+            ${renderPdfBrandHeader({
+              badge: 'Notice Board',
+              refNo: 'REG-DIR',
+              date: todayStr,
+              docTitle: levelLabel !== 'all' ? `Permanent Register Numbers — ${levelLabel}` : 'Permanent Student Register Number Directory',
+              docSubtitle: `All-Seasons Master List • Total Students: ${sorted.length} • TGCIS-MAJHIKHANDA`,
+              compact: true,
+              logoSize: 48
+            })}
+            ${permanentNoticeStrip}
+            ${blocks}
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:22px; font-size:10px;">
+              <div style="color:#64748b;">Notice Board Copy &bull; Effective Permanently</div>
+              <div style="display:flex; gap:40px;">
+                <div style="text-align:center; min-width:155px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9px; color:#475569;">Controller of Examinations</div></div>
+                <div style="text-align:center; min-width:160px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+              </div>
+            </div>
+            ${renderPdfMiniFooter({ refNo: 'REG-NO-MASTER', note: 'Permanent Register Number List — All Sessions', marginTop: '10px' })}
+          </div>
+        </div>`;
+    } else {
+      bodyHtml = levelKeys.map((lv, idx) => {
+        const rows = byLevel.get(lv) || [];
+        const isLast = idx === levelKeys.length - 1;
+        return `
+          <div style="position:relative; overflow:hidden; ${isLast ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px 18px; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+            ${renderPdfWatermarkImg(0.038, 260)}
+            <div style="position:relative; z-index:1;">
+              ${renderPdfBrandHeader({
+                badge: 'Notice Board',
+                refNo: `REG-${String(lv).replace(/[^a-z0-9]/gi, '').toUpperCase() || 'LV'}`,
+                date: todayStr,
+                docTitle: `Permanent Register Numbers — ${lv}`,
+                docSubtitle: `Valid for All Academic Sessions & Examinations • Total Students: ${rows.length} • TGCIS-MAJHIKHANDA`,
+                compact: true,
+                logoSize: 52
+              })}
+              ${permanentNoticeStrip}
+              ${buildTable(rows, true)}
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; font-size:10.5px;">
+                <div style="color:#64748b; font-size:9.5px;">
+                  <strong>Official Notice Board Sheet (${esc(lv)})</strong><br/>
+                  Page ${idx + 1} of ${levelKeys.length} &bull; Retain permanently for reference
+                </div>
+                <div style="display:flex; gap:40px;">
+                  <div style="text-align:center; min-width:155px;"><div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9.2px; color:#475569;">Controller of Examinations</div></div>
+                  <div style="text-align:center; min-width:165px;"><div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9.2px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+                </div>
+              </div>
+              ${renderPdfMiniFooter({ refNo: `REG-NO-${lv}`, note: `Permanent Register Numbers — ${lv}`, marginTop: '12px' })}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    const safeLv = levelLabel === 'all' ? 'All-Levels' : String(levelLabel).replace(/[^a-z0-9]+/gi, '-');
+    exportPdf(`Permanent Register Numbers — ${safeLv}`, bodyHtml, {
+      filename: `Permanent-RegNo-NoticeBoard-${safeLv}`,
+      orientation: 'portrait',
+      pageSize: 'A4',
+      showHeader: false,
+      showFooter: false
     });
   }
 }

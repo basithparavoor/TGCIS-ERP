@@ -19,6 +19,7 @@ import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 import { mediaService } from './media-service.js';
+import { ExamLogisticsModule } from './exam-logistics-module.js';
 
 const STUDENT_DOC_SLOTS = [
   { key: 'aadhaar', label: 'Aadhaar Card' },
@@ -85,6 +86,7 @@ export class StudentModule {
           actionsHtml: `
             <button class="btn btn-secondary" id="btn-infirmary-roster"><i data-lucide="cross"></i> Medical Roster</button>
             <button class="btn btn-secondary" id="btn-students-portal-creds" style="color:#0b2239; border-color:#cbd5e1; font-weight:700;"><i data-lucide="key-round"></i> Portals &amp; Credentials</button>
+            <button class="btn btn-secondary" id="btn-students-regno-board" title="Download Permanent Register Number list for Notice Board"><i data-lucide="hash"></i> Reg No. Notice Board</button>
             <button class="btn btn-secondary" id="btn-students-collect-biometrics" style="color:#1A659F; border-color:#BAE6FD; background:#EFF6FF; font-weight:700;"><i data-lucide="scan-face"></i> Collect Biometrics &amp; Face</button>
             <button class="btn btn-secondary" id="btn-bulk-print-id-cards"><i data-lucide="printer"></i> Bulk Print PVC ID</button>
             <a href="/admission" target="_blank" class="btn btn-secondary"><i data-lucide="file-text"></i> Admission Form (A4)</a>
@@ -1247,6 +1249,12 @@ export class StudentModule {
     const infirmaryBtn = container.querySelector('#btn-infirmary-roster');
     if (infirmaryBtn) {
       infirmaryBtn.addEventListener('click', () => StudentModule.openInfirmaryRosterModal(this._students || []));
+    }
+
+    // Permanent Register Number Notice Board PDF
+    const regNoBoardBtn = container.querySelector('#btn-students-regno-board');
+    if (regNoBoardBtn) {
+      regNoBoardBtn.addEventListener('click', () => ExamLogisticsModule.openRegNoNoticeBoardModal(this._students || []));
     }
 
     // Individual ID Card generator
