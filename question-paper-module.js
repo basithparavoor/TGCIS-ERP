@@ -1246,7 +1246,7 @@ export class QuestionPaperModule {
         <div style="position:relative; z-index:1;">
           <!-- Header (Full B&W) -->
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:2px solid #000000; padding-bottom:5px; margin-bottom:5px;">
-            <img src="${TMS_LOGO}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.3);" />
+            <img src="${esc(TMS_LOGO.getCustomLogo())}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.3);" />
             <div style="flex:1; text-align:center;">
               <div style="font-size:9.6pt; font-weight:900; color:#000000; line-height:1.15; letter-spacing:0.01em;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
               <div style="font-size:6.8pt; font-weight:700; color:#222222; letter-spacing:0.06em; text-transform:uppercase;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>

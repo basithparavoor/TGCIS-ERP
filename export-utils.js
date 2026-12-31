@@ -848,12 +848,12 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
       max-width: ${sheetWidthMm};
       margin: 16px auto;
       background: #ffffff;
-      padding: 12mm 14mm;
+      padding: ${pageSize === 'A5' ? '6mm 7mm' : '12mm 14mm'};
       box-shadow: 0 10px 30px rgba(0,0,0,0.1);
       border: 1px solid #cbd5e1;
       border-radius: 4px;
       position: relative;
-      min-height: ${orientation === 'landscape' ? '190mm' : '285mm'};
+      min-height: ${pageSize === 'A5' ? (orientation === 'landscape' ? '138mm' : '198mm') : (orientation === 'landscape' ? '190mm' : '285mm')};
       box-sizing: border-box;
     }
 
@@ -1184,7 +1184,7 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
       <img src="${attrEsc(logoSrc)}" alt="TGCIS" class="tms-toolbar-logo" style="width:30px; height:30px; object-fit:contain; background:#ffffff; border-radius:7px; padding:2px; flex-shrink:0;" onerror="this.style.display='none'">
       <div class="tms-toolbar-meta">
         <div class="tms-toolbar-badge-row">
-          <span class="tms-toolbar-badge">TGCIS ERP • ${attrEsc(serialMeta.categoryCode)} • A4 ${orientation.toUpperCase()}</span>
+          <span class="tms-toolbar-badge">TGCIS ERP • ${attrEsc(serialMeta.categoryCode)} • ${pageSize} ${orientation.toUpperCase()}</span>
         </div>
         <div class="tms-toolbar-title">${attrEsc(defaultFilename)}</div>
         <div class="tms-toolbar-sub">Category: ${attrEsc(serialMeta.categoryLabel)} • Serial: ${attrEsc(serialMeta.serialNo)}</div>
@@ -1194,8 +1194,8 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
       <button class="tms-btn tms-btn-secondary" onclick="window.close()" title="Close document preview">
         Close
       </button>
-      <button class="tms-btn tms-btn-secondary tms-btn-zoom" id="btn-toggle-fit" type="button" title="Toggle Fit-to-Screen vs Actual A4 size">
-        Actual A4
+      <button class="tms-btn tms-btn-secondary tms-btn-zoom" id="btn-toggle-fit" type="button" title="Toggle Fit-to-Screen vs Actual ${pageSize} size">
+        Actual ${pageSize}
       </button>
       <button class="tms-btn tms-btn-primary" onclick="window.print()" title="Print or Save as PDF (Ctrl + P)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:2px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print / Save PDF
