@@ -43,11 +43,16 @@ export class StudentLeaveService {
   /* ------------------------------------------------------------------ */
   /* Fetch all leaves with default fallback                             */
   /* ------------------------------------------------------------------ */
-  static async getLeaves() {
-    let records = await dbService.select('student_leaves');
+  static async getLeaves(forceRefresh = false) {
+    let records = await dbService.select('student_leaves', null, forceRefresh);
     if (!records) records = [];
     if (window.institutionService) {
-      return window.institutionService.filterByActiveSchool(records);
+      const currentId = String(window.institutionService.getActiveSchoolId() || '').toLowerCase();
+      if (!currentId || currentId === 'all') return records;
+      return records.filter((r) => {
+        const sid = String(r.school_id || r.schoolId || '').toLowerCase();
+        return !sid || sid === 'all' || sid === currentId;
+      });
     }
     return records;
   }

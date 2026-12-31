@@ -22,5 +22,10 @@ ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS leave_status TEXT,
   ADD COLUMN IF NOT EXISTS active_leave_id TEXT;
 
+-- Fix any leave records saved while in Central Group HQ mode (school_id = 'all' or NULL)
+UPDATE public.student_leaves
+SET school_id = 'tgcis'
+WHERE school_id IS NULL OR lower(school_id) = 'all';
+
 -- Reload PostgREST schema cache immediately
 NOTIFY pgrst, 'reload schema';

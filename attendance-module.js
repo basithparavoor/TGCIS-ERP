@@ -192,7 +192,7 @@ export class AttendanceModule {
       dbService.select('students'),
       dbService.select('attendance_records', null, forceCloud),
       dbService.select('academic_classes'),
-      StudentLeaveService.getLeaves(),
+      StudentLeaveService.getLeaves(forceCloud),
       dbService.select('general_attendance_sessions', null, forceCloud).catch(() => []),
       dbService.select('staff_level_assignments').catch(() => []),
       dbService.select('staff_directory').catch(() => [])
@@ -2661,7 +2661,10 @@ export class AttendanceModule {
           } else if (tbl === 'students') {
             this._students = await dbService.select('students', null, true).catch(() => this._students || []);
           } else if (tbl === 'student_leaves') {
-            this._leaves = await StudentLeaveService.getLeaves().catch(() => this._leaves || []);
+            this._leaves = await StudentLeaveService.getLeaves(true).catch(() => this._leaves || []);
+            if (this._container && document.body.contains(this._container) && typeof this.renderActiveModeView === 'function') {
+              this.renderActiveModeView(this._container);
+            }
           }
         } catch (_) {}
       });

@@ -33,14 +33,26 @@ export class StudentLeaveModule {
 
   static async render(container) {
     this._container = container;
+    if (!this._rtBound && typeof window !== 'undefined') {
+      this._rtBound = true;
+      window.addEventListener('tgcis_realtime_update', (ev) => {
+        const tbl = ev?.detail?.table;
+        if (tbl !== 'student_leaves' && tbl !== 'students') return;
+        const activeCont = this._container;
+        if (!activeCont || !document.body.contains(activeCont)) return;
+        if (!activeCont.querySelector('#student-leave-table')) return;
+        this.render(activeCont);
+      });
+    }
     let rawStudents = [];
     let rawStaff = [];
     let rawLeaves = [];
+    const forceCloud = navigator.onLine !== false;
     try {
       [rawStudents, rawStaff, rawLeaves] = await Promise.all([
-        dbService.select('students').catch(() => []),
+        dbService.select('students', null, false).catch(() => []),
         dbService.select('staff_directory').catch(() => []),
-        StudentLeaveService.getLeaves().catch(() => [])
+        StudentLeaveService.getLeaves(forceCloud).catch(() => [])
       ]);
     } catch (e) {
       console.warn('StudentLeaveModule load error:', e);
@@ -99,6 +111,7 @@ export class StudentLeaveModule {
           breadcrumbs: [{ label: 'Students & Attendance' }, { label: 'Student Leave & Outpass' }],
           badge: `${activeLeaves.length} Currently Out`,
           actionsHtml: `
+            <button type="button" class="btn btn-secondary" id="btn-sl-refresh" title="Sync latest leaves from server"><i data-lucide="refresh-cw"></i> Sync</button>
             <button type="button" class="btn btn-secondary" id="btn-sl-export"><i data-lucide="download"></i> Export CSV</button>
             <button type="button" class="btn btn-primary" id="btn-sl-new"><i data-lucide="plus-circle"></i> Record Leave / Outpass</button>
           `
@@ -319,6 +332,12 @@ export class StudentLeaveModule {
     container.querySelector('#sl-type-filter')?.addEventListener('change', (e) => {
       this._typeFilter = e.target.value;
       this.render(container);
+    });
+
+    container.querySelector('#btn-sl-refresh')?.addEventListener('click', async () => {
+      await dbService.select('student_leaves', null, true).catch(() => []);
+      await this.render(container);
+      UIComponents.showToast('Leave & Outpass list synced with campus server.', 'success');
     });
 
     container.querySelector('#btn-sl-new')?.addEventListener('click', () => {
@@ -661,7 +680,8 @@ export class StudentLeaveModule {
       const expIso = expDateObj && !isNaN(expDateObj.getTime()) ? expDateObj.toISOString() : null;
       const toDate = expDateVal || fromDate;
       const passNo = `GP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-      const schoolId = institutionService.getActiveSchoolId() || 'tgcis';
+      const activeSchool = institutionService.getActiveSchoolId();
+      const schoolId = selectedStudent?.school_id || selectedStudent?.schoolId || (activeSchool && activeSchool !== 'all' ? activeSchool : 'tgcis');
 
       const record = {
         id: `LV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
