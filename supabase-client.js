@@ -198,13 +198,87 @@ class SupabaseDataService {
     }
   }
 
+  _slimForLocalStorage(data) {
+    const stripLargeDataUrls = (val) => {
+      if (typeof val === 'string') {
+        // Drop large inline base64 blobs (> 2KB) from localStorage cache only; full copies remain in memory & Supabase
+        if (val.startsWith('data:') && val.length > 2048) return '';
+        return val;
+      }
+      if (Array.isArray(val)) return val.map(stripLargeDataUrls);
+      if (val && typeof val === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(val)) {
+          if ((k === 'photoDataUrl' || k === 'dataUrl') && typeof v === 'string' && v.length > 2048) {
+            out[k] = '';
+          } else {
+            out[k] = stripLargeDataUrls(v);
+          }
+        }
+        return out;
+      }
+      return val;
+    };
+    return stripLargeDataUrls(data);
+  }
+
+  _isQuotaError(e) {
+    return Boolean(
+      e && (
+        e.name === 'QuotaExceededError' ||
+        e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        e.code === 22 ||
+        e.code === 1014 ||
+        /quota/i.test(String(e.message || ''))
+      )
+    );
+  }
+
   setLocal(collection, data) {
+    const key = `tms_${collection}`;
     try {
-      localStorage.setItem(`tms_${collection}`, JSON.stringify(data));
-      window.dispatchEvent(new CustomEvent(`tms_data_${collection}`, { detail: data }));
+      const json = JSON.stringify(data);
+      // Proactively slim collections exceeding 1.2MB so localStorage never fills up
+      if (json.length > 1200000) {
+        const slim = this._slimForLocalStorage(data);
+        localStorage.setItem(key, JSON.stringify(slim));
+      } else {
+        localStorage.setItem(key, json);
+      }
     } catch (e) {
-      console.error(`Error saving ${collection}:`, e);
+      if (this._isQuotaError(e)) {
+        // Fallback 1: retry with heavy base64 blobs stripped
+        try {
+          const slimJson = JSON.stringify(this._slimForLocalStorage(data));
+          localStorage.setItem(key, slimJson);
+        } catch (e2) {
+          // Fallback 2: free space from other oversized tms_* cache keys, then retry once
+          try {
+            const cacheCandidates = [];
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith('tms_') && k !== key) {
+                const sz = (localStorage.getItem(k) || '').length;
+                if (sz > 200000) cacheCandidates.push({ k, sz });
+              }
+            }
+            cacheCandidates.sort((a, b) => b.sz - a.sz);
+            for (const c of cacheCandidates) {
+              try { localStorage.removeItem(c.k); } catch (_) {}
+            }
+            localStorage.setItem(key, JSON.stringify(this._slimForLocalStorage(data)));
+          } catch (_) {
+            // In-memory cache & Supabase remain authoritative; skip persisting oversized cache silently
+            console.warn(`[TGCIS DB] Local cache skipped for "${collection}" (browser storage full); using live memory & cloud.`);
+          }
+        }
+      } else {
+        console.warn(`Error saving local cache for ${collection}:`, e);
+      }
     }
+    try {
+      window.dispatchEvent(new CustomEvent(`tms_data_${collection}`, { detail: data }));
+    } catch (_) {}
   }
 
   invalidateCache(collection = null) {
