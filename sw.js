@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v153';
+const CACHE_NAME = 'tgcis-erp-cache-v154';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -44,6 +44,7 @@ const PRECACHE_URLS = [
   './vendor/qrcode.min.js',
   './india-location-data.js',
   './quran-exam-module.js',
+  './question-paper-module.js',
   './datepicker-enhancer.js',
   './timepicker-enhancer.js'
 ];

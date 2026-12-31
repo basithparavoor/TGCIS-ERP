@@ -12,7 +12,8 @@ const WATCHED_TABLES = [
   'student_leaves',
   'exam_marks',
   'students',
-  'student_sick_logs'
+  'student_sick_logs',
+  'exam_question_papers'
 ];
 
 class RealtimeSyncService {

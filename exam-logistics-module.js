@@ -12,6 +12,7 @@ import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { QuranExamModule } from './quran-exam-module.js';
+import { QuestionPaperModule } from './question-paper-module.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
@@ -319,6 +320,9 @@ export class ExamLogisticsModule {
           <button type="button" class="tms-tab-pill ${this._subTab === 'quran' ? 'active' : ''}" data-exlog-tab="quran">
             <i data-lucide="book-open"></i><span>Quran &amp; Hifz Exam</span>
           </button>
+          <button type="button" class="tms-tab-pill ${this._subTab === 'qpaper' ? 'active' : ''}" data-exlog-tab="qpaper">
+            <i data-lucide="file-text"></i><span>Question Papers (A5)</span>
+          </button>
         </div>
 
         <div id="exlog-body">
@@ -330,6 +334,7 @@ export class ExamLogisticsModule {
           ${this._subTab === 'marks' ? this._renderMarksView() : ''}
           ${this._subTab === 'invigilators' ? this._renderInvigilatorsView() : ''}
           ${this._subTab === 'quran' ? '<div id="exlog-quran-mount"></div>' : ''}
+          ${this._subTab === 'qpaper' ? '<div id="exlog-qpaper-mount"></div>' : ''}
         </div>
       </div>
     `;
@@ -339,6 +344,12 @@ export class ExamLogisticsModule {
       const qMount = container.querySelector('#exlog-quran-mount');
       if (qMount) {
         await QuranExamModule.render(qMount, { students: this._students, staff: this._staff, timetable: this._timetable });
+      }
+    }
+    if (this._subTab === 'qpaper') {
+      const qpMount = container.querySelector('#exlog-qpaper-mount');
+      if (qpMount) {
+        await QuestionPaperModule.render(qpMount, { timetable: this._timetable });
       }
     }
     if (this._subTab === 'seating' && this._isQuranExamDay(this._selectedDate)) {
