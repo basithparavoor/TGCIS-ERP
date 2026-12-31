@@ -541,15 +541,15 @@ export class ExamLogisticsModule {
       const timeLbl = dayPapersQ[0] ? fmtTimeRange(dayPapersQ[0].startTime, dayPapersQ[0].endTime) : '';
       return `
         <div style="display:flex; flex-direction:column; gap:14px;">
-          <div class="card" style="padding:14px 16px; border-left:4px solid #059669; background:#f0fdf4;">
+          <div class="card qh-day-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
               <div>
-                <div style="font-size:0.72rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#059669; margin-bottom:2px;">
+                <div class="qh-day-kicker">
                   Quran &amp; Hifz Oral Exam Day &bull; No Mixed Bench Seating
                 </div>
                 <h3 class="card-title" style="margin:0;">Daily Hall Arrangement — ${esc(fmtDateFull(this._selectedDate))}</h3>
                 <p class="card-desc" style="margin-top:3px;">
-                  All students of each level sit together in their own hall (<strong>Level 4 &amp; Level 5 combined in Q4</strong>)${timeLbl ? ` &bull; Time: <strong>${esc(timeLbl)}</strong>` : ''}. Each hall invigilator calls students one by one to check Recitation &amp; Hifz marks.
+                  All students of each level sit together in their own hall (<strong>Level 4 &amp; Level 5 combined in H4</strong>)${timeLbl ? ` &bull; Time: <strong>${esc(timeLbl)}</strong>` : ''}. Each hall invigilator calls students one by one to check Recitation &amp; Hifz marks.
                 </p>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -2095,7 +2095,7 @@ export class ExamLogisticsModule {
   /* ------------------------------------------------------------------ */
   static async generateDayArrangement(examDate) {
     if (this._isQuranExamDay(examDate)) {
-      UIComponents.showToast(`${formatDateDDMMYYYY(examDate)} is a Quran & Hifz Oral Exam day (no mixed seating). Use the level-wise Quran Halls (Q1–Q4) below.`, 'info');
+      UIComponents.showToast(`${formatDateDDMMYYYY(examDate)} is a Quran & Hifz Oral Exam day (no mixed seating). Use the level-wise halls (H1–H4) below.`, 'info');
       this._selectedDate = examDate;
       this._subTab = 'seating';
       await this.render(this._container);

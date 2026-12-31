@@ -6673,3 +6673,367 @@ body.induccion-ui.dark-hall-mode .ex-bench-row-hdr {
     gap: 14px;
   }
 }
+
+/* ==========================================================================
+   Quran & Hifz Oral Exam UI — Light / Dark Hall Mode + Mobile Zero-Scroll
+   ========================================================================== */
+.qh-halls-grid {
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.qh-hall-card {
+  cursor: pointer;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary);
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+.qh-hall-card:hover {
+  border-color: #1A659F;
+  transform: translateY(-1px);
+}
+.qh-hall-card.is-selected {
+  border-color: #1A659F;
+  background: #eef5fa;
+  box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.12);
+}
+.qh-hall-title {
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--text-primary);
+  margin-top: 5px;
+  line-height: 1.25;
+}
+.qh-level-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  color: #134e7a;
+}
+.qh-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.qh-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1A659F, #38bdf8);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.qh-live-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 12px;
+}
+.qh-calling-card {
+  padding: 14px 16px;
+  border-left: 4px solid #1A659F !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.qh-calling-card.is-active {
+  border-left-color: #10b981 !important;
+}
+.qh-calling-avatar {
+  width: 50px;
+  height: 60px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.qh-calling-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qh-stats-strip {
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+}
+.qh-stat-val {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+.qh-stat-lbl {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 3px;
+}
+.qh-row-calling {
+  background: #eef5fa;
+}
+.qh-total-cell {
+  font-weight: 900;
+  color: #0b2239;
+}
+.qh-reg-id {
+  font-weight: 800;
+  color: #1A659F;
+}
+.qh-day-banner {
+  padding: 14px 16px;
+  border-left: 4px solid #059669 !important;
+  background: #f0fdf4 !important;
+}
+.qh-day-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #059669;
+  margin-bottom: 2px;
+}
+.qh-modal-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #eef5fa;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+.qh-modal-box {
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.qh-modal-total {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: #1A659F;
+}
+.qh-mobile-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.qh-mobile-card {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card, #ffffff);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qh-mobile-card.is-calling {
+  border-color: #1A659F;
+  background: #eef5fa;
+}
+.qh-mobile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qh-mobile-scores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+.qh-score-chip {
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 6px 4px;
+}
+.qh-score-chip-val {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+.qh-score-chip-lbl {
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.qh-mobile-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 7px;
+  align-items: center;
+}
+.qh-mobile-actions .btn {
+  justify-content: center;
+  width: 100%;
+}
+.qh-form-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.qh-eval-2col {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
+}
+
+/* Dark Hall Mode Overrides */
+html.dark-hall-mode .qh-hall-card,
+body.dark-hall-mode .qh-hall-card {
+  background: #141C27;
+  border-color: #263549;
+}
+html.dark-hall-mode .qh-hall-card:hover,
+body.dark-hall-mode .qh-hall-card:hover {
+  border-color: #38BDF8;
+  background: #182332;
+}
+html.dark-hall-mode .qh-hall-card.is-selected,
+body.dark-hall-mode .qh-hall-card.is-selected {
+  background: rgba(26, 101, 159, 0.22);
+  border-color: #38BDF8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+html.dark-hall-mode .qh-level-pill,
+body.dark-hall-mode .qh-level-pill {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #BAE6FD;
+}
+html.dark-hall-mode .qh-progress-track,
+body.dark-hall-mode .qh-progress-track {
+  background: #222F3F;
+}
+html.dark-hall-mode .qh-calling-avatar,
+body.dark-hall-mode .qh-calling-avatar {
+  background: #1B2635;
+  border-color: #2B3B50;
+  color: #94A3B8;
+}
+html.dark-hall-mode .qh-row-calling,
+body.dark-hall-mode .qh-row-calling {
+  background: rgba(26, 101, 159, 0.18) !important;
+}
+html.dark-hall-mode .qh-total-cell,
+body.dark-hall-mode .qh-total-cell {
+  color: #F8FAFC;
+}
+html.dark-hall-mode .qh-reg-id,
+body.dark-hall-mode .qh-reg-id {
+  color: #7DD3FC;
+}
+html.dark-hall-mode .qh-day-banner,
+body.dark-hall-mode .qh-day-banner {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border-left-color: #10B981 !important;
+}
+html.dark-hall-mode .qh-day-kicker,
+body.dark-hall-mode .qh-day-kicker {
+  color: #34D399;
+}
+html.dark-hall-mode .qh-modal-hero,
+body.dark-hall-mode .qh-modal-hero {
+  background: rgba(26, 101, 159, 0.18);
+  border-color: rgba(56, 189, 248, 0.32);
+}
+html.dark-hall-mode .qh-modal-box,
+body.dark-hall-mode .qh-modal-box {
+  background: #141C27;
+  border-color: #263549;
+}
+html.dark-hall-mode .qh-modal-total,
+body.dark-hall-mode .qh-modal-total {
+  color: #7DD3FC;
+}
+html.dark-hall-mode .qh-mobile-card,
+body.dark-hall-mode .qh-mobile-card {
+  background: #141C27;
+  border-color: #263549;
+}
+html.dark-hall-mode .qh-mobile-card.is-calling,
+body.dark-hall-mode .qh-mobile-card.is-calling {
+  background: rgba(26, 101, 159, 0.22);
+  border-color: #38BDF8;
+}
+html.dark-hall-mode .qh-score-chip,
+body.dark-hall-mode .qh-score-chip {
+  background: #0F1722;
+  border-color: #222F3F;
+}
+
+/* Mobile Layout (Zero Side Scroll) */
+@media (max-width: 900px) {
+  .qh-live-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 768px) {
+  .qh-halls-grid {
+    padding: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .qh-hall-card {
+    padding: 11px;
+    gap: 7px;
+  }
+  .qh-hall-title {
+    font-size: 0.85rem;
+  }
+  .qh-calling-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .qh-calling-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .qh-calling-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .qh-calling-actions .btn:only-child {
+    grid-column: 1 / -1;
+  }
+  .qh-table-wrap {
+    display: none;
+  }
+  .qh-mobile-list {
+    display: flex;
+  }
+  .qh-form-2col,
+  .qh-eval-2col {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .qh-halls-grid {
+    grid-template-columns: 1fr;
+  }
+}

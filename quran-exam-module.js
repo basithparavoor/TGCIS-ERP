@@ -160,7 +160,7 @@ export class QuranExamModule {
             <div class="ind-roster-header-inner">
               <div class="ind-roster-heading">
                 <h3 class="card-title">Quran &amp; Hifz Oral Examination Halls</h3>
-                <p class="card-desc" style="margin-top:2px;">All students of each level sit together in their assigned hall (e.g. Level 4 &amp; Level 5 combined in Q4). The hall invigilator calls students one by one to check Recitation &amp; Hifz marks.</p>
+                <p class="card-desc" style="margin-top:2px;">All students of each level sit together in their assigned hall (e.g. Level 4 &amp; Level 5 combined in H4). The hall invigilator calls students one by one to check Recitation &amp; Hifz marks.</p>
               </div>
               <div class="ind-roster-controls">
                 ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-add"><i data-lucide="plus"></i> Add Hall</button>` : ''}
@@ -172,41 +172,43 @@ export class QuranExamModule {
           </div>
 
           <!-- Hall Selector Cards -->
-          <div style="padding:14px 16px; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap:12px;">
+          <div class="qh-halls-grid">
             ${this._halls.length ? this._halls.map((h) => {
               const st = evalStats(h);
               const lvs = this._getHallLevels(h);
               const isSel = h.id === this._selectedHallId;
               const pct = st.total ? Math.round((st.completed / st.total) * 100) : 0;
               return `
-                <div class="qh-hall-card" data-id="${esc(h.id)}" style="cursor:pointer; border:2px solid ${isSel ? '#1A659F' : 'var(--border-color)'}; background:${isSel ? '#eef5fa' : 'var(--card-bg, #fff)'}; border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; transition:border-color 0.15s;">
+                <div class="qh-hall-card ${isSel ? 'is-selected' : ''}" data-id="${esc(h.id)}">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                    <div>
+                    <div style="min-width:0;">
                       <span class="badge ${isSel ? 'badge-info' : 'badge-secondary'}" style="font-size:0.7rem; font-weight:800;">${esc(h.hallCode)}</span>
-                      <div style="font-weight:800; font-size:0.95rem; color:var(--text-primary); margin-top:4px; line-height:1.25;">${esc(h.hallName)}</div>
+                      <div class="qh-hall-title">${esc(h.hallName)}</div>
                     </div>
                     ${isAdmin ? `
                       <div style="display:flex; gap:4px; flex-shrink:0;">
                         <button type="button" class="tms-table-action-btn btn-qh-edit" data-id="${esc(h.id)}" title="Edit Hall"><i data-lucide="pencil" style="width:13px;height:13px;"></i></button>
-                        <button type="button" class="tms-table-action-btn btn-qh-del" data-id="${esc(h.id)}" title="Delete Hall" style="color:#dc2626;"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+                        <button type="button" class="tms-table-action-btn btn-qh-del" data-id="${esc(h.id)}" title="Delete Hall" style="color:#ef4444;"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
                       </div>
                     ` : ''}
                   </div>
                   <div style="display:flex; flex-wrap:wrap; gap:4px;">
-                    ${lvs.length ? lvs.map((l) => `<span style="font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#fff; border:1px solid #bfdbfe; color:#134e7a;">${esc(l)}</span>`).join('') : '<span style="font-size:0.72rem; color:var(--text-muted);">No levels assigned</span>'}
+                    ${lvs.length ? lvs.map((l) => `<span class="qh-level-pill">${esc(l)}</span>`).join('') : '<span style="font-size:0.72rem; color:var(--text-muted);">No levels assigned</span>'}
                   </div>
                   <div style="font-size:0.76rem; color:var(--text-muted); line-height:1.45;">
-                    <i data-lucide="user-check" style="width:12px;height:12px;vertical-align:-2px;"></i>
-                    <strong>${esc(h.invigilatorName || 'Unassigned Invigilator')}</strong>
-                    ${h.examDate ? `<div><i data-lucide="calendar" style="width:12px;height:12px;vertical-align:-2px;"></i> ${esc(formatDateDDMMYYYY(h.examDate))} &bull; ${esc(fmtTime12(h.startTime))} – ${esc(fmtTime12(h.endTime))}</div>` : ''}
+                    <div style="display:flex; align-items:center; gap:5px;">
+                      <i data-lucide="user-check" style="width:12px;height:12px;flex-shrink:0;"></i>
+                      <strong style="color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(h.invigilatorName || 'Unassigned Invigilator')}</strong>
+                    </div>
+                    ${h.examDate ? `<div style="display:flex; align-items:center; gap:5px; margin-top:2px;"><i data-lucide="calendar" style="width:12px;height:12px;flex-shrink:0;"></i><span>${esc(formatDateDDMMYYYY(h.examDate))} &bull; ${esc(fmtTime12(h.startTime))} – ${esc(fmtTime12(h.endTime))}</span></div>` : ''}
                   </div>
                   <div style="margin-top:auto;">
-                    <div style="display:flex; justify-content:space-between; font-size:0.72rem; font-weight:700; margin-bottom:4px;">
-                      <span style="color:#059669;">${st.completed}/${st.total} Checked</span>
+                    <div style="display:flex; justify-content:space-between; font-size:0.72rem; font-weight:700; margin-bottom:5px;">
+                      <span style="color:#10b981;">${st.completed}/${st.total} Checked</span>
                       <span style="color:var(--text-muted);">${st.waiting} Waiting${st.called ? ` • ${st.called} Calling` : ''}</span>
                     </div>
-                    <div style="height:6px; border-radius:999px; background:#e2e8f0; overflow:hidden;">
-                      <div style="width:${pct}%; height:100%; background:#1A659F; border-radius:999px;"></div>
+                    <div class="qh-progress-track">
+                      <div class="qh-progress-fill" style="width:${pct}%;"></div>
                     </div>
                   </div>
                 </div>
@@ -217,45 +219,43 @@ export class QuranExamModule {
 
         ${activeHall ? `
           <!-- Live Calling Banner & Queue -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:12px;">
-            <div class="card" style="padding:14px 16px; border-left:4px solid ${activeCandidate ? '#059669' : '#1A659F'};">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                  <div style="width:48px; height:58px; border-radius:10px; overflow:hidden; background:#e2e8f0; border:1px solid #cbd5e1; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    ${activeCandidate?.photo
-                      ? `<img src="${esc(activeCandidate.photo)}" style="width:100%;height:100%;object-fit:cover;">`
-                      : '<i data-lucide="user" style="width:20px;height:20px;color:#64748b;"></i>'}
+          <div class="qh-live-grid">
+            <div class="card qh-calling-card ${activeCandidate ? 'is-active' : ''}">
+              <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+                <div class="qh-calling-avatar">
+                  ${activeCandidate?.photo
+                    ? `<img src="${esc(activeCandidate.photo)}" style="width:100%;height:100%;object-fit:cover;">`
+                    : '<i data-lucide="user" style="width:21px;height:21px;"></i>'}
+                </div>
+                <div style="min-width:0;">
+                  <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:${activeCandidate ? '#10b981' : '#38bdf8'};">
+                    ${activeCandidate ? 'Currently Calling / Testing' : 'Ready for Next Student'}
                   </div>
-                  <div style="min-width:0;">
-                    <div style="font-size:0.7rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:${activeCandidate ? '#059669' : '#1A659F'};">
-                      ${activeCandidate ? 'Currently Calling / Testing' : 'Ready for Next Student'}
-                    </div>
-                    <div style="font-size:1.05rem; font-weight:900; color:var(--text-primary);">
-                      ${activeCandidate ? esc(activeCandidate.fullName) : (nextWaiting ? `Next: ${esc(nextWaiting.fullName)}` : 'All Students Evaluated!')}
-                    </div>
-                    <div style="font-size:0.76rem; color:var(--text-muted);">
-                      ${activeCandidate
-                        ? `${esc(activeCandidate.admissionNo || '')} • ${esc(activeCandidate.level || '')}`
-                        : (nextWaiting ? `${esc(nextWaiting.admissionNo || '')} • ${esc(nextWaiting.level || '')}` : `${activeStats.completed}/${activeStats.total} Completed`)}
-                    </div>
+                  <div style="font-size:1.05rem; font-weight:900; color:var(--text-primary); line-height:1.25; margin-top:1px;">
+                    ${activeCandidate ? esc(activeCandidate.fullName) : (nextWaiting ? `Next: ${esc(nextWaiting.fullName)}` : 'All Students Evaluated!')}
+                  </div>
+                  <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+                    ${activeCandidate
+                      ? `${esc(activeCandidate.admissionNo || '')} • ${esc(activeCandidate.level || '')}`
+                      : (nextWaiting ? `${esc(nextWaiting.admissionNo || '')} • ${esc(nextWaiting.level || '')}` : `${activeStats.completed}/${activeStats.total} Completed`)}
                   </div>
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  ${activeCandidate && canEval ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-eval-active"><i data-lucide="clipboard-check"></i> Enter Recitation &amp; Hifz</button>` : ''}
-                  ${nextWaiting && canEval ? `<button type="button" class="btn ${activeCandidate ? 'btn-secondary' : 'btn-primary'} btn-sm" id="btn-qh-call-next"><i data-lucide="megaphone"></i> ${activeCandidate ? 'Skip / Call Next' : 'Call Next Student'}</button>` : ''}
-                </div>
+              </div>
+              <div class="qh-calling-actions">
+                ${activeCandidate && canEval ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-eval-active"><i data-lucide="clipboard-check"></i> Enter Recitation &amp; Hifz</button>` : ''}
+                ${nextWaiting && canEval ? `<button type="button" class="btn ${activeCandidate ? 'btn-secondary' : 'btn-primary'} btn-sm" id="btn-qh-call-next"><i data-lucide="megaphone"></i> ${activeCandidate ? 'Skip / Call Next' : 'Call Next Student'}</button>` : ''}
               </div>
             </div>
 
-            <div class="card" style="padding:14px 16px; display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; align-items:center; text-align:center;">
-              <div><div style="font-size:1.25rem; font-weight:900; color:#0b2239;">${activeStats.total}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Seated</div></div>
-              <div><div style="font-size:1.25rem; font-weight:900; color:#d97706;">${activeStats.waiting}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Waiting</div></div>
-              <div><div style="font-size:1.25rem; font-weight:900; color:#059669;">${activeStats.completed}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Checked</div></div>
-              <div><div style="font-size:1.25rem; font-weight:900; color:#dc2626;">${activeStats.absent}</div><div style="font-size:0.68rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Absent</div></div>
+            <div class="card qh-stats-strip">
+              <div><div class="qh-stat-val">${activeStats.total}</div><div class="qh-stat-lbl">Seated</div></div>
+              <div><div class="qh-stat-val" style="color:#f59e0b;">${activeStats.waiting}</div><div class="qh-stat-lbl">Waiting</div></div>
+              <div><div class="qh-stat-val" style="color:#10b981;">${activeStats.completed}</div><div class="qh-stat-lbl">Checked</div></div>
+              <div><div class="qh-stat-val" style="color:#ef4444;">${activeStats.absent}</div><div class="qh-stat-lbl">Absent</div></div>
             </div>
           </div>
 
-          <!-- Student Call & Marks Table -->
+          <!-- Student Call & Marks Table (Desktop) + Zero-Scroll Cards (Mobile) -->
           <div class="card">
             <div class="card-header ind-roster-header">
               <div class="ind-roster-header-inner">
@@ -263,9 +263,9 @@ export class QuranExamModule {
                   <h3 class="card-title">${esc(activeHall.hallCode)} — ${esc(activeHall.hallName)}</h3>
                   <p class="card-desc" style="margin-top:2px;">
                     Invigilator: <strong>${esc(activeHall.invigilatorName || 'Unassigned')}</strong> &bull;
-                    Recitation Max: <strong>${Number(activeHall.recitationMax || 50)}</strong> &bull;
-                    Hifz Max: <strong>${Number(activeHall.hifzMax || 50)}</strong> &bull;
-                    Total Max: <strong>${Number(activeHall.recitationMax || 50) + Number(activeHall.hifzMax || 50)}</strong>
+                    Recitation: <strong>/${Number(activeHall.recitationMax || 50)}</strong> &bull;
+                    Hifz: <strong>/${Number(activeHall.hifzMax || 50)}</strong> &bull;
+                    Total: <strong>/${Number(activeHall.recitationMax || 50) + Number(activeHall.hifzMax || 50)}</strong>
                   </p>
                 </div>
                 <div class="ind-roster-controls">
@@ -281,7 +281,7 @@ export class QuranExamModule {
               </div>
             </div>
 
-            <div class="table-responsive">
+            <div class="table-responsive qh-table-wrap">
               <table class="tms-table" style="width:100%;">
                 <thead>
                   <tr>
@@ -316,31 +316,31 @@ export class QuranExamModule {
                       ev?.remarks || ''
                     ].filter(Boolean).join(' • ');
                     return `
-                      <tr style="${st === 'called' ? 'background:#eef5fa;' : ''}">
+                      <tr class="${st === 'called' ? 'qh-row-calling' : ''}">
                         <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
                         <td>
-                          <div class="font-mono" style="font-weight:800; color:#1A659F;">${esc(s.admissionNo || '—')}</div>
+                          <div class="font-mono qh-reg-id">${esc(s.admissionNo || '—')}</div>
                           <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted);">${esc(s.level || '—')}</div>
                         </td>
                         <td>
                           <div style="display:flex; align-items:center; gap:9px;">
-                            <div style="width:32px; height:38px; border-radius:7px; overflow:hidden; background:#e2e8f0; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
-                              ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:14px;height:14px;color:#64748b;"></i>'}
+                            <div class="qh-calling-avatar" style="width:32px; height:38px; border-radius:7px;">
+                              ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:14px;height:14px;"></i>'}
                             </div>
-                            <span style="font-weight:700;">${esc(s.fullName)}</span>
+                            <span style="font-weight:700; color:var(--text-primary);">${esc(s.fullName)}</span>
                           </div>
                         </td>
                         <td><span class="badge ${bCls}">${bLbl}</span></td>
                         <td style="font-weight:800;">${esc(recTxt)}</td>
                         <td style="font-weight:800;">${esc(hifzTxt)}</td>
-                        <td style="font-weight:900; color:#0b2239;">${esc(totTxt)}</td>
+                        <td class="qh-total-cell">${esc(totTxt)}</td>
                         <td style="font-size:0.76rem; color:var(--text-muted); max-width:210px;">${esc(noteBits || '—')}</td>
                         <td style="text-align:right; white-space:nowrap;">
                           ${canEval ? `
                             <div style="display:inline-flex; gap:5px; align-items:center;">
                               ${st !== 'completed' ? `<button type="button" class="btn btn-secondary btn-sm btn-qh-call" data-sid="${esc(s.id)}" title="Call Student"><i data-lucide="megaphone" style="width:13px;height:13px;"></i> Call</button>` : ''}
                               <button type="button" class="btn btn-primary btn-sm btn-qh-eval" data-sid="${esc(s.id)}"><i data-lucide="clipboard-check" style="width:13px;height:13px;"></i> ${st === 'completed' ? 'Edit' : 'Marks'}</button>
-                              ${st !== 'absent' ? `<button type="button" class="btn btn-secondary btn-sm btn-qh-absent" data-sid="${esc(s.id)}" title="Mark Absent" style="color:#dc2626; padding:5px 7px;"><i data-lucide="user-x" style="width:13px;height:13px;"></i></button>` : ''}
+                              ${st !== 'absent' ? `<button type="button" class="btn btn-secondary btn-sm btn-qh-absent" data-sid="${esc(s.id)}" title="Mark Absent" style="color:#ef4444; padding:5px 7px;"><i data-lucide="user-x" style="width:13px;height:13px;"></i></button>` : ''}
                             </div>
                           ` : '<span style="font-size:0.74rem; color:var(--text-muted);">Invigilator Only</span>'}
                         </td>
@@ -349,6 +349,70 @@ export class QuranExamModule {
                   }).join('') : '<tr><td colspan="9" style="text-align:center; padding:26px; color:var(--text-muted);">No students found for this hall.</td></tr>'}
                 </tbody>
               </table>
+            </div>
+
+            <!-- Mobile Zero-Scroll Card List -->
+            <div class="qh-mobile-list">
+              ${filteredStudents.length ? filteredStudents.map((s, idx) => {
+                const ev = this._getEval(activeHall.id, s.id);
+                const st = ev?.status || 'waiting';
+                const badgeMap = {
+                  waiting: ['badge-secondary', 'Waiting'],
+                  called: ['badge-info', 'Calling'],
+                  completed: ['badge-success', 'Checked'],
+                  absent: ['badge-danger', 'Absent']
+                };
+                const [bCls, bLbl] = badgeMap[st] || badgeMap.waiting;
+                const recMax = Number(activeHall.recitationMax || 50);
+                const hifzMax = Number(activeHall.hifzMax || 50);
+                const recTxt = ev?.recitationMarks !== null && ev?.recitationMarks !== undefined && ev?.recitationMarks !== '' ? `${Number(ev.recitationMarks)}/${recMax}` : '—';
+                const hifzTxt = ev?.hifzMarks !== null && ev?.hifzMarks !== undefined && ev?.hifzMarks !== '' ? `${Number(ev.hifzMarks)}/${hifzMax}` : '—';
+                const totTxt = ev?.totalMarks !== null && ev?.totalMarks !== undefined && ev?.totalMarks !== '' ? `${Number(ev.totalMarks)}/${recMax + hifzMax}` : '—';
+                const noteBits = [
+                  ev?.recitationPortion ? `Rec: ${ev.recitationPortion}` : '',
+                  ev?.hifzPortion ? `Hifz: ${ev.hifzPortion}` : '',
+                  ev?.remarks || ''
+                ].filter(Boolean).join(' • ');
+                return `
+                  <div class="qh-mobile-card ${st === 'called' ? 'is-calling' : ''}">
+                    <div class="qh-mobile-top">
+                      <div class="qh-calling-avatar" style="width:40px; height:48px; border-radius:9px;">
+                        ${s.photo ? `<img src="${esc(s.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:16px;height:16px;"></i>'}
+                      </div>
+                      <div style="flex:1; min-width:0;">
+                        <div style="font-weight:800; font-size:0.9rem; color:var(--text-primary); line-height:1.25;">#${idx + 1} ${esc(s.fullName)}</div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
+                          <span class="font-mono qh-reg-id" style="font-size:0.74rem;">${esc(s.admissionNo || '—')}</span>
+                          <span class="qh-level-pill" style="font-size:0.65rem; padding:1px 7px;">${esc(s.level || '—')}</span>
+                        </div>
+                      </div>
+                      <span class="badge ${bCls}" style="flex-shrink:0;">${bLbl}</span>
+                    </div>
+                    <div class="qh-mobile-scores">
+                      <div class="qh-score-chip">
+                        <div class="qh-score-chip-val">${esc(recTxt)}</div>
+                        <div class="qh-score-chip-lbl">Recitation</div>
+                      </div>
+                      <div class="qh-score-chip">
+                        <div class="qh-score-chip-val">${esc(hifzTxt)}</div>
+                        <div class="qh-score-chip-lbl">Hifz</div>
+                      </div>
+                      <div class="qh-score-chip">
+                        <div class="qh-score-chip-val" style="color:${st === 'completed' ? '#10b981' : 'var(--text-primary)'};">${esc(totTxt)}</div>
+                        <div class="qh-score-chip-lbl">Total</div>
+                      </div>
+                    </div>
+                    ${noteBits ? `<div style="font-size:0.74rem; color:var(--text-muted); line-height:1.35;">${esc(noteBits)}</div>` : ''}
+                    ${canEval ? `
+                      <div class="qh-mobile-actions">
+                        ${st !== 'completed' ? `<button type="button" class="btn btn-secondary btn-sm btn-qh-call" data-sid="${esc(s.id)}"><i data-lucide="megaphone" style="width:13px;height:13px;"></i> Call</button>` : '<div></div>'}
+                        <button type="button" class="btn btn-primary btn-sm btn-qh-eval" data-sid="${esc(s.id)}"><i data-lucide="clipboard-check" style="width:13px;height:13px;"></i> ${st === 'completed' ? 'Edit Marks' : 'Marks'}</button>
+                        ${st !== 'absent' ? `<button type="button" class="btn btn-secondary btn-sm btn-qh-absent" data-sid="${esc(s.id)}" title="Mark Absent" style="color:#ef4444; width:38px; padding:6px;"><i data-lucide="user-x" style="width:14px;height:14px;"></i></button>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : '<div style="text-align:center; padding:24px; color:var(--text-muted);">No students found for this hall.</div>'}
             </div>
           </div>
         ` : ''}
@@ -527,18 +591,18 @@ export class QuranExamModule {
     const curLevels = new Set(this._getHallLevels(hall));
 
     const bodyHtml = `
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="qh-form-2col">
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Hall Code *</label>
-          <input class="form-input font-mono" id="qh-m-code" value="${esc(hall?.hallCode || `Q${this._halls.length + 1}`)}" placeholder="e.g. Q1">
+          <input class="form-input font-mono" id="qh-m-code" value="${esc(hall?.hallCode || `H${this._halls.length + 1}`)}" placeholder="e.g. H1">
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Hall Name *</label>
-          <input class="form-input" id="qh-m-name" value="${esc(hall?.hallName || '')}" placeholder="e.g. Quran Hall Q4 - Level 4 & 5">
+          <input class="form-input" id="qh-m-name" value="${esc(hall?.hallName || '')}" placeholder="e.g. Hall H4 - Level 4 & 5">
         </div>
         <div class="form-group" style="grid-column:1/-1; margin:0;">
           <label class="form-label" style="font-weight:700;">Assigned Level(s) * <span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">(tick multiple to combine levels in one hall)</span></label>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(115px, 1fr)); gap:8px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+          <div class="qh-modal-box" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(115px, 1fr)); gap:8px; padding:10px;">
             ${allLevels.map((lv) => `
               <label style="display:flex; align-items:center; gap:7px; font-weight:600; font-size:0.84rem; cursor:pointer;">
                 <input type="checkbox" class="qh-m-lv" value="${esc(lv)}" ${curLevels.has(lv) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#1A659F;">
@@ -662,23 +726,23 @@ export class QuranExamModule {
 
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:14px;">
-        <div style="display:flex; align-items:center; gap:12px; background:#eef5fa; border:1px solid #bfdbfe; border-radius:12px; padding:10px 14px;">
-          <div style="width:48px; height:58px; border-radius:8px; overflow:hidden; background:#fff; border:1px solid #cbd5e1; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-            ${student.photo ? `<img src="${esc(student.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:20px;height:20px;color:#64748b;"></i>'}
+        <div class="qh-modal-hero">
+          <div class="qh-calling-avatar" style="width:48px; height:58px; border-radius:8px;">
+            ${student.photo ? `<img src="${esc(student.photo)}" style="width:100%;height:100%;object-fit:cover;">` : '<i data-lucide="user" style="width:20px;height:20px;"></i>'}
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="font-size:1.05rem; font-weight:900; color:#0b2239;">${esc(student.fullName)}</div>
-            <div style="font-size:0.8rem; color:#334155;">Reg ID: <strong style="color:#1A659F;">${esc(student.admissionNo || '—')}</strong> &bull; <strong>${esc(student.level || '—')}</strong> &bull; Hall: <strong>${esc(hall.hallCode)}</strong></div>
+            <div style="font-size:1.05rem; font-weight:900; color:var(--text-primary);">${esc(student.fullName)}</div>
+            <div style="font-size:0.8rem; color:var(--text-secondary);">Reg ID: <strong class="qh-reg-id">${esc(student.admissionNo || '—')}</strong> &bull; <strong>${esc(student.level || '—')}</strong> &bull; Hall: <strong>${esc(hall.hallCode)}</strong></div>
           </div>
           <div style="text-align:right; flex-shrink:0;">
-            <div style="font-size:0.68rem; font-weight:700; color:#475569; text-transform:uppercase;">Live Total</div>
-            <div id="qev-total-display" style="font-size:1.3rem; font-weight:900; color:#1A659F;">${initTotal} / ${totMax}</div>
+            <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Live Total</div>
+            <div id="qev-total-display" class="qh-modal-total">${initTotal} / ${totMax}</div>
           </div>
         </div>
 
-        <div style="padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
-          <div style="font-size:0.75rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Recitation (Tilawat &amp; Tajweed)</div>
-          <div style="display:grid; grid-template-columns:130px 1fr; gap:10px;">
+        <div class="qh-modal-box">
+          <div style="font-size:0.75rem; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Recitation (Tilawat &amp; Tajweed)</div>
+          <div class="qh-eval-2col">
             <div class="form-group" style="margin:0;">
               <label class="form-label">Marks (0–${recMax}) *</label>
               <input type="number" class="form-input" id="qev-rec-marks" min="0" max="${recMax}" step="0.5" value="${esc(recVal)}" placeholder="0">
@@ -694,9 +758,9 @@ export class QuranExamModule {
           </div>
         </div>
 
-        <div style="padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
-          <div style="font-size:0.75rem; font-weight:800; color:#059669; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Hifz (Memorization)</div>
-          <div style="display:grid; grid-template-columns:130px 1fr; gap:10px;">
+        <div class="qh-modal-box">
+          <div style="font-size:0.75rem; font-weight:800; color:#10b981; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Hifz (Memorization)</div>
+          <div class="qh-eval-2col">
             <div class="form-group" style="margin:0;">
               <label class="form-label">Marks (0–${hifzMax}) *</label>
               <input type="number" class="form-input" id="qev-hifz-marks" min="0" max="${hifzMax}" step="0.5" value="${esc(hifzVal)}" placeholder="0">
