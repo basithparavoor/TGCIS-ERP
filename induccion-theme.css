@@ -7433,3 +7433,13 @@ body.dark-hall-mode .qp-paste-box {
     grid-template-columns: 1fr;
   }
 }
+
+/* Attendance Student Photo Lightbox */
+@keyframes tgcisLbFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.ga-stu-avatar img,
+.tms-student-avatar img {
+  cursor: zoom-in;
+}

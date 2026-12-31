@@ -176,6 +176,7 @@ export class AttendanceModule {
   static async render(container) {
     const esc = (v) => UIComponents.escapeHtml(v);
     this._container = container;
+    this._ensurePhotoPopupListener();
 
     // Stop any residual camera stream from previous sessions
     CameraManager.stopCamera();
@@ -2775,14 +2776,73 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const url = this._getStudentPhotoUrl(s);
     const initials = this._getStudentInitials(s?.fullName || s?.name || 'S');
+    const nameAttr = esc(s?.fullName || s?.name || 'Student');
+    const regAttr = esc(s?.admissionNo || s?.admission_no || '');
+    const levelAttr = esc(s?.level || s?.grade || '');
     if (url) {
-      return `<img src="${esc(url)}" alt="${esc(s?.fullName || 'Student')}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span style="display:none; width:100%; height:100%; align-items:center; justify-content:center;">${esc(initials)}</span>`;
+      return `<img src="${esc(url)}" alt="${nameAttr}" data-att-photo-popup="1" data-photo-name="${nameAttr}" data-photo-reg="${regAttr}" data-photo-level="${levelAttr}" title="Click to view full photo" style="width:100%; height:100%; object-fit:cover; display:block; cursor:zoom-in;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><span style="display:none; width:100%; height:100%; align-items:center; justify-content:center;">${esc(initials)}</span>`;
     }
     return `<span style="display:flex; width:100%; height:100%; align-items:center; justify-content:center;">${esc(initials)}</span>`;
   }
 
   static _renderStudentAvatar(s, size = 40, borderColor = '#BFDBFE') {
     return `<div class="ga-stu-avatar" style="width:${size}px; height:${size}px; border-radius:50%; overflow:hidden; flex-shrink:0; border:2px solid ${borderColor}; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:${Math.max(11, Math.round(size * 0.34))}px; display:flex; align-items:center; justify-content:center;">${this._renderStudentAvatarInner(s)}</div>`;
+  }
+
+  static openStudentPhotoPopup({ src, name = 'Student', regNo = '', level = '' } = {}) {
+    if (!src) return;
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    document.getElementById('tgcis-att-photo-lightbox')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tgcis-att-photo-lightbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', `${name} Photograph`);
+    overlay.style.cssText = 'position:fixed; inset:0; z-index:9999999; background:rgba(11,34,57,0.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:18px; animation:tgcisLbFade 0.16s ease;';
+    const subParts = [regNo, level].filter(Boolean).map((p) => esc(p)).join(' &bull; ');
+
+    overlay.innerHTML = `
+      <div style="position:relative; width:min(360px, 100%); background:#0f172a; border:1px solid rgba(148,163,184,0.28); border-radius:20px; overflow:hidden; box-shadow:0 24px 64px rgba(0,0,0,0.55); font-family:'Anek Malayalam',system-ui,sans-serif;">
+        <button type="button" id="tgcis-lb-close" aria-label="Close photo preview" style="position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,0.28); background:rgba(15,23,42,0.72); color:#ffffff; font-size:20px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2;">&times;</button>
+        <div style="background:#020617; display:flex; align-items:center; justify-content:center; min-height:260px; max-height:68vh;">
+          <img src="${esc(src)}" alt="${esc(name)}" style="width:100%; max-height:68vh; object-fit:contain; display:block;" />
+        </div>
+        <div style="padding:12px 16px; background:#0f172a; color:#f8fafc; text-align:center;">
+          <div style="font-size:1rem; font-weight:800; letter-spacing:0.01em;">${esc(name)}</div>
+          ${subParts ? `<div style="font-size:0.78rem; font-weight:700; color:#7dd3fc; margin-top:2px;">${subParts}</div>` : ''}
+        </div>
+      </div>
+    `;
+
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#tgcis-lb-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+  }
+
+  static _ensurePhotoPopupListener() {
+    if (typeof document === 'undefined' || window._tgcisAttPhotoLbBound) return;
+    window._tgcisAttPhotoLbBound = true;
+    document.addEventListener('click', (e) => {
+      const img = e.target && e.target.closest
+        ? e.target.closest('.ga-stu-avatar img, .tms-student-avatar img, img[data-att-photo-popup]')
+        : null;
+      if (!img || !img.getAttribute('src')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      AttendanceModule.openStudentPhotoPopup({
+        src: img.currentSrc || img.getAttribute('src'),
+        name: img.dataset.photoName || img.getAttribute('alt') || 'Student',
+        regNo: img.dataset.photoReg || '',
+        level: img.dataset.photoLevel || ''
+      });
+    }, true);
   }
 
   static _getActiveLeaveForStudent(student, dateStr) {
