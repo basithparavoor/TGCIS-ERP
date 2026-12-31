@@ -3419,7 +3419,9 @@ export class ExamLogisticsModule {
                   <div style="display:inline-flex; width:76px; height:76px; border:1.5px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:7.4px; font-weight:800; text-align:center; line-height:1.3;">OFFICIAL<br>EXAM<br>SEAL</div>
                 </td>
                 <td style="width:28%; vertical-align:bottom; text-align:center; padding-left:10px;">
-                  <div style="height:48px; border-bottom:1.2px solid #0b2239; margin-bottom:5px;"></div>
+                  <div style="height:48px; border-bottom:1.2px solid #0b2239; margin-bottom:5px; display:flex; align-items:flex-end; justify-content:center;">
+                    <img src="${esc(new URL('./assets/exam-controller-sign.png', window.location.href).href)}" alt="Signature" style="max-height:46px; max-width:120px; width:auto; height:auto; object-fit:contain; display:block; margin-bottom:1px;" />
+                  </div>
                   <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
                   <div style="font-size:9px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
                 </td>
