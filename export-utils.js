@@ -502,6 +502,11 @@ export function exportPdf(title, bodyHtml, options = {}) {
   }
 
   const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const pageSize = String(options.pageSize || 'A4').toUpperCase() === 'A5' ? 'A5' : 'A4';
+  const sheetWidthMm = pageSize === 'A5'
+    ? (orientation === 'landscape' ? '200mm' : '148mm')
+    : (orientation === 'landscape' ? '287mm' : '210mm');
+  const pageMargin = pageSize === 'A5' ? '6mm 6mm 7mm 6mm' : '10mm 10mm 12mm 10mm';
   const showHeader = options.showHeader !== false;
   const showFooter = options.showFooter !== false;
   const autoPrint = options.autoPrint !== false;
@@ -613,8 +618,8 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
     }
 
     @page {
-      size: A4 ${orientation};
-      margin: 10mm 10mm 12mm 10mm;
+      size: ${pageSize} ${orientation};
+      margin: ${pageMargin};
     }
 
     html, body {
@@ -776,8 +781,8 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
         align-items: flex-start;
       }
       .tms-pdf-sheet {
-        width: ${orientation === 'landscape' ? '287mm' : '210mm'} !important;
-        min-width: ${orientation === 'landscape' ? '287mm' : '210mm'} !important;
+        width: ${sheetWidthMm} !important;
+        min-width: ${sheetWidthMm} !important;
         max-width: none !important;
         margin: 0 auto !important;
         padding: 10mm 11mm !important;
@@ -840,7 +845,7 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
 
     /* Document Sheet Wrapper */
     .tms-pdf-sheet {
-      max-width: ${orientation === 'landscape' ? '287mm' : '210mm'};
+      max-width: ${sheetWidthMm};
       margin: 16px auto;
       background: #ffffff;
       padding: 12mm 14mm;
