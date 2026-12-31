@@ -33,6 +33,7 @@ export class QuranExamModule {
   static _evals = [];
   static _students = [];
   static _staff = [];
+  static _timetable = [];
   static _selectedHallId = '';
   static _search = '';
   static _statusFilter = 'all';
@@ -86,6 +87,7 @@ export class QuranExamModule {
     this._container = container;
     this._students = Array.isArray(ctx.students) ? ctx.students : [];
     this._staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    this._timetable = Array.isArray(ctx.timetable) ? ctx.timetable : [];
 
     let rawHalls = [];
     let rawEvals = [];
@@ -635,20 +637,34 @@ export class QuranExamModule {
           </div>
         </div>
         <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Exam Date</label>
-          <input type="date" class="form-input" id="qh-m-date" value="${esc(hall?.examDate || '')}">
+          <label class="form-label" style="font-weight:700;">Exam Date * <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(Scheduled Dates Only)</span></label>
+          ${(() => {
+            const dates = Array.from(new Set(this._timetable.map((t) => t.examDate).filter(Boolean))).sort();
+            const quranFirst = dates.find((d) => this._timetable.filter((t) => t.examDate === d).every((p) => /(quran|qur'an|hifz)/i.test(String(p.subject || ''))));
+            const curDate = (hall?.examDate && dates.includes(hall.examDate)) ? hall.examDate : (quranFirst || dates[0] || hall?.examDate || '');
+            if (!dates.length) return `<input type="date" class="form-input" id="qh-m-date" value="${esc(curDate)}">`;
+            return `<select class="form-select" id="qh-m-date">
+              ${dates.map((d) => {
+                const dayRows = this._timetable.filter((t) => t.examDate === d);
+                const isQ = dayRows.length && dayRows.every((p) => /(quran|qur'an|hifz)/i.test(String(p.subject || '')));
+                const sT = dayRows.map((r) => r.startTime).filter(Boolean).sort()[0] || '';
+                const eT = dayRows.map((r) => r.endTime).filter(Boolean).sort().slice(-1)[0] || '';
+                return `<option value="${esc(d)}" ${d === curDate ? 'selected' : ''}>${esc(formatDateDDMMYYYY(d))}${isQ ? ' [Quran]' : ''}${sT ? ` (${esc(fmtTime12(sT))} – ${esc(fmtTime12(eT))})` : ''}</option>`;
+              }).join('')}
+            </select>`;
+          })()}
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Exam Term / Season</label>
           <input class="form-input" id="qh-m-term" value="${esc(hall?.term || 'CIS FINAL EXAMINATION, JAN - 2027')}">
         </div>
         <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Start Time</label>
-          <input type="time" class="form-input" id="qh-m-start" value="${esc(hall?.startTime || '09:00')}">
+          <label class="form-label" style="font-weight:700;">Start Time <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(Auto-fetched)</span></label>
+          <input type="time" class="form-input" id="qh-m-start" value="${esc(hall?.startTime || '07:00')}" readonly>
         </div>
         <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">End Time</label>
-          <input type="time" class="form-input" id="qh-m-end" value="${esc(hall?.endTime || '12:00')}">
+          <label class="form-label" style="font-weight:700;">End Time <span style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">(Auto-fetched)</span></label>
+          <input type="time" class="form-input" id="qh-m-end" value="${esc(hall?.endTime || '09:00')}" readonly>
         </div>
         <div class="form-group" style="margin:0;">
           <label class="form-label" style="font-weight:700;">Recitation Max Marks</label>
@@ -675,6 +691,24 @@ export class QuranExamModule {
       const ew = document.getElementById('qh-m-ext-wrap');
       if (ew) ew.style.display = e.target.value === '__external__' ? 'block' : 'none';
     });
+
+    const syncScheduleForDate = (dateVal) => {
+      if (!dateVal || !this._timetable.length) return;
+      const rows = this._timetable.filter((t) => t.examDate === dateVal);
+      if (!rows.length) return;
+      const starts = rows.map((r) => r.startTime).filter(Boolean).sort();
+      const ends = rows.map((r) => r.endTime).filter(Boolean).sort();
+      const term = rows.find((r) => r.term)?.term;
+      const sEl = document.getElementById('qh-m-start');
+      const eEl = document.getElementById('qh-m-end');
+      const tEl = document.getElementById('qh-m-term');
+      if (sEl && starts[0]) sEl.value = starts[0];
+      if (eEl && ends.length) eEl.value = ends[ends.length - 1];
+      if (tEl && term) tEl.value = term;
+    };
+    document.getElementById('qh-m-date')?.addEventListener('change', (e) => syncScheduleForDate(e.target.value));
+    const initDateVal = document.getElementById('qh-m-date')?.value;
+    if (initDateVal) syncScheduleForDate(initDateVal);
 
     document.getElementById('btn-qh-m-save')?.addEventListener('click', async () => {
       const hallCode = document.getElementById('qh-m-code')?.value.trim().toUpperCase();

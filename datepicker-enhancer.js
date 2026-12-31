@@ -1,29 +1,24 @@
 /**
- * THAIBA COLLEGE OF INTEGRATED STUDIES ERP — Universal 3D-Badge Date Picker Engine
- * Pixel-perfect adaptation of TPSH calendar with:
- * - 3D Gold Calendar Badge with metallic white rings and selected day
- * - Pill selectors for Month (Nov ▾) and Year (2026 ▾)
- * - SUN-SAT weekday headers with Gold SUN
- * - 7-column days grid with dark gold selected day (#1A659F) & scale animations
- * - Prominent Gold "Confirm" button
- * - Month view (Select Month YYYY) with 3x4 grid cards and Back to Days link
- * - Year view (Decade window) with 3x4 grid cards and Back to Days link
- * - Universal auto-enhancement for input[type="date"]
+ * THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES — Universal 3D-Badge Date Picker
+ * INDUCCION-style calendar modal themed in TGCIS Royal Blue (#1A659F / #0F4C81 / #38BDF8),
+ * with full Light & Dark Hall Mode support.
+ * Auto-enhances every <input type="date"> and [data-datepicker].
  */
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const MONTH_NAMES_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-const CHEVRON_DOWN_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>`;
-const CHEVRON_LEFT_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>`;
-const CHEVRON_RIGHT_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>`;
-const CALENDAR_INPUT_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
+const CHEVRON_DOWN_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>`;
+const CHEVRON_LEFT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+const CHEVRON_RIGHT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+const CALENDAR_INPUT_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
 
-let activePopup = null;
+let activeOverlay = null;
 
 function ensureStyles() {
   if (typeof document === 'undefined') return;
-  if (document.getElementById('tms-tps-datepicker-styles')) return;
+  const old = document.getElementById('tms-tps-datepicker-styles');
+  if (old) old.remove();
 
   const style = document.createElement('style');
   style.id = 'tms-tps-datepicker-styles';
@@ -44,27 +39,35 @@ function ensureStyles() {
   background-color: #FFFFFF !important;
   border: 1.5px solid #E2E8F0 !important;
   border-radius: 9999px !important;
-  padding: 10px 42px 10px 18px !important;
+  padding: 9px 42px 9px 16px !important;
+  min-height: 40px !important;
   width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  font-family: inherit !important;
-  font-size: 0.92rem !important;
+  font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
+  font-size: 0.9rem !important;
   font-weight: 600 !important;
   color: #0F172A !important;
   outline: none !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
 
-.tps-date-input-field:hover {
+.tps-date-input-field:hover:not(:disabled) {
   border-color: #1A659F !important;
-  background-color: #FAFAFA !important;
+  background-color: #F8FAFC !important;
 }
 
 .tps-date-input-field:focus {
   border-color: #1A659F !important;
-  box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(26, 101, 159, 0.16) !important;
+}
+
+.tps-date-input-field:disabled,
+.tps-date-input-field.is-readonly {
+  background-color: #F1F5F9 !important;
+  color: #64748B !important;
+  cursor: default !important;
 }
 
 .tps-date-icon {
@@ -79,80 +82,109 @@ function ensureStyles() {
   justify-content: center !important;
 }
 
-/* Floating Date Picker Popup */
-.tps-calendar-popup {
-  position: absolute !important;
-  z-index: 99999 !important;
-  background: #FFFFFF !important;
-  border-radius: 28px !important;
-  border: 1px solid rgba(226, 232, 240, 0.9) !important;
-  box-shadow: 0 24px 55px rgba(15, 23, 42, 0.18), 0 6px 16px rgba(15, 23, 42, 0.06) !important;
-  padding: 1.6rem 1.6rem 1.4rem !important;
-  width: min(340px, calc(100vw - 24px)) !important;
-  user-select: none !important;
-  animation: tpsScaleFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  font-family: inherit !important;
-  box-sizing: border-box !important;
+/* Modal Overlay (matches Time Picker) */
+.tps-cal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 999999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  background: rgba(11, 34, 57, 0.42) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+  animation: tpsCalFade 0.16s ease !important;
 }
 
-@keyframes tpsScaleFadeIn {
-  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+@keyframes tpsCalFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes tpsCalPop {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* INDUCCION-Style Calendar Card */
+.tps-calendar-popup {
+  position: relative !important;
+  width: min(352px, 100%) !important;
+  max-width: 100% !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 28px !important;
+  padding: 22px 24px 18px !important;
+  box-shadow: 0 24px 60px rgba(11, 34, 57, 0.24), 0 6px 18px rgba(11, 34, 57, 0.08) !important;
+  font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
+  color: #0F172A !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  box-sizing: border-box !important;
+  animation: tpsCalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .tps-cal-top-section {
   display: flex !important;
   align-items: flex-start !important;
   justify-content: space-between !important;
-  gap: 0.75rem !important;
-  margin-bottom: 0.55rem !important;
+  gap: 12px !important;
+  margin-bottom: 18px !important;
 }
 
 .tps-cal-top-left {
   display: flex !important;
   flex-direction: column !important;
-  gap: 0.65rem !important;
+  gap: 10px !important;
+  min-width: 0 !important;
 }
 
-.tps-cal-main-title {
-  font-size: 1.45rem !important;
+.tps-cal-kicker {
+  font-size: 0.72rem !important;
   font-weight: 800 !important;
-  color: #0F172A !important;
-  letter-spacing: -0.02em !important;
-  line-height: 1.15 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  color: #1A659F !important;
+  line-height: 1.2 !important;
   margin: 0 !important;
 }
 
 .tps-cal-pills-row {
   display: flex !important;
   align-items: center !important;
-  gap: 0.5rem !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
 }
 
 .tps-cal-pill-btn {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 0.4rem !important;
-  background: #eef5fa !important; border: 1.5px solid #bfdbfe !important; color: #134e7a !important;
-  border-radius: 12px !important;
-  padding: 0.45rem 0.8rem !important;
-  font-size: 0.85rem !important;
+  gap: 6px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 9999px !important;
+  padding: 6px 12px 6px 14px !important;
+  font-size: 0.88rem !important;
   font-weight: 700 !important;
-  color: #134e7a !important; cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  color: #0F172A !important;
+  cursor: pointer !important;
+  transition: all 0.16s ease !important;
   outline: none !important;
   font-family: inherit !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
 
 .tps-cal-pill-btn:hover {
-  background: #E2E8F0 !important;
-  border-color: #CBD5E1 !important;
+  background: #EEF5FA !important;
+  border-color: #1A659F !important;
   color: #1A659F !important;
 }
 
 .tps-cal-pill-btn svg {
   color: #64748B !important;
-  transition: transform 0.15s ease !important;
+  transition: color 0.16s ease, transform 0.16s ease !important;
+  flex-shrink: 0 !important;
 }
 
 .tps-cal-pill-btn:hover svg {
@@ -160,19 +192,23 @@ function ensureStyles() {
   transform: translateY(1px) !important;
 }
 
+/* 3D Floating Royal Blue Calendar Badge */
 .tps-cal-badge-card {
   position: relative !important;
-  width: 62px !important;
-  height: 64px !important;
-  background: linear-gradient(145deg, #1A659F 0%, #1A659F 55%, #134e7a 100%) !important;
-  box-shadow: 0 8px 20px rgba(26, 101, 159, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.5) !important;
+  width: 58px !important;
+  height: 62px !important;
+  background: linear-gradient(155deg, #2579B8 0%, #1A659F 55%, #0F4C81 100%) !important;
   border-radius: 16px !important;
   display: flex !important;
+  flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  box-shadow: 0 10px 22px rgba(15, 81, 50, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+  gap: 1px !important;
+  padding-top: 4px !important;
+  box-shadow: 0 12px 24px rgba(26, 101, 159, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
   flex-shrink: 0 !important;
   margin-top: 2px !important;
+  box-sizing: border-box !important;
 }
 
 .tps-cal-badge-tabs {
@@ -181,40 +217,51 @@ function ensureStyles() {
   left: 0 !important;
   right: 0 !important;
   display: flex !important;
-  justify-content: space-around !important;
-  padding: 0 12px !important;
+  justify-content: space-between !important;
+  padding: 0 13px !important;
 }
 
 .tps-cal-badge-tabs .tps-cal-tab {
-  width: 7px !important;
-  height: 11px !important;
+  width: 6px !important;
+  height: 12px !important;
   background: #FFFFFF !important;
-  border-radius: 3.5px !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;
+  border: 1.5px solid #0F4C81 !important;
+  border-radius: 4px !important;
+  box-shadow: 0 1px 3px rgba(11, 34, 57, 0.25) !important;
+}
+
+.tps-cal-badge-month {
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  line-height: 1 !important;
 }
 
 .tps-cal-badge-num {
-  font-size: 1.7rem !important;
+  font-size: 1.55rem !important;
   font-weight: 800 !important;
   color: #FFFFFF !important;
   letter-spacing: -0.03em !important;
-  line-height: 1 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+  line-height: 1.05 !important;
+  text-shadow: 0 1px 2px rgba(11, 34, 57, 0.2) !important;
 }
 
+/* Weekday Row */
 .tps-cal-weekdays {
   display: grid !important;
   grid-template-columns: repeat(7, 1fr) !important;
   text-align: center !important;
-  margin: 1.25rem 0 0.55rem !important;
+  margin: 0 0 8px !important;
 }
 
 .tps-cal-weekdays span {
-  font-size: 0.74rem !important;
+  font-size: 0.7rem !important;
   font-weight: 700 !important;
-  color: #1E293B !important;
-  letter-spacing: 0.03em !important;
-  padding: 0.2rem 0 !important;
+  color: #64748B !important;
+  letter-spacing: 0.04em !important;
+  padding: 4px 0 !important;
 }
 
 .tps-cal-weekdays span.weekday-sun {
@@ -222,11 +269,13 @@ function ensureStyles() {
   font-weight: 800 !important;
 }
 
+/* Days Grid */
 .tps-cal-days-grid {
   display: grid !important;
   grid-template-columns: repeat(7, 1fr) !important;
-  gap: 4px !important;
-  row-gap: 6px !important;
+  gap: 2px !important;
+  row-gap: 4px !important;
+  margin-bottom: 14px !important;
 }
 
 .tps-cal-day {
@@ -235,11 +284,12 @@ function ensureStyles() {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.86rem !important;
-  font-weight: 600 !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
   cursor: pointer !important;
-  border-radius: 12px !important;
-  transition: all 0.15s ease !important;
+  border-radius: 50% !important;
+  border: 1.5px solid transparent !important;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease !important;
   margin: 0 auto !important;
   position: relative !important;
   box-sizing: border-box !important;
@@ -250,96 +300,106 @@ function ensureStyles() {
 }
 
 .tps-cal-day.other-month {
-  color: #CBD5E1 !important;
-  font-weight: 400 !important;
-}
-
-.tps-cal-day.col-sun:not(.selected):not(.other-month) {
-  color: #1A659F !important;
-  font-weight: 700 !important;
+  color: #94A3B8 !important;
+  font-weight: 500 !important;
 }
 
 .tps-cal-day:hover:not(.selected) {
   background: #EEF5FA !important;
-  color: #134e7a !important;
-  transform: scale(1.06) !important;
-}
-
-.tps-cal-day.selected {
-  background: linear-gradient(135deg, #1A659F 0%, #1A659F 100%) !important;
-  color: #FFFFFF !important;
-  font-weight: 800 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 6px 16px rgba(26, 101, 159, 0.45) !important;
-  transform: scale(1.04) !important;
+  color: #1A659F !important;
 }
 
 .tps-cal-day.today:not(.selected) {
   color: #1A659F !important;
   font-weight: 800 !important;
+  border-color: #1A659F !important;
 }
 
-.tps-cal-day.today:not(.selected):after {
-  content: "" !important;
-  position: absolute !important;
-  bottom: 3px !important;
-  width: 14px !important;
-  height: 2.5px !important;
+.tps-cal-day.selected {
   background: #1A659F !important;
-  border-radius: 2px !important;
-}
-
-.tps-cal-actions {
-  display: flex !important;
-  justify-content: center !important;
-  margin-top: 1.35rem !important;
-}
-
-.tps-cal-confirm-btn {
-  background: linear-gradient(135deg, #1A659F 0%, #1A659F 55%, #134e7a 100%) !important;
-  box-shadow: 0 8px 22px rgba(26, 101, 159, 0.35) !important;
   color: #FFFFFF !important;
-  font-family: inherit !important;
-  font-size: 0.95rem !important;
-  font-weight: 700 !important;
-  padding: 0.75rem 2.4rem !important;
-  border-radius: 16px !important;
+  font-weight: 800 !important;
+  border-color: #1A659F !important;
+  box-shadow: 0 8px 18px rgba(26, 101, 159, 0.38) !important;
+  transform: scale(1.04) !important;
+}
+
+/* Footer Bar */
+.tps-cal-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  border-top: 1px solid #E2E8F0 !important;
+  padding-top: 12px !important;
+  gap: 8px !important;
+}
+
+.tps-cal-footer-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.tps-cal-btn-text {
   border: none !important;
+  background: transparent !important;
+  padding: 7px 10px !important;
+  font-family: inherit !important;
+  font-size: 0.85rem !important;
+  font-weight: 700 !important;
+  color: #64748B !important;
   cursor: pointer !important;
-  box-shadow: 0 10px 24px rgba(15, 81, 50, 0.32) !important;
-  transition: all 0.15s ease !important;
-  min-width: 180px !important;
-  text-align: center !important;
+  border-radius: 10px !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.tps-cal-btn-text:hover {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+.tps-cal-btn-apply {
+  border: none !important;
+  background: linear-gradient(135deg, #1A659F, #0F4C81) !important;
+  color: #FFFFFF !important;
+  padding: 9px 22px !important;
+  border-radius: 9999px !important;
+  font-family: inherit !important;
+  font-size: 0.88rem !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  box-shadow: 0 8px 20px rgba(26, 101, 159, 0.3) !important;
+  transition: filter 0.15s ease, transform 0.12s ease !important;
   outline: none !important;
 }
 
-.tps-cal-confirm-btn:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 14px 28px rgba(15, 81, 50, 0.42) !important;
-  background: linear-gradient(135deg, #1A659F, #134e7a) !important;
+.tps-cal-btn-apply:hover {
+  filter: brightness(1.07) !important;
 }
 
-.tps-cal-confirm-btn:active {
+.tps-cal-btn-apply:active {
   transform: translateY(1px) !important;
 }
 
-/* Sub-views: Month and Year grids */
+/* Sub-views: Month and Year 3x4 grids */
 .tps-cal-header {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 0.5rem !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
 }
 
 .tps-cal-title {
-  font-size: 0.95rem !important;
-  font-weight: 700 !important;
+  font-size: 0.96rem !important;
+  font-weight: 800 !important;
   color: #0F172A !important;
+  letter-spacing: -0.01em !important;
 }
 
 .tps-cal-nav-btn {
-  width: 32px !important;
-  height: 32px !important;
+  width: 34px !important;
+  height: 34px !important;
   border-radius: 50% !important;
   border: 1px solid #E2E8F0 !important;
   background: #FFFFFF !important;
@@ -353,35 +413,29 @@ function ensureStyles() {
 }
 
 .tps-cal-nav-btn:hover {
-  background: #F1F5F9 !important;
-  color: #0F172A !important;
-  border-color: #CBD5E1 !important;
-}
-
-.tps-cal-divider {
-  height: 1px !important;
-  background: #F1F5F9 !important;
-  margin: 0.75rem 0 0.5rem !important;
+  background: #EEF5FA !important;
+  color: #1A659F !important;
+  border-color: #1A659F !important;
 }
 
 .tps-cal-grid-select {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
-  gap: 0.5rem !important;
-  padding: 0.35rem 0 !important;
+  gap: 8px !important;
+  padding: 4px 0 14px !important;
 }
 
 .tps-cal-grid-item {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 0.8rem 0.5rem !important;
+  padding: 13px 8px !important;
   font-size: 0.88rem !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   color: #1E293B !important;
   background: #F8FAFC !important;
   border: 1px solid #E2E8F0 !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
   text-align: center !important;
@@ -389,38 +443,202 @@ function ensureStyles() {
 
 .tps-cal-grid-item:hover {
   background: #EEF5FA !important;
-  border-color: #A7F3D0 !important;
-  color: #134e7a !important;
-  transform: translateY(-1px) !important;
+  border-color: #1A659F !important;
+  color: #1A659F !important;
 }
 
 .tps-cal-grid-item.selected {
   background: #1A659F !important;
   color: #FFFFFF !important;
   border-color: #1A659F !important;
-  box-shadow: 0 4px 10px rgba(15, 81, 50, 0.3) !important;
+  box-shadow: 0 6px 14px rgba(26, 101, 159, 0.34) !important;
 }
 
-.tps-cal-footer {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-}
-
-.tps-cal-today-action {
+.tps-cal-back-link {
+  border: none !important;
+  background: transparent !important;
+  padding: 7px 6px !important;
+  font-family: inherit !important;
   font-size: 0.85rem !important;
   font-weight: 700 !important;
   color: #1A659F !important;
-  background: transparent !important;
-  border: none !important;
   cursor: pointer !important;
-  padding: 0 !important;
-  transition: color 0.15s ease !important;
+  border-radius: 8px !important;
 }
 
-.tps-cal-today-action:hover {
-  color: #134e7a !important;
-  text-decoration: underline !important;
+.tps-cal-back-link:hover {
+  background: #EEF5FA !important;
+}
+
+/* ================= Dark Hall Mode ================= */
+html.dark-hall-mode .tps-date-input-field,
+body.dark-hall-mode .tps-date-input-field {
+  background-color: #141C27 !important;
+  border-color: #263549 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark-hall-mode .tps-date-input-field:hover:not(:disabled),
+body.dark-hall-mode .tps-date-input-field:hover:not(:disabled) {
+  background-color: #192433 !important;
+  border-color: #38BDF8 !important;
+}
+
+html.dark-hall-mode .tps-date-input-field:disabled,
+html.dark-hall-mode .tps-date-input-field.is-readonly,
+body.dark-hall-mode .tps-date-input-field:disabled,
+body.dark-hall-mode .tps-date-input-field.is-readonly {
+  background-color: #0F1722 !important;
+  color: #94A3B8 !important;
+}
+
+html.dark-hall-mode .tps-date-icon,
+body.dark-hall-mode .tps-date-icon {
+  color: #38BDF8 !important;
+}
+
+html.dark-hall-mode .tps-calendar-popup,
+body.dark-hall-mode .tps-calendar-popup {
+  background: #111822 !important;
+  border-color: #263549 !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark-hall-mode .tps-cal-kicker,
+body.dark-hall-mode .tps-cal-kicker {
+  color: #7DD3FC !important;
+}
+
+html.dark-hall-mode .tps-cal-pill-btn,
+body.dark-hall-mode .tps-cal-pill-btn {
+  background: #141C27 !important;
+  border-color: #263549 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark-hall-mode .tps-cal-pill-btn:hover,
+body.dark-hall-mode .tps-cal-pill-btn:hover {
+  background: rgba(26, 101, 159, 0.28) !important;
+  border-color: #38BDF8 !important;
+  color: #BAE6FD !important;
+}
+
+html.dark-hall-mode .tps-cal-pill-btn svg,
+body.dark-hall-mode .tps-cal-pill-btn svg {
+  color: #94A3B8 !important;
+}
+
+html.dark-hall-mode .tps-cal-badge-tabs .tps-cal-tab,
+body.dark-hall-mode .tps-cal-badge-tabs .tps-cal-tab {
+  background: #E2E8F0 !important;
+  border-color: #111822 !important;
+}
+
+html.dark-hall-mode .tps-cal-weekdays span,
+body.dark-hall-mode .tps-cal-weekdays span {
+  color: #94A3B8 !important;
+}
+
+html.dark-hall-mode .tps-cal-weekdays span.weekday-sun,
+body.dark-hall-mode .tps-cal-weekdays span.weekday-sun {
+  color: #38BDF8 !important;
+}
+
+html.dark-hall-mode .tps-cal-day.current-month,
+body.dark-hall-mode .tps-cal-day.current-month {
+  color: #F1F5F9 !important;
+}
+
+html.dark-hall-mode .tps-cal-day.other-month,
+body.dark-hall-mode .tps-cal-day.other-month {
+  color: #475569 !important;
+}
+
+html.dark-hall-mode .tps-cal-day:hover:not(.selected),
+body.dark-hall-mode .tps-cal-day:hover:not(.selected) {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #BAE6FD !important;
+}
+
+html.dark-hall-mode .tps-cal-day.today:not(.selected),
+body.dark-hall-mode .tps-cal-day.today:not(.selected) {
+  color: #38BDF8 !important;
+  border-color: #38BDF8 !important;
+}
+
+html.dark-hall-mode .tps-cal-day.selected,
+body.dark-hall-mode .tps-cal-day.selected {
+  background: #1A659F !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 20px rgba(26, 101, 159, 0.45) !important;
+}
+
+html.dark-hall-mode .tps-cal-footer,
+body.dark-hall-mode .tps-cal-footer {
+  border-top-color: #263549 !important;
+}
+
+html.dark-hall-mode .tps-cal-btn-text,
+body.dark-hall-mode .tps-cal-btn-text {
+  color: #94A3B8 !important;
+}
+
+html.dark-hall-mode .tps-cal-btn-text:hover,
+body.dark-hall-mode .tps-cal-btn-text:hover {
+  background: #1B2635 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark-hall-mode .tps-cal-title,
+body.dark-hall-mode .tps-cal-title {
+  color: #F8FAFC !important;
+}
+
+html.dark-hall-mode .tps-cal-nav-btn,
+body.dark-hall-mode .tps-cal-nav-btn {
+  background: #141C27 !important;
+  border-color: #263549 !important;
+  color: #CBD5E1 !important;
+}
+
+html.dark-hall-mode .tps-cal-nav-btn:hover,
+body.dark-hall-mode .tps-cal-nav-btn:hover {
+  background: rgba(26, 101, 159, 0.25) !important;
+  border-color: #38BDF8 !important;
+  color: #BAE6FD !important;
+}
+
+html.dark-hall-mode .tps-cal-grid-item,
+body.dark-hall-mode .tps-cal-grid-item {
+  background: #141C27 !important;
+  border-color: #263549 !important;
+  color: #E2E8F0 !important;
+}
+
+html.dark-hall-mode .tps-cal-grid-item:hover,
+body.dark-hall-mode .tps-cal-grid-item:hover {
+  background: rgba(26, 101, 159, 0.25) !important;
+  border-color: #38BDF8 !important;
+  color: #BAE6FD !important;
+}
+
+html.dark-hall-mode .tps-cal-grid-item.selected,
+body.dark-hall-mode .tps-cal-grid-item.selected {
+  background: #1A659F !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+}
+
+html.dark-hall-mode .tps-cal-back-link,
+body.dark-hall-mode .tps-cal-back-link {
+  color: #7DD3FC !important;
+}
+
+html.dark-hall-mode .tps-cal-back-link:hover,
+body.dark-hall-mode .tps-cal-back-link:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
 }
 `;
   document.head.appendChild(style);
@@ -453,7 +671,7 @@ function formatIso(d) {
 
 function formatDisplay(d) {
   if (!d || isNaN(d.getTime())) return '';
-  return `${padZero(d.getDate())}.${MONTH_NAMES_SHORT[d.getMonth()]}.${d.getFullYear()}`;
+  return `${padZero(d.getDate())}/${padZero(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
 function getDaysInMonth(year, month) {
@@ -461,52 +679,20 @@ function getDaysInMonth(year, month) {
 }
 
 function closePopup() {
-  if (activePopup) {
-    activePopup.remove();
-    activePopup = null;
+  if (activeOverlay) {
+    activeOverlay.remove();
+    activeOverlay = null;
   }
 }
 
-// Global outside-click listener
 if (typeof document !== 'undefined') {
-  document.addEventListener('click', (e) => {
-    if (!activePopup) return;
-    if (activePopup.contains(e.target)) return;
-    if (e.target.closest && e.target.closest('.tps-date-picker-trigger')) return;
-    closePopup();
-  });
-
-  window.addEventListener('resize', closePopup);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closePopup();
+    if (e.key === 'Escape' && activeOverlay) closePopup();
   });
 }
 
-function positionPopup(popup, trigger) {
-  const rect = trigger.getBoundingClientRect();
-  const width = 340;
-  const height = 440;
-  let left = rect.left + window.scrollX;
-  let top = rect.bottom + window.scrollY + 8;
-
-  if (left + width > window.innerWidth - 12) {
-    left = window.innerWidth - width - 12;
-  }
-  if (left < 12) left = 12;
-
-  if (rect.bottom + height > window.innerHeight && rect.top > height) {
-    top = rect.top + window.scrollY - height - 8;
-  }
-
-  popup.style.left = `${Math.round(left)}px`;
-  popup.style.top = `${Math.round(top)}px`;
-}
-
-function openCalendar(input, trigger) {
-  if (activePopup && activePopup.__forInput === input) {
-    closePopup();
-    return;
-  }
+export function openDatePickerModal(input) {
+  ensureStyles();
   closePopup();
 
   const curDate = parseDate(input.value) || new Date();
@@ -516,14 +702,44 @@ function openCalendar(input, trigger) {
   let currentView = 'days'; // 'days' | 'months' | 'years'
   let decadeStart = Math.floor(viewYear / 12) * 12;
 
+  const overlay = document.createElement('div');
+  overlay.className = 'tps-cal-overlay';
+  overlay.__forInput = input;
+
   const popup = document.createElement('div');
   popup.className = 'tps-calendar-popup';
-  popup.__forInput = input;
+  popup.setAttribute('role', 'dialog');
+  popup.setAttribute('aria-modal', 'true');
+  popup.setAttribute('aria-label', 'Select Date');
+  overlay.appendChild(popup);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closePopup();
+  });
 
   function render() {
     if (currentView === 'years') renderYears();
     else if (currentView === 'months') renderMonths();
     else renderDays();
+  }
+
+  function applySelection() {
+    const iso = formatIso(selectedDate);
+    input.value = iso;
+    input.setAttribute('data-date-raw', iso);
+    input.setAttribute('data-date-formatted', formatDisplay(selectedDate));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    closePopup();
+  }
+
+  function clearSelection() {
+    input.value = '';
+    input.removeAttribute('data-date-raw');
+    input.removeAttribute('data-date-formatted');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    closePopup();
   }
 
   function renderDays() {
@@ -536,52 +752,37 @@ function openCalendar(input, trigger) {
 
     let gridHtml = '';
 
-    // 1. Previous month leading days
+    // 1. Leading previous-month days
     for (let i = firstDayIndex - 1; i >= 0; i--) {
       const b = daysInPrev - i;
-      gridHtml += `
-        <div class="tps-cal-day other-month" data-nav="prev" data-day="${b}">
-          ${padZero(b)}
-        </div>
-      `;
+      gridHtml += `<div class="tps-cal-day other-month" data-nav="prev" data-day="${b}">${b}</div>`;
     }
 
-    // 2. Current month days
+    // 2. Current-month days
     for (let c = 1; c <= daysInCur; c++) {
       const isSel = selectedDate.getFullYear() === viewYear &&
                     selectedDate.getMonth() === viewMonth &&
                     selectedDate.getDate() === c;
       const isTod = isTodayMonth && c === todayDate;
-      const isSun = (firstDayIndex + c - 1) % 7 === 0;
 
       let cls = 'tps-cal-day current-month';
       if (isSel) cls += ' selected';
       if (isTod) cls += ' today';
-      if (isSun) cls += ' col-sun';
 
-      gridHtml += `
-        <div class="${cls}" data-day="${c}">
-          ${padZero(c)}
-        </div>
-      `;
+      gridHtml += `<div class="${cls}" data-day="${c}">${c}</div>`;
     }
 
-    // 3. Next month trailing days to complete 35 or 42 cells
+    // 3. Trailing next-month days to always render 6 clean rows (42 cells)
     const totalCells = firstDayIndex + daysInCur;
-    const targetCells = totalCells > 35 ? 42 : 35;
-    const trailing = targetCells - totalCells;
+    const trailing = 42 - totalCells;
     for (let c = 1; c <= trailing; c++) {
-      gridHtml += `
-        <div class="tps-cal-day other-month" data-nav="next" data-day="${c}">
-          ${padZero(c)}
-        </div>
-      `;
+      gridHtml += `<div class="tps-cal-day other-month" data-nav="next" data-day="${c}">${c}</div>`;
     }
 
     popup.innerHTML = `
       <div class="tps-cal-top-section">
         <div class="tps-cal-top-left">
-          <h3 class="tps-cal-main-title">Select Date</h3>
+          <div class="tps-cal-kicker">SELECT DATE</div>
           <div class="tps-cal-pills-row">
             <button type="button" class="tps-cal-pill-btn btn-trigger-month">
               <span>${MONTH_NAMES_SHORT[viewMonth]}</span>
@@ -599,7 +800,8 @@ function openCalendar(input, trigger) {
             <div class="tps-cal-tab"></div>
             <div class="tps-cal-tab"></div>
           </div>
-          <div class="tps-cal-badge-num">${padZero(selectedDate.getDate())}</div>
+          <div class="tps-cal-badge-month">${MONTH_NAMES_UPPER[selectedDate.getMonth()]}</div>
+          <div class="tps-cal-badge-num">${selectedDate.getDate()}</div>
         </div>
       </div>
 
@@ -617,12 +819,18 @@ function openCalendar(input, trigger) {
         ${gridHtml}
       </div>
 
-      <div class="tps-cal-actions">
-        <button type="button" class="tps-cal-confirm-btn">Confirm</button>
+      <div class="tps-cal-footer">
+        <div class="tps-cal-footer-group">
+          <button type="button" class="tps-cal-btn-text btn-cal-clear">Clear</button>
+          <button type="button" class="tps-cal-btn-text btn-cal-today">Today</button>
+        </div>
+        <div class="tps-cal-footer-group">
+          <button type="button" class="tps-cal-btn-text btn-cal-cancel">Cancel</button>
+          <button type="button" class="tps-cal-btn-apply btn-cal-apply">Apply</button>
+        </div>
       </div>
     `;
 
-    // Month & Year triggers
     popup.querySelector('.btn-trigger-month').addEventListener('click', (e) => {
       e.stopPropagation();
       currentView = 'months';
@@ -636,7 +844,6 @@ function openCalendar(input, trigger) {
       render();
     });
 
-    // Day clicks
     popup.querySelectorAll('.tps-cal-day').forEach((cell) => {
       cell.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -655,22 +862,41 @@ function openCalendar(input, trigger) {
           render();
         } else {
           selectedDate = new Date(viewYear, viewMonth, day);
-          popup.querySelectorAll('.tps-cal-day.selected').forEach(d => d.classList.remove('selected'));
+          popup.querySelectorAll('.tps-cal-day.selected').forEach((d) => d.classList.remove('selected'));
           cell.classList.add('selected');
+          const badgeMonth = popup.querySelector('.tps-cal-badge-month');
           const badgeNum = popup.querySelector('.tps-cal-badge-num');
-          if (badgeNum) badgeNum.textContent = padZero(day);
+          if (badgeMonth) badgeMonth.textContent = MONTH_NAMES_UPPER[selectedDate.getMonth()];
+          if (badgeNum) badgeNum.textContent = String(day);
         }
       });
 
-      // Double-click instantly confirms
       cell.addEventListener('dblclick', (e) => {
         e.stopPropagation();
         applySelection();
       });
     });
 
-    // Confirm button
-    popup.querySelector('.tps-cal-confirm-btn').addEventListener('click', (e) => {
+    popup.querySelector('.btn-cal-clear').addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearSelection();
+    });
+
+    popup.querySelector('.btn-cal-today').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      selectedDate = new Date(viewYear, viewMonth, now.getDate());
+      render();
+    });
+
+    popup.querySelector('.btn-cal-cancel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePopup();
+    });
+
+    popup.querySelector('.btn-cal-apply').addEventListener('click', (e) => {
       e.stopPropagation();
       applySelection();
     });
@@ -680,11 +906,7 @@ function openCalendar(input, trigger) {
     let gridHtml = '';
     MONTH_NAMES_SHORT.forEach((mName, idx) => {
       const isSel = selectedDate.getFullYear() === viewYear && selectedDate.getMonth() === idx;
-      gridHtml += `
-        <div class="tps-cal-grid-item ${isSel ? 'selected' : ''}" data-month="${idx}">
-          ${mName}
-        </div>
-      `;
+      gridHtml += `<div class="tps-cal-grid-item ${isSel ? 'selected' : ''}" data-month="${idx}">${mName}</div>`;
     });
 
     popup.innerHTML = `
@@ -698,16 +920,13 @@ function openCalendar(input, trigger) {
         </button>
       </div>
 
-      <div class="tps-cal-divider"></div>
-
       <div class="tps-cal-grid-select">
         ${gridHtml}
       </div>
 
-      <div class="tps-cal-divider" style="margin-top: 0.75rem;"></div>
-
       <div class="tps-cal-footer">
-        <button type="button" class="tps-cal-today-action btn-back-days">← Back to Days</button>
+        <button type="button" class="tps-cal-back-link btn-back-days">← Back to Days</button>
+        <button type="button" class="tps-cal-btn-text btn-cal-cancel">Cancel</button>
       </div>
     `;
 
@@ -729,11 +948,15 @@ function openCalendar(input, trigger) {
       render();
     });
 
+    popup.querySelector('.btn-cal-cancel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePopup();
+    });
+
     popup.querySelectorAll('.tps-cal-grid-item').forEach((item) => {
       item.addEventListener('click', (e) => {
         e.stopPropagation();
         viewMonth = parseInt(item.getAttribute('data-month'), 10);
-        // Clamp day to max in target month
         const maxDay = getDaysInMonth(viewYear, viewMonth);
         selectedDate = new Date(viewYear, viewMonth, Math.min(selectedDate.getDate(), maxDay));
         currentView = 'days';
@@ -746,11 +969,7 @@ function openCalendar(input, trigger) {
     let gridHtml = '';
     for (let y = decadeStart; y < decadeStart + 12; y++) {
       const isSel = selectedDate.getFullYear() === y;
-      gridHtml += `
-        <div class="tps-cal-grid-item ${isSel ? 'selected' : ''}" data-year="${y}">
-          ${y}
-        </div>
-      `;
+      gridHtml += `<div class="tps-cal-grid-item ${isSel ? 'selected' : ''}" data-year="${y}">${y}</div>`;
     }
 
     popup.innerHTML = `
@@ -764,16 +983,13 @@ function openCalendar(input, trigger) {
         </button>
       </div>
 
-      <div class="tps-cal-divider"></div>
-
       <div class="tps-cal-grid-select">
         ${gridHtml}
       </div>
 
-      <div class="tps-cal-divider" style="margin-top: 0.75rem;"></div>
-
       <div class="tps-cal-footer">
-        <button type="button" class="tps-cal-today-action btn-back-days">← Back to Days</button>
+        <button type="button" class="tps-cal-back-link btn-back-days">← Back to Days</button>
+        <button type="button" class="tps-cal-btn-text btn-cal-cancel">Cancel</button>
       </div>
     `;
 
@@ -795,6 +1011,11 @@ function openCalendar(input, trigger) {
       render();
     });
 
+    popup.querySelector('.btn-cal-cancel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePopup();
+    });
+
     popup.querySelectorAll('.tps-cal-grid-item').forEach((item) => {
       item.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -807,45 +1028,39 @@ function openCalendar(input, trigger) {
     });
   }
 
-  function applySelection() {
-    const iso = formatIso(selectedDate);
-    input.value = iso;
-    input.setAttribute('data-date-raw', iso);
-    input.setAttribute('data-date-formatted', formatDisplay(selectedDate));
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    closePopup();
-  }
-
-  document.body.appendChild(popup);
-  activePopup = popup;
-  positionPopup(popup, trigger);
+  document.body.appendChild(overlay);
+  activeOverlay = overlay;
   render();
 }
 
 /**
- * Enhance an input[type="date"] element with the TPSH luxury calendar picker.
+ * Enhance an input[type="date"] element with the INDUCCION-style Royal Blue calendar modal.
  */
 export function enhanceDatePicker(input) {
   if (!input) return;
   if (input.dataset.tpsDatepickerEnhanced === 'true') return;
   if (input.classList.contains('no-custom-datepicker')) return;
 
+  ensureStyles();
+
+  const wasReadonly = input.hasAttribute('readonly');
   input.dataset.tpsDatepickerEnhanced = 'true';
   input.dataset.datepickerEnhanced = 'true';
+  input.dataset.tpsWasReadonly = wasReadonly ? '1' : '0';
 
-  // Prevent browser native calendar popup
   if (input.type === 'date') {
     input.type = 'text';
   }
   input.readOnly = true;
   input.classList.add('tps-date-input-field');
+  if (wasReadonly) input.classList.add('is-readonly');
 
   if (input.value) {
     const parsed = parseDate(input.value);
     if (parsed) {
-      input.value = formatIso(parsed);
-      input.setAttribute('data-date-raw', formatIso(parsed));
+      const iso = formatIso(parsed);
+      input.value = iso;
+      input.setAttribute('data-date-raw', iso);
       input.setAttribute('data-date-formatted', formatDisplay(parsed));
     }
   }
@@ -867,9 +1082,10 @@ export function enhanceDatePicker(input) {
   }
 
   function triggerHandler(e) {
+    if (input.disabled || input.dataset.tpsWasReadonly === '1') return;
     e.stopPropagation();
     e.preventDefault();
-    openCalendar(input, wrapper);
+    openDatePickerModal(input);
   }
 
   wrapper.addEventListener('click', triggerHandler);

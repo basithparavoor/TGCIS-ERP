@@ -5,6 +5,7 @@
 import { enhanceSelect, enhanceAllSelects, startGlobalSelectObserver } from './dropdown-enhancer.js?v=34';
 import { enhanceTabRailsAsDropdowns } from './tab-dropdown.js?v=51';
 import { enhanceDatePicker, enhanceAllDatePickers, startGlobalDatePickerObserver } from './datepicker-enhancer.js';
+import { enhanceTimePicker, enhanceAllTimePickers, startGlobalTimePickerObserver } from './timepicker-enhancer.js';
 
 export class UIComponents {
   /**
@@ -39,6 +40,7 @@ export class UIComponents {
     this.installGlobalInterceptors();
     startGlobalSelectObserver();
     startGlobalDatePickerObserver();
+    startGlobalTimePickerObserver();
   }
 
   static enhanceSelect(el) {
@@ -63,6 +65,18 @@ export class UIComponents {
 
   static initDatePickers() {
     startGlobalDatePickerObserver();
+  }
+
+  static enhanceTimePicker(el) {
+    enhanceTimePicker(el);
+  }
+
+  static enhanceAllTimePickers(root = document) {
+    enhanceAllTimePickers(root);
+  }
+
+  static initTimePickers() {
+    startGlobalTimePickerObserver();
   }
 
   static installGlobalInterceptors() {
