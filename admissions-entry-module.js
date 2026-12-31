@@ -215,12 +215,13 @@ export class AdmissionsEntryModule {
   }
 
   static _allowedDesks(user) {
-    if (this._isAdminUser(user)) return new Set(['desk1', 'desk2', 'desk3', 'transfer', 'duties', 'direct']);
+    if (this._isAdminUser(user)) return new Set(['desk1', 'desk2', 'desk3', 'approved', 'transfer', 'duties', 'direct']);
     const myDuty = this._duties.find((d) => d.userId === user?.id || (user?.email && d.userEmail === user.email));
     const set = new Set(Array.isArray(myDuty?.desks) ? myDuty.desks : []);
+    set.add('approved');
     set.add('transfer');
     set.add('direct');
-    if (set.size === 2) set.add('desk1'); // default desk 1 if unassigned office staff
+    if (set.size === 3) set.add('desk1'); // default desk 1 if unassigned office staff
     return set;
   }
 
@@ -292,6 +293,7 @@ export class AdmissionsEntryModule {
           ${allowed.has('desk1') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk1' ? 'active' : ''}" data-adm-tab="desk1"><i data-lucide="clipboard-list"></i><span>Desk 1 · Data</span><span class="tab-badge">${cDesk1.length}</span></button>` : ''}
           ${allowed.has('desk2') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk2' ? 'active' : ''}" data-adm-tab="desk2"><i data-lucide="camera"></i><span>Desk 2 · Photo &amp; Fee</span><span class="tab-badge">${cDesk2.length}</span></button>` : ''}
           ${allowed.has('desk3') ? `<button type="button" class="tms-tab-pill ${this._tab === 'desk3' ? 'active' : ''}" data-adm-tab="desk3"><i data-lucide="shield-check"></i><span>Desk 3 · Principal</span><span class="tab-badge">${cDesk3.length}</span></button>` : ''}
+          <button type="button" class="tms-tab-pill ${this._tab === 'approved' ? 'active' : ''}" data-adm-tab="approved"><i data-lucide="check-circle-2"></i><span>Approved</span><span class="tab-badge">${cApproved.length}</span></button>
           <button type="button" class="tms-tab-pill ${this._tab === 'transfer' ? 'active' : ''}" data-adm-tab="transfer" title="Choumini → Main Campus Transfers"><i data-lucide="arrow-left-right"></i><span>Transfers</span><span class="tab-badge">${this._chouminiStudents.length}</span></button>
           ${isAdmin ? `<button type="button" class="tms-tab-pill ${this._tab === 'duties' ? 'active' : ''}" data-adm-tab="duties"><i data-lucide="user-cog"></i><span>Desk Duties</span><span class="tab-badge">${this._duties.length}</span></button>` : ''}
           <button type="button" class="tms-tab-pill ${this._tab === 'direct' ? 'active' : ''}" data-adm-tab="direct"><i data-lucide="file-text"></i><span>Direct Forms</span><span class="tab-badge">${mine.length}</span></button>
@@ -303,10 +305,10 @@ export class AdmissionsEntryModule {
               <div class="ind-roster-header-inner">
                 <div class="ind-roster-heading">
                   <h3 class="card-title">
-                    ${this._tab === 'desk1' ? 'Desk 1 — Student & Parent Data Collection' : this._tab === 'desk2' ? 'Desk 2 — Photo (Camera / Scan), Documents, Payment & Print' : 'Desk 3 — Principal Verification, Sign & Approval'}
+                    ${this._tab === 'desk1' ? 'Desk 1 — Student & Parent Data Collection' : this._tab === 'desk2' ? 'Desk 2 — Photo (Camera / Scan), Documents, Payment & Print' : this._tab === 'desk3' ? 'Desk 3 — Principal Verification, Sign & Approval' : 'Approved & Enrolled Students'}
                   </h3>
                   <p class="card-desc" style="margin-top:2px;">
-                    ${this._tab === 'desk1' ? 'Verify INDUCCION candidate details, fill missing info, and forward to Desk 2.' : this._tab === 'desk2' ? 'Capture photo via Camera or Printer Scan, attach Aadhaar / Birth Cert / TC, collect fee, print Receipt & A4 Affidavit.' : 'Collect signed printed paper from parents, verify documents & payment, then Approve & Enroll.'}
+                    ${this._tab === 'desk1' ? 'Shows only candidates awaiting Desk 1 data entry (or returned from Desk 2).' : this._tab === 'desk2' ? 'Shows only candidates forwarded from Desk 1 (or returned from Desk 3).' : this._tab === 'desk3' ? 'Shows only candidates forwarded from Desk 2 awaiting Principal approval.' : 'All verified, approved, and enrolled candidates with printable forms & receipts.'}
                   </p>
                 </div>
                 <div class="ind-roster-controls">
@@ -325,7 +327,12 @@ export class AdmissionsEntryModule {
             </div>
 
             ${this._renderPipelineTable(
-              filterList(this._tab === 'desk1' ? this._candidates : this._tab === 'desk2' ? [...cDesk2, ...cDesk3, ...cApproved] : [...cDesk3, ...cApproved]),
+              filterList(
+                this._tab === 'desk1' ? cDesk1
+                  : this._tab === 'desk2' ? cDesk2
+                  : this._tab === 'desk3' ? cDesk3
+                  : cApproved
+              ),
               this._tab,
               stageOf
             )}
@@ -411,6 +418,11 @@ export class AdmissionsEntryModule {
                         <button type="button" class="btn btn-primary btn-sm btn-desk3-approve" data-id="${esc(c.id)}"><i data-lucide="check-circle-2"></i> Approve</button>
                       ` : '<span class="badge badge-success">Done</span>'}
                     ` : ''}
+                    ${desk === 'approved' ? `
+                      <button type="button" class="tms-table-action-btn btn-ind-print-form" data-id="${esc(c.id)}" title="Print Full Form & Affidavit (5 Pages)"><i data-lucide="file-signature" style="width:15px;height:15px;"></i></button>
+                      <button type="button" class="tms-table-action-btn btn-ind-print-parent" data-id="${esc(c.id)}" title="Print Parent Copy (1 Page A4)" style="color:#065f46;"><i data-lucide="file-check-2" style="width:15px;height:15px;"></i></button>
+                      ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="tms-table-action-btn btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt" style="width:15px;height:15px;"></i></button>` : ''}
+                    ` : ''}
                     <button type="button" class="tms-table-action-btn btn-ind-delete" data-id="${esc(c.id)}" title="Delete Candidate" style="color:#ef4444;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
                   </td>
                 </tr>
@@ -455,7 +467,7 @@ export class AdmissionsEntryModule {
                 <div class="adm-mob-secondary">
                   <button type="button" class="btn btn-secondary btn-sm btn-ind-view" data-id="${esc(c.id)}" title="View"><i data-lucide="eye"></i><span>View</span></button>
                   <button type="button" class="btn btn-secondary btn-sm btn-ind-edit" data-id="${esc(c.id)}" title="Edit"><i data-lucide="pencil"></i><span>Edit</span></button>
-                  ${desk === 'desk2' ? `
+                  ${desk === 'desk2' || desk === 'approved' ? `
                     <button type="button" class="btn btn-secondary btn-sm btn-ind-print-form" data-id="${esc(c.id)}" title="Print Form & Affidavit"><i data-lucide="printer"></i><span>Form</span></button>
                     <button type="button" class="btn btn-secondary btn-sm btn-ind-print-parent" data-id="${esc(c.id)}" style="color:#065f46;" title="Print Parent Copy"><i data-lucide="file-check-2"></i><span>Parent</span></button>
                     ${Number(c.feePaid || 0) > 0 ? `<button type="button" class="btn btn-secondary btn-sm btn-ind-print-receipt" data-id="${esc(c.id)}" title="Print Fee Receipt"><i data-lucide="receipt"></i><span>Receipt</span></button>` : ''}
