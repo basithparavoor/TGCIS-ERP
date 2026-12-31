@@ -5738,150 +5738,218 @@ export class AdminModule {
       return roleDefaults[modKey] || 'off';
     };
 
-    const title = `Customize Window Permissions: ${p.name || p.email}`;
+    const title = `Module Permissions: ${p.name || p.email}`;
 
     const bodyHtml = `
-      <div style="margin-bottom: 1.25rem;">
+      <div class="mperm-root">
         <!-- User Info Banner -->
-        <div style="background: #F8FAFC; border: 1.5px solid var(--border-color); border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-          <div style="display: flex; align-items: center; gap: 0.75rem;">
-            <div style="width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #0f172a; border: 1px solid var(--border-color);">
-              ${p.avatar ? `<img src="${esc(p.avatar)}" style="width:100%;height:100%;object-fit:cover;" alt=""/>` : (p.name || 'U')[0].toUpperCase()}
+        <div class="mperm-hero">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 200px;">
+            <div class="mperm-avatar">
+              ${p.avatar ? `<img src="${esc(p.avatar)}" style="width:100%;height:100%;object-fit:cover;" alt=""/>` : esc((p.name || 'U')[0].toUpperCase())}
             </div>
-            <div>
-              <strong style="font-size: 0.95rem; color: #0F172A;">${esc(p.name || 'User')}</strong>
-              <div style="font-size: 0.75rem; color: var(--text-muted);">
-                ${esc(p.email || '—')} • Role: <span class="badge" style="background:#D1FAE5; color:#065F46; border:1px solid #A7F3D0; font-weight:700; font-size:0.72rem;">${(p.role || 'STAFF').toUpperCase()}</span>
+            <div style="min-width:0;">
+              <div class="mperm-user-name">${esc(p.name || 'User')}</div>
+              <div class="mperm-user-meta">
+                ${esc(p.email || '—')} &bull; <span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #BFDBFE; font-weight:700; font-size:0.68rem;">${esc((p.role || 'STAFF').toUpperCase())}</span>
               </div>
             </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-secondary btn-sm" id="btn-modal-reset-defaults" style="color: #475569; font-size:0.75rem;" title="Reset this user's windows back to ${roleObj.label} defaults">
-              Reset to Role Defaults
-            </button>
+          <div id="mperm-live-summary" class="mperm-summary-pills"></div>
+        </div>
+
+        <!-- Quick Actions / Duty Controls -->
+        <div class="mperm-toolbar">
+          <input type="search" id="mperm-search" class="form-input" placeholder="Search module or duty..." style="height:34px; flex:1 1 180px; min-width:140px; border-radius:9px;">
+          <div class="mperm-toolbar-btns">
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-clear-all" style="border-radius:8px; font-weight:700;">Clear All</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-view-all" style="border-radius:8px; font-weight:700;">View All</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-grant-all" style="border-radius:8px; font-weight:700; color:#1A659F; border-color:#93C5FD;">Full All</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-modal-reset-defaults" style="border-radius:8px; font-weight:700;" title="Reset back to ${esc(roleObj.label)} defaults">Role Default</button>
           </div>
         </div>
 
-        <!-- Description Hint Banner -->
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.8rem; color: #1E40AF; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-          <span style="color:#1A659F;display:inline-flex;flex-shrink:0;"><i data-lucide="lightbulb" class="ui-ico" style="width:18px;height:18px;"></i></span>
-          <span>Customize specific window access for <strong>${esc(p.name || p.email)}</strong>. Overrides apply ONLY to this user; other ${roleObj.label} accounts remain untouched.</span>
+        <!-- Column Header Guide -->
+        <div class="mperm-col-head">
+          <span>Module / Duty</span>
+          <div class="mperm-col-head-checks">
+            <span>Off</span>
+            <span>View</span>
+            <span>Full</span>
+          </div>
         </div>
 
-        <!-- Micro Legend -->
-        <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.75rem; color: #64748B; margin-bottom: 1rem; flex-wrap: wrap;">
-          <span><strong style="color: #0F172A;">Switch:</strong></span>
-          <span style="display: inline-flex; align-items: center; gap: 4px;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #CBD5E1;"></span>
-            <span>Gray (Left) = Off</span>
-          </span>
-          <span style="display: inline-flex; align-items: center; gap: 4px;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #EAB308;"></span>
-            <span style="font-weight: 600; color: #854D0E;">Yellow (Center) = View Only</span>
-          </span>
-          <span style="display: inline-flex; align-items: center; gap: 4px;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: #10B981;"></span>
-            <span style="font-weight: 600; color: #065F46;">Green (Right) = Full Access</span>
-          </span>
-          <span style="color: #059669; font-weight: 600; margin-left: 0.3rem;">• Tap card to cycle</span>
-        </div>
-
-        <!-- Modal Scrollable Windows List -->
-        <div id="modal-user-perm-list" style="max-height: 52vh; overflow-y: auto; padding-right: 4px;">
-          <!-- Dynamically populated below -->
-        </div>
+        <!-- Modal Scrollable Module Checkbox Matrix -->
+        <div id="modal-user-perm-list" class="mperm-scroll"></div>
       </div>
     `;
 
     const footerHtml = `
-      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 0.75rem; flex-wrap: wrap;">
-        <button class="btn btn-secondary btn-sm" id="btn-modal-cancel">Cancel</button>
-        <div style="display: flex; gap: 0.5rem;">
-          <button class="btn btn-secondary btn-sm" id="btn-modal-grant-all">Grant All Full</button>
-          <button class="btn btn-primary btn-sm" id="btn-modal-save-perm" style="font-weight: 700; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
-            Save Custom Permissions
-          </button>
-        </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-cancel" style="border-radius:10px; font-weight:700;">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-modal-save-perm" style="border-radius:10px; font-weight:700; background:#1A659F; border-color:#1A659F; padding:8px 20px;">
+          <i data-lucide="check"></i> Save Module Permissions
+        </button>
       </div>
     `;
 
-    UIComponents.openModal({ title, bodyHtml, footerHtml, maxWidth: '720px' });
+    UIComponents.openModal({ title, bodyHtml, footerHtml, maxWidth: '760px' });
+
+    let searchNeedle = '';
+
+    const updateSummary = () => {
+      const sumEl = document.getElementById('mperm-live-summary');
+      if (!sumEl) return;
+      let fullCnt = 0, viewCnt = 0, offCnt = 0, ovCnt = 0;
+      for (const cat of WINDOW_CATEGORIES) {
+        for (const mod of cat.modules) {
+          const st = getState(mod.key);
+          const def = roleDefaults[mod.key] || 'off';
+          if (st === 'full') fullCnt++;
+          else if (st === 'view') viewCnt++;
+          else offCnt++;
+          if (userOverrides[mod.key] !== undefined && userOverrides[mod.key] !== def) ovCnt++;
+        }
+      }
+      sumEl.innerHTML = `
+        <span class="mperm-pill pill-full">${fullCnt} Full</span>
+        <span class="mperm-pill pill-view">${viewCnt} View</span>
+        <span class="mperm-pill pill-off">${offCnt} Off</span>
+        ${ovCnt ? `<span class="mperm-pill pill-ov">${ovCnt} Custom</span>` : ''}
+      `;
+    };
 
     const renderModalItems = () => {
       const container = document.getElementById('modal-user-perm-list');
       if (!container) return;
 
-      container.innerHTML = WINDOW_CATEGORIES.map((cat) => `
-        <div style="margin-bottom: 1rem; background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 12px; padding: 0.85rem 1rem;">
-          <div style="font-size: 0.85rem; font-weight: 800; color: #0F172A; margin-bottom: 0.65rem; display: flex; align-items: center; gap: 0.4rem;">
-            <span style="color: #059669; display: inline-flex;">${cat.icon}</span>
-            <span>${cat.title}</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;">
-            ${cat.modules.map((mod) => {
-              const state = getState(mod.key);
-              const defaultVal = roleDefaults[mod.key] || 'off';
-              const isOverridden = userOverrides[mod.key] !== undefined && userOverrides[mod.key] !== defaultVal;
+      const htmlParts = [];
+      WINDOW_CATEGORIES.forEach((cat, cIdx) => {
+        const mods = cat.modules.filter((m) => {
+          if (!searchNeedle) return true;
+          return `${m.label || ''} ${m.desc || ''} ${cat.title || ''}`.toLowerCase().includes(searchNeedle);
+        });
+        if (!mods.length) return;
 
-              return `
-                <div class="perm-item state-${state} modal-perm-card" data-mod-key="${mod.key}" style="padding: 0.65rem 0.85rem;" title="${mod.label} • Click to cycle">
-                  <div class="perm-item-left">
-                    <div class="perm-item-icon" style="width: 32px; height: 32px;">${mod.icon}</div>
-                    <div class="perm-item-info">
-                      <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                        <span class="perm-item-name" style="font-size: 0.85rem;">${mod.label}</span>
-                        ${isOverridden ? `
-                          <span class="badge" style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 0.62rem; padding: 0.1rem 0.4rem; font-weight: 700;">
-                            Special Override
-                          </span>
-                        ` : `
-                          <span style="font-size: 0.68rem; color: #94A3B8;">(Role Default: ${defaultVal.toUpperCase()})</span>
-                        `}
+        htmlParts.push(`
+          <div class="mperm-cat-card">
+            <div class="mperm-cat-head">
+              <div class="mperm-cat-title">
+                <span class="mperm-cat-ico">${cat.icon}</span>
+                <span>${esc(cat.title)}</span>
+              </div>
+              <div class="mperm-cat-actions">
+                <button type="button" class="mperm-cat-btn" data-cat-idx="${cIdx}" data-cat-val="full">All Full</button>
+                <button type="button" class="mperm-cat-btn" data-cat-idx="${cIdx}" data-cat-val="view">All View</button>
+                <button type="button" class="mperm-cat-btn" data-cat-idx="${cIdx}" data-cat-val="off">None</button>
+              </div>
+            </div>
+            <div class="mperm-rows">
+              ${mods.map((mod) => {
+                const state = getState(mod.key);
+                const defaultVal = roleDefaults[mod.key] || 'off';
+                const isOverridden = userOverrides[mod.key] !== undefined && userOverrides[mod.key] !== defaultVal;
+                return `
+                  <div class="mperm-row state-${state}" data-mod-key="${esc(mod.key)}">
+                    <div class="mperm-row-info">
+                      <div class="mperm-row-ico">${mod.icon}</div>
+                      <div style="min-width:0;">
+                        <div class="mperm-row-title-line">
+                          <span class="mperm-row-title">${esc(mod.label)}</span>
+                          ${isOverridden ? `<span class="mperm-ov-badge">Custom</span>` : `<span class="mperm-def-tag">Default: ${defaultVal.toUpperCase()}</span>`}
+                        </div>
+                        <div class="mperm-row-desc">${esc(mod.desc || '')}</div>
                       </div>
-                      <span class="perm-item-desc" style="font-size: 0.7rem;">${mod.desc}</span>
+                    </div>
+                    <div class="mperm-checks">
+                      <label class="mperm-chk-cell" title="No Access">
+                        <input type="checkbox" class="mperm-chk chk-off" data-mod-key="${esc(mod.key)}" data-val="off" ${state === 'off' ? 'checked' : ''}>
+                        <span class="mperm-chk-lbl">Off</span>
+                      </label>
+                      <label class="mperm-chk-cell" title="View Only">
+                        <input type="checkbox" class="mperm-chk chk-view" data-mod-key="${esc(mod.key)}" data-val="view" ${state === 'view' ? 'checked' : ''}>
+                        <span class="mperm-chk-lbl">View</span>
+                      </label>
+                      <label class="mperm-chk-cell" title="Full Access (View, Add, Edit, Delete)">
+                        <input type="checkbox" class="mperm-chk chk-full" data-mod-key="${esc(mod.key)}" data-val="full" ${state === 'full' ? 'checked' : ''}>
+                        <span class="mperm-chk-lbl">Full</span>
+                      </label>
                     </div>
                   </div>
-                  <div class="perm-switch pos-${state}" data-mod-key="${mod.key}"></div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            </div>
           </div>
-        </div>
-      `).join('');
+        `);
+      });
 
-      // Click to cycle (Off -> View Only -> Full Access -> Off)
-      container.querySelectorAll('.modal-perm-card').forEach((card) => {
-        card.addEventListener('click', () => {
-          const modKey = card.dataset.modKey;
-          if (!modKey) return;
-          const current = getState(modKey);
-          let next = 'view';
-          if (current === 'off') next = 'view';
-          else if (current === 'view') next = 'full';
-          else next = 'off';
+      container.innerHTML = htmlParts.join('') || '<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:0.84rem;">No matching modules found.</div>';
 
-          userOverrides[modKey] = next;
+      // Mutually exclusive checkbox toggle (unchecking View/Full reverts cleanly to Off)
+      container.querySelectorAll('.mperm-chk').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const modKey = chk.dataset.modKey;
+          const val = chk.dataset.val;
+          if (!modKey || !val) return;
+          if (chk.checked) {
+            userOverrides[modKey] = val;
+          } else {
+            userOverrides[modKey] = 'off';
+          }
           renderModalItems();
         });
       });
+
+      // Category-wide All Full / All View / None
+      container.querySelectorAll('.mperm-cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = WINDOW_CATEGORIES[Number(btn.dataset.catIdx)];
+          const val = btn.dataset.catVal;
+          if (!cat || !val) return;
+          cat.modules.forEach((m) => { userOverrides[m.key] = val; });
+          renderModalItems();
+        });
+      });
+
+      updateSummary();
     };
 
     renderModalItems();
+    UIComponents.refreshIcons();
+
+    document.getElementById('mperm-search')?.addEventListener('input', (e) => {
+      searchNeedle = e.target.value.trim().toLowerCase();
+      renderModalItems();
+    });
 
     safeOn('btn-modal-reset-defaults', 'click', () => {
       userOverrides = {};
       renderModalItems();
-      UIComponents.showToast(`Switches reset to ${roleObj.label} defaults`, 'info');
+      UIComponents.showToast(`Reset to ${roleObj.label} defaults.`, 'info');
+    });
+
+    safeOn('btn-modal-clear-all', 'click', () => {
+      for (const cat of WINDOW_CATEGORIES) {
+        for (const mod of cat.modules) userOverrides[mod.key] = 'off';
+      }
+      renderModalItems();
+      UIComponents.showToast('All modules unchecked (Off). Tick the duties for this staff member.', 'info');
+    });
+
+    safeOn('btn-modal-view-all', 'click', () => {
+      for (const cat of WINDOW_CATEGORIES) {
+        for (const mod of cat.modules) userOverrides[mod.key] = 'view';
+      }
+      renderModalItems();
+      UIComponents.showToast('All modules set to View Only.', 'info');
     });
 
     safeOn('btn-modal-grant-all', 'click', () => {
       for (const cat of WINDOW_CATEGORIES) {
-        for (const mod of cat.modules) {
-          userOverrides[mod.key] = 'full';
-        }
+        for (const mod of cat.modules) userOverrides[mod.key] = 'full';
       }
       renderModalItems();
-      UIComponents.showToast('All windows set to Full Access', 'info');
+      UIComponents.showToast('All modules set to Full Access.', 'info');
     });
 
     safeOn('btn-modal-cancel', 'click', () => {
