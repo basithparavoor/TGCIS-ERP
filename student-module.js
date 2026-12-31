@@ -6,7 +6,7 @@ export const SAMPLE_STUDENTS = [];
  * THAIBA COLLEGE OF INTEGRATED STUDIES — Student Lifecycle, Admissions & Identity Module
  */
 
-import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY } from './config.js';
+import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY, formatTime12h, formatDateTime12h } from './config.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -1616,7 +1616,7 @@ export class StudentModule {
       }
     }
 
-    // 1. Attendance Summary (Regular + General Attendance Sessions)
+    // 1. Attendance Summary (Regular + General Attendance Sessions with full date, time & metadata)
     const attLogs = [];
     const normStatus = (st) => {
       const k = String(st || '').toUpperCase();
@@ -1628,31 +1628,53 @@ export class StudentModule {
       return k || 'PRESENT';
     };
     (allAtt || []).filter(matchStu).forEach((a) => {
+      const ts = a.timestamp || a.createdAt || '';
+      const rawTime = a.time ? formatTime12h(a.time) : (ts ? formatTime12h(ts) : '');
+      const cleanTime = rawTime && rawTime !== '—' ? rawTime : '';
+      const dStr = a.date || String(ts).slice(0, 10) || '';
+      const sortTs = ts && !isNaN(new Date(ts).getTime()) ? new Date(ts).getTime() : (dStr ? new Date(`${dStr}T${a.time && /^\d{1,2}:\d{2}/.test(a.time) ? a.time.slice(0, 5) : '00:00'}`).getTime() || 0 : 0);
       attLogs.push({
-        date: a.date || String(a.timestamp || '').slice(0, 10) || '',
+        date: dStr,
+        time: cleanTime,
+        sortTs,
         label: a.sessionLabel || a.period || a.method || 'Daily Roll Call',
+        method: a.method || 'Manual',
+        location: a.location || '',
+        takenBy: a.markedBy || a.takenBy || '',
+        remarks: a.remarks || a.note || '',
         status: normStatus(a.status)
       });
     });
     (allGenSessions || []).forEach((gs) => {
       const entries = gs.entries;
       let st = null;
+      let entryObj = null;
       if (Array.isArray(entries)) {
         const hit = entries.find(matchStu);
-        if (hit) st = hit.status;
+        if (hit) { st = hit.status; entryObj = hit; }
       } else if (entries && typeof entries === 'object') {
-        if (s.id && entries[s.id] != null) st = typeof entries[s.id] === 'object' ? entries[s.id].status : entries[s.id];
-        else if (sAdm && entries[sAdm] != null) st = typeof entries[sAdm] === 'object' ? entries[sAdm].status : entries[sAdm];
+        if (s.id && entries[s.id] != null) { entryObj = typeof entries[s.id] === 'object' ? entries[s.id] : null; st = entryObj ? entryObj.status : entries[s.id]; }
+        else if (sAdm && entries[sAdm] != null) { entryObj = typeof entries[sAdm] === 'object' ? entries[sAdm] : null; st = entryObj ? entryObj.status : entries[sAdm]; }
       }
       if (st) {
+        const gsTs = gs.recordedAt || '';
+        const gsTimeRaw = gs.time ? formatTime12h(gs.time) : (gsTs ? formatTime12h(gsTs) : '');
+        const dStr = gs.date || String(gsTs).slice(0, 10) || '';
+        const sortTs = gsTs && !isNaN(new Date(gsTs).getTime()) ? new Date(gsTs).getTime() : (dStr ? new Date(`${dStr}T${gs.time && /^\d{1,2}:\d{2}/.test(gs.time) ? gs.time.slice(0, 5) : '00:00'}`).getTime() || 0 : 0);
         attLogs.push({
-          date: gs.date || '',
+          date: dStr,
+          time: gsTimeRaw && gsTimeRaw !== '—' ? gsTimeRaw : '',
+          sortTs,
           label: gs.sessionName || 'General Attendance',
+          method: entryObj?.method || 'General Roll Call',
+          location: gs.location || '',
+          takenBy: gs.takenBy || '',
+          remarks: entryObj?.note || entryObj?.remarks || gs.notes || '',
           status: normStatus(st)
         });
       }
     });
-    attLogs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    attLogs.sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0) || String(b.date || '').localeCompare(String(a.date || '')));
     const attCnt = { PRESENT: 0, LATE: 0, ABSENT: 0, LEAVE: 0, SICK: 0 };
     attLogs.forEach((l) => { if (attCnt[l.status] !== undefined) attCnt[l.status]++; });
     const attTotal = attLogs.length;
@@ -1936,20 +1958,23 @@ export class StudentModule {
 
     const footerHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:10px;">
-        <button class="btn btn-primary" id="btn-modal-enroll-biometrics" style="border-radius:12px; padding:10px 22px; font-weight:700; background:#1A659F; border-color:#1A659F;">
-          <i data-lucide="radio"></i> Smart Biometrics &amp; NFC
+        <button class="btn btn-primary" id="btn-modal-download-student-report" style="border-radius:12px; padding:10px 20px; font-weight:700; background:#1A659F; border-color:#1A659F;">
+          <i data-lucide="file-down"></i> Download Report
         </button>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn btn-secondary" id="btn-modal-edit-student" style="border-radius:12px; padding:10px 20px; font-weight:700;">
-            <i data-lucide="edit-3"></i> Edit Student Record
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" id="btn-modal-enroll-biometrics" style="border-radius:12px; padding:10px 16px; font-weight:700;">
+            <i data-lucide="radio"></i> Biometrics
           </button>
-          <button class="btn btn-secondary" id="btn-modal-print-undertaking" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#1A659F; border-color:#bfdbfe;">
-            <i data-lucide="file-text"></i> Form &amp; Undertaking
+          <button class="btn btn-secondary" id="btn-modal-edit-student" style="border-radius:12px; padding:10px 18px; font-weight:700;">
+            <i data-lucide="edit-3"></i> Edit
           </button>
-          <button class="btn btn-secondary" id="btn-modal-print-parent-copy" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#065f46; border-color:#a7f3d0;">
+          <button class="btn btn-secondary" id="btn-modal-print-undertaking" style="border-radius:12px; padding:10px 14px; font-weight:700; color:#1A659F; border-color:#bfdbfe;">
+            <i data-lucide="file-text"></i> Form
+          </button>
+          <button class="btn btn-secondary" id="btn-modal-print-parent-copy" style="border-radius:12px; padding:10px 14px; font-weight:700; color:#065f46; border-color:#a7f3d0;">
             <i data-lucide="file-check-2"></i> Parent Copy
           </button>
-          <button class="btn btn-secondary" id="btn-modal-del-student" style="border-radius:12px; padding:10px 20px; font-weight:700; color:#EF4444; border-color:#FCA5A5;">
+          <button class="btn btn-secondary" id="btn-modal-del-student" style="border-radius:12px; padding:10px 16px; font-weight:700; color:#EF4444; border-color:#FCA5A5;">
             <i data-lucide="trash-2"></i> Delete
           </button>
         </div>
@@ -1990,6 +2015,39 @@ export class StudentModule {
       ov.innerHTML = `<div style="position:relative;width:min(360px,100%);background:#0f172a;border-radius:20px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.55);"><button type="button" style="position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.72);color:#fff;font-size:20px;cursor:pointer;">&times;</button><img src="${esc(src)}" alt="${esc(s.fullName || 'Student')}" style="width:100%;max-height:68vh;object-fit:contain;display:block;background:#020617;"><div style="padding:12px 16px;text-align:center;color:#f8fafc;"><div style="font-weight:800;">${esc(s.fullName || 'Student')}</div><div style="font-size:0.78rem;color:#7dd3fc;">${esc([s.admissionNo, s.level || s.grade].filter(Boolean).join(' • '))}</div></div></div>`;
       ov.addEventListener('click', (e) => { if (e.target === ov || e.target.tagName === 'BUTTON') ov.remove(); });
       document.body.appendChild(ov);
+    });
+
+    document.getElementById('btn-modal-download-student-report')?.addEventListener('click', () => {
+      StudentModule.openStudentReportBuilderModal({
+        student: s,
+        profileDocs,
+        attLogs,
+        attCnt,
+        attTotal,
+        attPct,
+        stuMarks,
+        stuQuran,
+        stuAssess,
+        totalScored,
+        totalMax,
+        marksPct,
+        stuInvoices,
+        stuExamFees,
+        feeBilled,
+        feePaid,
+        feeBalance,
+        examFeePaid,
+        stuPocket,
+        pocketBal,
+        stuLeaves,
+        stuSick,
+        hostelLabel,
+        bedLabel,
+        hasFace,
+        hasNfc,
+        hasFp,
+        isOrphan
+      });
     });
 
     document.getElementById('btn-prof-del-photo')?.addEventListener('click', async () => {
@@ -4083,6 +4141,341 @@ export class StudentModule {
    * Promotes existing students cleanly (Level 1 -> Level 2 -> ... -> Level 8 -> Graduated),
    * while skipping newly enrolled CIS27#### intake students by default so they remain in Level 1.
    */
+  /**
+   * Custom Selectable Student 360° Report Builder (PDF + CSV)
+   * Lets staff choose exact sections & date range before exporting.
+   */
+  static openStudentReportBuilderModal(ctx) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const s = ctx.student || {};
+    const docsObj = ctx.profileDocs || s.documents || {};
+    const uploadedDocCount = STUDENT_DOC_SLOTS.filter((sl) => {
+      const d = docsObj[sl.key];
+      return Boolean(d && (d.url || d.dataUrl || d.fileId || d.driveUrl || typeof d === 'string'));
+    }).length;
+
+    const opts = [
+      { key: 'personal', label: 'Personal, Family, Address, Health & Bank Details', sub: 'All profile fields, photo, biometrics & dormitory' },
+      { key: 'attendance', label: `All Attendance Logs with Date & Time (${ctx.attTotal})`, sub: `${ctx.attPct !== null ? `${ctx.attPct}% attendance` : 'No logs'} • Regular + General sessions` },
+      { key: 'leaves', label: `Leave & Gate Pass History with Times (${ctx.stuLeaves.length})`, sub: 'Dates, gate pass no., issued & return timestamps' },
+      { key: 'sickbay', label: `Sickbay & Health Logs with Times (${ctx.stuSick.length})`, sub: 'Reasons, care notes, marked & recovery times' },
+      { key: 'marks', label: `Exam Marks & Quran / Hifz Evaluations (${ctx.stuMarks.length + ctx.stuQuran.length})`, sub: `${ctx.marksPct !== null ? `${ctx.marksPct}% avg` : 'No marks'} • Written + Oral Viva` },
+      { key: 'finance', label: `Fees, Exam Fees & Pocket Money (${ctx.stuInvoices.length + ctx.stuExamFees.length + ctx.stuPocket.length})`, sub: `Fees paid ₹${ctx.feePaid.toLocaleString('en-IN')} • Wallet ₹${ctx.pocketBal.toLocaleString('en-IN')}` },
+      { key: 'merits', label: 'Merits & Disciplinary Notes', sub: 'Positive badges & behavioral remarks (if recorded)' },
+      { key: 'documents', label: `Attached Student Documents (${uploadedDocCount}/${STUDENT_DOC_SLOTS.length})`, sub: 'Embeds uploaded images as full A4 appendix pages' }
+    ];
+
+    UIComponents.openModal({
+      title: `Download Complete Report — ${esc(s.fullName || 'Student')}`,
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="regno-modal-banner">
+            Choose exactly which sections to include in the printable <strong>A4 Report PDF</strong> (or CSV export) for <strong>${esc(s.fullName || 'Student')}</strong> (${esc(s.admissionNo || 'PENDING')}).
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.78rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">Select Data Sections</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="srpt-select-all">Select All</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="srpt-clear-all">Clear All</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px;">
+            ${opts.map((o) => `
+              <label style="display:flex; align-items:flex-start; gap:9px; padding:9px 11px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc); cursor:pointer;">
+                <input type="checkbox" class="srpt-chk" value="${o.key}" checked style="width:16px; height:16px; margin-top:2px; flex-shrink:0;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.83rem; font-weight:700; color:var(--text-primary); line-height:1.25;">${esc(o.label)}</div>
+                  <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${esc(o.sub)}</div>
+                </div>
+              </label>`).join('')}
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; padding:10px 12px; border:1px dashed var(--border-color); border-radius:10px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.74rem;">Filter Logs From Date (Optional)</label>
+              <input type="date" class="form-input" id="srpt-from">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.74rem;">Filter Logs To Date (Optional)</label>
+              <input type="date" class="form-input" id="srpt-to">
+            </div>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" id="btn-srpt-csv"><i data-lucide="download"></i> Export CSV</button>
+        <button type="button" class="btn btn-primary" id="btn-srpt-pdf"><i data-lucide="file-down"></i> Generate A4 PDF</button>
+      `,
+      maxWidth: '720px'
+    });
+    UIComponents.refreshIcons();
+    UIComponents.enhanceAllDatePickers();
+
+    document.getElementById('srpt-select-all')?.addEventListener('click', () => {
+      document.querySelectorAll('.srpt-chk').forEach((c) => { c.checked = true; });
+    });
+    document.getElementById('srpt-clear-all')?.addEventListener('click', () => {
+      document.querySelectorAll('.srpt-chk').forEach((c) => { c.checked = false; });
+    });
+
+    const getOpts = () => {
+      const picked = new Set(Array.from(document.querySelectorAll('.srpt-chk:checked')).map((c) => c.value));
+      const from = (document.getElementById('srpt-from')?.value || '').trim();
+      const to = (document.getElementById('srpt-to')?.value || '').trim();
+      return { picked, from, to };
+    };
+    const inRange = (dStr, from, to) => {
+      const d = String(dStr || '').slice(0, 10);
+      if (!d) return !from && !to;
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      return true;
+    };
+
+    document.getElementById('btn-srpt-csv')?.addEventListener('click', async () => {
+      const { picked, from, to } = getOpts();
+      if (!picked.size) { UIComponents.showToast('Select at least one section.', 'warning'); return; }
+      const rows = [['Section', 'Date', 'Time', 'Title / Subject', 'Status / Value', 'Details / Recorded By']];
+      if (picked.has('personal')) {
+        rows.push(['Profile', '', '', 'Full Name / Reg ID', `${s.fullName || ''} (${s.admissionNo || ''})`, `${s.level || ''} • ${s.grade || ''} • DOB: ${s.dob ? formatDateDDMMYYYY(s.dob) : ''}`]);
+        rows.push(['Profile', '', '', 'Parents / Guardian', `F: ${s.fatherName || ''} | M: ${s.motherName || ''}`, `G: ${s.guardianName || ''} (${s.guardianRelation || ''}) • ${s.guardianPhone || ''}`]);
+        rows.push(['Profile', '', '', 'Address', s.address || '', `${s.district || ''}, ${s.state || ''} - ${s.pinCode || ''}`]);
+        rows.push(['Profile', '', '', 'Bank', s.bankAccountNo || '', `${s.bankIfsc || ''} • ${s.bankName || ''} • ${s.bankBranch || ''}`]);
+      }
+      if (picked.has('attendance')) {
+        ctx.attLogs.filter((l) => inRange(l.date, from, to)).forEach((l) => {
+          rows.push(['Attendance', l.date ? formatDateDDMMYYYY(l.date) : '', l.time || '', l.label || '', l.status, [l.method, l.location, l.takenBy, l.remarks].filter(Boolean).join(' | ')]);
+        });
+      }
+      if (picked.has('leaves')) {
+        ctx.stuLeaves.filter((l) => inRange(l.fromDate, from, to)).forEach((l) => {
+          rows.push(['Leave', `${l.fromDate ? formatDateDDMMYYYY(l.fromDate) : ''} to ${l.toDate ? formatDateDDMMYYYY(l.toDate) : ''}`, l.issuedAt ? formatDateTime12h(l.issuedAt) : '', `${l.leaveType || 'Leave'} (${l.gatePassNo || ''})`, l.actualReturn ? `Returned (${formatDateTime12h(l.actualReturn)})` : (l.status || ''), l.reason || '']);
+        });
+      }
+      if (picked.has('sickbay')) {
+        ctx.stuSick.filter((sk) => inRange(String(sk.markedAt || sk.createdAt || '').slice(0, 10), from, to)).forEach((sk) => {
+          rows.push(['Sickbay', sk.markedAt ? formatDateDDMMYYYY(sk.markedAt) : '', sk.markedAt ? formatDateTime12h(sk.markedAt) : '', sk.reason || '', sk.status || '', [sk.notes, sk.recoveredAt ? `Recovered: ${formatDateTime12h(sk.recoveredAt)}` : ''].filter(Boolean).join(' | ')]);
+        });
+      }
+      if (picked.has('marks')) {
+        ctx.stuMarks.filter((m) => inRange(m.examDate, from, to)).forEach((m) => {
+          rows.push(['Exam Marks', m.examDate ? formatDateDDMMYYYY(m.examDate) : '', '', `${m.subject || ''} (${m.term || ''})`, m.isAbsent ? 'ABSENT' : `${m.marksObtained ?? 0}/${m.maxMarks ?? 100}`, m.grade || m.result || '']);
+        });
+        ctx.stuQuran.forEach((q) => {
+          rows.push(['Quran Exam', q.completedAt ? formatDateDDMMYYYY(q.completedAt) : '', q.completedAt ? formatDateTime12h(q.completedAt) : '', q.term || 'Quran & Hifz', q.status === 'absent' ? 'ABSENT' : `${q.totalMarks ?? 0}/${q.totalMax ?? 100}`, `Rec: ${q.recitationMarks ?? ''}, Hifz: ${q.hifzMarks ?? ''}, ${q.remarks || ''}`]);
+        });
+      }
+      if (picked.has('finance')) {
+        ctx.stuInvoices.forEach((i) => rows.push(['Fee Invoice', i.createdAt ? formatDateDDMMYYYY(i.createdAt) : '', '', i.term || i.invoiceNo || '', `Paid ₹${i.paid || 0} / ₹${i.amount || 0}`, `Balance ₹${Math.max(0, (i.amount || 0) - (i.paid || 0))}`]));
+        ctx.stuExamFees.forEach((f) => rows.push(['Exam Fee', f.paidAt ? formatDateDDMMYYYY(f.paidAt) : '', f.paidAt ? formatDateTime12h(f.paidAt) : '', f.term || '', `₹${f.amount || 0}`, `${f.mode || ''} • ${f.receiptNo || ''}`]));
+        ctx.stuPocket.filter((t) => inRange(t.txDate, from, to)).forEach((t) => rows.push(['Pocket Money', t.txDate ? formatDateDDMMYYYY(t.txDate) : '', t.createdAt ? formatDateTime12h(t.createdAt) : '', `${t.txType || ''} - ${t.category || ''}`, `₹${t.amount || 0}`, t.remarks || '']));
+      }
+      if (picked.has('merits')) {
+        try {
+          const allM = await dbService.select('student_merits').catch(() => []);
+          (allM || []).filter((m) => (s.id && m.studentId === s.id) || (s.admissionNo && m.admissionNo === s.admissionNo))
+            .filter((m) => inRange(m.date, from, to))
+            .forEach((m) => rows.push(['Merit / Conduct', m.date ? formatDateDDMMYYYY(m.date) : '', '', `${m.type || ''} - ${m.category || ''}`, `${m.points ?? ''}`, m.reason || '']));
+        } catch (_) {}
+      }
+      if (picked.has('documents')) {
+        STUDENT_DOC_SLOTS.forEach((sl) => {
+          const entry = docsObj[sl.key];
+          if (!entry) return;
+          const name = typeof entry === 'object' ? (entry.fileName || entry.name || sl.label) : sl.label;
+          const src = typeof entry === 'string' ? (entry.startsWith('data:') ? 'Inline Image' : entry) : (entry.driveUrl || entry.url || (entry.dataUrl ? 'Inline File' : ''));
+          rows.push(['Document', entry?.uploadedAt ? formatDateDDMMYYYY(entry.uploadedAt) : '', entry?.uploadedAt ? formatTime12h(entry.uploadedAt) : '', sl.label, 'Uploaded', `${name}${src ? ` | ${src}` : ''}`]);
+        });
+      }
+      const safeId = (s.admissionNo || s.fullName || 'Student').replace(/[^a-z0-9]+/gi, '_');
+      downloadCsv(`TGCIS_StudentReport_${safeId}_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      UIComponents.showToast('Student report exported to CSV.', 'success');
+    });
+
+    document.getElementById('btn-srpt-pdf')?.addEventListener('click', async () => {
+      const { picked, from, to } = getOpts();
+      if (!picked.size) { UIComponents.showToast('Select at least one section.', 'warning'); return; }
+      const btn = document.getElementById('btn-srpt-pdf');
+      if (btn) { btn.disabled = true; btn.textContent = 'Building PDF...'; }
+
+      let merits = [];
+      if (picked.has('merits')) {
+        try {
+          const allM = await dbService.select('student_merits').catch(() => []);
+          merits = (allM || []).filter((m) => (s.id && m.studentId === s.id) || (s.admissionNo && m.admissionNo === s.admissionNo));
+        } catch (_) {}
+      }
+
+      const secHdr = (t) => `<div style="background:#0b2239; color:#ffffff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:5px 9px; margin:12px 0 5px; border-radius:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">${t}</div>`;
+      const th = 'border:1px solid #94a3b8; padding:4.5px 6px; font-size:9px; font-weight:800; background:#eef5fa; color:#0b2239; text-align:left;';
+      const td = 'border:1px solid #cbd5e1; padding:4px 6px; font-size:9px; color:#0f172a; vertical-align:top;';
+      const tdL = 'border:1px solid #cbd5e1; padding:4px 6px; font-size:9px; font-weight:700; color:#334155; background:#f8fafc; width:20%;';
+      const rangeNote = (from || to) ? ` (${from ? formatDateDDMMYYYY(from) : 'Start'} to ${to ? formatDateDDMMYYYY(to) : 'Today'})` : '';
+
+      let sectionsHtml = '';
+
+      if (picked.has('personal')) {
+        sectionsHtml += `
+          ${secHdr('1. Student Profile, Family, Address & Bank Details')}
+          <table style="width:100%; border-collapse:collapse; margin-bottom:6px;">
+            <tr>
+              <td style="${tdL}">Full Name</td><td style="${td}; width:30%;"><strong>${esc(String(s.fullName || '—').toUpperCase())}</strong></td>
+              <td style="${tdL}">Permanent Reg No.</td><td style="${td}; width:30%;"><strong style="color:#1A659F;">${esc(s.admissionNo || 'PENDING')}</strong></td>
+              ${s.photo ? `<td rowspan="5" style="border:1px solid #cbd5e1; padding:4px; text-align:center; vertical-align:middle; width:82px;"><img src="${esc(s.photo)}" style="width:74px; height:94px; object-fit:cover; border-radius:4px;"></td>` : ''}
+            </tr>
+            <tr><td style="${tdL}">Level / Class</td><td style="${td}">${esc(s.level || '—')} &bull; ${esc(s.grade || s.class || '—')}</td><td style="${tdL}">DOB / Gender</td><td style="${td}">${esc(s.dob ? formatDateDDMMYYYY(s.dob) : '—')} / ${esc(s.gender || 'Male')}</td></tr>
+            <tr><td style="${tdL}">Blood / Category</td><td style="${td}">${esc(s.bloodGroup || '—')} / ${ctx.isOrphan ? 'ORPHAN' : 'GENERAL'}</td><td style="${tdL}">Aadhaar No.</td><td style="${td}">${esc(s.aadhaar || '—')}</td></tr>
+            <tr><td style="${tdL}">Father's Name</td><td style="${td}">${esc(s.fatherName || '—')}</td><td style="${tdL}">Mother's Name</td><td style="${td}">${esc(s.motherName || '—')}</td></tr>
+            <tr><td style="${tdL}">Guardian</td><td style="${td}">${esc(s.guardianName || s.parentName || '—')} (${esc(s.guardianRelation || '—')})</td><td style="${tdL}">Primary / Alt Phone</td><td style="${td}">${esc(s.guardianPhone || '—')}${s.altPhone ? ` / ${esc(s.altPhone)}` : ''}</td></tr>
+            <tr><td style="${tdL}">WhatsApp / Email</td><td style="${td}">${esc(s.whatsappPhone || s.guardianPhone || '—')} / ${esc(s.email || '—')}</td><td style="${tdL}">Dormitory / Bed</td><td style="${td}" ${s.photo ? 'colspan="2"' : ''}>${esc(ctx.hostelLabel)} &bull; ${esc(ctx.bedLabel)}</td></tr>
+            <tr><td style="${tdL}">Address</td><td style="${td}" colspan="${s.photo ? 4 : 3}">${esc([s.address, s.district, s.state, s.pinCode ? `PIN: ${s.pinCode}` : ''].filter(Boolean).join(', ') || '—')}</td></tr>
+            <tr><td style="${tdL}">Previous School</td><td style="${td}">${esc(s.previousSchool || '—')}</td><td style="${tdL}">Prev. Madrassa</td><td style="${td}" ${s.photo ? 'colspan="2"' : ''}>${esc(s.previousMadrassa || '—')}</td></tr>
+            <tr><td style="${tdL}">Bank A/C / IFSC</td><td style="${td}">${esc(s.bankAccountNo || '—')} / ${esc(s.bankIfsc || '—')}</td><td style="${tdL}">Bank / Branch</td><td style="${td}" ${s.photo ? 'colspan="2"' : ''}>${esc(s.bankName || '—')}${s.bankBranch ? ` • ${esc(s.bankBranch)}` : ''}</td></tr>
+            <tr><td style="${tdL}">Allergies / Medical</td><td style="${td}">${esc(s.allergies || 'None')} / ${esc(s.medicalConditions || 'None')}</td><td style="${tdL}">Biometrics</td><td style="${td}" ${s.photo ? 'colspan="2"' : ''}>Face: ${ctx.hasFace ? 'Enrolled' : 'No'} &bull; NFC: ${ctx.hasNfc ? 'Issued' : 'No'} &bull; FP: ${ctx.hasFp ? 'Enrolled' : 'No'}</td></tr>
+          </table>`;
+      }
+
+      if (picked.has('attendance')) {
+        const filteredAtt = ctx.attLogs.filter((l) => inRange(l.date, from, to));
+        const cnt = { PRESENT: 0, LATE: 0, ABSENT: 0, LEAVE: 0, SICK: 0 };
+        filteredAtt.forEach((l) => { if (cnt[l.status] !== undefined) cnt[l.status]++; });
+        const pct = filteredAtt.length ? Math.round(((cnt.PRESENT + cnt.LATE) / filteredAtt.length) * 1000) / 10 : 0;
+        sectionsHtml += `
+          ${secHdr(`Attendance Records${esc(rangeNote)} — ${filteredAtt.length} Sessions (${pct}%)`)}
+          <div style="font-size:9px; padding:4px 8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:4px;">
+            <strong>Present:</strong> ${cnt.PRESENT} &nbsp;|&nbsp; <strong>Absent:</strong> ${cnt.ABSENT} &nbsp;|&nbsp; <strong>Late:</strong> ${cnt.LATE} &nbsp;|&nbsp; <strong>Leave:</strong> ${cnt.LEAVE} &nbsp;|&nbsp; <strong>Sick:</strong> ${cnt.SICK} &nbsp;|&nbsp; <strong>Overall:</strong> <strong style="color:#1A659F;">${pct}%</strong>
+          </div>
+          ${filteredAtt.length ? `
+            <table style="width:100%; border-collapse:collapse;">
+              <thead><tr><th style="${th}">Date</th><th style="${th}">Time</th><th style="${th}">Session / Location</th><th style="${th}">Method</th><th style="${th}">Marked By</th><th style="${th}; text-align:center;">Status</th></tr></thead>
+              <tbody>${filteredAtt.map((l) => `<tr><td style="${td}">${esc(l.date ? formatDateDDMMYYYY(l.date) : '—')}</td><td style="${td}; white-space:nowrap;">${esc(l.time || '—')}</td><td style="${td}">${esc(l.label)}${l.location ? ` <span style="color:#64748b;">(${esc(l.location)})</span>` : ''}${l.remarks ? `<br><span style="font-size:8px;color:#475569;">${esc(l.remarks)}</span>` : ''}</td><td style="${td}">${esc(l.method || '—')}</td><td style="${td}">${esc(l.takenBy || '—')}</td><td style="${td}; text-align:center; font-weight:800;">${esc(l.status)}</td></tr>`).join('')}</tbody>
+            </table>` : '<div style="font-size:9px; color:#64748b;">No attendance logs in selected range.</div>'}`;
+      }
+
+      if (picked.has('leaves')) {
+        const filteredLv = ctx.stuLeaves.filter((l) => inRange(l.fromDate, from, to));
+        sectionsHtml += `
+          ${secHdr(`Leave & Gate Pass History${esc(rangeNote)} — ${filteredLv.length} Records`)}
+          ${filteredLv.length ? `
+            <table style="width:100%; border-collapse:collapse;">
+              <thead><tr><th style="${th}">Gate Pass</th><th style="${th}">From – To</th><th style="${th}">Type / Reason</th><th style="${th}">Issued At</th><th style="${th}">Return Time / Status</th></tr></thead>
+              <tbody>${filteredLv.map((l) => `<tr><td style="${td}">${esc(l.gatePassNo || '—')}</td><td style="${td}; white-space:nowrap;">${esc(formatDateDDMMYYYY(l.fromDate))} – ${esc(formatDateDDMMYYYY(l.toDate))} (${esc(l.totalDays || '—')}d)</td><td style="${td}"><strong>${esc(l.leaveType || 'Leave')}</strong>${l.reason ? ` — ${esc(l.reason)}` : ''}</td><td style="${td}; white-space:nowrap;">${esc(l.issuedAt ? formatDateTime12h(l.issuedAt) : '—')}</td><td style="${td}">${l.actualReturn ? `Returned: ${esc(formatDateTime12h(l.actualReturn))}` : esc(l.status || 'Active')}</td></tr>`).join('')}</tbody>
+            </table>` : '<div style="font-size:9px; color:#64748b;">No leave records found.</div>'}`;
+      }
+
+      if (picked.has('sickbay')) {
+        const filteredSk = ctx.stuSick.filter((sk) => inRange(String(sk.markedAt || sk.createdAt || '').slice(0, 10), from, to));
+        sectionsHtml += `
+          ${secHdr(`Sickbay & Health Logs${esc(rangeNote)} — ${filteredSk.length} Visits`)}
+          ${filteredSk.length ? `
+            <table style="width:100%; border-collapse:collapse;">
+              <thead><tr><th style="${th}">Marked Date &amp; Time</th><th style="${th}">Reason / Notes</th><th style="${th}">Marked By</th><th style="${th}">Recovered At</th><th style="${th}">Status</th></tr></thead>
+              <tbody>${filteredSk.map((sk) => `<tr><td style="${td}; white-space:nowrap;">${esc(sk.markedAt ? formatDateTime12h(sk.markedAt) : '—')}</td><td style="${td}"><strong>${esc(sk.reason || 'Visit')}</strong>${sk.notes ? ` — ${esc(sk.notes)}` : ''}</td><td style="${td}">${esc(sk.markedBy || '—')}</td><td style="${td}; white-space:nowrap;">${esc(sk.recoveredAt ? formatDateTime12h(sk.recoveredAt) : '—')}</td><td style="${td}; font-weight:700;">${esc(sk.status || '—')}</td></tr>`).join('')}</tbody>
+            </table>` : '<div style="font-size:9px; color:#64748b;">No sickbay logs found.</div>'}`;
+      }
+
+      if (picked.has('marks')) {
+        const filteredM = ctx.stuMarks.filter((m) => inRange(m.examDate, from, to));
+        sectionsHtml += `
+          ${secHdr(`Examination Marks & Quran / Hifz Evaluations — Avg: ${ctx.marksPct !== null ? `${ctx.marksPct}%` : '—'}`)}
+          ${(filteredM.length || ctx.stuQuran.length || ctx.stuAssess.length) ? `
+            <table style="width:100%; border-collapse:collapse;">
+              <thead><tr><th style="${th}">Subject / Exam</th><th style="${th}">Date / Term</th><th style="${th}; text-align:center;">Marks</th><th style="${th}; text-align:center;">%</th><th style="${th}; text-align:center;">Result / Remarks</th></tr></thead>
+              <tbody>
+                ${filteredM.map((m) => { const mx = Number(m.maxMarks ?? 100); const sc = Number(m.marksObtained ?? 0); return `<tr><td style="${td}"><strong>${esc(m.subject || '—')}</strong></td><td style="${td}">${esc(m.examDate ? formatDateDDMMYYYY(m.examDate) : '')} ${esc(m.term || '')}</td><td style="${td}; text-align:center; font-weight:800;">${m.isAbsent ? 'AB' : `${sc} / ${mx}`}</td><td style="${td}; text-align:center;">${m.isAbsent ? '—' : `${mx ? Math.round((sc / mx) * 100) : 0}%`}</td><td style="${td}; text-align:center;">${m.isAbsent ? 'ABSENT' : esc(m.grade || m.result || '—')}</td></tr>`; }).join('')}
+                ${ctx.stuQuran.map((q) => `<tr><td style="${td}"><strong>QURAN &amp; HIFZ</strong> (Rec: ${esc(q.recitationMarks ?? '—')} • Hifz: ${esc(q.hifzMarks ?? '—')})</td><td style="${td}">${esc(q.term || 'Oral Exam')}${q.completedAt ? ` • ${esc(formatDateTime12h(q.completedAt))}` : ''}</td><td style="${td}; text-align:center; font-weight:800;">${q.status === 'absent' ? 'AB' : `${esc(q.totalMarks ?? 0)} / ${esc(q.totalMax ?? 100)}`}</td><td style="${td}; text-align:center;">${q.status === 'absent' ? '—' : `${Number(q.totalMax) ? Math.round((Number(q.totalMarks || 0) / Number(q.totalMax)) * 100) : 0}%`}</td><td style="${td}; text-align:center;">${esc(q.remarks || q.status || 'Checked')}</td></tr>`).join('')}
+                ${(ctx.stuAssess || []).map((a) => `<tr><td style="${td}"><strong>${esc(a.subject || a.title || 'Assessment')}</strong></td><td style="${td}">${esc(a.date ? formatDateDDMMYYYY(a.date) : '')} ${esc(a.term || '')}</td><td style="${td}; text-align:center; font-weight:800;">${esc(a.score ?? a.marksObtained ?? '—')} / ${esc(a.maxScore ?? a.maxMarks ?? 100)}</td><td style="${td}; text-align:center;">${Number(a.maxScore ?? a.maxMarks) ? `${Math.round((Number(a.score ?? a.marksObtained ?? 0) / Number(a.maxScore ?? a.maxMarks)) * 100)}%` : '—'}</td><td style="${td}; text-align:center;">${esc(a.grade || a.remarks || '—')}</td></tr>`).join('')}
+              </tbody>
+            </table>` : '<div style="font-size:9px; color:#64748b;">No exam marks recorded yet.</div>'}`;
+      }
+
+      if (picked.has('finance')) {
+        const filteredPk = ctx.stuPocket.filter((t) => inRange(t.txDate, from, to));
+        sectionsHtml += `
+          ${secHdr('Fees, Exam Fees & Pocket Money Ledger')}
+          <div style="font-size:9px; padding:4px 8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:4px;">
+            <strong>Tuition/Term Fees Paid:</strong> ₹${ctx.feePaid.toLocaleString('en-IN')} / ₹${ctx.feeBilled.toLocaleString('en-IN')} (Due: ₹${ctx.feeBalance.toLocaleString('en-IN')}) &nbsp;|&nbsp;
+            <strong>Exam Fees Paid:</strong> ₹${ctx.examFeePaid.toLocaleString('en-IN')} &nbsp;|&nbsp;
+            <strong>Pocket Money Balance:</strong> ₹${ctx.pocketBal.toLocaleString('en-IN')}
+          </div>
+          ${ctx.stuInvoices.length ? `<table style="width:100%; border-collapse:collapse; margin-bottom:5px;"><thead><tr><th style="${th}">Invoice No</th><th style="${th}">Term / Description</th><th style="${th}; text-align:right;">Billed</th><th style="${th}; text-align:right;">Paid</th><th style="${th}; text-align:right;">Due</th></tr></thead><tbody>${ctx.stuInvoices.map((i) => `<tr><td style="${td}">${esc(i.invoiceNo || '—')}</td><td style="${td}">${esc(i.term || '—')}</td><td style="${td}; text-align:right;">₹${Number(i.amount || 0).toLocaleString('en-IN')}</td><td style="${td}; text-align:right;">₹${Number(i.paid || 0).toLocaleString('en-IN')}</td><td style="${td}; text-align:right;">₹${Math.max(0, Number(i.amount || 0) - Number(i.paid || 0)).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody></table>` : ''}
+          ${ctx.stuExamFees.length ? `<table style="width:100%; border-collapse:collapse; margin-bottom:5px;"><thead><tr><th style="${th}">Receipt No</th><th style="${th}">Exam Term</th><th style="${th}">Date &amp; Time</th><th style="${th}">Mode</th><th style="${th}; text-align:right;">Amount</th></tr></thead><tbody>${ctx.stuExamFees.map((f) => `<tr><td style="${td}">${esc(f.receiptNo || '—')}</td><td style="${td}">${esc(f.term || '—')}</td><td style="${td}; white-space:nowrap;">${esc(f.paidAt ? formatDateTime12h(f.paidAt) : (f.paidAtDisplay || '—'))}</td><td style="${td}">${esc(f.mode || '—')}</td><td style="${td}; text-align:right;">₹${Number(f.amount || 0).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody></table>` : ''}
+          ${filteredPk.length ? `<table style="width:100%; border-collapse:collapse;"><thead><tr><th style="${th}">Date &amp; Time</th><th style="${th}">Pocket Money Type</th><th style="${th}">Remarks</th><th style="${th}; text-align:right;">Amount</th></tr></thead><tbody>${filteredPk.map((t) => `<tr><td style="${td}; white-space:nowrap;">${esc(t.createdAt ? formatDateTime12h(t.createdAt) : (t.txDate ? formatDateDDMMYYYY(t.txDate) : '—'))}</td><td style="${td}">${esc(t.txType || '—')} (${esc(t.category || 'General')})</td><td style="${td}">${esc(t.remarks || '—')}</td><td style="${td}; text-align:right; font-weight:700;">₹${Number(t.amount || 0).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody></table>` : ''}`;
+      }
+
+      if (picked.has('merits')) {
+        sectionsHtml += `
+          ${secHdr(`Merits & Disciplinary Notes — ${merits.length} Entries`)}
+          ${merits.length ? `<table style="width:100%; border-collapse:collapse;"><thead><tr><th style="${th}">Date</th><th style="${th}">Type</th><th style="${th}">Category</th><th style="${th}">Points</th><th style="${th}">Remarks</th></tr></thead><tbody>${merits.map((m) => `<tr><td style="${td}">${esc(m.date ? formatDateDDMMYYYY(m.date) : '—')}</td><td style="${td}">${esc(m.type || '—')}</td><td style="${td}">${esc(m.category || '—')}</td><td style="${td}">${esc(m.points ?? '—')}</td><td style="${td}">${esc(m.reason || '—')}</td></tr>`).join('')}</tbody></table>` : '<div style="font-size:9px; color:#64748b;">No merit or disciplinary records found.</div>'}`;
+      }
+
+      if (picked.has('documents')) {
+        const docEntries = STUDENT_DOC_SLOTS.map((sl) => ({ sl, entry: docsObj[sl.key] })).filter((x) => x.entry);
+        const listHtml = docEntries.length
+          ? `<ul style="margin:4px 0 8px; padding-left:18px; font-size:9.5px;">${docEntries.map(({ sl, entry }) => {
+              const name = typeof entry === 'object' ? (entry.fileName || entry.name || sl.label) : sl.label;
+              const isImg = String(typeof entry === 'string' ? entry : (entry.mimeType || entry.dataUrl || entry.url || entry.driveUrl || '')).match(/image|png|jpg|jpeg|webp/i);
+              return `<li><strong>${esc(sl.label)}:</strong> ${esc(name)} ${isImg ? '(Embedded on appendix page below)' : '(Attached PDF / File)'}</li>`;
+            }).join('')}</ul>`
+          : '<div style="font-size:9px; color:#64748b;">No documents uploaded yet.</div>';
+
+        const imgPages = docEntries.map(({ sl, entry }) => {
+          const src = typeof entry === 'string' ? entry : (entry.dataUrl || entry.url || entry.driveUrl || '');
+          if (!src) return '';
+          const mime = typeof entry === 'object' ? String(entry.mimeType || '') : '';
+          const looksImg = src.startsWith('data:image/') || mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(src);
+          if (!looksImg) return '';
+          return `
+            <div style="page-break-before:always; break-before:page; padding:12px;">
+              ${renderPdfBrandHeader({ badge: 'Document Appendix', refNo: s.admissionNo || 'STU', date: formatDateDDMMYYYY(new Date()), docTitle: `${sl.label} — ${s.fullName || ''}`, docSubtitle: `Permanent Reg No: ${s.admissionNo || 'PENDING'}`, compact: true, logoSize: 40 })}
+              <div style="text-align:center; margin-top:12px;">
+                <img src="${esc(src)}" alt="${esc(sl.label)}" style="max-width:100%; max-height:220mm; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px; padding:4px; background:#ffffff;" />
+              </div>
+            </div>`;
+        }).join('');
+
+        sectionsHtml += `${secHdr(`Attached Student Documents (${docEntries.length}/${STUDENT_DOC_SLOTS.length})`)}${listHtml}${imgPages}`;
+      }
+
+      const fullHtml = `
+        <div style="position:relative; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:14px 16px; background:#ffffff;">
+          ${renderPdfWatermarkImg(0.032, 260)}
+          <div style="position:relative; z-index:1;">
+            ${renderPdfBrandHeader({
+              badge: 'Student 360° Report',
+              refNo: s.admissionNo || 'STU-RPT',
+              date: formatDateDDMMYYYY(new Date()),
+              docTitle: `Comprehensive Student Dossier — ${String(s.fullName || 'Student').toUpperCase()}`,
+              docSubtitle: `${s.level || 'No Level'} • ${s.grade || s.class || 'No Class'} • Reg No: ${s.admissionNo || 'PENDING'} • Generated ${formatDateTime12h(new Date())}`,
+              compact: true,
+              logoSize: 46
+            })}
+            ${sectionsHtml}
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; font-size:9.5px;">
+              <div style="color:#64748b;">Official Computer-Generated Dossier &bull; TGCIS-MAJHIKHANDA</div>
+              <div style="display:flex; gap:44px;">
+                <div style="text-align:center; min-width:155px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">BASITH ADANY</div><div style="font-size:8.5px; color:#475569;">Controller of Examinations</div></div>
+                <div style="text-align:center; min-width:165px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:8.5px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+              </div>
+            </div>
+            ${renderPdfMiniFooter({ refNo: s.admissionNo || 'STU-RPT', note: 'Comprehensive Student Report — Confidential', marginTop: '12px' })}
+          </div>
+        </div>`;
+
+      const safeId = (s.admissionNo || s.fullName || 'Student').replace(/[^a-z0-9]+/gi, '-');
+      UIComponents.closeModal();
+      exportPdf(`Student Report — ${s.fullName || 'Student'}`, fullHtml, {
+        filename: `StudentReport-${safeId}`,
+        category: 'RPT',
+        showHeader: false,
+        showFooter: false
+      });
+    });
+  }
+
   static async openLevelPromotionModal(container) {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const raw = await dbService.select('students').catch(() => []);
