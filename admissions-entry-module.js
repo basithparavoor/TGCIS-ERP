@@ -1099,7 +1099,15 @@ export class AdmissionsEntryModule {
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label">School Class / Grade</label>
-            <input class="form-input" id="d1-class" value="${esc(extra.schoolClass || c.classGrade || '')}" placeholder="e.g. Class 6">
+            <select class="form-select" id="d1-class">
+              <option value="">Not Set</option>
+              ${(() => {
+                const curCls = String(extra.schoolClass || c.classGrade || '').trim();
+                const baseList = ['Class 1','Class 2','Class 3','Class 4', ...(TMS_CONFIG.academic.classes || ['Class 5','Class 6','Class 7','Class 8','Class 9','Class 10','Class 11','Class 12','Degree 1','Degree 2','Degree 3'])];
+                const uniq = Array.from(new Set(curCls ? [...baseList, curCls] : baseList));
+                return uniq.map((cls) => `<option value="${esc(cls)}" ${curCls === cls ? 'selected' : ''}>${esc(cls)}</option>`).join('');
+              })()}
+            </select>
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label">Date of Birth</label>
@@ -1126,10 +1134,6 @@ export class AdmissionsEntryModule {
               <option value="General" ${!curOrphan ? 'selected' : ''}>General</option>
               <option value="Orphan" ${curOrphan ? 'selected' : ''}>Orphan (Eligible Concession)</option>
             </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label">Residential Status</label>
-            <input class="form-input" id="d1-res" value="Hosteller" readonly style="opacity:0.85;">
           </div>
 
           ${secTitle('users', '2. Parents & Guardian Details')}
@@ -1356,7 +1360,7 @@ export class AdmissionsEntryModule {
         email: document.getElementById('d1-email')?.value.trim() || null,
         category,
         isOrphan,
-        residentialStatus: document.getElementById('d1-res')?.value || 'Hosteller',
+        residentialStatus: 'Hosteller',
         fatherName,
         motherName,
         guardianRelation,
@@ -1392,13 +1396,27 @@ export class AdmissionsEntryModule {
         desk1By: user.name || user.email || 'Desk 1',
         desk1At: new Date().toISOString()
       };
-      if (forwardToDesk2) patch.pipelineStage = 'desk2_pending';
+      let assignedRegNo = c.admissionNo || null;
+      if (forwardToDesk2) {
+        patch.pipelineStage = 'desk2_pending';
+        // Assign permanent CIS27#### format when proceeding to Desk 2 (keep existing CIS26/CIS27 if already assigned)
+        if (!assignedRegNo || !/^CIS\d{6,}$/i.test(String(assignedRegNo).trim())) {
+          const [allStudents, allCands] = await Promise.all([
+            dbService.select('students').catch(() => []),
+            dbService.select('induccion_passed_candidates').catch(() => [])
+          ]);
+          assignedRegNo = generateNextStudentRegNo([...(allStudents || []), ...(allCands || [])], 2027);
+          patch.admissionNo = assignedRegNo;
+        }
+      }
 
       await dbService.update('induccion_passed_candidates', c.id, patch);
-      await auditService.log(forwardToDesk2 ? 'ADMISSION_DESK1_DONE' : 'ADMISSION_DESK1_DRAFT', 'ADMISSIONS', { reg: c.registrationNo, name: c.fullName }, c.id);
+      await auditService.log(forwardToDesk2 ? 'ADMISSION_DESK1_DONE' : 'ADMISSION_DESK1_DRAFT', 'ADMISSIONS', { reg: c.registrationNo, admissionNo: assignedRegNo, name: c.fullName }, c.id);
       UIComponents.closeModal();
       UIComponents.showToast(
-        forwardToDesk2 ? `${c.fullName} forwarded to Desk 2 (Photo, Docs & Fee).` : `Draft saved for ${c.fullName}.`,
+        forwardToDesk2
+          ? `${c.fullName} forwarded to Desk 2 — Reg No: ${assignedRegNo || 'Assigned'}!`
+          : `Draft saved for ${c.fullName}.`,
         'success'
       );
       await this.render(this._container);
@@ -1789,7 +1807,10 @@ export class AdmissionsEntryModule {
     } else if (!admittedStudentId) {
       try {
         const existingStudents = await dbService.select('students').catch(() => []);
-        assignedAdmissionNo = generateNextStudentRegNo(existingStudents);
+        const existingCands = await dbService.select('induccion_passed_candidates').catch(() => []);
+        assignedAdmissionNo = (c.admissionNo && /^CIS\d{6,}$/i.test(String(c.admissionNo).trim()))
+          ? String(c.admissionNo).trim().toUpperCase()
+          : generateNextStudentRegNo([...(existingStudents || []), ...(existingCands || [])], 2027);
         const newStu = await dbService.insert('students', {
           admissionNo: assignedAdmissionNo,
           fullName: c.fullName,
