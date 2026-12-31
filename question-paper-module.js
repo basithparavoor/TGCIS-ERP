@@ -314,19 +314,26 @@ export class QuestionPaperModule {
   static _blankPaper() {
     const u = authService.getCurrentUser() || {};
     const sid = institutionService.getActiveSchoolId();
+    // Auto-fill from first scheduled timetable paper that doesn't yet have a saved question paper
+    const existingKeys = new Set(
+      (this._papers || []).map((x) => `${String(x.levelOrClass || '').toLowerCase()}|${String(x.subject || '').toLowerCase()}`)
+    );
+    const sortedTt = (this._timetable || []).slice().sort((a, b) => `${a.examDate || ''} ${a.levelOrClass || ''} ${a.subject || ''}`.localeCompare(`${b.examDate || ''} ${b.levelOrClass || ''} ${b.subject || ''}`));
+    const suggested = sortedTt.find((t) => !existingKeys.has(`${String(t.levelOrClass || '').toLowerCase()}|${String(t.subject || '').toLowerCase()}`)) || sortedTt[0] || null;
+
     const paper = {
       id: uid('qp'),
       schoolId: (!sid || sid === 'all') ? 'tgcis' : sid,
       paperCode: '',
       setLabel: 'SET A',
-      term: 'CIS Final Examination, Jan - 2027',
-      examStream: 'Hostel / Madrassa Exam',
-      examDate: '',
-      levelOrClass: 'Level 1',
-      subject: '',
-      duration: '2 Hours',
-      maxMarks: 100,
-      passMarks: 33,
+      term: suggested?.term || 'CIS Final Examination, Jan - 2027',
+      examStream: suggested?.examStream || 'Hostel / Madrassa Exam',
+      examDate: suggested?.examDate || '',
+      levelOrClass: suggested?.levelOrClass || 'Level 1',
+      subject: suggested?.subject || '',
+      duration: suggested ? calcDurationLabel(suggested.startTime, suggested.endTime) : '2 Hours',
+      maxMarks: Number(suggested?.maxMarks ?? 100),
+      passMarks: Number(suggested?.passMarks ?? 33),
       textDirection: 'auto',
       fontScale: 'standard',
       instructions: DEFAULT_INSTRUCTIONS,
@@ -348,7 +355,7 @@ export class QuestionPaperModule {
       showRegStrip: true,
       showWatermark: true,
       confidentialLabel: '',
-      createdBy: u.name || u.email || EXAM_CONTROLLER_NAME,
+      createdBy: u.name || u.email || 'Controller of Examinations',
       updatedAt: new Date().toISOString()
     };
     paper.paperCode = generatePaperCode(paper);
@@ -602,9 +609,13 @@ export class QuestionPaperModule {
     const matched = Math.abs(diff) < 0.01;
     const totalQs = countPaperQuestions(p);
 
+    const matchedTt = (this._timetable || []).find((t) =>
+      String(t.subject || '').trim().toLowerCase() === String(p.subject || '').trim().toLowerCase()
+      && String(t.levelOrClass || '').trim().toLowerCase() === String(p.levelOrClass || '').trim().toLowerCase()
+    );
     const ttOptions = (this._timetable || []).slice()
       .sort((a, b) => `${a.examDate || ''} ${a.levelOrClass || ''}`.localeCompare(`${b.examDate || ''} ${b.levelOrClass || ''}`))
-      .map((t) => `<option value="${esc(t.id)}">${esc(formatDateDDMMYYYY(t.examDate))} &bull; ${esc(t.levelOrClass)} &bull; ${esc(t.subject)}</option>`)
+      .map((t) => `<option value="${esc(t.id)}" ${matchedTt?.id === t.id ? 'selected' : ''}>${esc(formatDateDDMMYYYY(t.examDate))} &bull; ${esc(t.levelOrClass)} &bull; ${esc(t.subject)}</option>`)
       .join('');
 
     container.innerHTML = `
@@ -674,10 +685,6 @@ export class QuestionPaperModule {
                 <div class="form-group" style="margin:0;">
                   <label class="form-label qp-lbl">Max Marks</label>
                   <input type="number" class="form-input qp-meta" data-field="maxMarks" value="${esc(p.maxMarks ?? 100)}">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label qp-lbl">Pass Marks</label>
-                  <input type="number" class="form-input qp-meta" data-field="passMarks" value="${esc(p.passMarks ?? 33)}">
                 </div>
                 <div class="form-group" style="margin:0;">
                   <label class="form-label qp-lbl">Set Variant</label>
@@ -922,6 +929,30 @@ export class QuestionPaperModule {
       const handler = () => {
         const f = el.dataset.field;
         p[f] = el.type === 'number' ? Number(el.value || 0) : el.value;
+        if (f === 'subject' || f === 'levelOrClass') {
+          const autoMatch = (this._timetable || []).find((t) =>
+            String(t.subject || '').trim().toLowerCase() === String(p.subject || '').trim().toLowerCase()
+            && String(t.levelOrClass || '').trim().toLowerCase() === String(p.levelOrClass || '').trim().toLowerCase()
+          );
+          if (autoMatch) {
+            p.examDate = autoMatch.examDate || p.examDate;
+            p.duration = calcDurationLabel(autoMatch.startTime, autoMatch.endTime);
+            p.maxMarks = Number(autoMatch.maxMarks ?? p.maxMarks ?? 100);
+            p.term = autoMatch.term || p.term;
+            p.examStream = autoMatch.examStream || p.examStream;
+            p.paperCode = generatePaperCode(p);
+            const dateInp = container.querySelector('.qp-meta[data-field="examDate"]');
+            const durInp = container.querySelector('.qp-meta[data-field="duration"]');
+            const maxInp = container.querySelector('.qp-meta[data-field="maxMarks"]');
+            const termInp = container.querySelector('.qp-meta[data-field="term"]');
+            const codeInp = container.querySelector('.qp-meta[data-field="paperCode"]');
+            if (dateInp) dateInp.value = p.examDate;
+            if (durInp) durInp.value = p.duration;
+            if (maxInp) maxInp.value = p.maxMarks;
+            if (termInp) termInp.value = p.term;
+            if (codeInp) codeInp.value = p.paperCode;
+          }
+        }
         if (f === 'setLabel') p.paperCode = generatePaperCode(p);
         this._refreshPreviewOnly(container);
       };
@@ -1131,7 +1162,7 @@ export class QuestionPaperModule {
   }
 
   /* ------------------------------------------------------------------ */
-  /* GLOBAL-STANDARD A5 QUESTION PAPER HTML BUILDER (Anek Font)         */
+  /* GLOBAL-STANDARD A5 QUESTION PAPER HTML BUILDER (B&W • Anek Font)   */
   /* ------------------------------------------------------------------ */
   static _buildA5PaperHtml(paper, { isAnswerKey = false, previewMode = false } = {}) {
     const scale = paper.fontScale || 'standard';
@@ -1163,31 +1194,31 @@ export class QuestionPaperModule {
         const linesCount = Math.min(12, Math.max(0, Number(q.answerLines || 0)));
 
         const ruledLines = !isAnswerKey && linesCount > 0
-          ? `<div style="margin-top:4px; padding-left:18px;">${Array.from({ length: linesCount }).map(() => `<div style="border-bottom:0.7px dotted #94a3b8; height:15px;"></div>`).join('')}</div>`
+          ? `<div style="margin-top:4px; padding-left:18px;">${Array.from({ length: linesCount }).map(() => `<div style="border-bottom:0.75px dotted #555555; height:15px;"></div>`).join('')}</div>`
           : '';
 
         const optsHtml = opts.length
-          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; margin:3px 0 0 ${isAr ? '0' : '16px'}; margin-right:${isAr ? '16px' : '0'}; font-size:${optFs}; color:#1e293b;" dir="${isAr ? 'rtl' : 'ltr'}">
+          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; margin:3px 0 0 ${isAr ? '0' : '16px'}; margin-right:${isAr ? '16px' : '0'}; font-size:${optFs}; color:#000000;" dir="${isAr ? 'rtl' : 'ltr'}">
               ${opts.map((opt, oi) => `<div><strong>${String.fromCharCode(65 + oi)})</strong> ${esc(opt)}</div>`).join('')}
             </div>`
           : '';
 
         const keyHtml = isAnswerKey && (q.answerKey || '').trim()
-          ? `<div style="margin:3px 0 0 16px; padding:3px 7px; background:#f0f9ff; border-left:2.5px solid #1A659F; font-size:8pt; color:#0b2239; font-weight:700;" dir="auto">Ans: ${esc(q.answerKey)}</div>`
+          ? `<div style="margin:3px 0 0 16px; padding:3px 7px; background:#f2f2f2; border-left:2.5px solid #000000; font-size:8pt; color:#000000; font-weight:700;" dir="auto">Ans: ${esc(q.answerKey)}</div>`
           : '';
 
         const orDiv = q.orWithNext && qi < qs.length - 1
-          ? `<div style="text-align:center; font-size:7.6pt; font-weight:800; letter-spacing:0.14em; color:#1A659F; margin:4px 0 2px;">&mdash; OR &mdash;</div>`
+          ? `<div style="text-align:center; font-size:7.6pt; font-weight:800; letter-spacing:0.16em; color:#000000; margin:4px 0 2px;">&mdash; OR &mdash;</div>`
           : '';
 
         return `
           <div style="break-inside:avoid; page-break-inside:avoid; margin-bottom:${scale === 'compact' ? '5px' : '7px'};">
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;" dir="${isAr ? 'rtl' : 'ltr'}">
-              <div style="flex:1; display:flex; gap:5px; align-items:flex-start; font-size:${qFs}; line-height:1.42; color:#0f172a;">
-                <span style="font-weight:800; color:#0b2239; flex-shrink:0; min-width:16px;">${qi + 1}.</span>
+              <div style="flex:1; display:flex; gap:5px; align-items:flex-start; font-size:${qFs}; line-height:1.42; color:#000000;">
+                <span style="font-weight:800; color:#000000; flex-shrink:0; min-width:16px;">${qi + 1}.</span>
                 <div style="flex:1; white-space:pre-line; font-weight:600;" dir="auto">${esc(qText || '(Question text)')}</div>
               </div>
-              <span style="font-size:7.8pt; font-weight:800; color:#334155; white-space:nowrap; flex-shrink:0; padding-top:1px;">[${esc(q.marks ?? 0)}]</span>
+              <span style="font-size:7.8pt; font-weight:800; color:#000000; white-space:nowrap; flex-shrink:0; padding-top:1px;">[${esc(q.marks ?? 0)}]</span>
             </div>
             ${optsHtml}
             ${keyHtml}
@@ -1198,77 +1229,76 @@ export class QuestionPaperModule {
 
       return `
         <div style="margin-top:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:#eef5fa; border-top:1.3px solid #0b2239; border-bottom:1px solid #93c5fd; padding:3.5px 6px; margin-bottom:5px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:#efefef; border-top:1.3px solid #000000; border-bottom:1px solid #000000; padding:3.5px 6px; margin-bottom:5px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             <div>
-              <div style="font-size:8.6pt; font-weight:900; color:#0b2239; letter-spacing:0.02em; text-transform:uppercase;">${esc(secTitle || 'SECTION')}</div>
-              ${sec.instruction ? `<div style="font-size:7.2pt; font-weight:600; color:#334155; font-style:italic;">${esc(sec.instruction)}</div>` : ''}
+              <div style="font-size:8.6pt; font-weight:900; color:#000000; letter-spacing:0.02em; text-transform:uppercase;">${esc(secTitle || 'SECTION')}</div>
+              ${sec.instruction ? `<div style="font-size:7.2pt; font-weight:600; color:#222222; font-style:italic;">${esc(sec.instruction)}</div>` : ''}
             </div>
-            <div style="font-size:8pt; font-weight:900; color:#1A659F; white-space:nowrap; border-left:1px solid #bfdbfe; padding-left:7px;">${esc(formula)}</div>
+            <div style="font-size:8pt; font-weight:900; color:#000000; white-space:nowrap; border-left:1px solid #000000; padding-left:7px;">${esc(formula)}</div>
           </div>
           ${qHtml}
         </div>`;
     }).join('');
 
     return `
-      <div dir="${dirAttr}" style="position:relative; box-sizing:border-box; width:100%; font-family:'Anek Malayalam','Noto Sans Bengali','Amiri','Traditional Arabic',system-ui,sans-serif; font-size:${baseFs}; color:#0f172a; background:#ffffff; ${previewMode ? 'padding:10px 11px;' : 'padding:4px 5px 6px;'} -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-        ${paper.showWatermark !== false ? renderPdfWatermarkImg(0.032, 165) : ''}
+      <div dir="${dirAttr}" style="position:relative; box-sizing:border-box; width:100%; font-family:'Anek Malayalam','Noto Sans Bengali','Amiri','Traditional Arabic',system-ui,sans-serif; font-size:${baseFs}; color:#000000; background:#ffffff; ${previewMode ? 'padding:10px 11px;' : 'padding:4px 5px 6px;'} -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        ${paper.showWatermark !== false ? `<div style="filter:grayscale(100%) contrast(1.1);">${renderPdfWatermarkImg(0.032, 165)}</div>` : ''}
         <div style="position:relative; z-index:1;">
-          <!-- Header -->
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:2px solid #0b2239; padding-bottom:5px; margin-bottom:5px;">
-            <img src="${TMS_LOGO}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0;" />
+          <!-- Header (Full B&W) -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:2px solid #000000; padding-bottom:5px; margin-bottom:5px;">
+            <img src="${TMS_LOGO}" alt="TGCIS" style="width:36px; height:36px; object-fit:contain; flex-shrink:0; filter:grayscale(100%) contrast(1.3);" />
             <div style="flex:1; text-align:center;">
-              <div style="font-size:9.6pt; font-weight:900; color:#0b2239; line-height:1.15; letter-spacing:0.01em;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-              <div style="font-size:6.8pt; font-weight:700; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>
-              <div style="font-size:8pt; font-weight:800; color:#0f172a; margin-top:2px;">${esc(paper.term || 'Official Examination')}</div>
+              <div style="font-size:9.6pt; font-weight:900; color:#000000; line-height:1.15; letter-spacing:0.01em;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+              <div style="font-size:6.8pt; font-weight:700; color:#222222; letter-spacing:0.06em; text-transform:uppercase;">TGCIS-MAJHIKHANDA &bull; Run by: Thaiba Heritage, Kolkata</div>
+              <div style="font-size:8pt; font-weight:800; color:#000000; margin-top:2px;">${esc(paper.term || 'Official Examination')}</div>
             </div>
             <div style="text-align:right; flex-shrink:0;">
-              <div style="display:inline-block; padding:2px 6px; border:1.3px solid #1A659F; border-radius:4px; font-size:7.6pt; font-weight:900; color:#1A659F; background:#eef5fa;">${esc(paper.setLabel || 'SET A')}</div>
-              <div style="font-size:6pt; font-weight:700; color:#475569; margin-top:2px;">${esc(code)}</div>
+              <div style="display:inline-block; padding:2px 6px; border:1.4px solid #000000; border-radius:3px; font-size:7.6pt; font-weight:900; color:#000000; background:#f2f2f2;">${esc(paper.setLabel || 'SET A')}</div>
+              <div style="font-size:6pt; font-weight:700; color:#222222; margin-top:2px;">${esc(code)}</div>
             </div>
           </div>
 
-          ${stampText ? `<div style="text-align:center; font-size:7.2pt; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; color:${isAnswerKey ? '#b91c1c' : '#1A659F'}; background:${isAnswerKey ? '#fef2f2' : '#eef5fa'}; border:1px dashed ${isAnswerKey ? '#ef4444' : '#93c5fd'}; border-radius:4px; padding:2px 6px; margin-bottom:5px;">${esc(stampText)}</div>` : ''}
+          ${stampText ? `<div style="text-align:center; font-size:7.2pt; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; color:#000000; background:#f2f2f2; border:1px dashed #000000; border-radius:3px; padding:2px 6px; margin-bottom:5px;">${esc(stampText)}</div>` : ''}
 
-          <!-- Subject & Exam Meta Grid -->
-          <table style="width:100%; border-collapse:collapse; margin-bottom:5px; font-size:7.8pt;">
+          <!-- Subject & Exam Meta Grid (No Pass Marks, Pure B&W) -->
+          <table style="width:100%; border-collapse:collapse; margin-bottom:5px; font-size:7.8pt; color:#000000;">
             <tr>
-              <td style="border:1px solid #64748b; padding:3px 6px; background:#f8fafc; width:40%;"><strong>SUBJECT:</strong> <span style="font-weight:900; color:#0b2239;">${esc(String(paper.subject || '—').toUpperCase())}</span></td>
-              <td style="border:1px solid #64748b; padding:3px 6px; background:#f8fafc; width:26%;"><strong>LEVEL:</strong> ${esc(paper.levelOrClass || '—')}</td>
-              <td style="border:1px solid #64748b; padding:3px 6px; background:#f8fafc; width:34%; text-align:right;"><strong>MAX MARKS:</strong> <span style="font-weight:900; color:#1A659F;">${esc(paper.maxMarks ?? 100)}</span></td>
+              <td style="border:1px solid #000000; padding:3px 6px; background:#f2f2f2; width:46%;"><strong>SUBJECT:</strong> <span style="font-weight:900;">${esc(String(paper.subject || '—').toUpperCase())}</span></td>
+              <td style="border:1px solid #000000; padding:3px 6px; background:#f2f2f2; width:26%;"><strong>LEVEL:</strong> ${esc(paper.levelOrClass || '—')}</td>
+              <td style="border:1px solid #000000; padding:3px 6px; background:#f2f2f2; width:28%; text-align:right;"><strong>MAX MARKS:</strong> <span style="font-weight:900;">${esc(paper.maxMarks ?? 100)}</span></td>
             </tr>
             <tr>
-              <td style="border:1px solid #64748b; padding:2.5px 6px;"><strong>DATE:</strong> ${esc(dateStr)}</td>
-              <td style="border:1px solid #64748b; padding:2.5px 6px;"><strong>TIME:</strong> ${esc(paper.duration || '2 Hours')}</td>
-              <td style="border:1px solid #64748b; padding:2.5px 6px; text-align:right;"><strong>PASS MARKS:</strong> ${esc(paper.passMarks ?? 33)}</td>
+              <td colspan="2" style="border:1px solid #000000; padding:2.5px 6px;"><strong>DATE:</strong> ${esc(dateStr)}</td>
+              <td style="border:1px solid #000000; padding:2.5px 6px; text-align:right;"><strong>TIME:</strong> ${esc(paper.duration || '2 Hours')}</td>
             </tr>
           </table>
 
           ${(!isAnswerKey && paper.showRegStrip !== false) ? `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid #334155; border-radius:4px; padding:3px 7px; margin-bottom:5px; font-size:7.4pt; background:#ffffff;">
-              <div style="display:flex; align-items:center; gap:5px;">
-                <strong>REG NO.:</strong>
-                <span style="display:inline-flex; gap:1px;">${Array.from({ length: 9 }).map(() => `<span style="display:inline-block; width:11px; height:12px; border:1px solid #475569;"></span>`).join('')}</span>
-              </div>
-              <div><strong>HALL:</strong> _________</div>
+            <div style="display:flex; align-items:center; justify-content:center; gap:6px; border:1.1px solid #000000; border-radius:3px; padding:4px 8px; margin-bottom:5px; font-size:8.2pt; background:#ffffff; color:#000000;">
+              <strong>REG NO.:</strong>
+              <span style="display:inline-flex; align-items:center; gap:2px;">
+                <span style="display:inline-flex; align-items:center; justify-content:center; padding:0 6px; height:17px; border:1.2px solid #000000; background:#efefef; font-weight:900; font-size:8.6pt; letter-spacing:0.06em;">CIS26</span>
+                ${Array.from({ length: 4 }).map(() => `<span style="display:inline-block; width:17px; height:17px; border:1.2px solid #000000; background:#ffffff;"></span>`).join('')}
+              </span>
             </div>
           ` : ''}
 
           ${(!isAnswerKey && instrLines.length) ? `
-            <div style="border-bottom:1px dashed #94a3b8; padding-bottom:4px; margin-bottom:4px; font-size:7pt; color:#334155; line-height:1.32;">
-              <strong style="color:#0b2239; text-transform:uppercase; letter-spacing:0.04em;">General Instructions:</strong>
+            <div style="border-bottom:1px dashed #333333; padding-bottom:4px; margin-bottom:4px; font-size:7pt; color:#111111; line-height:1.32;">
+              <strong style="color:#000000; text-transform:uppercase; letter-spacing:0.04em;">General Instructions:</strong>
               ${instrLines.map((ln, idx) => `<span style="margin-left:5px;">(${idx + 1}) ${esc(ln)}</span>`).join('')}
             </div>
           ` : ''}
 
           <!-- Sections & Questions -->
-          ${sectionsHtml || '<div style="text-align:center; padding:18px; color:#64748b; font-size:8.5pt;">Add or paste questions to preview the A5 paper.</div>'}
+          ${sectionsHtml || '<div style="text-align:center; padding:18px; color:#555555; font-size:8.5pt;">Add or paste questions to preview the A5 paper.</div>'}
 
-          <!-- Footer End Marker -->
-          <div style="margin-top:10px; padding-top:5px; border-top:1px solid #cbd5e1; text-align:center;">
-            <div style="font-size:7.5pt; font-weight:900; letter-spacing:0.14em; color:#0b2239;">* * * END OF ${isAnswerKey ? 'ANSWER KEY' : 'QUESTION PAPER'} * * *</div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:6.5pt; color:#64748b;">
+          <!-- Footer End Marker (Controller of Examinations only — no name) -->
+          <div style="margin-top:10px; padding-top:5px; border-top:1px solid #000000; text-align:center; color:#000000;">
+            <div style="font-size:7.5pt; font-weight:900; letter-spacing:0.14em;">* * * END OF ${isAnswerKey ? 'ANSWER KEY' : 'QUESTION PAPER'} * * *</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:6.8pt; color:#222222;">
               <span>${esc(code)} &bull; A5 Official Format</span>
-              <span>Controller of Examinations: <strong style="color:#1A659F;">${EXAM_CONTROLLER_NAME}</strong></span>
+              <span style="font-weight:800;">Controller of Examinations</span>
             </div>
           </div>
         </div>
