@@ -18,7 +18,7 @@ import { admissionService } from './admission-service.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
-import { mediaService } from './media-service.js';
+import { mediaService, compressImageDataUrl } from './media-service.js';
 import { ExamLogisticsModule } from './exam-logistics-module.js';
 
 const STUDENT_DOC_SLOTS = [
@@ -685,6 +685,7 @@ export class StudentModule {
     const photoUploadBtn = document.getElementById('ed-photo-upload-btn');
     const photoDelBtn = document.getElementById('ed-photo-del');
     let uploadedPhotoUrl = s.photo || null;
+    let photoChanged = false;
 
     const syncPhotoState = () => {
       const has = Boolean(uploadedPhotoUrl);
@@ -703,14 +704,23 @@ export class StudentModule {
       photoUploadBtn?.addEventListener('click', () => photoFile.click());
       photoFile.addEventListener('change', () => {
         const file = photoFile.files && photoFile.files[0];
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            uploadedPhotoUrl = e.target.result;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            // Auto-compress raw phone/camera photos immediately (~25-45 KB) so save & sync never choke
+            const compressed = await compressImageDataUrl(e.target.result, { maxWidth: 420, maxHeight: 560, quality: 0.82 });
+            uploadedPhotoUrl = compressed || e.target.result;
+            photoChanged = true;
             syncPhotoState();
-          };
-          reader.readAsDataURL(file);
-        }
+            UIComponents.showToast('Photo ready (auto-compressed). Click Save Changes.', 'info');
+          } catch (err) {
+            uploadedPhotoUrl = e.target.result;
+            photoChanged = true;
+            syncPhotoState();
+          }
+        };
+        reader.readAsDataURL(file);
       });
     }
 
@@ -723,6 +733,7 @@ export class StudentModule {
       });
       if (!ok) return;
       uploadedPhotoUrl = null;
+      photoChanged = true;
       if (photoFile) photoFile.value = '';
       syncPhotoState();
       UIComponents.showToast('Photo cleared. Click Save Changes to update the student record.', 'info');
@@ -730,42 +741,78 @@ export class StudentModule {
 
     document.getElementById('ed-cancel')?.addEventListener('click', () => UIComponents.closeModal());
     document.getElementById('ed-save')?.addEventListener('click', async () => {
-      const name = document.getElementById('ed-name').value.trim();
+      const name = (document.getElementById('ed-name')?.value || '').trim();
       if (!name) { UIComponents.showToast('Student name is required.', 'warning'); return; }
 
-      const ext = StudentModule.readExtendedStudentFields('ed', document.getElementById('ed-phone').value.trim());
-      const updatedData = {
-        fullName: name.toUpperCase(),
-        admissionNo: document.getElementById('ed-admission').value.trim(),
-        dob: document.getElementById('ed-dob').value || null,
-        gender: document.getElementById('ed-gender').value,
-        level: document.getElementById('ed-level')?.value || null,
-        grade: document.getElementById('ed-grade').value || null,
-        category: (document.getElementById('ed-category')?.value || 'GENERAL').trim().toUpperCase(),
-        isOrphan: Boolean(document.getElementById('ed-is-orphan')?.checked),
-        guardianPhone: document.getElementById('ed-phone').value.trim(),
-        status: document.getElementById('ed-status').value,
-        photo: uploadedPhotoUrl || null,
-        school_id: document.getElementById('ed-school')?.value || s.school_id || 'tgcis',
-        schoolId: document.getElementById('ed-school')?.value || s.schoolId || 'tgcis',
-        documents: edDocs,
-        ...ext
-      };
+      const saveBtn = document.getElementById('ed-save');
+      const origLabel = saveBtn ? saveBtn.innerHTML : 'Save Changes';
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+      }
 
       try {
+        let finalPhotoUrl = uploadedPhotoUrl || null;
+        // Upload new photo via Drive Proxy when available; fall back seamlessly to tiny compressed JPEG (~30 KB)
+        if (photoChanged && finalPhotoUrl && String(finalPhotoUrl).startsWith('data:image/')) {
+          const compressed = await compressImageDataUrl(finalPhotoUrl, { maxWidth: 420, maxHeight: 560, quality: 0.8 });
+          finalPhotoUrl = compressed;
+          if (mediaService.isProxyEnabled()) {
+            try {
+              const folder = (document.getElementById('ed-admission')?.value || '').trim() || s.admissionNo || s.id || 'STU';
+              const up = await mediaService.uploadPhoto({
+                dataUrl: compressed,
+                folder,
+                fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`
+              });
+              if (up?.url) finalPhotoUrl = up.url;
+            } catch (proxyErr) {
+              console.warn('Drive proxy photo upload unavailable; saving compressed inline photo:', proxyErr?.message || proxyErr);
+            }
+          }
+        }
+
+        const primaryPhone = (document.getElementById('ed-phone')?.value || '').trim();
+        const ext = StudentModule.readExtendedStudentFields('ed', primaryPhone);
+        const targetSchool = document.getElementById('ed-school')?.value || s.schoolId || s.school_id || 'tgcis';
+        const updatedData = {
+          fullName: name.toUpperCase(),
+          admissionNo: (document.getElementById('ed-admission')?.value || '').trim(),
+          dob: document.getElementById('ed-dob')?.value || null,
+          gender: document.getElementById('ed-gender')?.value || 'Male',
+          level: document.getElementById('ed-level')?.value || null,
+          grade: document.getElementById('ed-grade')?.value || null,
+          category: (document.getElementById('ed-category')?.value || 'GENERAL').trim().toUpperCase(),
+          isOrphan: Boolean(document.getElementById('ed-is-orphan')?.checked),
+          guardianPhone: primaryPhone,
+          status: document.getElementById('ed-status')?.value || 'Active',
+          photo: finalPhotoUrl,
+          schoolId: targetSchool,
+          documents: edDocs,
+          ...ext
+        };
+
         if (s.id && !s.id.startsWith('std-')) {
-          await dbService.update('students', s.id, updatedData);
+          const saved = await dbService.update('students', s.id, updatedData);
+          if (saved && saved._syncError) {
+            throw new Error(saved._syncError);
+          }
         } else {
           Object.assign(s, updatedData);
         }
-        await auditService.log('STUDENT_UPDATED', 'STUDENTS', { studentId: s.id, name }, s.id);
-      } catch (err) {
-        Object.assign(s, updatedData);
-      }
+        await auditService.log('STUDENT_UPDATED', 'STUDENTS', { studentId: s.id, name, photoChanged }, s.id);
 
-      UIComponents.showToast('Student record saved successfully.', 'success');
-      UIComponents.closeModal();
-      StudentModule.render(container);
+        UIComponents.showToast('Student record saved successfully.', 'success');
+        UIComponents.closeModal();
+        StudentModule.render(container);
+      } catch (err) {
+        console.error('Failed to save student record:', err);
+        UIComponents.showToast(`Could not save changes: ${err?.message || 'Unknown error'}`, 'danger');
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = origLabel;
+        }
+      }
     });
 
     UIComponents.refreshIcons();
