@@ -315,10 +315,10 @@ export class AcademicModule {
       .map((lv) => {
         const list = assigns.filter((a) => a.level === lv);
         return `
-          <div style="border:1px solid var(--border-color, #e2e8f0); border-radius:14px; padding:14px; background:var(--card-bg, #ffffff); display:flex; flex-direction:column; gap:10px;">
+          <div class="lt-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <div>
-                <span class="badge badge-info" style="font-weight:800; font-size:0.78rem; padding:3px 10px;">${esc(lv)}</span>
+                <span class="badge badge-info lt-level-badge" style="font-weight:800; font-size:0.78rem; padding:3px 10px;">${esc(lv)}</span>
                 <span style="font-size:0.73rem; color:var(--text-muted); margin-left:6px;">${list.length} teacher${list.length === 1 ? '' : 's'}</span>
               </div>
               <button type="button" class="btn btn-secondary btn-xs btn-lt-edit-level" data-level="${esc(lv)}" style="border-radius:8px; font-weight:700;">
@@ -330,11 +330,11 @@ export class AcademicModule {
                 ${list.map((a) => {
                   const parsed = parseLevelRoleAndDuties(a.roleLabel);
                   return `
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border-radius:9px; background:rgba(26,101,159,0.06); border:1px solid rgba(26,101,159,0.18);">
+                  <div class="lt-member-row">
                     <div style="min-width:0; flex:1;">
-                      <div style="font-size:0.84rem; font-weight:700; color:var(--text-main, #0f172a); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(a.staffName || 'Staff')}</div>
+                      <div class="lt-member-name">${esc(a.staffName || 'Staff')}</div>
                       <div style="font-size:0.69rem; color:var(--text-muted);">${esc(parsed.title)}</div>
-                      ${parsed.duties.length ? `<div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:4px;">${parsed.duties.map((d) => `<span style="font-size:0.62rem; font-weight:700; padding:1px 6px; border-radius:999px; background:rgba(26,101,159,0.12); color:#1A659F; border:1px solid rgba(26,101,159,0.22);">${esc(d)}</span>`).join('')}</div>` : ''}
+                      ${parsed.duties.length ? `<div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:4px;">${parsed.duties.map((d) => `<span class="lt-duty-chip">${esc(d)}</span>`).join('')}</div>` : ''}
                     </div>
                     <button type="button" class="tms-table-action-btn btn-lt-del" data-id="${esc(a.id)}" title="Unassign ${esc(a.staffName || 'staff')} from ${esc(lv)}" style="color:#ef4444; width:26px; height:26px; flex-shrink:0;">
                       <i data-lucide="x" style="width:13px;height:13px;"></i>
@@ -342,7 +342,7 @@ export class AcademicModule {
                   </div>`;
                 }).join('')}
               </div>
-            ` : `<div style="font-size:0.78rem; color:var(--text-muted); padding:10px; border:1px dashed var(--border-color, #cbd5e1); border-radius:9px; text-align:center;">No teachers assigned yet</div>`}
+            ` : `<div class="lt-empty-box">No teachers assigned yet</div>`}
           </div>`;
       }).join('');
 
@@ -357,10 +357,10 @@ export class AcademicModule {
           .filter((a) => a.staffId === st.id)
           .sort((a, b) => String(a.level || '').localeCompare(String(b.level || ''), undefined, { numeric: true }));
         return `
-          <div style="border:1px solid var(--border-color, #e2e8f0); border-radius:14px; padding:14px; background:var(--card-bg, #ffffff); display:flex; flex-direction:column; gap:10px;">
+          <div class="lt-card">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div style="min-width:0;">
-                <div style="font-size:0.9rem; font-weight:800; color:var(--text-main, #0f172a);">${esc(st.name || 'Staff')}</div>
+                <div class="lt-member-name" style="font-size:0.9rem; font-weight:800;">${esc(st.name || 'Staff')}</div>
                 <div style="font-size:0.73rem; color:var(--text-muted);">${esc(st.designation || st.role || 'Faculty')} &bull; ${list.length} level${list.length === 1 ? '' : 's'}</div>
               </div>
               <button type="button" class="btn btn-secondary btn-xs btn-lt-edit-teacher" data-staff-id="${esc(st.id)}" style="border-radius:8px; font-weight:700; flex-shrink:0;">
@@ -370,7 +370,7 @@ export class AcademicModule {
             ${list.length ? `
               <div style="display:flex; flex-wrap:wrap; gap:6px;">
                 ${list.map((a) => `
-                  <span style="display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font-size:0.74rem; font-weight:800; background:rgba(26,101,159,0.12); color:#1A659F; border:1px solid rgba(26,101,159,0.28);">
+                  <span class="lt-level-pill">
                     ${esc(a.level)}
                     <button type="button" class="btn-lt-del" data-id="${esc(a.id)}" title="Remove ${esc(a.level)}" style="border:none; background:none; color:#ef4444; cursor:pointer; padding:0; display:inline-flex; line-height:1;">
                       <i data-lucide="x" style="width:12px;height:12px;"></i>
@@ -378,7 +378,7 @@ export class AcademicModule {
                   </span>
                 `).join('')}
               </div>
-            ` : `<div style="font-size:0.78rem; color:var(--text-muted); padding:8px 10px; border:1px dashed var(--border-color, #cbd5e1); border-radius:9px;">No levels assigned yet</div>`}
+            ` : `<div class="lt-empty-box">No levels assigned yet</div>`}
           </div>`;
       }).join('');
 

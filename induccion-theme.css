@@ -8338,3 +8338,97 @@ html.dark-hall-mode .mperm-pill.pill-view {
   background: rgba(245, 158, 11, 0.2) !important;
   color: #FCD34D !important;
 }
+
+/* ===== Academics -> Level Teachers Cards (Light & Dark Hall Mode) ===== */
+.lt-card {
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 14px;
+  padding: 14px;
+  background: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lt-member-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(26, 101, 159, 0.06);
+  border: 1px solid rgba(26, 101, 159, 0.18);
+}
+.lt-member-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lt-duty-chip {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(26, 101, 159, 0.12);
+  color: #1A659F;
+  border: 1px solid rgba(26, 101, 159, 0.22);
+}
+.lt-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(26, 101, 159, 0.12);
+  color: #1A659F;
+  border: 1px solid rgba(26, 101, 159, 0.28);
+}
+.lt-empty-box {
+  font-size: 0.78rem;
+  color: #64748B;
+  padding: 10px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 9px;
+  text-align: center;
+}
+
+body.dark-hall-mode .lt-card,
+html.dark-hall-mode .lt-card {
+  background: #141E2E !important;
+  border-color: #243347 !important;
+  color: #E2E8F0 !important;
+}
+body.dark-hall-mode .lt-member-row,
+html.dark-hall-mode .lt-member-row {
+  background: rgba(56, 189, 248, 0.08) !important;
+  border-color: rgba(56, 189, 248, 0.24) !important;
+}
+body.dark-hall-mode .lt-member-name,
+html.dark-hall-mode .lt-member-name {
+  color: #F8FAFC !important;
+}
+body.dark-hall-mode .lt-duty-chip,
+html.dark-hall-mode .lt-duty-chip,
+body.dark-hall-mode .lt-level-pill,
+html.dark-hall-mode .lt-level-pill {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #7DD3FC !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+body.dark-hall-mode .lt-empty-box,
+html.dark-hall-mode .lt-empty-box {
+  color: #94A3B8 !important;
+  border-color: #334155 !important;
+  background: rgba(15, 23, 42, 0.4) !important;
+}
+body.dark-hall-mode .lt-level-badge,
+html.dark-hall-mode .lt-level-badge {
+  background: rgba(26, 101, 159, 0.3) !important;
+  color: #BAE6FD !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+}
