@@ -229,6 +229,9 @@ export class StudentModule {
                 <button class="btn btn-secondary btn-sm btn-merit-log" data-id="${esc(s.id)}" title="Merits &amp; Conduct" style="color: #1A659F;"><i data-lucide="shield-check"></i> Merit</button>
                 <button class="btn btn-secondary btn-sm btn-view-profile" data-id="${esc(s.id)}" title="View Details"><i data-lucide="eye"></i> View</button>
                 <button class="btn btn-secondary btn-sm btn-record-biometrics" data-id="${esc(s.id)}" title="Record Biometrics & Face / NFC" style="color:#1A659F;"><i data-lucide="scan-face"></i> Biometrics</button>
+                ${canManage && !String(s.photo || '').trim() ? `
+                  <button class="btn btn-secondary btn-sm btn-quick-add-photo" data-id="${esc(s.id)}" title="Add Student Photo" style="color:#0284c7; border-color:#bae6fd;"><i data-lucide="camera"></i> Photo</button>
+                ` : ''}
                 ${canManage ? `
                   <button class="btn btn-secondary btn-sm btn-edit-student" data-id="${esc(s.id)}" title="Edit student"><i data-lucide="pencil"></i></button>
                   <button class="btn btn-secondary btn-sm btn-del-student" data-id="${esc(s.id)}" title="Delete student" style="color:#ef4444;"><i data-lucide="trash-2"></i></button>
@@ -305,6 +308,11 @@ export class StudentModule {
                   </td>
                   <td style="padding:14px 16px; text-align:right;">
                     <div style="display:flex; gap:6px; justify-content:flex-end; align-items:center;">
+                      ${canManage && !String(s.photo || '').trim() ? `
+                        <button type="button" class="tms-table-action-btn btn-quick-add-photo" data-id="${esc(s.id)}" title="Add Student Photo" style="color:#0284c7;">
+                          <i data-lucide="camera" style="width:16px;height:16px;"></i>
+                        </button>
+                      ` : ''}
                       <button type="button" class="tms-table-action-btn btn-record-biometrics" data-id="${esc(s.id)}" title="Collect Biometrics, Face &amp; NFC" style="color:#1A659F;">
                         <i data-lucide="scan-face" style="width:16px;height:16px;"></i>
                       </button>
@@ -353,6 +361,9 @@ export class StudentModule {
               <div class="ind-mobile-row-actions">
                 <span class="tms-status-pill">${esc((s.status || 'active').toLowerCase())}</span>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  ${canManage && !String(s.photo || '').trim() ? `
+                    <button type="button" class="tms-table-action-btn btn-quick-add-photo" data-id="${esc(s.id)}" title="Add Student Photo" style="color:#0284c7;"><i data-lucide="camera" style="width:15px;height:15px;"></i></button>
+                  ` : ''}
                   <button type="button" class="tms-table-action-btn btn-view-profile" data-id="${esc(s.id)}" title="View"><i data-lucide="eye" style="width:15px;height:15px;"></i></button>
                   <button type="button" class="tms-table-action-btn btn-record-biometrics" data-id="${esc(s.id)}" title="Biometrics"><i data-lucide="scan-face" style="width:15px;height:15px;"></i></button>
                   <button type="button" class="tms-table-action-btn btn-print-id" data-id="${esc(s.id)}" title="ID Card"><i data-lucide="id-card" style="width:15px;height:15px;"></i></button>
@@ -368,6 +379,7 @@ export class StudentModule {
 
         <!-- INDUCCION TablePagination Footer -->
         <div id="students-pagination" style="margin-top:12px;"></div>
+        <input type="file" id="students-quick-photo-input" accept="image/*" style="display:none;" />
       </div>
     </div>
   `;
@@ -1119,6 +1131,73 @@ export class StudentModule {
         defaultMode: 'bulk',
         onUpdate: () => this.render(container)
       });
+    });
+
+    const quickPhotoInput = container.querySelector('#students-quick-photo-input');
+    let quickPhotoTarget = null;
+    let quickPhotoBtn = null;
+    container.querySelectorAll('.btn-quick-add-photo').forEach((b) =>
+      b.addEventListener('click', () => {
+        const s = students.find((x) => x.id === b.dataset.id);
+        if (!s || !quickPhotoInput) return;
+        quickPhotoTarget = s;
+        quickPhotoBtn = b;
+        quickPhotoInput.value = '';
+        quickPhotoInput.click();
+      }));
+    quickPhotoInput?.addEventListener('change', async () => {
+      const file = quickPhotoInput.files && quickPhotoInput.files[0];
+      const s = quickPhotoTarget;
+      const btn = quickPhotoBtn;
+      if (!file || !s) return;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="spin" style="width:15px;height:15px;"></i>';
+        UIComponents.refreshIcons();
+      }
+      try {
+        UIComponents.showToast(`Uploading photo for ${s.fullName || 'student'}...`, 'info');
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = () => reject(new Error('Could not read image file'));
+          reader.readAsDataURL(file);
+        });
+        let finalPhotoUrl = await compressImageDataUrl(dataUrl, { maxWidth: 360, maxHeight: 480, quality: 0.78 }).catch(() => dataUrl);
+        if (mediaService.isProxyEnabled()) {
+          const folder = String(s.admissionNo || s.id || 'STU').trim();
+          const up = await mediaService.uploadPhoto({
+            dataUrl: finalPhotoUrl,
+            folder,
+            fileName: `${folder.replace(/[^a-z0-9_-]/gi, '_')}_photo.jpg`,
+            alreadyCompressed: true,
+            timeoutMs: 4000
+          }).catch(() => null);
+          if (up?.url) finalPhotoUrl = up.url;
+        }
+        if (s.id && !s.id.startsWith('std-')) {
+          const saved = await dbService.update('students', s.id, { photo: finalPhotoUrl });
+          if (saved && saved._syncError) throw new Error(saved._syncError);
+        } else {
+          s.photo = finalPhotoUrl;
+        }
+        auditService.log('STUDENT_PHOTO_ADDED', 'STUDENTS', { studentId: s.id, name: s.fullName }, s.id).catch(() => {});
+        UIComponents.showToast(`Photo added for ${s.fullName || 'student'}!`, 'success');
+        StudentModule.render(container);
+      } catch (err) {
+        console.error('Quick photo upload failed:', err);
+        UIComponents.showToast(`Could not upload photo: ${err?.message || 'Unknown error'}`, 'danger');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          UIComponents.refreshIcons();
+        }
+      } finally {
+        quickPhotoTarget = null;
+        quickPhotoBtn = null;
+        quickPhotoInput.value = '';
+      }
     });
 
     container.querySelectorAll('.btn-edit-student').forEach((b) =>
