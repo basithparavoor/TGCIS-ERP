@@ -12,8 +12,17 @@ import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
 import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
+import { formatDateDDMMYYYY, formatTime12h } from './config.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
+const formatTxDate = (t) => (t?.txDate ? formatDateDDMMYYYY(t.txDate) : (t?.createdAt || t?.created_at ? formatDateDDMMYYYY(t.createdAt || t.created_at) : '—'));
+const formatTxTime = (t) => {
+  const ts = t?.txTime || t?.verifiedAt || t?.verified_at || t?.createdAt || t?.created_at || '';
+  if (!ts) return '';
+  const out = formatTime12h(ts);
+  return out && out !== '—' ? out : '';
+};
+const localTimeHHMM = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 const CREDIT_CATEGORIES = ['Parent Deposit', 'Monthly Allowance', 'Weekly Allowance', 'Refund / Return', 'Gift / Scholarship', 'Other Deposit'];
 const DEBIT_CATEGORIES = ['Stationery & Books', 'Snacks / Canteen', 'Medical / Pharmacy', 'Haircut / Toiletries', 'Travel / Home', 'Clothes / Laundry', 'Phone / Recharge', 'Other Need'];
@@ -453,7 +462,7 @@ export class PocketMoneyModule {
         <table class="tms-table" style="width:100%;">
           <thead>
             <tr>
-              <th>DATE</th>
+              <th>DATE &amp; TIME</th>
               <th>STUDENT</th>
               <th>CATEGORY &amp; REMARKS</th>
               <th>WALLET / GIVEN BY</th>
@@ -467,9 +476,13 @@ export class PocketMoneyModule {
               const isCredit = t.txType === 'credit';
               const statusCls = t.status === 'verified' ? 'badge-success' : (t.status === 'rejected' ? 'badge-danger' : 'badge-warning');
               const holderLabel = t.walletHolderType === 'staff' ? `<span class="badge badge-warning">Staff: ${esc(t.staffName || 'Staff')}</span>` : `<span class="badge badge-secondary">Treasury Safe</span>`;
+              const txTimeStr = formatTxTime(t);
               return `
                 <tr>
-                  <td style="white-space:nowrap; font-size:0.8rem;">${esc(t.txDate || '')}</td>
+                  <td style="white-space:nowrap; font-size:0.8rem;">
+                    <div style="font-weight:700;">${esc(formatTxDate(t))}</div>
+                    ${txTimeStr ? `<div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-mono);">${esc(txTimeStr)}</div>` : ''}
+                  </td>
                   <td>
                     <div style="font-weight:700;">${esc(t.studentName || '—')}</div>
                     <div style="font-size:0.74rem; color:var(--text-muted);">${esc(t.admissionNo || '')}${t.level ? ' · ' + esc(t.level) : ''}</div>
@@ -508,7 +521,7 @@ export class PocketMoneyModule {
               <div class="ind-mobile-row-top">
                 <div>
                   <div class="ind-mobile-row-title">${esc(t.studentName || '—')}</div>
-                  <div class="ind-mobile-row-sub">${esc(t.txDate || '')} · ${esc(t.category || '')} · ${esc(t.walletHolderType === 'staff' ? ('Staff: ' + (t.staffName || '')) : 'Treasury')}</div>
+                  <div class="ind-mobile-row-sub">${esc(formatTxDate(t))}${formatTxTime(t) ? ` · ${esc(formatTxTime(t))}` : ''} · ${esc(t.category || '')} · ${esc(t.walletHolderType === 'staff' ? ('Staff: ' + (t.staffName || '')) : 'Treasury')}</div>
                 </div>
                 <strong style="color:${isCredit ? '#059669' : '#dc2626'};">${isCredit ? '+' : '−'}${fmtMoney(t.amount)}</strong>
               </div>
@@ -593,8 +606,8 @@ export class PocketMoneyModule {
         ]);
       } else {
         downloadCsv(`TGCIS-PocketMoney-Ledger-${new Date().toISOString().slice(0, 10)}.csv`, [
-          ['Date', 'Student', 'ID', 'Level', 'Type', 'Category', 'Mode', 'Amount (INR)', 'Wallet Holder', 'Staff Holder', 'Given/Collected By', 'Status', 'Remarks'],
-          ...filteredTxs.map((tx) => [tx.txDate || '', tx.studentName || '', tx.admissionNo || '', tx.level || '', tx.txType || '', tx.category || '', tx.paymentMode || '', Number(tx.amount || 0).toFixed(2), tx.walletHolderType || 'treasury', tx.staffName || '', tx.givenByStaffName || tx.recordedBy || '', tx.status || '', tx.remarks || ''])
+          ['Date', 'Time', 'Student', 'ID', 'Level', 'Type', 'Category', 'Mode', 'Amount (INR)', 'Wallet Holder', 'Staff Holder', 'Given/Collected By', 'Status', 'Remarks'],
+          ...filteredTxs.map((tx) => [formatTxDate(tx), formatTxTime(tx), tx.studentName || '', tx.admissionNo || '', tx.level || '', tx.txType || '', tx.category || '', tx.paymentMode || '', Number(tx.amount || 0).toFixed(2), tx.walletHolderType || 'treasury', tx.staffName || '', tx.givenByStaffName || tx.recordedBy || '', tx.status || '', tx.remarks || ''])
         ]);
       }
       UIComponents.showToast('Pocket money report exported to CSV.', 'success');
@@ -603,7 +616,7 @@ export class PocketMoneyModule {
     container.querySelector('#btn-pm-print')?.addEventListener('click', () => {
       const rows = (this._tab === 'accounts'
         ? filteredStudents.map((s) => `<tr><td>${esc(s.admissionNo)}</td><td><strong>${esc(s.fullName)}</strong></td><td>${esc(s.level || '')}</td><td style="text-align:right; font-weight:700;">${fmtMoney(this._balMap.get(s.id) || 0)}</td></tr>`)
-        : filteredTxs.map((tx) => `<tr><td>${esc(tx.txDate)}</td><td>${esc(tx.studentName)}</td><td>${esc(tx.txType.toUpperCase())}</td><td>${esc(tx.category)}</td><td>${esc(tx.walletHolderType === 'staff' ? ('Staff: ' + tx.staffName) : 'Treasury')}</td><td style="text-align:right;">${fmtMoney(tx.amount)}</td></tr>`)
+        : filteredTxs.map((tx) => `<tr><td>${esc(formatTxDate(tx))}${formatTxTime(tx) ? ` ${esc(formatTxTime(tx))}` : ''}</td><td>${esc(tx.studentName)}</td><td>${esc(tx.txType.toUpperCase())}</td><td>${esc(tx.category)}</td><td>${esc(tx.walletHolderType === 'staff' ? ('Staff: ' + tx.staffName) : 'Treasury')}</td><td style="text-align:right;">${fmtMoney(tx.amount)}</td></tr>`)
       ).join('');
       const head = this._tab === 'accounts'
         ? '<tr><th>ID</th><th>Student</th><th>Level</th><th style="text-align:right;">Balance</th></tr>'
@@ -746,6 +759,10 @@ export class PocketMoneyModule {
           <input type="date" class="form-input" id="pm-tx-date" value="${new Date().toISOString().slice(0, 10)}">
         </div>
         <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" class="form-input" id="pm-tx-time" value="${localTimeHHMM()}">
+        </div>
+        <div class="form-group">
           <label class="form-label">Approval Status</label>
           <select class="form-select" id="pm-tx-status" ${!canManage ? 'disabled' : ''}>
             <option value="verified" ${canManage ? 'selected' : ''}>Verified (Update Balance Now)</option>
@@ -791,6 +808,11 @@ export class PocketMoneyModule {
       const status = canManage ? (document.getElementById('pm-tx-status')?.value || 'verified') : 'pending';
       const nowIso = new Date().toISOString();
 
+      const txDateVal = document.getElementById('pm-tx-date')?.value || nowIso.slice(0, 10);
+      const txTimeVal = document.getElementById('pm-tx-time')?.value || localTimeHHMM();
+      const combinedLocal = new Date(`${txDateVal}T${txTimeVal}:00`);
+      const txTimestampIso = !isNaN(combinedLocal.getTime()) ? combinedLocal.toISOString() : nowIso;
+
       await dbService.insert('pocket_money_transactions', {
         schoolId: institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis'),
         studentId: st.id, studentName: st.fullName, admissionNo: st.admissionNo, level: st.level || null,
@@ -798,7 +820,7 @@ export class PocketMoneyModule {
         category: document.getElementById('pm-tx-cat')?.value || 'General',
         paymentMode: document.getElementById('pm-tx-mode')?.value || 'Cash',
         remarks: document.getElementById('pm-tx-remarks')?.value.trim() || null,
-        txDate: document.getElementById('pm-tx-date')?.value || nowIso.slice(0, 10),
+        txDate: txDateVal,
         status,
         walletHolderType: holderType,
         staffId: holderType === 'staff' ? staffSelId : null,
@@ -807,7 +829,7 @@ export class PocketMoneyModule {
         givenByStaffName: staffName,
         recordedBy: user.name || user.email || 'Staff',
         verifiedBy: status === 'verified' ? (user.name || user.email || 'Accountant') : null,
-        verifiedAt: status === 'verified' ? nowIso : null
+        verifiedAt: txTimestampIso
       });
       if (status === 'verified') await this.syncStudentBalance(st.id);
       await auditService.log(`POCKET_MONEY_${txType.toUpperCase()}`, 'POCKET_MONEY', { student: st.fullName, amount, holderType, staffName, status }, st.id);
@@ -957,7 +979,7 @@ export class PocketMoneyModule {
           <table class="tms-table" style="width:100%; font-size:0.82rem;">
             <thead><tr><th>Date</th><th>Category</th><th>By</th><th style="text-align:right;">In</th><th style="text-align:right;">Out</th><th style="text-align:right;">Bal</th></tr></thead>
             <tbody>
-              ${rows.length ? rows.map((r) => `<tr><td>${esc(r.txDate)}</td><td>${esc(r.category)}</td><td>${esc(r.givenByStaffName || r.recordedBy || '—')}</td><td style="text-align:right; color:#059669;">${r.txType === 'credit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; color:#dc2626;">${r.txType === 'debit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; font-weight:700;">${fmtMoney(r.running)}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center; padding:22px;">No transactions yet.</td></tr>'}
+              ${rows.length ? rows.map((r) => `<tr><td style="white-space:nowrap;">${esc(formatTxDate(r))}${formatTxTime(r) ? `<div style="font-size:0.68rem; color:var(--text-muted);">${esc(formatTxTime(r))}</div>` : ''}</td><td>${esc(r.category)}</td><td>${esc(r.givenByStaffName || r.recordedBy || '—')}</td><td style="text-align:right; color:#059669;">${r.txType === 'credit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; color:#dc2626;">${r.txType === 'debit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; font-weight:700;">${fmtMoney(r.running)}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center; padding:22px;">No transactions yet.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -969,10 +991,10 @@ export class PocketMoneyModule {
       maxWidth: '720px'
     });
     document.getElementById('btn-stmt-csv')?.addEventListener('click', () => {
-      downloadCsv(`Statement-${student.admissionNo || student.id}.csv`, [['Date', 'Type', 'Category', 'By', 'Amount', 'Status', 'Running Balance'], ...rows.map((r) => [r.txDate, r.txType, r.category, r.givenByStaffName || r.recordedBy || '', r.amount, r.status, r.running.toFixed(2)])]);
+      downloadCsv(`Statement-${student.admissionNo || student.id}.csv`, [['Date', 'Time', 'Type', 'Category', 'By', 'Amount', 'Status', 'Running Balance'], ...rows.map((r) => [formatTxDate(r), formatTxTime(r), r.txType, r.category, r.givenByStaffName || r.recordedBy || '', r.amount, r.status, r.running.toFixed(2)])]);
     });
     document.getElementById('btn-stmt-pdf')?.addEventListener('click', () => {
-      const trs = rows.map((r) => `<tr><td>${esc(r.txDate)}</td><td>${esc(r.category)}</td><td>${esc(r.givenByStaffName || '')}</td><td style="text-align:right;">${r.txType === 'credit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right;">${r.txType === 'debit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; font-weight:700;">${fmtMoney(r.running)}</td></tr>`).join('');
+      const trs = rows.map((r) => `<tr><td style="white-space:nowrap;">${esc(formatTxDate(r))}${formatTxTime(r) ? ` ${esc(formatTxTime(r))}` : ''}</td><td>${esc(r.category)}</td><td>${esc(r.givenByStaffName || '')}</td><td style="text-align:right;">${r.txType === 'credit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right;">${r.txType === 'debit' ? fmtMoney(r.amount) : ''}</td><td style="text-align:right; font-weight:700;">${fmtMoney(r.running)}</td></tr>`).join('');
       exportPdf(`Pocket Money Statement — ${student.fullName}`, `<p><strong>Collected:</strong> ${fmtMoney(totIn)} | <strong>Given:</strong> ${fmtMoney(totOut)} | <strong>Balance:</strong> ${fmtMoney(running)}</p><table style="width:100%; border-collapse:collapse; font-size:11px;" border="1" cellpadding="5"><thead><tr><th>Date</th><th>Category</th><th>Staff</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>${trs}</tbody></table>`, { filename: `PocketMoney-${student.admissionNo || student.fullName}` });
     });
   }
