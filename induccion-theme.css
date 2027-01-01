@@ -1270,7 +1270,10 @@ body.dark-hall-mode {
   --bg-canvas: #080C12;
   --bg-canvas-subtle: #0F1722;
   --surface: #111822;
+  --surface-card: #111822;
+  --card-bg: #111822;
   --bg-card: #111822;
+  --surface-hover: #161F2D;
   --bg-card-hover: #161F2D;
   --bg-sidebar: #0B2138;
   --bg-topbar: rgba(15, 23, 34, 0.92);
@@ -4845,6 +4848,131 @@ body.induccion-ui.dark-hall-mode .gap-tab-btn.is-active {
   border-color: #38BDF8;
   color: #FFFFFF;
 }
+
+/* General Attendance Modals (Edit & Preview) — Light & Dark Hall Mode */
+.ga-counts-bar {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+.ga-count-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.ga-count-pill.is-p { background: #DCFCE7; color: #15803D; }
+.ga-count-pill.is-a { background: #FEE2E2; color: #B91C1C; }
+.ga-count-pill.is-l { background: #FEF3C7; color: #B45309; }
+.ga-count-pill.is-s { background: #FFE4E6; color: #BE123C; }
+.ga-count-pill.is-t { background: #EEF5FA; color: #1A659F; }
+
+.ga-bio-bar {
+  background: rgba(26, 101, 159, 0.06);
+  border: 1.5px solid #BFDBFE;
+}
+.ga-bio-label { color: #1A659F; }
+.ga-bio-btn { background: #FFFFFF; }
+.ga-bio-face { color: #1A659F; border-color: #93C5FD; }
+.ga-bio-nfc { color: #047857; border-color: #6EE7B7; }
+.ga-bio-qr { color: #6D28D9; border-color: #C4B5FD; }
+
+.ga-roll-row {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+}
+.ga-roll-row.is-leave { background: rgba(245, 158, 11, 0.1); border-color: #F59E0B; }
+.ga-roll-row.is-sick { background: rgba(244, 63, 94, 0.09); border-color: #F43F5E; }
+.ga-roll-name { color: #0F172A; }
+.ga-roll-sub { color: #64748B; }
+
+.gap-meta-bar {
+  background: #F4F8FC;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+}
+.gap-meta-bar strong { color: #0F172A; }
+
+.gap-stu-row {
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+}
+.gap-stu-row.is-present { border-color: #86EFAC; }
+.gap-stu-row.is-absent { border-color: #FCA5A5; }
+.gap-stu-row.is-leave { border-color: #FCD34D; }
+.gap-stu-row.is-sick { border-color: #FDA4AF; }
+.gap-stu-name { color: #0F172A; }
+.gap-stu-sub { color: #64748B; }
+
+.gap-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+.gap-status-pill.is-present { background: #DCFCE7; color: #15803D; border-color: #86EFAC; }
+.gap-status-pill.is-absent { background: #FEE2E2; color: #B91C1C; border-color: #FCA5A5; }
+.gap-status-pill.is-leave { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+.gap-status-pill.is-sick { background: #FFE4E6; color: #9F1239; border-color: #FDA4AF; }
+
+body.induccion-ui.dark-hall-mode .ga-counts-bar {
+  background: #0D131C;
+  border-color: #263548;
+}
+body.induccion-ui.dark-hall-mode #btn-ga-all-a {
+  color: #F87171 !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+}
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-p { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35); }
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-a { background: rgba(239, 68, 68, 0.16); color: #F87171; border: 1px solid rgba(248, 113, 113, 0.35); }
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-l { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border: 1px solid rgba(251, 191, 36, 0.35); }
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-s { background: rgba(244, 63, 94, 0.16); color: #FB7185; border: 1px solid rgba(251, 113, 133, 0.35); }
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-t { background: rgba(56, 189, 248, 0.15); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.35); }
+
+body.induccion-ui.dark-hall-mode .ga-bio-bar {
+  background: rgba(26, 101, 159, 0.12);
+  border-color: rgba(56, 189, 248, 0.32);
+}
+body.induccion-ui.dark-hall-mode .ga-bio-label { color: #7DD3FC; }
+body.induccion-ui.dark-hall-mode .ga-bio-btn { background: #141C27; }
+body.induccion-ui.dark-hall-mode .ga-bio-face { color: #7DD3FC; border-color: rgba(56, 189, 248, 0.4); }
+body.induccion-ui.dark-hall-mode .ga-bio-nfc { color: #34D399; border-color: rgba(52, 211, 153, 0.4); }
+body.induccion-ui.dark-hall-mode .ga-bio-qr { color: #C4B5FD; border-color: rgba(196, 181, 253, 0.4); }
+
+body.induccion-ui.dark-hall-mode .ga-roll-row {
+  background: #141C27;
+  border-color: #263548;
+}
+body.induccion-ui.dark-hall-mode .ga-roll-row.is-leave { background: rgba(245, 158, 11, 0.12); border-color: rgba(251, 191, 36, 0.5); }
+body.induccion-ui.dark-hall-mode .ga-roll-row.is-sick { background: rgba(244, 63, 94, 0.12); border-color: rgba(251, 113, 133, 0.5); }
+body.induccion-ui.dark-hall-mode .ga-roll-name { color: #F8FAFC; }
+body.induccion-ui.dark-hall-mode .ga-roll-sub { color: #94A3B8; }
+
+body.induccion-ui.dark-hall-mode .gap-meta-bar {
+  background: #0D131C;
+  border-color: #263548;
+  border-left-color: #38BDF8;
+  color: #CBD5E1;
+}
+body.induccion-ui.dark-hall-mode .gap-meta-bar strong { color: #F8FAFC; }
+
+body.induccion-ui.dark-hall-mode .gap-stu-row {
+  background: #141C27;
+  border-color: #263548;
+}
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-present { border-color: rgba(52, 211, 153, 0.35); }
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-absent { border-color: rgba(248, 113, 113, 0.35); }
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-leave { border-color: rgba(251, 191, 36, 0.38); }
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-sick { border-color: rgba(251, 113, 133, 0.38); }
+body.induccion-ui.dark-hall-mode .gap-stu-name { color: #F8FAFC; }
+body.induccion-ui.dark-hall-mode .gap-stu-sub { color: #94A3B8; }
+
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-present { background: rgba(16, 185, 129, 0.16); color: #34D399; border-color: rgba(52, 211, 153, 0.4); }
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-absent { background: rgba(239, 68, 68, 0.16); color: #F87171; border-color: rgba(248, 113, 113, 0.4); }
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-leave { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border-color: rgba(251, 191, 36, 0.4); }
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-sick { background: rgba(244, 63, 94, 0.16); color: #FB7185; border-color: rgba(251, 113, 133, 0.4); }
 
 /* ==========================================================================
    UNIVERSAL INDUCCION TABLE TOOLS BAR: Filters | Sort + Asc/Desc | Columns

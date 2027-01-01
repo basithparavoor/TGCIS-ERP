@@ -3776,7 +3776,7 @@ export class AttendanceModule {
         </div>
 
         <!-- Toolbar & Live Counters -->
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; background:var(--surface-hover, #F8FAFC); border:1px solid var(--border-color, #E2E8F0); border-radius:12px;">
+        <div class="ga-counts-bar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; border-radius:12px;">
           <div id="ga-live-counts" style="display:flex; flex-wrap:wrap; gap:6px; font-size:0.75rem; font-weight:800;"></div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-all-p" style="border-radius:9px; font-weight:700;">Mark All P</button>
@@ -3785,17 +3785,17 @@ export class AttendanceModule {
         </div>
 
         <!-- Quick Biometric / Face / NFC / QR Scan Bar -->
-        <div style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:rgba(26,101,159,0.06); border:1.5px solid #BFDBFE; border-radius:12px;">
+        <div class="ga-bio-bar" style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; border-radius:12px;">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <span style="font-size:0.75rem; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.04em;">Quick Mark via Biometrics</span>
+            <span class="ga-bio-label" style="font-size:0.75rem; font-weight:800; text-transform:uppercase; letter-spacing:0.04em;">Quick Mark via Biometrics</span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-face" style="border-radius:9px; font-weight:700; color:#1A659F; border-color:#93C5FD; background:#FFFFFF;">
+              <button type="button" class="btn btn-secondary btn-sm ga-bio-btn ga-bio-face" id="btn-ga-scan-face" style="border-radius:9px; font-weight:700;">
                 <i data-lucide="scan-face" style="width:14px; height:14px;"></i> Scan Face
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-nfc" style="border-radius:9px; font-weight:700; color:#047857; border-color:#6EE7B7; background:#FFFFFF;">
+              <button type="button" class="btn btn-secondary btn-sm ga-bio-btn ga-bio-nfc" id="btn-ga-scan-nfc" style="border-radius:9px; font-weight:700;">
                 <i data-lucide="radio" style="width:14px; height:14px;"></i> Tap NFC
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-ga-scan-qr" style="border-radius:9px; font-weight:700; color:#6D28D9; border-color:#C4B5FD; background:#FFFFFF;">
+              <button type="button" class="btn btn-secondary btn-sm ga-bio-btn ga-bio-qr" id="btn-ga-scan-qr" style="border-radius:9px; font-weight:700;">
                 <i data-lucide="qr-code" style="width:14px; height:14px;"></i> Scan QR / ID
               </button>
             </div>
@@ -3850,11 +3850,11 @@ export class AttendanceModule {
       });
       if (countsEl) {
         countsEl.innerHTML = `
-          <span style="padding:3px 9px; border-radius:999px; background:#DCFCE7; color:#15803D;">P: ${p}</span>
-          <span style="padding:3px 9px; border-radius:999px; background:#FEE2E2; color:#B91C1C;">A: ${a}</span>
-          <span style="padding:3px 9px; border-radius:999px; background:#FEF3C7; color:#B45309;">Leave: ${l}</span>
-          <span style="padding:3px 9px; border-radius:999px; background:#FFE4E6; color:#BE123C;">Sick: ${sk}</span>
-          <span style="padding:3px 9px; border-radius:999px; background:#EEF5FA; color:#1A659F;">Total: ${pool.length}</span>
+          <span class="ga-count-pill is-p">P: ${p}</span>
+          <span class="ga-count-pill is-a">A: ${a}</span>
+          <span class="ga-count-pill is-l">Leave: ${l}</span>
+          <span class="ga-count-pill is-s">Sick: ${sk}</span>
+          <span class="ga-count-pill is-t">Total: ${pool.length}</span>
         `;
       }
     };
@@ -3877,22 +3877,22 @@ export class AttendanceModule {
         const leave = this._getActiveLeaveForStudent(s, dateVal);
         const sick = Boolean(s.isSick);
         const cur = leave ? 'leave' : (sick ? 'sick' : (statusMap.get(s.id) === 'absent' ? 'absent' : 'present'));
-        const rowBg = leave ? 'rgba(245,158,11,0.1)' : (sick ? 'rgba(244,63,94,0.09)' : 'var(--card-bg, #FFFFFF)');
-        const borderCol = leave ? '#F59E0B' : (sick ? '#F43F5E' : 'var(--border-color, #E2E8F0)');
+        const rowStateCls = leave ? 'is-leave' : (sick ? 'is-sick' : '');
+        const borderCol = leave ? '#F59E0B' : (sick ? '#F43F5E' : '#BFDBFE');
 
         return `
-          <div class="ga-roll-row" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid ${borderCol}; border-radius:12px; background:${rowBg}; flex-wrap:nowrap;">
+          <div class="ga-roll-row ${rowStateCls}" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; flex-wrap:nowrap;">
             <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
               ${this._renderStudentAvatar(s, 40, borderCol)}
               <div style="min-width:0; flex:1;">
-                <div style="font-weight:800; font-size:0.86rem; color:var(--text-primary, #0F172A); line-height:1.2; overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
-                <div style="font-size:0.72rem; color:var(--text-secondary, #64748B); margin-top:1px;">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
+                <div class="ga-roll-name" style="font-weight:800; font-size:0.86rem; line-height:1.2; overflow-wrap:anywhere;">${esc(s.fullName || 'Student')}</div>
+                <div class="ga-roll-sub" style="font-size:0.72rem; margin-top:1px;">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
               </div>
             </div>
             ${leave ? `
-              <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px; flex-shrink:0;">LEAVE</span>
+              <span class="gap-status-pill is-leave">LEAVE</span>
             ` : sick ? `
-              <span class="badge" style="background:#FFE4E6; color:#9F1239; border:1.5px solid #F43F5E; font-weight:800; font-size:0.72rem; padding:4px 10px; border-radius:999px; flex-shrink:0;">SICK</span>
+              <span class="gap-status-pill is-sick">SICK</span>
             ` : `
               <div style="display:inline-flex; gap:6px; flex-shrink:0;">
                 <button type="button" class="att-status-btn btn-p ga-tog ${cur === 'present' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="present">P</button>
@@ -4196,7 +4196,7 @@ export class AttendanceModule {
 
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="background:var(--surface-hover, #F4F8FC); border:1px solid var(--border-color, #CBD5E1); border-left:4px solid #1A659F; border-radius:12px; padding:10px 14px; font-size:0.8rem; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
+        <div class="gap-meta-bar" style="border-left:4px solid #1A659F; border-radius:12px; padding:10px 14px; font-size:0.8rem; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
           <span><strong>Date:</strong> ${esc(dateDisplay)}</span>
           <span><strong>Time:</strong> ${esc(timeDisplay)}</span>
           <span><strong>Scope:</strong> ${esc(scopeLabel)}</span>
@@ -4262,17 +4262,18 @@ export class AttendanceModule {
       }
       listEl.innerHTML = rows.map(e => {
         const stu = stuMap.get(e.studentId) || { fullName: e.fullName, admissionNo: e.admissionNo, level: e.level, photo: e.photo };
-        const sm = statusMeta[e.status] || statusMeta.present;
+        const stKey = statusMeta[e.status] ? e.status : 'present';
+        const sm = statusMeta[stKey];
         return `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1.5px solid ${sm.border}; border-radius:12px; background:var(--card-bg, #FFFFFF);">
+          <div class="gap-stu-row is-${esc(stKey)}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-radius:12px;">
             <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
               ${this._renderStudentAvatar(stu, 40, sm.border)}
               <div style="min-width:0; flex:1;">
-                <div style="font-weight:800; font-size:0.86rem; color:var(--text-primary, #0F172A); line-height:1.2; overflow-wrap:anywhere;">${esc(e.fullName || 'Student')}</div>
-                <div style="font-size:0.72rem; color:var(--text-secondary, #64748B); margin-top:1px;">${esc(e.admissionNo || '—')} ${e.level ? `• ${esc(e.level)}` : ''}</div>
+                <div class="gap-stu-name" style="font-weight:800; font-size:0.86rem; line-height:1.2; overflow-wrap:anywhere;">${esc(e.fullName || 'Student')}</div>
+                <div class="gap-stu-sub" style="font-size:0.72rem; margin-top:1px;">${esc(e.admissionNo || '—')} ${e.level ? `• ${esc(e.level)}` : ''}</div>
               </div>
             </div>
-            <span style="padding:4px 10px; border-radius:999px; font-size:0.7rem; font-weight:800; text-transform:uppercase; background:${sm.bg}; color:${sm.color}; border:1px solid ${sm.border}; flex-shrink:0;">${esc(sm.label)}</span>
+            <span class="gap-status-pill is-${esc(stKey)}">${esc(sm.label)}</span>
           </div>
         `;
       }).join('');
