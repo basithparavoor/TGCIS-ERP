@@ -15,7 +15,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { TMS_LOGO } from './logo.js';
-import { downloadCsv } from './export-utils.js';
+import { downloadCsv, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 
 export const EVENT_CATEGORIES = [
   { id: 'all', name: 'All Categories', color: '#64748b', trackColor: '#f1f5f9', badgeClass: 'is-all', icon: 'layers' },
@@ -2595,100 +2595,282 @@ export class CalendarModule {
   }
 
   /**
-   * Official Printable Academic Calendar Poster (A4) with Full Year / Month scope toggle
+   * Official Printable Academic Calendar (A4 PDF) with mobile-friendly card preview & month-grouped structure
    */
   static openPrintCalendarModal() {
     const esc = (v) => UIComponents.escapeHtml(v || '');
-    const emblem = TMS_LOGO ? TMS_LOGO.emblemSvg(50) : '';
     const year = (this._currentDate || new Date()).getFullYear();
     const month = (this._currentDate || new Date()).getMonth() + 1;
     const monthName = MONTH_NAMES[month - 1];
     const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+    const session = String(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || year);
     const allSorted = [...(this._calendarStore.events || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    let scope = 'year';
+    const monthSorted = allSorted.filter(e => String(e.date || '').startsWith(monthPrefix));
+    const filteredSorted = [...this._getFilteredEvents()].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const hasFilter = this._selectedCategory !== 'all' || Boolean((this._searchQuery || '').trim());
+    let scope = hasFilter ? 'filtered' : 'year';
 
-    const buildRowsHtml = (list) => list.map(ev => {
-      const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+    const getList = (s) => (s === 'month' ? monthSorted : s === 'filtered' ? filteredSorted : allSorted);
+    const getDayShort = (ymd) => {
+      const d = new Date(`${String(ymd || '').slice(0, 10)}T00:00:00`);
+      return isNaN(d.getTime()) ? '' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+    };
+    const groupByMonth = (list) => {
+      const map = new Map();
+      list.forEach(ev => {
+        const key = String(ev.date || '').slice(0, 7) || 'other';
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(ev);
+      });
+      return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    };
+    const monthLabel = (ym) => {
+      const [yStr, mStr] = String(ym || '').split('-');
+      const mIdx = parseInt(mStr, 10) - 1;
+      return (mIdx >= 0 && mIdx < 12) ? `${MONTH_NAMES[mIdx]} ${yStr}` : ym;
+    };
+    const summarize = (list) => {
+      const c = { total: list.length, holiday: 0, islamic: 0, hijri_month: 0, observance: 0, other: 0 };
+      list.forEach(e => {
+        if (e.type === 'holiday') c.holiday++;
+        else if (e.type === 'islamic') c.islamic++;
+        else if (e.type === 'hijri_month') c.hijri_month++;
+        else if (e.type === 'observance') c.observance++;
+        else c.other++;
+      });
+      return c;
+    };
+
+    const buildPdfHtml = (list, sc) => {
+      const sum = summarize(list);
+      const groups = groupByMonth(list);
+      const titleText = sc === 'month'
+        ? `Academic Calendar — ${monthName} ${year}`
+        : sc === 'filtered'
+          ? `Academic Calendar — Filtered View (${session})`
+          : `Annual Academic & Event Calendar — Session ${session}`;
+      const subText = sc === 'month'
+        ? `Monthly schedule for ${monthName} ${year} • ${sum.total} scheduled event(s)`
+        : sc === 'filtered'
+          ? `${this._selectedCategory !== 'all' ? `Category: ${this._getCategoryName(this._selectedCategory)}` : 'All Categories'}${this._searchQuery ? ` • Search: "${this._searchQuery}"` : ''} • ${sum.total} event(s)`
+          : `Official institutional schedule covering ${groups.length} month(s) • ${sum.total} scheduled event(s)`;
+      const refCode = `CAL-${session.replace(/\s+/g, '')}-${sc.toUpperCase()}`;
+
+      const legendCats = EVENT_CATEGORIES.filter(c => c.id !== 'all' && list.some(e => e.type === c.id));
+
       return `
-        <tr>
-          <td style="padding:6px 10px; border:1px solid #cbd5e1; font-weight:700; white-space:nowrap;" class="font-mono">${esc(formatDateDDMMYYYY(ev.date))}</td>
-          <td style="padding:6px 10px; border:1px solid #cbd5e1;"><strong>${esc(ev.name)}</strong></td>
-          <td style="padding:6px 10px; border:1px solid #cbd5e1;"><span style="color:${cat.color}; font-weight:700;">${esc(cat.name)}</span></td>
-          <td style="padding:6px 10px; border:1px solid #cbd5e1; text-transform:capitalize;">${esc(ev.target_audience || 'All Campus')}</td>
-          <td style="padding:6px 10px; border:1px solid #cbd5e1; font-size:0.7rem; color:#64748b;">${esc(ev.description || '—')}</td>
-        </tr>
+        <div style="font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; position:relative; padding:4px 2px;">
+          ${renderPdfWatermarkImg()}
+          ${renderPdfBrandHeader({
+            badge: 'Academic Operations',
+            refNo: refCode,
+            date: formatDateDDMMYYYY(new Date()),
+            docTitle: titleText,
+            docSubtitle: subText
+          })}
+
+          <!-- Summary KPI Strip -->
+          <div style="position:relative; z-index:1; display:table; width:100%; table-layout:fixed; border-collapse:separate; border-spacing:6px 0; margin:10px -6px 10px;">
+            ${[
+              { lbl: 'Total Events', val: sum.total, bg: '#eef5fa', bd: '#bfdbfe', col: '#1A659F' },
+              { lbl: 'Official Holidays', val: sum.holiday, bg: '#fffbeb', bd: '#fde68a', col: '#b45309' },
+              { lbl: 'Islamic / Scholarly', val: sum.islamic, bg: '#ecfdf5', bd: '#a7f3d0', col: '#047857' },
+              { lbl: 'Hijri Months', val: sum.hijri_month, bg: '#f0f9ff', bd: '#bae6fd', col: '#0369a1' },
+              { lbl: 'Observances', val: sum.observance, bg: '#f8fafc', bd: '#cbd5e1', col: '#334155' }
+            ].map(k => `
+              <div style="display:table-cell; background:${k.bg}; border:1px solid ${k.bd}; border-radius:7px; padding:6px 8px; text-align:center;">
+                <div style="font-size:15px; font-weight:800; color:${k.col}; line-height:1.1;">${k.val}</div>
+                <div style="font-size:8.5px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.03em; margin-top:2px;">${k.lbl}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${legendCats.length ? `
+            <div style="position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:6px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:12px; font-size:9px; font-weight:700; color:#334155;">
+              ${legendCats.map(cat => `<span style="display:inline-flex; align-items:center; gap:4px;"><i style="display:inline-block; width:7px; height:7px; border-radius:50%; background:${cat.color};"></i>${esc(cat.name)}</span>`).join('')}
+            </div>
+          ` : ''}
+
+          <!-- Month-by-Month Structured Sections -->
+          ${groups.map(([ym, evs]) => `
+            <div style="position:relative; z-index:1; margin-bottom:12px;">
+              <div style="background:#0B2239; color:#ffffff; padding:5px 10px; border-radius:6px 6px 0 0; display:flex; justify-content:space-between; align-items:center; break-after:avoid; page-break-after:avoid;">
+                <span style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em;">${esc(monthLabel(ym))}</span>
+                <span style="font-size:9px; font-weight:700; background:rgba(56,189,248,0.22); color:#bae6fd; padding:1px 7px; border-radius:999px;">${evs.length} event${evs.length === 1 ? '' : 's'}</span>
+              </div>
+              <table style="width:100%; border-collapse:collapse; font-size:9.5px; border:1px solid #cbd5e1; border-top:none;">
+                <thead>
+                  <tr style="background:#eef5fa; color:#0f172a; text-align:left;">
+                    <th style="width:14%; padding:5px 8px; border:1px solid #cbd5e1; font-size:8.5px; text-transform:uppercase;">Date</th>
+                    <th style="width:8%; padding:5px 6px; border:1px solid #cbd5e1; font-size:8.5px; text-transform:uppercase; text-align:center;">Day</th>
+                    <th style="width:45%; padding:5px 8px; border:1px solid #cbd5e1; font-size:8.5px; text-transform:uppercase;">Event, Observance &amp; Notes</th>
+                    <th style="width:21%; padding:5px 8px; border:1px solid #cbd5e1; font-size:8.5px; text-transform:uppercase;">Category</th>
+                    <th style="width:12%; padding:5px 6px; border:1px solid #cbd5e1; font-size:8.5px; text-transform:uppercase; text-align:center;">Audience</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${evs.map((ev, idx) => {
+                    const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+                    const bg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+                    const timeStr = (!ev.is_all_day && ev.start_time && ev.end_time) ? `${formatTime12h(ev.start_time)} – ${formatTime12h(ev.end_time)}` : '';
+                    return `
+                      <tr style="background:${bg}; break-inside:avoid; page-break-inside:avoid;">
+                        <td style="padding:5px 8px; border:1px solid #cbd5e1; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;">${esc(formatDateDDMMYYYY(ev.date))}</td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:${getDayShort(ev.date) === 'Sun' ? '#dc2626' : '#475569'};">${esc(getDayShort(ev.date))}</td>
+                        <td style="padding:5px 8px; border:1px solid #cbd5e1;">
+                          <div style="font-weight:800; color:#0f172a; line-height:1.25;">${esc(ev.name)}</div>
+                          ${(ev.description || timeStr) ? `<div style="font-size:8.2px; color:#64748b; margin-top:1px; line-height:1.3;">${timeStr ? `<strong>${esc(timeStr)}</strong>${ev.description ? ' • ' : ''}` : ''}${esc(ev.description || '')}</div>` : ''}
+                        </td>
+                        <td style="padding:5px 8px; border:1px solid #cbd5e1;">
+                          <span style="display:inline-block; background:${cat.trackColor || '#f1f5f9'}; color:${cat.color}; border:1px solid ${cat.color}40; font-size:8.2px; font-weight:800; padding:1.5px 6px; border-radius:999px; white-space:nowrap;">${esc(cat.name)}</span>
+                        </td>
+                        <td style="padding:5px 6px; border:1px solid #cbd5e1; text-align:center; text-transform:capitalize; font-size:8.6px; color:#334155;">${esc(ev.target_audience || 'All')}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `).join('') || `<div style="padding:24px; text-align:center; color:#64748b; border:1px dashed #cbd5e1; border-radius:8px;">No events scheduled in this scope.</div>`}
+
+          <!-- Official Signatories -->
+          <div style="position:relative; z-index:1; display:table; width:100%; margin-top:26px; font-size:9.5px; text-align:center; break-inside:avoid; page-break-inside:avoid;">
+            <div style="display:table-cell; width:40%; vertical-align:bottom; padding:0 16px;">
+              <div style="border-bottom:1.2px solid #0f172a; height:32px; margin-bottom:4px;"></div>
+              <strong>Academic Committee Secretary</strong>
+            </div>
+            <div style="display:table-cell; width:20%;"></div>
+            <div style="display:table-cell; width:40%; vertical-align:bottom; padding:0 16px;">
+              <div style="border-bottom:1.2px solid #0f172a; height:32px; margin-bottom:4px;"></div>
+              <strong>Principal (Official Seal)</strong>
+            </div>
+          </div>
+
+          ${renderPdfMiniFooter({ refNo: refCode, note: `${esc(TMS_CONFIG?.institution?.name || 'Thaiba Garden College of Integrated Studies')} • Generated ${formatDateDDMMYYYY(new Date())} • Session ${esc(session)}`, marginTop: '14px' })}
+        </div>
       `;
-    }).join('') || `<tr><td colspan="5" style="padding:18px; text-align:center; color:#64748b;">No events scheduled in this scope.</td></tr>`;
+    };
+
+    const buildPreviewHtml = (list) => {
+      const sum = summarize(list);
+      const groups = groupByMonth(list);
+      return `
+        <div class="cal-pv-summary">
+          <div class="cal-pv-kpi is-blue"><b>${sum.total}</b><span>Total</span></div>
+          <div class="cal-pv-kpi is-amber"><b>${sum.holiday}</b><span>Holidays</span></div>
+          <div class="cal-pv-kpi is-green"><b>${sum.islamic}</b><span>Islamic</span></div>
+          <div class="cal-pv-kpi is-sky"><b>${sum.hijri_month}</b><span>Hijri</span></div>
+          <div class="cal-pv-kpi is-slate"><b>${sum.observance}</b><span>Observances</span></div>
+        </div>
+        <div class="cal-pv-groups">
+          ${groups.map(([ym, evs]) => `
+            <div class="cal-pv-month">
+              <div class="cal-pv-month-hdr">
+                <span>${esc(monthLabel(ym))}</span>
+                <span class="cal-pv-month-cnt">${evs.length}</span>
+              </div>
+              <!-- Desktop Table -->
+              <div class="cal-pv-table-wrap">
+                <table class="cal-pv-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Day</th>
+                      <th>Event &amp; Notes</th>
+                      <th>Category</th>
+                      <th>Audience</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${evs.map(ev => {
+                      const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+                      return `
+                        <tr>
+                          <td class="is-date">${esc(formatDateDDMMYYYY(ev.date))}</td>
+                          <td class="is-day ${getDayShort(ev.date) === 'Sun' ? 'is-sun' : ''}">${esc(getDayShort(ev.date))}</td>
+                          <td>
+                            <div class="cal-pv-ev-name">${esc(ev.name)}</div>
+                            ${ev.description ? `<div class="cal-pv-ev-desc">${esc(ev.description)}</div>` : ''}
+                          </td>
+                          <td><span class="cal-pv-cat-pill" style="background:${cat.trackColor || '#f1f5f9'}; color:${cat.color}; border-color:${cat.color}40;">${esc(cat.name)}</span></td>
+                          <td class="is-aud">${esc(ev.target_audience || 'All')}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <!-- Mobile Stacked Cards (Zero Horizontal Overflow) -->
+              <div class="cal-pv-cards">
+                ${evs.map(ev => {
+                  const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+                  const d = new Date(`${String(ev.date).slice(0, 10)}T00:00:00`);
+                  const dayNum = isNaN(d.getTime()) ? '' : String(d.getDate()).padStart(2, '0');
+                  return `
+                    <div class="cal-pv-card" style="border-left-color:${cat.color};">
+                      <div class="cal-pv-card-date" style="color:${cat.color}; background:${cat.trackColor || '#f1f5f9'};">
+                        <b>${dayNum}</b>
+                        <span>${esc(getDayShort(ev.date))}</span>
+                      </div>
+                      <div class="cal-pv-card-body">
+                        <div class="cal-pv-ev-name">${esc(ev.name)}</div>
+                        <div class="cal-pv-card-meta">
+                          <span class="cal-pv-cat-pill" style="background:${cat.trackColor || '#f1f5f9'}; color:${cat.color}; border-color:${cat.color}40;">${esc(cat.name)}</span>
+                          <span>${esc(formatDateDDMMYYYY(ev.date))}</span>
+                        </div>
+                        ${ev.description ? `<div class="cal-pv-ev-desc">${esc(ev.description)}</div>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `).join('') || `<div class="cal-inspect-empty-ev">No events scheduled in this scope.</div>`}
+        </div>
+      `;
+    };
 
     const bodyHtml = `
-      <style>
-        @media print {
-          @page { size: A4 portrait; margin: 10mm; }
-          body * { visibility: hidden; }
-          #annual-cal-print, #annual-cal-print * { visibility: visible; }
-          #annual-cal-print { position: fixed; left: 0; top: 0; width: 100%; border: none !important; }
-          .cal-print-scope-bar { display: none !important; }
-        }
-      </style>
-      <div class="cal-print-scope-bar" style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
-        <span style="font-size:0.78rem; font-weight:700; color:var(--text-muted,#64748b);">Print Scope:</span>
-        <button type="button" class="btn btn-primary btn-xs" id="btn-print-scope-year">Full Session (${allSorted.length})</button>
-        <button type="button" class="btn btn-secondary btn-xs" id="btn-print-scope-month">${monthName} ${year} (${allSorted.filter(e => String(e.date || '').startsWith(monthPrefix)).length})</button>
-      </div>
-      <div id="annual-cal-print" style="background:#fff; color:#0f172a; padding:20px; border-radius:10px; border:1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
-        <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:12px; margin-bottom:16px;">
-          <div style="display:flex; justify-content:center; margin-bottom:4px;">${emblem}</div>
-          <h2 style="font-size:1.3rem; font-weight:800; color:#134e7a; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG?.institution?.name || 'Thaiba College of Integrated Studies')}</h2>
-          <div style="font-size:0.8rem; font-weight:600; color:#134e7a;">Run by : Thaiba Heritage, Kolkata</div>
-          <div id="cal-print-sub" style="font-size:0.75rem; color:#64748b;">ANNUAL INSTITUTIONAL ACADEMIC &amp; EVENT CALENDAR • SESSION ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</div>
+      <div class="cal-print-modal-wrap">
+        <div class="cal-print-scope-bar">
+          <button type="button" class="cal-pv-scope-btn ${scope === 'year' ? 'active' : ''}" data-pv-scope="year">Full Session (${allSorted.length})</button>
+          <button type="button" class="cal-pv-scope-btn ${scope === 'month' ? 'active' : ''}" data-pv-scope="month">${monthName} (${monthSorted.length})</button>
+          ${hasFilter ? `<button type="button" class="cal-pv-scope-btn ${scope === 'filtered' ? 'active' : ''}" data-pv-scope="filtered">Filtered (${filteredSorted.length})</button>` : ''}
         </div>
-        <table style="width:100%; border-collapse:collapse; font-size:0.75rem; border:1px solid #cbd5e1;">
-          <thead>
-            <tr style="background:#eef5fa; color:#0f172a; text-align:left;">
-              <th style="padding:6px 10px; border:1px solid #cbd5e1;">Date</th>
-              <th style="padding:6px 10px; border:1px solid #cbd5e1;">Event &amp; Observance</th>
-              <th style="padding:6px 10px; border:1px solid #cbd5e1;">Category</th>
-              <th style="padding:6px 10px; border:1px solid #cbd5e1;">Audience</th>
-              <th style="padding:6px 10px; border:1px solid #cbd5e1;">Details / Guidelines</th>
-            </tr>
-          </thead>
-          <tbody id="cal-print-tbody">${buildRowsHtml(allSorted)}</tbody>
-        </table>
-        <div style="display:flex; justify-content:space-between; margin-top:28px; font-size:0.75rem; text-align:center;">
-          <div style="width:40%;"><div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div><strong>Academic Committee Secretary</strong></div>
-          <div style="width:40%;"><div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div><strong>Principal (Official Seal)</strong></div>
-        </div>
+        <div id="cal-pv-content">${buildPreviewHtml(getList(scope))}</div>
       </div>
     `;
 
     UIComponents.openModal({
-      title: 'Print Academic Calendar (A4)',
-      size: 'lg',
+      title: 'Academic Calendar PDF Export (A4)',
+      size: 'xl',
       bodyHtml,
       footerHtml: `
-        <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
-        <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print / Save PDF</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Close</button>
+        <button type="button" class="btn btn-primary" id="btn-cal-export-pdf" style="background:linear-gradient(135deg,#1A659F 0%,#0F4C7A 100%); border:none;"><i data-lucide="file-down"></i> Download / Print A4 PDF</button>
       `
     });
 
-    const syncScope = (next) => {
-      scope = next;
-      const bY = document.getElementById('btn-print-scope-year');
-      const bM = document.getElementById('btn-print-scope-month');
-      const tb = document.getElementById('cal-print-tbody');
-      const sb = document.getElementById('cal-print-sub');
-      bY?.classList.toggle('btn-primary', scope === 'year');
-      bY?.classList.toggle('btn-secondary', scope !== 'year');
-      bM?.classList.toggle('btn-primary', scope === 'month');
-      bM?.classList.toggle('btn-secondary', scope !== 'month');
-      const list = scope === 'year' ? allSorted : allSorted.filter(e => String(e.date || '').startsWith(monthPrefix));
-      if (tb) tb.innerHTML = buildRowsHtml(list);
-      if (sb) sb.textContent = scope === 'year'
-        ? `ANNUAL INSTITUTIONAL ACADEMIC & EVENT CALENDAR • SESSION ${this._calendarStore.academic_year || year}`
-        : `MONTHLY ACADEMIC & EVENT CALENDAR • ${monthName.toUpperCase()} ${year}`;
-    };
-    document.getElementById('btn-print-scope-year')?.addEventListener('click', () => syncScope('year'));
-    document.getElementById('btn-print-scope-month')?.addEventListener('click', () => syncScope('month'));
+    document.querySelectorAll('[data-pv-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        scope = btn.getAttribute('data-pv-scope') || 'year';
+        document.querySelectorAll('[data-pv-scope]').forEach(b => b.classList.toggle('active', b === btn));
+        const content = document.getElementById('cal-pv-content');
+        if (content) content.innerHTML = buildPreviewHtml(getList(scope));
+      });
+    });
+
+    document.getElementById('btn-cal-export-pdf')?.addEventListener('click', () => {
+      const list = getList(scope);
+      const label = scope === 'month' ? `${monthName}_${year}` : scope === 'filtered' ? `Filtered_${session}` : `Session_${session}`;
+      exportPdf(`Academic Calendar — ${label.replace(/_/g, ' ')}`, buildPdfHtml(list, scope), {
+        filename: `TGCIS_Academic_Calendar_${label.replace(/\s+/g, '_')}`,
+        category: 'CAL',
+        showHeader: false,
+        showFooter: false
+      });
+    });
+
     UIComponents.refreshIcons();
   }
 }
