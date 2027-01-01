@@ -13,10 +13,46 @@ import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
-import { formatDateDDMMYYYY, formatDateTime12h } from './config.js';
+import { formatDateDDMMYYYY, formatDateTime12h, formatTime12h } from './config.js';
 import { StudentLeaveService, LEAVE_TYPES, formatOutDuration, isOfficialLeave, isPrincipalOrAdmin } from './student-leave-service.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
+
+function localTodayStr() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function toLocalDateFromIso(raw) {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return s.slice(0, 10);
+}
+
+function parseLeaveTimeMs(raw, fallbackDate = '', fallbackTime = '00:00') {
+  if (raw) {
+    const d = new Date(raw);
+    if (!isNaN(d.getTime())) return d.getTime();
+    const m = String(raw).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) {
+      const dd = new Date(`${m[3]}-${m[2]}-${m[1]}T${fallbackTime}:00`);
+      if (!isNaN(dd.getTime())) return dd.getTime();
+    }
+  }
+  if (fallbackDate) {
+    const dd = new Date(`${String(fallbackDate).slice(0, 10)}T${fallbackTime}:00`);
+    if (!isNaN(dd.getTime())) return dd.getTime();
+  }
+  return NaN;
+}
 
 function toLocalDateTimeInput(dateObj = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -31,6 +67,7 @@ export class StudentLeaveModule {
   static _search = '';
   static _levelFilter = 'all';
   static _typeFilter = 'all';
+  static _returnDateFilter = undefined; // defaults to today when viewing Returned History; '' = All Dates
 
   static async render(container) {
     this._container = container;
@@ -88,11 +125,12 @@ export class StudentLeaveModule {
     const activeLeaves = this._leaves.filter((l) => l.status === 'APPROVED_ON_LEAVE' && !l.actualReturn);
     const pendingLeaves = this._leaves.filter((l) => l.status === 'PENDING');
     const returnedLeaves = this._leaves.filter((l) => l.status === 'RETURNED' || Boolean(l.actualReturn));
-    const todayIso = new Date().toISOString().split('T')[0];
-    const returnedToday = returnedLeaves.filter((l) => {
-      const ref = String(l.returnedAt || l.updatedAt || '');
-      return ref.startsWith(todayIso);
-    });
+    const todayIso = localTodayStr();
+    if (this._returnDateFilter === undefined) this._returnDateFilter = todayIso;
+    const returnedToday = returnedLeaves.filter((l) => toLocalDateFromIso(l.returnedAt || l.actualReturn || l.updatedAt) === todayIso);
+
+    const curUser = authService.getCurrentUser() || {};
+    const isAdmin = isPrincipalOrAdmin(curUser) || PermissionEngine.isSuperAdmin();
 
     const q = this._search.trim().toLowerCase();
     const lv = this._levelFilter;
@@ -104,6 +142,10 @@ export class StudentLeaveModule {
       const stLevel = l.level || stu.level || '';
       if (lv !== 'all' && stLevel !== lv) return false;
       if (tp !== 'all' && (l.leaveType || '').toLowerCase() !== tp.toLowerCase()) return false;
+      if (this._tab === 'returned' && this._returnDateFilter) {
+        const retDay = toLocalDateFromIso(l.returnedAt || l.actualReturn || l.updatedAt);
+        if (retDay !== this._returnDateFilter) return false;
+      }
       if (!q) return true;
       return [l.studentName, l.admissionNo, l.gatePassNo, l.leaveType, l.reason, l.destination, l.issuedBy, l.returnedMarkedBy, stLevel]
         .filter(Boolean)
@@ -183,6 +225,13 @@ export class StudentLeaveModule {
               <option value="all">All Purposes</option>
               ${LEAVE_TYPES.map((t) => `<option value="${esc(t.label)}" ${this._typeFilter === t.label ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
             </select>
+            ${this._tab === 'returned' ? `
+              <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <input type="date" class="form-input" id="sl-return-date" value="${esc(this._returnDateFilter)}" title="Filter by Return Date" style="width:auto; min-width:162px;">
+                <button type="button" class="btn btn-sm ${this._returnDateFilter === todayIso ? 'btn-primary' : 'btn-secondary'}" id="btn-sl-ret-today" style="border-radius:999px; font-weight:700;">Today</button>
+                <button type="button" class="btn btn-sm ${!this._returnDateFilter ? 'btn-primary' : 'btn-secondary'}" id="btn-sl-ret-all" style="border-radius:999px; font-weight:700;">All Dates</button>
+              </div>
+            ` : ''}
           </div>
         </div>
 
@@ -303,6 +352,14 @@ export class StudentLeaveModule {
                               </button>
                             ` : `<span style="font-size:0.7rem; color:#1A659F; font-weight:700; padding:4px 8px;">Awaiting Principal</span>`}
                           ` : ''}
+                          ${(isAdmin && (isActive || isReturned)) ? `
+                            <button type="button" class="btn btn-secondary btn-sm btn-sl-missed-att" data-id="${esc(l.id)}" style="color:#1A659F; border-color:rgba(26,101,159,0.4);" title="View attendances held during this leave &amp; mark Present">
+                              <i data-lucide="calendar-check"></i> Leave Att.
+                            </button>
+                          ` : ''}
+                          <button type="button" class="btn btn-secondary btn-sm btn-sl-edit" data-id="${esc(l.id)}" title="Edit Leave / Purpose / Return Details">
+                            <i data-lucide="pencil"></i>
+                          </button>
                           <button type="button" class="btn btn-secondary btn-sm btn-sl-print" data-id="${esc(l.id)}" title="Print Gate Pass">
                             <i data-lucide="printer"></i>
                           </button>
@@ -330,14 +387,31 @@ export class StudentLeaveModule {
     this.bindEvents(container);
     UIComponents.refreshIcons();
     UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
   }
 
   static bindEvents(container) {
     container.querySelectorAll('[data-sl-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this._tab = btn.dataset.slTab;
+        if (this._tab === 'returned' && this._returnDateFilter === undefined) {
+          this._returnDateFilter = localTodayStr();
+        }
         this.render(container);
       });
+    });
+
+    container.querySelector('#sl-return-date')?.addEventListener('change', (e) => {
+      this._returnDateFilter = e.target.value;
+      this.render(container);
+    });
+    container.querySelector('#btn-sl-ret-today')?.addEventListener('click', () => {
+      this._returnDateFilter = localTodayStr();
+      this.render(container);
+    });
+    container.querySelector('#btn-sl-ret-all')?.addEventListener('click', () => {
+      this._returnDateFilter = '';
+      this.render(container);
     });
 
     container.querySelector('#sl-search-input')?.addEventListener('input', (e) => {
@@ -455,6 +529,20 @@ export class StudentLeaveModule {
         await StudentLeaveService.rejectLeave(leave.id, { rejectedBy: user.name || 'Staff' });
         UIComponents.showToast(`Leave request for ${leave.studentName} rejected.`, 'info');
         this.render(container);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-edit').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (leave) this.openEditLeaveModal(leave, container);
+      });
+    });
+
+    container.querySelectorAll('.btn-sl-missed-att').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const leave = this._leaves.find((l) => l.id === btn.dataset.id);
+        if (leave) this.openMissedAttendanceModal(leave);
       });
     });
 
@@ -836,6 +924,372 @@ export class StudentLeaveModule {
     UIComponents.enhanceAllSelects();
     UIComponents.enhanceAllDatePickers();
     UIComponents.enhanceAllTimePickers();
+  }
+
+  static openEditLeaveModal(leave, container) {
+    const user = authService.getCurrentUser() || {};
+    const isReturned = leave.status === 'RETURNED' || Boolean(leave.actualReturn);
+    const outObj = leave.outAt ? new Date(leave.outAt) : null;
+    const outDT = (outObj && !isNaN(outObj.getTime())) ? toLocalDateTimeInput(outObj) : `${leave.fromDate || localTodayStr()}T09:00`;
+    const [initOutDate, initOutTime] = outDT.split('T');
+
+    const retObj = leave.returnedAt ? new Date(leave.returnedAt) : (leave.actualReturn ? new Date(leave.actualReturn) : null);
+    const retDT = (retObj && !isNaN(retObj.getTime())) ? toLocalDateTimeInput(retObj) : toLocalDateTimeInput(new Date());
+    const [initRetDate, initRetTime] = isReturned ? retDT.split('T') : ['', ''];
+
+    const staffOptions = this._staff.map((st) => `<option value="${esc(st.name)}">${esc(st.name)}${st.designation ? ` (${esc(st.designation)})` : ''}</option>`).join('');
+    const currentType = leave.leaveType || 'Home Visit';
+    const hasCurrentType = LEAVE_TYPES.some((t) => t.label === currentType);
+
+    UIComponents.openModal({
+      title: `Edit Leave / Outpass — ${leave.studentName || 'Student'}`,
+      maxWidth: '640px',
+      bodyHtml: `
+        <form id="form-sl-edit" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="padding:10px 12px; border-radius:11px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.28); font-size:0.84rem;">
+            <strong>${esc(leave.studentName || 'Student')}</strong> &bull; <span class="font-mono">${esc(leave.admissionNo || '')}</span>${leave.level ? ` &bull; ${esc(leave.level)}` : ''} &bull; Pass: <strong>${esc(leave.gatePassNo || leave.id)}</strong>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700;">Purpose / Leave Type *</label>
+              <select class="form-select" id="sle-type">
+                ${!hasCurrentType ? `<option value="${esc(currentType)}" selected>${esc(currentType)}</option>` : ''}
+                ${LEAVE_TYPES.map((t) => `<option value="${esc(t.label)}" ${t.label === currentType ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700;">Destination / Place</label>
+              <input type="text" class="form-input" id="sle-dest" value="${esc(leave.destination || '')}">
+            </div>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Reason / Notes</label>
+            <input type="text" class="form-input" id="sle-reason" value="${esc(leave.reason || '')}">
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700;">Permission Granted By</label>
+              <select class="form-select" id="sle-staff">
+                <option value="${esc(leave.issuedBy || user.name || 'Staff')}" selected>${esc(leave.issuedBy || user.name || 'Staff')}</option>
+                ${staffOptions}
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700;">Guardian Phone</label>
+              <input type="tel" class="form-input font-mono" id="sle-phone" value="${esc(leave.emergencyPhone || '')}">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+            <div style="border:1px solid rgba(148,163,184,0.3); border-radius:12px; padding:10px 12px;">
+              <div style="font-size:0.78rem; font-weight:800; margin-bottom:6px;">Out Date &amp; Time *</div>
+              <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px;">
+                <input type="date" class="form-input" id="sle-out-date" value="${esc(initOutDate)}">
+                <input type="time" class="form-input" id="sle-out-time" value="${esc(initOutTime)}">
+              </div>
+            </div>
+            ${isReturned ? `
+              <div style="border:1px solid rgba(16,185,129,0.4); border-radius:12px; padding:10px 12px; background:rgba(16,185,129,0.05);">
+                <div style="font-size:0.78rem; font-weight:800; color:#059669; margin-bottom:6px;">Actual Return Date &amp; Time *</div>
+                <div style="display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px;">
+                  <input type="date" class="form-input" id="sle-ret-date" value="${esc(initRetDate)}">
+                  <input type="time" class="form-input" id="sle-ret-time" value="${esc(initRetTime)}">
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          ${isReturned ? `
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700;">Return Verified By</label>
+              <input type="text" class="form-input" id="sle-ret-by" value="${esc(leave.returnedMarkedBy || '')}">
+            </div>
+          ` : ''}
+        </form>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-sle-save"><i data-lucide="save"></i> Save Changes</button>
+      `
+    });
+
+    document.getElementById('btn-sle-save')?.addEventListener('click', async () => {
+      const leaveType = document.getElementById('sle-type')?.value || currentType;
+      const destination = document.getElementById('sle-dest')?.value?.trim() || leaveType;
+      const reason = document.getElementById('sle-reason')?.value?.trim() || destination;
+      const issuedBy = document.getElementById('sle-staff')?.value || leave.issuedBy || user.name || 'Staff';
+      const emergencyPhone = document.getElementById('sle-phone')?.value?.trim() || '';
+      const outD = (document.getElementById('sle-out-date')?.value || initOutDate).trim();
+      const outT = (document.getElementById('sle-out-time')?.value || initOutTime || '09:00').trim();
+      const outObjNew = new Date(`${outD}T${outT}:00`);
+      const outIso = !isNaN(outObjNew.getTime()) ? outObjNew.toISOString() : (leave.outAt || new Date().toISOString());
+
+      const updates = {
+        leaveType,
+        destination,
+        reason,
+        issuedBy,
+        emergencyPhone,
+        fromDate: outD,
+        outAt: outIso,
+        issuedAt: formatDateTime12h(outIso),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (isReturned) {
+        const retD = (document.getElementById('sle-ret-date')?.value || initRetDate).trim();
+        const retT = (document.getElementById('sle-ret-time')?.value || initRetTime || '18:00').trim();
+        const retObjNew = new Date(`${retD}T${retT}:00`);
+        if (!isNaN(retObjNew.getTime())) {
+          const retIso = retObjNew.toISOString();
+          updates.returnedAt = retIso;
+          updates.actualReturn = formatDateTime12h(retIso);
+          updates.toDate = retD;
+          updates.durationOut = formatOutDuration(outIso, retIso);
+          updates.totalDays = Math.max(1, Math.round((new Date(retD) - new Date(outD)) / 86400000) + 1);
+        }
+        const retBy = document.getElementById('sle-ret-by')?.value?.trim();
+        if (retBy) updates.returnedMarkedBy = retBy;
+      }
+
+      const activeSchool = institutionService.getActiveSchoolId();
+      const schoolId = leave.school_id || leave.schoolId || (activeSchool && activeSchool !== 'all' ? activeSchool : 'tgcis');
+      const fullRecord = {
+        ...leave,
+        ...updates,
+        school_id: schoolId,
+        studentName: leave.studentName || 'Student'
+      };
+      const saved = await dbService.upsert('student_leaves', fullRecord);
+      if (saved && saved._syncError) {
+        UIComponents.showToast(`Cloud sync failed: ${saved._syncError}`, 'danger');
+        return;
+      }
+      try {
+        auditService.log('STUDENT_LEAVE_UPDATED', `Updated leave ${leave.gatePassNo || leave.id} for ${leave.studentName} (Purpose: ${leaveType}).`, updates);
+      } catch (_) {}
+      UIComponents.closeModal();
+      UIComponents.showToast('Leave record updated & synced.', 'success');
+      window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: fullRecord }));
+      await this.render(container);
+    });
+
+    UIComponents.refreshIcons();
+    UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
+    UIComponents.enhanceAllTimePickers();
+  }
+
+  static async openMissedAttendanceModal(leave) {
+    const outMs = parseLeaveTimeMs(leave.outAt, leave.fromDate, '00:00');
+    const isReturned = leave.status === 'RETURNED' || Boolean(leave.actualReturn || leave.returnedAt);
+    const retMs = isReturned ? parseLeaveTimeMs(leave.returnedAt || leave.actualReturn, leave.toDate || leave.fromDate, '23:59') : Infinity;
+
+    let genSessions = [], attRecords = [];
+    try {
+      [genSessions, attRecords] = await Promise.all([
+        dbService.select('general_attendance_sessions', null, navigator.onLine !== false).catch(() => []),
+        dbService.select('attendance_records', null, navigator.onLine !== false).catch(() => [])
+      ]);
+    } catch (_) {}
+
+    const matchesStudent = (id, adm) =>
+      (leave.studentId && id === leave.studentId) ||
+      (leave.admissionNo && adm && String(adm).toLowerCase() === String(leave.admissionNo).toLowerCase());
+
+    const items = [];
+    // 1. General Attendance sessions held during this leave
+    (genSessions || []).forEach((sess) => {
+      const dt = String(sess.date || '').slice(0, 10);
+      if (!dt) return;
+      const tm = String(sess.time || '00:00').slice(0, 5);
+      const sessMs = parseLeaveTimeMs(sess.recordedAt, dt, tm);
+      const inRange = (!isNaN(sessMs) && !isNaN(outMs))
+        ? (sessMs >= outMs && sessMs <= retMs)
+        : (dt >= String(leave.fromDate || '').slice(0, 10) && (!isReturned || dt <= String(leave.toDate || leave.fromDate || '').slice(0, 10)));
+      if (!inRange) return;
+      const entries = Array.isArray(sess.entries) ? sess.entries : [];
+      const entryIdx = entries.findIndex((e) => matchesStudent(e.studentId || e.student_id, e.admissionNo || e.admission_no));
+      if (entryIdx < 0) return;
+      const entry = entries[entryIdx];
+      items.push({
+        key: `gen:${sess.id}:${entryIdx}`,
+        source: 'general',
+        sessionObj: sess,
+        entryIdx,
+        title: sess.sessionName || 'General Attendance',
+        date: dt,
+        time: sess.time ? formatTime12h(sess.time) : '',
+        sortMs: isNaN(sessMs) ? 0 : sessMs,
+        status: String(entry.status || 'present').toLowerCase()
+      });
+    });
+
+    // 2. Period / Daily attendance_records held during this leave
+    (attRecords || []).forEach((rec) => {
+      if (!matchesStudent(rec.studentId || rec.student_id, rec.admissionNo || rec.admission_no)) return;
+      const dt = String(rec.date || '').slice(0, 10);
+      if (!dt) return;
+      const recMs = parseLeaveTimeMs(null, dt, '12:00');
+      const inRange = (!isNaN(recMs) && !isNaN(outMs))
+        ? (recMs >= outMs - 43200000 && recMs <= retMs + 43200000) && (dt >= String(leave.fromDate || '').slice(0, 10) && (!isReturned || dt <= String(leave.toDate || leave.fromDate || '').slice(0, 10)))
+        : (dt >= String(leave.fromDate || '').slice(0, 10));
+      if (!inRange) return;
+      items.push({
+        key: `rec:${rec.id}`,
+        source: 'record',
+        recordObj: rec,
+        title: rec.className || rec.class_name || (rec.method ? String(rec.method).replace(/_/g, ' ') : 'Daily / Period'),
+        date: dt,
+        time: rec.time || '',
+        sortMs: isNaN(recMs) ? 0 : recMs,
+        status: String(rec.status || 'present').toLowerCase()
+      });
+    });
+
+    items.sort((a, b) => a.sortMs - b.sortMs);
+
+    const statusBadge = (st) => {
+      if (st === 'present') return `<span class="gap-status-pill is-present">PRESENT</span>`;
+      if (st === 'official_leave' || st === 'official') return `<span class="gap-status-pill is-official">OFFICIAL LEAVE</span>`;
+      if (st === 'leave') return `<span class="gap-status-pill is-leave">ON LEAVE</span>`;
+      if (st === 'absent') return `<span class="gap-status-pill is-absent">ABSENT</span>`;
+      if (st === 'sick') return `<span class="gap-status-pill is-sick">SICK</span>`;
+      return `<span class="badge badge-secondary">${esc(st.toUpperCase())}</span>`;
+    };
+
+    const markItemsPresent = async (targets) => {
+      let updatedCount = 0;
+      const user = authService.getCurrentUser() || {};
+      for (const it of targets) {
+        if (it.status === 'present') continue;
+        if (it.source === 'general') {
+          const sess = it.sessionObj;
+          const entries = Array.isArray(sess.entries) ? [...sess.entries] : [];
+          if (!entries[it.entryIdx]) continue;
+          entries[it.entryIdx] = { ...entries[it.entryIdx], status: 'present' };
+          let present = 0, absent = 0, lv = 0, ol = 0, sk = 0;
+          entries.forEach((e) => {
+            const s = String(e.status || '').toLowerCase();
+            if (s === 'official_leave') { ol++; present++; }
+            else if (s === 'leave') lv++;
+            else if (s === 'sick') sk++;
+            else if (s === 'absent') absent++;
+            else present++;
+          });
+          const updatedSess = {
+            ...sess,
+            entries,
+            counts: { total: entries.length, present, absent, leave: lv, officialLeave: ol, sick: sk },
+            updatedAt: new Date().toISOString()
+          };
+          await dbService.upsert('general_attendance_sessions', updatedSess);
+          it.sessionObj = updatedSess;
+          it.status = 'present';
+          updatedCount++;
+        } else if (it.source === 'record') {
+          const updatedRec = {
+            ...it.recordObj,
+            status: 'present',
+            updatedAt: new Date().toISOString()
+          };
+          await dbService.upsert('attendance_records', updatedRec);
+          it.recordObj = updatedRec;
+          it.status = 'present';
+          updatedCount++;
+        }
+      }
+      if (updatedCount > 0) {
+        try {
+          auditService.log('LEAVE_ATT_MARKED_PRESENT', `Admin ${user.name || ''} marked ${updatedCount} attendance session(s) as PRESENT during leave ${leave.gatePassNo || leave.id} for ${leave.studentName}.`, { leaveId: leave.id, count: updatedCount });
+        } catch (_) {}
+      }
+      return updatedCount;
+    };
+
+    const renderModalBody = () => {
+      const selectableCount = items.filter((i) => i.status !== 'present').length;
+      const bodyEl = document.getElementById('sl-missed-att-wrap');
+      if (!bodyEl) return;
+      bodyEl.innerHTML = `
+        <div class="gap-meta-bar" style="border-left:4px solid #1A659F; border-radius:12px; padding:10px 14px; font-size:0.8rem; display:flex; flex-wrap:wrap; gap:6px 14px; margin-bottom:12px;">
+          <span><strong>Student:</strong> ${esc(leave.studentName)}</span>
+          <span><strong>Purpose:</strong> ${esc(leave.leaveType || 'Leave')}</span>
+          <span><strong>Out:</strong> ${esc(leave.outAt ? formatDateTime12h(leave.outAt) : formatDateDDMMYYYY(leave.fromDate))}</span>
+          <span><strong>Return:</strong> ${esc(isReturned ? (leave.returnedAt ? formatDateTime12h(leave.returnedAt) : leave.actualReturn) : 'Still Out')}</span>
+        </div>
+        ${items.length ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+              <input type="checkbox" id="sl-ma-select-all" class="tms-table-checkbox" ${selectableCount === 0 ? 'disabled' : ''}>
+              <span>Select All Unmarked (${selectableCount})</span>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-sl-ma-bulk-present" disabled style="background:#059669; border:none; border-radius:9px; font-weight:700;">
+              <i data-lucide="check-check"></i> Mark Selected Present (0)
+            </button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:7px; max-height:360px; overflow-y:auto;">
+            ${items.map((it) => `
+              <div class="gap-stu-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                  <input type="checkbox" class="sl-ma-chk tms-table-checkbox" data-key="${esc(it.key)}" ${it.status === 'present' ? 'disabled' : ''}>
+                  <div style="min-width:0;">
+                    <div class="gap-stu-name" style="font-weight:800; font-size:0.86rem;">${esc(it.title)}</div>
+                    <div class="gap-stu-sub" style="font-size:0.72rem;">${esc(formatDateDDMMYYYY(it.date))}${it.time ? ` • ${esc(it.time)}` : ''} • ${it.source === 'general' ? 'General Session' : 'Period / Daily'}</div>
+                  </div>
+                </div>
+                <div style="display:inline-flex; align-items:center; gap:8px;">
+                  ${statusBadge(it.status)}
+                  ${it.status !== 'present'
+                    ? `<button type="button" class="btn btn-secondary btn-sm btn-sl-ma-one" data-key="${esc(it.key)}" style="color:#059669; border-color:rgba(16,185,129,0.45); font-weight:700; border-radius:8px;">Mark Present</button>`
+                    : `<span style="font-size:0.72rem; color:#059669; font-weight:700;">Done ✓</span>`}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div style="padding:30px 16px; text-align:center; color:var(--text-muted); font-size:0.86rem;">No attendance sessions were recorded during this leave window.</div>`}
+      `;
+
+      const syncBulkBtn = () => {
+        const checked = Array.from(bodyEl.querySelectorAll('.sl-ma-chk:checked'));
+        const btn = document.getElementById('btn-sl-ma-bulk-present');
+        if (btn) {
+          btn.disabled = checked.length === 0;
+          btn.innerHTML = `<i data-lucide="check-check"></i> Mark Selected Present (${checked.length})`;
+          UIComponents.refreshIcons();
+        }
+      };
+      bodyEl.querySelector('#sl-ma-select-all')?.addEventListener('change', (e) => {
+        bodyEl.querySelectorAll('.sl-ma-chk:not(:disabled)').forEach((chk) => { chk.checked = e.target.checked; });
+        syncBulkBtn();
+      });
+      bodyEl.querySelectorAll('.sl-ma-chk').forEach((chk) => chk.addEventListener('change', syncBulkBtn));
+      bodyEl.querySelectorAll('.btn-sl-ma-one').forEach((b) => b.addEventListener('click', async () => {
+        const target = items.find((x) => x.key === b.dataset.key);
+        if (!target) return;
+        b.disabled = true;
+        const n = await markItemsPresent([target]);
+        if (n > 0) UIComponents.showToast(`Marked "${target.title}" as PRESENT.`, 'success');
+        renderModalBody();
+      }));
+      bodyEl.querySelector('#btn-sl-ma-bulk-present')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const keys = new Set(Array.from(bodyEl.querySelectorAll('.sl-ma-chk:checked')).map((c) => c.dataset.key));
+        const targets = items.filter((x) => keys.has(x.key));
+        if (!targets.length) return;
+        btn.disabled = true;
+        const n = await markItemsPresent(targets);
+        UIComponents.showToast(`Marked ${n} attendance session(s) as PRESENT.`, 'success');
+        renderModalBody();
+      });
+      UIComponents.refreshIcons();
+    };
+
+    UIComponents.openModal({
+      title: `Attendances During Leave — ${leave.studentName || 'Student'}`,
+      maxWidth: '680px',
+      bodyHtml: `<div id="sl-missed-att-wrap"></div>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`
+    });
+    renderModalBody();
   }
 
   static openMarkReturnModal(leave, container) {
