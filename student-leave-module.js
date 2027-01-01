@@ -37,21 +37,56 @@ function toLocalDateFromIso(raw) {
   return s.slice(0, 10);
 }
 
+function parseTimeTo24h(raw, fallback = '00:00') {
+  if (!raw) return fallback;
+  const s = String(raw).trim();
+  const m12 = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)/i);
+  if (m12) {
+    let h = parseInt(m12[1], 10);
+    const min = m12[2];
+    const ap = m12[3].toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${min}`;
+  }
+  const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+  if (m24) {
+    return `${String(parseInt(m24[1], 10)).padStart(2, '0')}:${m24[2]}`;
+  }
+  return fallback;
+}
+
 function parseLeaveTimeMs(raw, fallbackDate = '', fallbackTime = '00:00') {
   if (raw) {
-    const d = new Date(raw);
-    if (!isNaN(d.getTime())) return d.getTime();
-    const m = String(raw).match(/(\d{2})\/(\d{2})\/(\d{4})/);
-    if (m) {
-      const dd = new Date(`${m[3]}-${m[2]}-${m[1]}T${fallbackTime}:00`);
-      if (!isNaN(dd.getTime())) return dd.getTime();
+    const s = String(raw).trim();
+    // Explicit DD/MM/YYYY [optional , hh:mm AM/PM or HH:MM] check BEFORE Date() (prevents MM/DD swap!)
+    const dmY = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?))?/i);
+    if (dmY) {
+      const dd = String(dmY[1]).padStart(2, '0');
+      const mm = String(dmY[2]).padStart(2, '0');
+      const yyyy = dmY[3];
+      const hm = dmY[4] ? parseTimeTo24h(dmY[4], fallbackTime) : parseTimeTo24h(fallbackTime, '00:00');
+      const parsed = new Date(`${yyyy}-${mm}-${dd}T${hm}:00`);
+      if (!isNaN(parsed.getTime())) return parsed.getTime();
     }
+    // ISO / YYYY-MM-DD[T| ]HH:MM
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return d.getTime();
   }
   if (fallbackDate) {
-    const dd = new Date(`${String(fallbackDate).slice(0, 10)}T${fallbackTime}:00`);
+    const fDate = String(fallbackDate).slice(0, 10);
+    const hm = parseTimeTo24h(fallbackTime, '00:00');
+    const dd = new Date(`${fDate}T${hm}:00`);
     if (!isNaN(dd.getTime())) return dd.getTime();
   }
   return NaN;
+}
+
+function toLocalDateFromMs(ms) {
+  if (isNaN(ms)) return '';
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function toLocalDateTimeInput(dateObj = new Date()) {
@@ -933,7 +968,8 @@ export class StudentLeaveModule {
     const outDT = (outObj && !isNaN(outObj.getTime())) ? toLocalDateTimeInput(outObj) : `${leave.fromDate || localTodayStr()}T09:00`;
     const [initOutDate, initOutTime] = outDT.split('T');
 
-    const retObj = leave.returnedAt ? new Date(leave.returnedAt) : (leave.actualReturn ? new Date(leave.actualReturn) : null);
+    const retMsInit = parseLeaveTimeMs(leave.returnedAt || leave.actualReturn, leave.toDate || leave.fromDate, '18:00');
+    const retObj = !isNaN(retMsInit) ? new Date(retMsInit) : null;
     const retDT = (retObj && !isNaN(retObj.getTime())) ? toLocalDateTimeInput(retObj) : toLocalDateTimeInput(new Date());
     const [initRetDate, initRetTime] = isReturned ? retDT.split('T') : ['', ''];
 
@@ -1022,8 +1058,11 @@ export class StudentLeaveModule {
       const outObjNew = new Date(`${outD}T${outT}:00`);
       const outIso = !isNaN(outObjNew.getTime()) ? outObjNew.toISOString() : (leave.outAt || new Date().toISOString());
 
+      const isNowOfficial = isOfficialLeave({ leaveType });
+      const wasOfficial = isOfficialLeave(leave);
       const updates = {
         leaveType,
+        isOfficial: isNowOfficial,
         destination,
         reason,
         issuedBy,
@@ -1063,12 +1102,64 @@ export class StudentLeaveModule {
         UIComponents.showToast(`Cloud sync failed: ${saved._syncError}`, 'danger');
         return;
       }
+
+      // If Official Leave status toggled, retroactively sync matching saved 'leave'/'official_leave' attendance marks
+      if (isNowOfficial !== wasOfficial) {
+        try {
+          const targetSt = isNowOfficial ? 'official_leave' : 'leave';
+          const fromBound = outD;
+          const toBound = updates.toDate || leave.toDate || outD;
+          const matchStu = (id, adm) =>
+            (leave.studentId && id === leave.studentId) ||
+            (leave.admissionNo && adm && String(adm).toLowerCase() === String(leave.admissionNo).toLowerCase());
+          const [genSess, attRecs] = await Promise.all([
+            dbService.select('general_attendance_sessions', null, navigator.onLine !== false).catch(() => []),
+            dbService.select('attendance_records', null, navigator.onLine !== false).catch(() => [])
+          ]);
+          for (const sess of (genSess || [])) {
+            const dt = String(sess.date || '').slice(0, 10);
+            if (!dt || dt < fromBound || (isReturned && dt > toBound)) continue;
+            const entries = Array.isArray(sess.entries) ? [...sess.entries] : [];
+            const idx = entries.findIndex((e) => matchStu(e.studentId || e.student_id, e.admissionNo || e.admission_no));
+            if (idx < 0) continue;
+            const cur = String(entries[idx].status || '').toLowerCase();
+            if (cur !== 'leave' && cur !== 'official_leave' && cur !== 'official') continue;
+            if (cur === targetSt) continue;
+            entries[idx] = { ...entries[idx], status: targetSt };
+            let p = 0, ab = 0, lv = 0, ol = 0, sk = 0;
+            entries.forEach((e) => {
+              const s = String(e.status || '').toLowerCase();
+              if (s === 'official_leave' || s === 'official') { ol++; p++; }
+              else if (s === 'leave') lv++;
+              else if (s === 'sick') sk++;
+              else if (s === 'absent') ab++;
+              else p++;
+            });
+            await dbService.upsert('general_attendance_sessions', {
+              ...sess, entries, counts: { total: entries.length, present: p, absent: ab, leave: lv, officialLeave: ol, sick: sk }, updatedAt: new Date().toISOString()
+            });
+          }
+          for (const rec of (attRecs || [])) {
+            if (!matchStu(rec.studentId || rec.student_id, rec.admissionNo || rec.admission_no)) continue;
+            const dt = String(rec.date || '').slice(0, 10);
+            if (!dt || dt < fromBound || (isReturned && dt > toBound)) continue;
+            const cur = String(rec.status || '').toLowerCase();
+            if (cur !== 'leave' && cur !== 'official_leave' && cur !== 'official') continue;
+            if (cur === targetSt) continue;
+            await dbService.upsert('attendance_records', { ...rec, status: targetSt, updatedAt: new Date().toISOString() });
+          }
+          window.dispatchEvent(new CustomEvent('tgcis_realtime_update', { detail: { table: 'general_attendance_sessions' } }));
+          window.dispatchEvent(new CustomEvent('tgcis_realtime_update', { detail: { table: 'attendance_records' } }));
+        } catch (_) {}
+      }
+
       try {
         auditService.log('STUDENT_LEAVE_UPDATED', `Updated leave ${leave.gatePassNo || leave.id} for ${leave.studentName} (Purpose: ${leaveType}).`, updates);
       } catch (_) {}
       UIComponents.closeModal();
       UIComponents.showToast('Leave record updated & synced.', 'success');
       window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: fullRecord }));
+      window.dispatchEvent(new CustomEvent('tgcis_realtime_update', { detail: { table: 'student_leaves' } }));
       await this.render(container);
     });
 
@@ -1083,65 +1174,100 @@ export class StudentLeaveModule {
     const isReturned = leave.status === 'RETURNED' || Boolean(leave.actualReturn || leave.returnedAt);
     const retMs = isReturned ? parseLeaveTimeMs(leave.returnedAt || leave.actualReturn, leave.toDate || leave.fromDate, '23:59') : Infinity;
 
+    // Local date boundaries (union of fromDate/toDate and local dates of outAt/returnedAt so UTC shift never cuts off a day)
+    const fromCandidates = [String(leave.fromDate || '').slice(0, 10), toLocalDateFromMs(outMs)].filter(Boolean).sort();
+    const outDate = fromCandidates[0] || localTodayStr();
+    const toCandidates = isReturned
+      ? [String(leave.toDate || '').slice(0, 10), toLocalDateFromMs(retMs), outDate].filter(Boolean).sort()
+      : [];
+    const retDate = isReturned ? toCandidates[toCandidates.length - 1] : '9999-12-31';
+
+    const mergeById = (arrA, arrB) => {
+      const m = new Map();
+      (arrA || []).forEach((x) => { if (x && x.id) m.set(String(x.id), x); });
+      (arrB || []).forEach((x) => { if (x && x.id) m.set(String(x.id), x); });
+      return Array.from(m.values());
+    };
+
     let genSessions = [], attRecords = [];
     try {
-      [genSessions, attRecords] = await Promise.all([
+      const [cloudGen, localGen, cloudRec, localRec] = await Promise.all([
         dbService.select('general_attendance_sessions', null, navigator.onLine !== false).catch(() => []),
-        dbService.select('attendance_records', null, navigator.onLine !== false).catch(() => [])
+        dbService.select('general_attendance_sessions', null, false).catch(() => []),
+        dbService.select('attendance_records', null, navigator.onLine !== false).catch(() => []),
+        dbService.select('attendance_records', null, false).catch(() => [])
       ]);
+      genSessions = mergeById(localGen, cloudGen);
+      attRecords = mergeById(localRec, cloudRec);
     } catch (_) {}
 
-    const matchesStudent = (id, adm) =>
-      (leave.studentId && id === leave.studentId) ||
-      (leave.admissionNo && adm && String(adm).toLowerCase() === String(leave.admissionNo).toLowerCase());
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const matchesStudent = (id, adm, name = '') =>
+      (leave.studentId && id && String(id) === String(leave.studentId)) ||
+      (leave.admissionNo && adm && norm(adm) === norm(leave.admissionNo)) ||
+      (!id && !adm && leave.studentName && name && norm(name) === norm(leave.studentName));
 
     const items = [];
-    // 1. General Attendance sessions held during this leave
+    // 1. General Attendance sessions held during this leave (uses session DATE + TIME, NOT recordedAt!)
     (genSessions || []).forEach((sess) => {
       const dt = String(sess.date || '').slice(0, 10);
       if (!dt) return;
-      const tm = String(sess.time || '00:00').slice(0, 5);
-      const sessMs = parseLeaveTimeMs(sess.recordedAt, dt, tm);
-      const inRange = (!isNaN(sessMs) && !isNaN(outMs))
-        ? (sessMs >= outMs && sessMs <= retMs)
-        : (dt >= String(leave.fromDate || '').slice(0, 10) && (!isReturned || dt <= String(leave.toDate || leave.fromDate || '').slice(0, 10)));
-      if (!inRange) return;
-      const entries = Array.isArray(sess.entries) ? sess.entries : [];
-      const entryIdx = entries.findIndex((e) => matchesStudent(e.studentId || e.student_id, e.admissionNo || e.admission_no));
+      if (dt < outDate || (isReturned && dt > retDate)) return;
+
+      let entries = sess.entries;
+      if (typeof entries === 'string') {
+        try { entries = JSON.parse(entries); } catch (_) { entries = []; }
+      }
+      entries = Array.isArray(entries) ? entries : [];
+      const entryIdx = entries.findIndex((e) => matchesStudent(e.studentId || e.student_id, e.admissionNo || e.admission_no, e.studentName || e.student_name));
       if (entryIdx < 0) return;
+
       const entry = entries[entryIdx];
+      const st = String(entry.status || 'present').toLowerCase();
+      const tm24 = parseTimeTo24h(sess.time, '');
+      const sessMs = tm24 ? parseLeaveTimeMs(null, dt, tm24) : parseLeaveTimeMs(sess.recordedAt, dt, '12:00');
+      const exactOverlap = (!isNaN(sessMs) && !isNaN(outMs)) ? (sessMs >= outMs && sessMs <= retMs) : true;
+      const markedAsLeave = st === 'leave' || st === 'official_leave' || st === 'official';
+      const matchTag = exactOverlap ? 'During Leave' : (markedAsLeave ? 'Marked Leave' : 'Same Day');
+
       items.push({
         key: `gen:${sess.id}:${entryIdx}`,
         source: 'general',
-        sessionObj: sess,
+        sessionObj: { ...sess, entries },
         entryIdx,
-        title: sess.sessionName || 'General Attendance',
+        title: sess.sessionName || sess.session_name || 'General Attendance',
         date: dt,
         time: sess.time ? formatTime12h(sess.time) : '',
         sortMs: isNaN(sessMs) ? 0 : sessMs,
-        status: String(entry.status || 'present').toLowerCase()
+        status: st,
+        matchTag
       });
     });
 
     // 2. Period / Daily attendance_records held during this leave
     (attRecords || []).forEach((rec) => {
-      if (!matchesStudent(rec.studentId || rec.student_id, rec.admissionNo || rec.admission_no)) return;
+      if (!matchesStudent(rec.studentId || rec.student_id, rec.admissionNo || rec.admission_no, rec.studentName || rec.student_name)) return;
       const dt = String(rec.date || '').slice(0, 10);
       if (!dt) return;
-      const recMs = parseLeaveTimeMs(null, dt, '12:00');
-      const inRange = (!isNaN(recMs) && !isNaN(outMs))
-        ? (recMs >= outMs - 43200000 && recMs <= retMs + 43200000) && (dt >= String(leave.fromDate || '').slice(0, 10) && (!isReturned || dt <= String(leave.toDate || leave.fromDate || '').slice(0, 10)))
-        : (dt >= String(leave.fromDate || '').slice(0, 10));
-      if (!inRange) return;
+      if (dt < outDate || (isReturned && dt > retDate)) return;
+
+      const st = String(rec.status || 'present').toLowerCase();
+      const tm24 = parseTimeTo24h(rec.time, '');
+      const recMs = tm24 ? parseLeaveTimeMs(null, dt, tm24) : parseLeaveTimeMs(null, dt, '12:00');
+      const exactOverlap = (!isNaN(recMs) && !isNaN(outMs)) ? (recMs >= outMs && recMs <= retMs) : true;
+      const markedAsLeave = st === 'leave' || st === 'official_leave' || st === 'official';
+      const matchTag = exactOverlap ? 'During Leave' : (markedAsLeave ? 'Marked Leave' : 'Same Day');
+
       items.push({
         key: `rec:${rec.id}`,
         source: 'record',
         recordObj: rec,
         title: rec.className || rec.class_name || (rec.method ? String(rec.method).replace(/_/g, ' ') : 'Daily / Period'),
         date: dt,
-        time: rec.time || '',
+        time: rec.time ? formatTime12h(rec.time) : '',
         sortMs: isNaN(recMs) ? 0 : recMs,
-        status: String(rec.status || 'present').toLowerCase()
+        status: st,
+        matchTag
       });
     });
 
@@ -1201,6 +1327,8 @@ export class StudentLeaveModule {
         try {
           auditService.log('LEAVE_ATT_MARKED_PRESENT', `Admin ${user.name || ''} marked ${updatedCount} attendance session(s) as PRESENT during leave ${leave.gatePassNo || leave.id} for ${leave.studentName}.`, { leaveId: leave.id, count: updatedCount });
         } catch (_) {}
+        window.dispatchEvent(new CustomEvent('tgcis_realtime_update', { detail: { table: 'general_attendance_sessions' } }));
+        window.dispatchEvent(new CustomEvent('tgcis_realtime_update', { detail: { table: 'attendance_records' } }));
       }
       return updatedCount;
     };
@@ -1233,7 +1361,7 @@ export class StudentLeaveModule {
                   <input type="checkbox" class="sl-ma-chk tms-table-checkbox" data-key="${esc(it.key)}" ${it.status === 'present' ? 'disabled' : ''}>
                   <div style="min-width:0;">
                     <div class="gap-stu-name" style="font-weight:800; font-size:0.86rem;">${esc(it.title)}</div>
-                    <div class="gap-stu-sub" style="font-size:0.72rem;">${esc(formatDateDDMMYYYY(it.date))}${it.time ? ` • ${esc(it.time)}` : ''} • ${it.source === 'general' ? 'General Session' : 'Period / Daily'}</div>
+                    <div class="gap-stu-sub" style="font-size:0.72rem;">${esc(formatDateDDMMYYYY(it.date))}${it.time ? ` • ${esc(it.time)}` : ''} • ${it.source === 'general' ? 'General Session' : 'Period / Daily'}${it.matchTag ? ` • <span style="color:${it.matchTag === 'During Leave' ? '#1A659F' : (it.matchTag === 'Marked Leave' ? '#D97706' : '#64748B')}; font-weight:700;">${esc(it.matchTag)}</span>` : ''}</div>
                   </div>
                 </div>
                 <div style="display:inline-flex; align-items:center; gap:8px;">

@@ -428,15 +428,23 @@ export class AttendanceModule {
     const refTs = targetMins !== null
       ? new Date(`${dateStr}T${String(Math.floor(targetMins / 60)).padStart(2, '0')}:${String(targetMins % 60).padStart(2, '0')}:00`).getTime()
       : null;
+    const toLocalYmd = (ms) => {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
-    return (this._leaves || []).find(l => {
-      const matchesStudent = l.studentId === student.id || (student.admissionNo && l.admissionNo === student.admissionNo);
+    const matches = (this._leaves || []).filter(l => {
+      const matchesStudent = (l.studentId && String(l.studentId) === String(student.id))
+        || (student.admissionNo && l.admissionNo && String(l.admissionNo).toLowerCase() === String(student.admissionNo).toLowerCase());
       if (!matchesStudent) return false;
       const st = String(l.status || '').toUpperCase();
       if (st !== 'APPROVED_ON_LEAVE' && st !== 'RETURNED') return false;
+      const outMs = l.outAt ? new Date(l.outAt).getTime() : NaN;
       const fromD = String(l.fromDate || '').slice(0, 10);
+      const localOutD = !isNaN(outMs) ? toLocalYmd(outMs) : fromD;
+      const startD = (fromD && localOutD) ? (fromD < localOutD ? fromD : localOutD) : (fromD || localOutD);
       const toD = String(l.toDate || l.fromDate || '').slice(0, 10);
-      if (fromD && dateStr < fromD) return false;
+      if (startD && dateStr < startD) return false;
 
       // Active unreturned leave
       if (!l.actualReturn && !l.returnedAt) {
@@ -444,26 +452,36 @@ export class AttendanceModule {
       }
 
       // Returned leave: keep as ON LEAVE if attendance was taken BEFORE the student returned!
-      const outMs = l.outAt ? new Date(l.outAt).getTime() : (fromD ? new Date(`${fromD}T00:00:00`).getTime() : NaN);
+      const effOutMs = !isNaN(outMs) ? outMs : (startD ? new Date(`${startD}T00:00:00`).getTime() : NaN);
       const retRaw = l.returnedAt || l.actualReturn;
-      let retMs = retRaw ? new Date(retRaw).getTime() : NaN;
-      if (isNaN(retMs) && typeof retRaw === 'string') {
-        // Parse DD/MM/YYYY format fallback
-        const m = retRaw.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-        if (m) retMs = new Date(`${m[3]}-${m[2]}-${m[1]}T23:59:59`).getTime();
+      let retMs = NaN;
+      if (typeof retRaw === 'string') {
+        const dmY = retRaw.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i);
+        if (dmY) {
+          let hh = dmY[4] ? parseInt(dmY[4], 10) : 23;
+          const mm = dmY[5] || '59';
+          const ap = dmY[6] ? dmY[6].toUpperCase() : '';
+          if (ap === 'PM' && hh < 12) hh += 12;
+          if (ap === 'AM' && hh === 12) hh = 0;
+          retMs = new Date(`${dmY[3]}-${String(dmY[2]).padStart(2, '0')}-${String(dmY[1]).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${mm}:00`).getTime();
+        }
       }
-      if (refTs !== null && !isNaN(outMs) && !isNaN(retMs)) {
-        return refTs >= outMs && refTs < retMs;
+      if (isNaN(retMs) && retRaw) retMs = new Date(retRaw).getTime();
+
+      if (refTs !== null && !isNaN(effOutMs) && !isNaN(retMs)) {
+        return refTs >= effOutMs && refTs < retMs;
       }
       // Date-only check for historical heatmap when time isn't specified
-      if (fromD && dateStr >= fromD) {
-        const retDate = !isNaN(retMs)
-          ? (() => { const d = new Date(retMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()
-          : toD;
+      if (startD && dateStr >= startD) {
+        const retDate = !isNaN(retMs) ? toLocalYmd(retMs) : toD;
         return dateStr <= (retDate || toD);
       }
       return false;
-    }) || null;
+    });
+
+    if (!matches.length) return null;
+    // Prefer Official Leave when multiple leaves overlap the same date/time!
+    return matches.find(l => isOfficialLeave(l)) || matches[0];
   }
 
   static _inferSessionType(sess) {
@@ -4883,16 +4901,41 @@ export class AttendanceModule {
         byDay[dt].push({ code, label: label || source, source });
       };
 
+      const studentById = new Map();
+      const studentByAdm = new Map();
+      (this._students || []).forEach(s => {
+        if (s.id) studentById.set(String(s.id), s);
+        if (s.admissionNo) studentByAdm.set(String(s.admissionNo).toLowerCase(), s);
+      });
+      const resolveStu = (sid, adm) => (sid && studentById.get(String(sid))) || (adm && studentByAdm.get(String(adm).toLowerCase())) || null;
+
+      // Helper: if a saved record says 'leave', upgrade to 'OL' when the overlapping leave is actually Official Leave!
+      const resolveCode = (rawStatus, stuObj, dt, timeStr = null) => {
+        const st = String(rawStatus || '').toLowerCase();
+        if (st === 'official_leave' || st === 'official' || st === 'excused') return 'OL';
+        if (st === 'present') return 'P';
+        if (st === 'absent') return 'A';
+        if (st === 'sick') return 'S';
+        if (st === 'leave') {
+          if (stuObj) {
+            const lvHit = this._getLeaveForStudentAt(stuObj, dt, timeStr) || this._getLeaveForStudentAt(stuObj, dt, null);
+            if (isOfficialLeave(lvHit)) return 'OL';
+          }
+          return 'L';
+        }
+        return '';
+      };
+
       // 1. Include ALL daily/class/biometric attendance_records in the selected period
       let recordCount = 0;
       const recordSessionKeys = new Set();
       (this._records || []).forEach(r => {
         const dt = String(r.date || '').slice(0, 10);
         if (!dateSet.has(dt)) return;
-        const sid = r.studentId || r.student_id;
+        const stuObj = resolveStu(r.studentId || r.student_id, r.admissionNo || r.admission_no);
+        const sid = stuObj ? stuObj.id : (r.studentId || r.student_id);
         if (!sid) return;
-        const st = String(r.status || '').toLowerCase();
-        const code = (st === 'official_leave' || st === 'official') ? 'OL' : st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'excused' ? 'OL' : st === 'sick' ? 'S' : '';
+        const code = resolveCode(r.status, stuObj, dt, r.time || null);
         if (!code) return;
         const lbl = r.className || r.class_name || (r.method ? String(r.method).replace(/_/g, ' ') : 'Daily Record');
         pushEntry(sid, dt, code, lbl, 'record');
@@ -4910,11 +4953,15 @@ export class AttendanceModule {
         const sName = sess.sessionName || 'General Attendance';
         const sTime = sess.time ? formatTime12h(sess.time) : '';
         const lbl = sTime ? `${sName} (${sTime})` : sName;
-        (sess.entries || []).forEach(e => {
-          const sid = e.studentId || e.student_id;
+        let entries = sess.entries;
+        if (typeof entries === 'string') {
+          try { entries = JSON.parse(entries); } catch (_) { entries = []; }
+        }
+        (Array.isArray(entries) ? entries : []).forEach(e => {
+          const stuObj = resolveStu(e.studentId || e.student_id, e.admissionNo || e.admission_no);
+          const sid = stuObj ? stuObj.id : (e.studentId || e.student_id);
           if (!sid) return;
-          const st = String(e.status || '').toLowerCase();
-          const code = (st === 'official_leave' || st === 'official') ? 'OL' : st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'excused' ? 'OL' : st === 'sick' ? 'S' : '';
+          const code = resolveCode(e.status, stuObj, dt, sess.time || null);
           if (!code) return;
           pushEntry(sid, dt, code, lbl, 'general');
           genEntryCount++;
@@ -5224,6 +5271,31 @@ export class AttendanceModule {
     };
     renderHm();
 
+    // Silently refresh leaves & attendance from cloud so Heatmap always reflects latest Official Leave / Returned updates
+    if (navigator.onLine !== false) {
+      Promise.all([
+        StudentLeaveService.getLeaves(true).catch(() => null),
+        dbService.select('general_attendance_sessions', null, true).catch(() => null),
+        dbService.select('attendance_records', null, true).catch(() => null)
+      ]).then(([freshLeaves, freshGen, freshRec]) => {
+        if (!document.getElementById('hm-body-wrap')) return;
+        let changed = false;
+        if (Array.isArray(freshLeaves)) { this._leaves = freshLeaves; changed = true; }
+        if (Array.isArray(freshGen)) { this._generalSessions = freshGen; changed = true; }
+        if (Array.isArray(freshRec)) {
+          const activeSchoolId = window.institutionService ? window.institutionService.getActiveSchoolId() : 'all';
+          const studentIdSet = new Set((this._students || []).map(s => s.id));
+          this._records = freshRec.filter(r => {
+            if (activeSchoolId === 'all') return true;
+            if (r.school_id || r.schoolId) return (r.school_id || r.schoolId) === activeSchoolId;
+            return studentIdSet.has(r.student_id || r.studentId);
+          });
+          changed = true;
+        }
+        if (changed) renderHm(true);
+      }).catch(() => {});
+    }
+
     document.getElementById('btn-hm-csv')?.addEventListener('click', () => {
       const { rows } = buildStats(selFrom, selTo, selLevel);
       const header = ['Reg ID', 'Student Name', 'Level', 'Present (incl OL)', 'Official Leave', 'Absent (incl L)', 'Regular Leave', 'Sick', 'Total Marks', 'Rate (%)', 'Status'];
@@ -5291,7 +5363,7 @@ export class AttendanceModule {
               `).join('')}
             </tbody>
           </table>
-          ${renderPdfMiniFooter({ refNo: `HM-${selFrom}`, note: `Official Leave (OL) counts as Present • Regular Leave (L) counts as Absent & shown inside Absent • ${meta.genEntryCount + meta.recordCount} total marks • Threshold: 75%`, marginTop: '14px' })}
+          ${renderPdfMiniFooter({ refNo: `HM-${selFrom}`, note: `Official Leave (OL) counts as Present • Regular Leave (L) counts as Absent & shown inside Absent • ${meta.genEntryCount + meta.recordCount} total marks • Threshold: ${selThreshold}%`, marginTop: '14px' })}
         </div>
       `;
       exportPdf(`Attendance Heatmap (${periodLabel})`, html, {
