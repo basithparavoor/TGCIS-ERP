@@ -10,7 +10,7 @@ import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
-import { downloadCsv, exportPdf, formatPdfFilename } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 import { formatDateDDMMYYYY, formatTime12h } from './config.js';
 
@@ -521,6 +521,7 @@ export class PocketMoneyModule {
                         <td style="text-align:right; white-space:nowrap;">
                           <div style="display:inline-flex; align-items:center; gap:6px;">
                             <button type="button" class="btn btn-secondary btn-sm btn-wallet-passbook" data-staff-id="${esc(w.id)}" title="View Running Wallet Balance">Passbook</button>
+                            <button type="button" class="btn btn-secondary btn-sm btn-wallet-pdf" data-staff-id="${esc(w.id)}" style="color:#1A659F;" title="Download Staff Wallet Passbook PDF"><i data-lucide="file-down" style="width:13px;height:13px;"></i> PDF</button>
                             ${w.netHeld > 0
                               ? `<button type="button" class="btn btn-primary btn-sm btn-settle-wallet" data-staff-id="${esc(w.id)}" data-staff-name="${esc(w.name)}" data-amount="${w.netHeld.toFixed(2)}">Handover</button>`
                               : w.netHeld < 0
@@ -744,6 +745,10 @@ export class PocketMoneyModule {
     container.querySelectorAll('.btn-wallet-passbook').forEach((b) => b.addEventListener('click', () => {
       const w = this._walletMap.get(b.dataset.staffId);
       if (w) this.openStaffWalletPassbook(w);
+    }));
+    container.querySelectorAll('.btn-wallet-pdf').forEach((b) => b.addEventListener('click', () => {
+      const w = this._walletMap.get(b.dataset.staffId);
+      if (w) this.printStaffWalletPassbookPdf(w);
     }));
     container.querySelectorAll('.btn-settle-wallet').forEach((b) => b.addEventListener('click', () => {
       this.openHandoverModal({ id: b.dataset.staffId, name: b.dataset.staffName, amount: Number(b.dataset.amount || 0) });
@@ -1023,7 +1028,105 @@ export class PocketMoneyModule {
           </table>
         </div>
       `,
-      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-primary" id="btn-pm-wallet-pdf"><i data-lucide="printer"></i> Download PDF</button>
+      `
+    });
+    document.getElementById('btn-pm-wallet-pdf')?.addEventListener('click', () => this.printStaffWalletPassbookPdf(wallet));
+    UIComponents.refreshIcons();
+  }
+
+  static printStaffWalletPassbookPdf(wallet) {
+    const entries = [...(wallet.entries || [])].sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+    const assignedLevels = this._levelAssignments
+      .filter((a) => a.staffId === wallet.id)
+      .map((a) => a.level)
+      .join(', ');
+    let running = 0;
+    const rowsHtml = entries.map((e, i) => {
+      running += e.delta;
+      const isPlus = e.delta > 0;
+      const typeLabel = e.kind === 'handover' ? 'Handover' : (e.kind === 'credit' ? 'Collected (+)' : 'Given (−)');
+      return `
+        <tr>
+          <td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i + 1}</td>
+          <td style="border:1px solid #94a3b8; padding:5px; white-space:nowrap;">${esc(e.date ? formatDateDDMMYYYY(e.date) : '—')}${e.time ? `<div style="font-size:8.5px; color:#475569;">${esc(e.time)}</div>` : ''}</td>
+          <td style="border:1px solid #94a3b8; padding:5px;">
+            <div style="font-weight:700;">${esc(e.title)}</div>
+            ${e.remarks ? `<div style="font-size:8.5px; color:#475569;">${esc(e.remarks)}</div>` : ''}
+          </td>
+          <td style="border:1px solid #94a3b8; padding:5px; text-align:center; font-weight:700;">${typeLabel}</td>
+          <td style="border:1px solid #94a3b8; padding:5px; text-align:right; font-weight:700; color:${isPlus ? '#059669' : '#dc2626'};">${isPlus ? '+' : '−'}${fmtMoney(Math.abs(e.delta))}</td>
+          <td style="border:1px solid #94a3b8; padding:5px; text-align:right; font-weight:800; color:${running > 0 ? '#b45309' : (running < 0 ? '#dc2626' : '#059669')};">${fmtMoney(running)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const statusLabel = wallet.netHeld > 0
+      ? 'Cash Held — Pending Handover'
+      : (wallet.netHeld < 0 ? 'Owed to Staff (Paid from Own Pocket)' : 'Settled (₹0.00)');
+
+    const html = `
+      <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:8px;">
+        ${renderPdfWatermarkImg()}
+        ${renderPdfBrandHeader({
+          badge: 'Staff Wallet Passbook',
+          refNo: `SWP-${String(wallet.name || 'STAFF').replace(/[^A-Z0-9]+/gi, '').slice(0, 6).toUpperCase()}-${this._localTodayStr().replace(/-/g, '')}`,
+          date: formatDateDDMMYYYY(new Date()),
+          docTitle: `Staff Wallet Passbook — ${wallet.name}`,
+          docSubtitle: `${wallet.role || 'Staff'}${assignedLevels ? ` • Levels: ${assignedLevels}` : ''} • ${entries.length} Transaction(s)`
+        })}
+        <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:12px;">
+          <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f0fdf4;">
+            <div style="font-size:9px; font-weight:700; color:#475569; text-transform:uppercase;">Collected (+)</div>
+            <div style="font-size:13px; font-weight:800; color:#059669;">${fmtMoney(wallet.collected)}</div>
+          </div>
+          <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#fef2f2;">
+            <div style="font-size:9px; font-weight:700; color:#475569; text-transform:uppercase;">Given (−)</div>
+            <div style="font-size:13px; font-weight:800; color:#dc2626;">${fmtMoney(wallet.given)}</div>
+          </div>
+          <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f8fafc;">
+            <div style="font-size:9px; font-weight:700; color:#475569; text-transform:uppercase;">Handed Over (−)</div>
+            <div style="font-size:13px; font-weight:800; color:#334155;">${fmtMoney(wallet.handedOver)}</div>
+          </div>
+          <div style="border:1.5px solid #1A659F; border-radius:8px; padding:8px 10px; background:#eff6ff;">
+            <div style="font-size:9px; font-weight:700; color:#1A659F; text-transform:uppercase;">Net Balance</div>
+            <div style="font-size:13px; font-weight:800; color:${wallet.netHeld > 0 ? '#b45309' : (wallet.netHeld < 0 ? '#dc2626' : '#059669')};">${fmtMoney(wallet.netHeld)}</div>
+          </div>
+        </div>
+        <div style="position:relative; z-index:1; font-size:10px; color:#334155; margin-bottom:10px;">
+          <strong>Settlement Status:</strong> ${statusLabel}
+          &nbsp;&bull;&nbsp; <em>Note: Positive balance = cash in staff's hand pending handover. Negative balance = staff paid from own pocket.</em>
+        </div>
+        <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10px;">
+          <thead>
+            <tr style="background:#eef5fa; color:#0b2239;">
+              <th style="border:1px solid #334155; padding:6px; width:28px;">#</th>
+              <th style="border:1px solid #334155; padding:6px; text-align:left; width:82px;">Date &amp; Time</th>
+              <th style="border:1px solid #334155; padding:6px; text-align:left;">Student / Details</th>
+              <th style="border:1px solid #334155; padding:6px; width:82px;">Type</th>
+              <th style="border:1px solid #334155; padding:6px; text-align:right; width:84px;">Amount</th>
+              <th style="border:1px solid #334155; padding:6px; text-align:right; width:88px;">Wallet Bal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml || '<tr><td colspan="6" style="border:1px solid #94a3b8; padding:18px; text-align:center; color:#64748b;">No verified Staff Wallet transactions recorded.</td></tr>'}
+          </tbody>
+        </table>
+        <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:34px; font-size:10px; font-weight:700; color:#334155;">
+          <div style="text-align:center; width:180px; border-top:1px solid #334155; padding-top:4px;">Staff Member Signature<br><span style="font-weight:500; font-size:9px;">${esc(wallet.name)}</span></div>
+          <div style="text-align:center; width:180px; border-top:1px solid #334155; padding-top:4px;">Accountant / Treasurer<br><span style="font-weight:500; font-size:9px;">Verified &amp; Settled</span></div>
+        </div>
+        ${renderPdfMiniFooter({ refNo: `SWP-${this._localTodayStr()}`, note: 'Student Pocket Money Staff Wallet Statement • TGCIS Majhikhanda', marginTop: '14px' })}
+      </div>
+    `;
+    const fname = formatPdfFilename('StaffWalletPassbook', `${String(wallet.name || 'Staff').replace(/\s+/g, '_')}_${this._localTodayStr()}`);
+    exportPdf(`Staff Wallet Passbook — ${wallet.name}`, html, {
+      filename: fname,
+      category: 'PM',
+      showHeader: false,
+      showFooter: false
     });
   }
 
