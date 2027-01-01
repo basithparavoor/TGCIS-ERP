@@ -15,6 +15,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { TMS_LOGO } from './logo.js';
+import { downloadCsv } from './export-utils.js';
 
 export const EVENT_CATEGORIES = [
   { id: 'all', name: 'All Categories', color: '#64748b', trackColor: '#f1f5f9', badgeClass: 'is-all', icon: 'layers' },
@@ -163,6 +164,7 @@ const MONTH_NAMES = [
 export class CalendarModule {
   static _calendarStore = null;
   static _currentDate = null;
+  static _selectedDateStr = null;
   static _selectedCategory = 'all';
   static _viewMode = 'month'; // 'month' | 'year' | 'agenda'
   static _searchQuery = '';
@@ -170,6 +172,7 @@ export class CalendarModule {
   static _rangeStart = null;
   static _rangeEnd = null;
   static _rangeMode = false;
+  static _kbdBound = false;
 
   /**
    * Main render entrypoint for the Academic Calendar
@@ -181,6 +184,9 @@ export class CalendarModule {
     if (!this._currentDate) {
       this._currentDate = new Date();
     }
+    if (!this._selectedDateStr) {
+      this._selectedDateStr = this._formatDate(new Date());
+    }
 
     const year = this._currentDate.getFullYear();
     const month = this._currentDate.getMonth() + 1; // 1-12
@@ -189,6 +195,7 @@ export class CalendarModule {
     // Compute metrics
     const metrics = this._computeMonthMetrics(year, month);
     const todayInfo = this._getTodaySchedule();
+    const upcomingEvents = this._getUpcomingEvents(4);
     const isYearAgenda = this._viewMode === 'agenda';
     const consolidatedEvents = isYearAgenda
       ? this._getConsolidatedEventsForYear(year)
@@ -353,8 +360,11 @@ export class CalendarModule {
             <button type="button" class="btn ${this._rangeMode ? 'btn-primary active' : 'btn-secondary'} btn-sm cal-action-btn" id="btn-toggle-range-mode" title="Click start and end date to select a range">
               <i data-lucide="arrow-left-right"></i> Range Mode ${this._rangeMode ? '(ON)' : ''}
             </button>
+            <button type="button" class="btn btn-secondary btn-sm cal-action-btn" id="btn-export-csv" title="Export calendar events to CSV / Excel">
+              <i data-lucide="file-spreadsheet"></i> CSV
+            </button>
             <button type="button" class="btn btn-secondary btn-sm cal-action-btn" id="btn-export-ics" title="Export .ics calendar for Google/Apple Calendar">
-              <i data-lucide="download"></i> Sync (.ics)
+              <i data-lucide="download"></i> .ics
             </button>
             <button type="button" class="btn btn-secondary btn-sm cal-action-btn" id="btn-print-academic-cal" title="Print official A4 academic calendar">
               <i data-lucide="printer"></i> Print A4
@@ -442,6 +452,31 @@ export class CalendarModule {
             </div>
 
           </div>
+
+          ${upcomingEvents.length > 0 ? `
+          <!-- UPCOMING EVENTS SPOTLIGHT STRIP -->
+          <div class="cal-upcoming-strip">
+            <div class="cal-upcoming-lbl">
+              <i data-lucide="sparkles"></i>
+              <span>Upcoming</span>
+            </div>
+            <div class="cal-upcoming-list">
+              ${upcomingEvents.map(ev => {
+                const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+                return `
+                  <button type="button" class="cal-upcoming-pill" data-jump-date="${esc(ev.date)}" style="--up-color:${cat.color};" title="${esc(ev.name)} — ${formatDateDDMMYYYY(ev.date)}">
+                    <span class="cal-up-dot" style="background:${cat.color};"></span>
+                    <span class="cal-up-body">
+                      <span class="cal-up-name">${esc(ev.name)}</span>
+                      <span class="cal-up-date">${formatDateDDMMYYYY(ev.date)}</span>
+                    </span>
+                    <span class="cal-up-cd ${ev.diffDays === 0 ? 'is-today' : ''}">${esc(ev.countdownLabel)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          ` : ''}
 
           <!-- VIEW SWITCHER + SEARCH TOOLBAR -->
           <div class="cal-toolbar-row">
@@ -558,9 +593,14 @@ export class CalendarModule {
               <div class="cal-wd-col col-sun"><span>Sun</span></div>
             </div>
 
-            <!-- Fluent Month Grid with In-Cell Event Chips + Mobile Dots -->
-            <div class="cal-month-grid cal-rich-grid">
+            <!-- Fluent Month Grid with In-Cell Event Chips + Mobile Dots (Swipeable on Phone) -->
+            <div class="cal-month-grid cal-rich-grid" id="cal-swipe-grid">
               ${this._renderMonthGridCells(year, month)}
+            </div>
+
+            <!-- Selected Day Inline Panel (Great on Mobile & Quick Preview on Desktop) -->
+            <div class="cal-day-panel" id="cal-selected-day-panel">
+              ${this._renderSelectedDayPanel(this._selectedDateStr)}
             </div>
 
             <!-- Card Footer: Status Summary & Interactive Legend -->
@@ -703,6 +743,11 @@ export class CalendarModule {
           ` : ''}
 
         </div>
+
+        <!-- Mobile Quick-Add Floating Action Button -->
+        <button type="button" class="cal-fab-add" id="btn-cal-fab-add" title="Add Event" aria-label="Add Event">
+          <i data-lucide="plus"></i>
+        </button>
 
       </div>
     `;
@@ -889,6 +934,7 @@ export class CalendarModule {
       if (cell.isMonthFirst) classList.push('is-month-first');
       if (cell.isMonthLast) classList.push('is-month-last');
       if (cell.isToday) classList.push('is-cell-today');
+      if (cell.dateStr === this._selectedDateStr) classList.push('is-selected-day');
       if (cell.dayEvents.length > 0) classList.push('has-events');
 
       if (cell.rangeRole !== 'none') {
@@ -1080,7 +1126,100 @@ export class CalendarModule {
       this.render(c);
     });
 
-    // Day cell click: either range pick or quick day inspect modal
+    // Upcoming event pills -> jump straight to that month & select the day
+    c.querySelectorAll('.cal-upcoming-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dStr = btn.getAttribute('data-jump-date');
+        if (!dStr) return;
+        const [y, m] = dStr.split('-').map(Number);
+        this._currentDate = new Date(y, m - 1, 1);
+        this._selectedDateStr = dStr;
+        this._viewMode = 'month';
+        this.render(c);
+      });
+    });
+
+    // Mobile Quick-Add FAB
+    c.querySelector('#btn-cal-fab-add')?.addEventListener('click', () => {
+      this._openAddEventModal(this._selectedDateStr || null, this._selectedDateStr || null);
+    });
+
+    // Selected Day Inline Panel action buttons
+    const bindDayPanelEvents = () => {
+      c.querySelector('#btn-dp-add-ev')?.addEventListener('click', () => {
+        if (this._selectedDateStr) this._openAddEventModal(this._selectedDateStr, this._selectedDateStr);
+      });
+      c.querySelector('#btn-dp-manage')?.addEventListener('click', () => {
+        if (this._selectedDateStr) this._openDayInspectModal(this._selectedDateStr);
+      });
+      c.querySelectorAll('.btn-dp-edit-ev').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const evId = btn.getAttribute('data-ev-id');
+          const ev = (this._calendarStore.events || []).find(x => String(x.id) === String(evId));
+          if (!ev) return;
+          this._openEditEventModal({
+            id: ev.id, name: ev.name, type: ev.type,
+            startDate: ev.date, endDate: ev.date,
+            startTime: ev.start_time || '', endTime: ev.end_time || '',
+            isAllDay: ev.is_all_day !== false,
+            targetAudience: ev.target_audience || 'all',
+            description: ev.description || '',
+            range_id: ev.range_id || null, allDates: [ev.date]
+          });
+        });
+      });
+    };
+    bindDayPanelEvents();
+
+    // Touch swipe left/right on Month Grid for phones
+    const swipeGrid = c.querySelector('#cal-swipe-grid');
+    if (swipeGrid) {
+      let sx = 0, sy = 0;
+      swipeGrid.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches.length) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+      }, { passive: true });
+      swipeGrid.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          this._currentDate.setMonth(this._currentDate.getMonth() + (dx < 0 ? 1 : -1));
+          this._rangeStart = null;
+          this._rangeEnd = null;
+          this.render(c);
+        }
+      }, { passive: true });
+    }
+
+    // Keyboard shortcuts (ArrowLeft/ArrowRight to navigate months, T for Today)
+    if (!this._kbdBound) {
+      this._kbdBound = true;
+      window.addEventListener('keydown', (e) => {
+        if (!this._container || !document.body.contains(this._container)) return;
+        if (!this._container.querySelector('.cal-page-wrapper')) return;
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (document.querySelector('#global-modal-overlay.is-open, #global-modal-overlay[style*="display: flex"], #global-modal-overlay[style*="display:flex"]')) return;
+        if (e.key === 'ArrowLeft') {
+          this._currentDate.setMonth(this._currentDate.getMonth() - 1);
+          this._rangeStart = null; this._rangeEnd = null;
+          this.render(this._container);
+        } else if (e.key === 'ArrowRight') {
+          this._currentDate.setMonth(this._currentDate.getMonth() + 1);
+          this._rangeStart = null; this._rangeEnd = null;
+          this.render(this._container);
+        } else if (e.key === 't' || e.key === 'T') {
+          this._currentDate = new Date();
+          this._selectedDateStr = this._formatDate(new Date());
+          this._rangeStart = null; this._rangeEnd = null;
+          this.render(this._container);
+        }
+      });
+    }
+
+    // Day cell click: range pick, mobile inline select, or desktop inspect modal
     c.querySelectorAll('.cal-inst-day-cell').forEach(cell => {
       cell.addEventListener('click', () => {
         const dateStr = cell.getAttribute('data-date');
@@ -1100,7 +1239,21 @@ export class CalendarModule {
           }
           this.render(c);
         } else {
-          this._openDayInspectModal(dateStr);
+          this._selectedDateStr = dateStr;
+          const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+          if (isMobile) {
+            c.querySelectorAll('.cal-inst-day-cell.is-selected-day').forEach(el => el.classList.remove('is-selected-day'));
+            cell.classList.add('is-selected-day');
+            const panel = c.querySelector('#cal-selected-day-panel');
+            if (panel) {
+              panel.innerHTML = this._renderSelectedDayPanel(dateStr);
+              bindDayPanelEvents();
+              UIComponents.refreshIcons();
+              try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+            }
+          } else {
+            this._openDayInspectModal(dateStr);
+          }
         }
       });
     });
@@ -1174,7 +1327,11 @@ export class CalendarModule {
       });
     });
 
-    // Smartphone .ics sync
+    // Smartphone .ics sync & CSV export
+    c.querySelector('#btn-export-csv')?.addEventListener('click', () => {
+      this.exportCsvCalendar();
+    });
+
     c.querySelector('#btn-export-ics')?.addEventListener('click', () => {
       this.exportIcsCalendar();
     });
@@ -1404,7 +1561,7 @@ export class CalendarModule {
         </div>
 
         <!-- Date Range Inputs -->
-        <div id="box-multi-day" style="display: ${isRange ? 'grid' : 'none'}; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div id="box-multi-day" class="cal-form-row-2" style="display: ${isRange ? 'grid' : 'none'};">
           <div>
             <label class="form-label">Start Date *</label>
             <input type="date" class="form-input" id="ev-start-date" value="${startVal}">
@@ -1420,7 +1577,7 @@ export class CalendarModule {
           <input type="text" class="form-input" id="ev-title" placeholder="e.g. Diwali Vacation, Annual Sports Day, Term Exams" required>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div class="cal-form-row-2">
           <div>
             <label class="form-label">Category / Type *</label>
             <select class="form-select" id="ev-type">
@@ -2296,33 +2453,130 @@ export class CalendarModule {
   }
 
   /**
-   * Generates and downloads RFC 5545 iCalendar (.ics) file
+   * Returns next N upcoming events starting from today (or earliest upcoming in store)
+   */
+  static _getUpcomingEvents(limit = 4) {
+    const todayStr = this._formatDate(new Date());
+    const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+    const sorted = [...this._getFilteredEvents()].sort((a, b) => a.date.localeCompare(b.date));
+    const future = sorted.filter(e => e.date >= todayStr);
+    const list = (future.length ? future : sorted).slice(0, limit);
+    return list.map(ev => {
+      const evMs = new Date(`${ev.date}T00:00:00`).getTime();
+      const diffDays = isNaN(evMs) ? 0 : Math.round((evMs - todayMs) / 86400000);
+      const countdownLabel = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : diffDays > 1 ? `In ${diffDays}d` : `${Math.abs(diffDays)}d ago`;
+      return { ...ev, diffDays, countdownLabel };
+    });
+  }
+
+  /**
+   * Compact Selected Day Agenda Strip displayed right beneath the Month Grid
+   */
+  static _renderSelectedDayPanel(dateStr) {
+    if (!dateStr) return '';
+    const esc = (v) => UIComponents.escapeHtml(v || '');
+    const dayInfo = this._getCalendarDayInfo(dateStr);
+    const dayEvents = (this._calendarStore.events || []).filter(e => e.date === dateStr);
+    const dObj = new Date(`${dateStr}T00:00:00`);
+    const dayName = isNaN(dObj.getTime()) ? '' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dObj.getDay()];
+    const statusText = dayInfo.isHoliday ? 'Official Holiday' : dayInfo.isHostelLeave ? 'Hostel Break' : dayInfo.isWorkingDay ? 'Working Day' : 'Weekend Off';
+    const statusTone = dayInfo.isHoliday ? 'is-holiday' : dayInfo.isHostelLeave ? 'is-break' : dayInfo.isWorkingDay ? 'is-work' : 'is-off';
+
+    return `
+      <div class="cal-dp-hdr">
+        <div class="cal-dp-title-wrap">
+          <div class="cal-dp-date">${esc(dayName)}, ${formatDateDDMMYYYY(dateStr)}</div>
+          <span class="cal-dp-status ${statusTone}">${statusText}</span>
+        </div>
+        <div class="cal-dp-actions">
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-dp-manage"><i data-lucide="sliders-horizontal"></i> Manage</button>
+          <button type="button" class="btn btn-primary btn-xs" id="btn-dp-add-ev"><i data-lucide="plus"></i> Add</button>
+        </div>
+      </div>
+      ${dayEvents.length > 0 ? `
+        <div class="cal-dp-events">
+          ${dayEvents.map(ev => {
+            const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+            return `
+              <div class="cal-dp-ev-item" style="border-left-color:${cat.color};">
+                <div class="cal-dp-ev-main">
+                  <div class="cal-dp-ev-name">${esc(ev.name)}</div>
+                  <div class="cal-dp-ev-meta">
+                    <span style="color:${cat.color}; font-weight:800;">${esc(cat.name)}</span>
+                    ${!ev.is_all_day && ev.start_time && ev.end_time ? ` • ${formatTime12h(ev.start_time)} – ${formatTime12h(ev.end_time)}` : ' • Full Day'}
+                  </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-xs btn-dp-edit-ev" data-ev-id="${esc(ev.id)}" title="Edit"><i data-lucide="edit-2"></i></button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `<div class="cal-dp-empty">No special events scheduled on ${formatDateDDMMYYYY(dateStr)}.</div>`}
+    `;
+  }
+
+  /**
+   * Exports filtered calendar events to CSV / Excel
+   */
+  static exportCsvCalendar() {
+    const sorted = [...this._getFilteredEvents()].sort((a, b) => a.date.localeCompare(b.date));
+    if (!sorted.length) {
+      UIComponents.showToast('No events match the current filter to export.', 'warning');
+      return;
+    }
+    const header = ['Date', 'Event Title', 'Category', 'All Day', 'Start Time', 'End Time', 'Audience', 'Description'];
+    const rows = sorted.map(ev => [
+      formatDateDDMMYYYY(ev.date),
+      ev.name || '',
+      this._getCategoryName(ev.type),
+      ev.is_all_day !== false ? 'Yes' : 'No',
+      ev.start_time ? formatTime12h(ev.start_time) : '',
+      ev.end_time ? formatTime12h(ev.end_time) : '',
+      ev.target_audience || 'all',
+      ev.description || ''
+    ]);
+    const session = (this._calendarStore.academic_year || String(new Date().getFullYear())).replace(/\s+/g, '_');
+    downloadCsv(`TGCIS_Academic_Calendar_${session}.csv`, [header, ...rows]);
+    UIComponents.showToast(`Exported ${sorted.length} event(s) to CSV.`, 'success');
+  }
+
+  /**
+   * Generates and downloads RFC 5545 iCalendar (.ics) file with exclusive DTEND
    */
   static exportIcsCalendar() {
     const events = this._calendarStore.events || [];
+    const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const nextDayCompact = (ymd) => {
+      const [y, m, d] = ymd.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + 1);
+      return `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}`;
+    };
     let ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Thaiba College of Integrated Studies//Academic Calendar//EN',
+      'PRODID:-//Thaiba Garden College of Integrated Studies//Academic Calendar//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      'X-WR-CALNAME:Thaiba College of Integrated Studies Academic Calendar',
+      'X-WR-CALNAME:TGCIS Academic Calendar',
       'X-WR-TIMEZONE:Asia/Kolkata'
     ];
 
     events.forEach(ev => {
-      const dt = (ev.date || '').replace(/-/g, '');
-      if (!dt) return;
+      const raw = String(ev.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return;
+      const dtStart = raw.replace(/-/g, '');
+      const dtEnd = nextDayCompact(raw);
 
       ics.push(
         'BEGIN:VEVENT',
-        `UID:${ev.id}@thaibapublicschool.edu.in`,
+        `UID:${ev.id}@tgcis.clubad.space`,
         `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-        `DTSTART;VALUE=DATE:${dt}`,
-        `DTEND;VALUE=DATE:${dt}`,
-        `SUMMARY:${ev.name || 'School Event'}`,
-        `DESCRIPTION:${(ev.description || ev.name || '').replace(/\n/g, '\\n')}`,
-        'LOCATION:Thaiba College of Integrated Studies, Kolkata, West Bengal',
+        `DTSTART;VALUE=DATE:${dtStart}`,
+        `DTEND;VALUE=DATE:${dtEnd}`,
+        `SUMMARY:${icsEsc(ev.name || 'School Event')}`,
+        `CATEGORIES:${icsEsc(this._getCategoryName(ev.type))}`,
+        `DESCRIPTION:${icsEsc(ev.description || ev.name || '')}`,
+        'LOCATION:Thaiba Garden College of Integrated Studies',
         'STATUS:CONFIRMED',
         'END:VEVENT'
       );
@@ -2333,7 +2587,7 @@ export class CalendarModule {
     const blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `TMS_Academic_Calendar_${(this._calendarStore.academic_year || String(TMS_CONFIG.academic?.currentYear || new Date().getFullYear())).replace(/\s+/g, '_')}.ics`;
+    link.download = `TGCIS_Academic_Calendar_${(this._calendarStore.academic_year || String(TMS_CONFIG.academic?.currentYear || new Date().getFullYear())).replace(/\s+/g, '_')}.ics`;
     link.click();
     URL.revokeObjectURL(link.href);
 
@@ -2341,12 +2595,30 @@ export class CalendarModule {
   }
 
   /**
-   * Official Printable Annual Academic Calendar Poster (A4)
+   * Official Printable Academic Calendar Poster (A4) with Full Year / Month scope toggle
    */
   static openPrintCalendarModal() {
     const esc = (v) => UIComponents.escapeHtml(v || '');
     const emblem = TMS_LOGO ? TMS_LOGO.emblemSvg(50) : '';
-    const sorted = [...(this._calendarStore.events || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const year = (this._currentDate || new Date()).getFullYear();
+    const month = (this._currentDate || new Date()).getMonth() + 1;
+    const monthName = MONTH_NAMES[month - 1];
+    const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+    const allSorted = [...(this._calendarStore.events || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    let scope = 'year';
+
+    const buildRowsHtml = (list) => list.map(ev => {
+      const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
+      return `
+        <tr>
+          <td style="padding:6px 10px; border:1px solid #cbd5e1; font-weight:700; white-space:nowrap;" class="font-mono">${esc(formatDateDDMMYYYY(ev.date))}</td>
+          <td style="padding:6px 10px; border:1px solid #cbd5e1;"><strong>${esc(ev.name)}</strong></td>
+          <td style="padding:6px 10px; border:1px solid #cbd5e1;"><span style="color:${cat.color}; font-weight:700;">${esc(cat.name)}</span></td>
+          <td style="padding:6px 10px; border:1px solid #cbd5e1; text-transform:capitalize;">${esc(ev.target_audience || 'All Campus')}</td>
+          <td style="padding:6px 10px; border:1px solid #cbd5e1; font-size:0.7rem; color:#64748b;">${esc(ev.description || '—')}</td>
+        </tr>
+      `;
+    }).join('') || `<tr><td colspan="5" style="padding:18px; text-align:center; color:#64748b;">No events scheduled in this scope.</td></tr>`;
 
     const bodyHtml = `
       <style>
@@ -2355,20 +2627,24 @@ export class CalendarModule {
           body * { visibility: hidden; }
           #annual-cal-print, #annual-cal-print * { visibility: visible; }
           #annual-cal-print { position: fixed; left: 0; top: 0; width: 100%; border: none !important; }
+          .cal-print-scope-bar { display: none !important; }
         }
       </style>
-
-      <div id="annual-cal-print" style="background:#fff; color:#0f172a; padding:20px; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
+      <div class="cal-print-scope-bar" style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
+        <span style="font-size:0.78rem; font-weight:700; color:var(--text-muted,#64748b);">Print Scope:</span>
+        <button type="button" class="btn btn-primary btn-xs" id="btn-print-scope-year">Full Session (${allSorted.length})</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-print-scope-month">${monthName} ${year} (${allSorted.filter(e => String(e.date || '').startsWith(monthPrefix)).length})</button>
+      </div>
+      <div id="annual-cal-print" style="background:#fff; color:#0f172a; padding:20px; border-radius:10px; border:1px solid #cbd5e1; font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;">
         <div style="text-align:center; border-bottom:2px solid #1A659F; padding-bottom:12px; margin-bottom:16px;">
           <div style="display:flex; justify-content:center; margin-bottom:4px;">${emblem}</div>
-          <h2 style="font-size:1.35rem; font-weight:800; color:#134e7a; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG?.institution?.name || 'Thaiba College of Integrated Studies')}</h2>
+          <h2 style="font-size:1.3rem; font-weight:800; color:#134e7a; text-transform:uppercase; margin:0;">${esc(TMS_CONFIG?.institution?.name || 'Thaiba College of Integrated Studies')}</h2>
           <div style="font-size:0.8rem; font-weight:600; color:#134e7a;">Run by : Thaiba Heritage, Kolkata</div>
-          <div style="font-size:0.75rem; color:#64748b;">ANNUAL INSTITUTIONAL ACADEMIC &amp; EVENT CALENDAR • SESSION ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</div>
+          <div id="cal-print-sub" style="font-size:0.75rem; color:#64748b;">ANNUAL INSTITUTIONAL ACADEMIC &amp; EVENT CALENDAR • SESSION ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</div>
         </div>
-
         <table style="width:100%; border-collapse:collapse; font-size:0.75rem; border:1px solid #cbd5e1;">
           <thead>
-            <tr style="background:#f1f5f9; color:#0f172a; text-align:left;">
+            <tr style="background:#eef5fa; color:#0f172a; text-align:left;">
               <th style="padding:6px 10px; border:1px solid #cbd5e1;">Date</th>
               <th style="padding:6px 10px; border:1px solid #cbd5e1;">Event &amp; Observance</th>
               <th style="padding:6px 10px; border:1px solid #cbd5e1;">Category</th>
@@ -2376,46 +2652,43 @@ export class CalendarModule {
               <th style="padding:6px 10px; border:1px solid #cbd5e1;">Details / Guidelines</th>
             </tr>
           </thead>
-          <tbody>
-            ${sorted.map(ev => {
-              const cat = EVENT_CATEGORIES.find(c => c.id === ev.type) || EVENT_CATEGORIES[1];
-              return `
-                <tr>
-                  <td style="padding:6px 10px; border:1px solid #cbd5e1; font-weight:700; white-space:nowrap;" class="font-mono">${esc(formatDateDDMMYYYY(ev.date))}</td>
-                  <td style="padding:6px 10px; border:1px solid #cbd5e1;"><strong>${esc(ev.name)}</strong></td>
-                  <td style="padding:6px 10px; border:1px solid #cbd5e1;">
-                    <span style="color:${cat.color}; font-weight:700;">${esc(cat.name)}</span>
-                  </td>
-                  <td style="padding:6px 10px; border:1px solid #cbd5e1; text-transform:capitalize;">${esc(ev.target_audience || 'All Campus')}</td>
-                  <td style="padding:6px 10px; border:1px solid #cbd5e1; font-size:0.7rem; color:#64748b;">${esc(ev.description || '—')}</td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
+          <tbody id="cal-print-tbody">${buildRowsHtml(allSorted)}</tbody>
         </table>
-
-        <div style="display:flex; justify-content:space-between; margin-top:30px; font-size:0.75rem; text-align:center;">
-          <div style="width:40%;">
-            <div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div>
-            <strong>Academic Committee Secretary</strong>
-          </div>
-          <div style="width:40%;">
-            <div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div>
-            <strong>Principal (Official Seal)</strong>
-          </div>
+        <div style="display:flex; justify-content:space-between; margin-top:28px; font-size:0.75rem; text-align:center;">
+          <div style="width:40%;"><div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div><strong>Academic Committee Secretary</strong></div>
+          <div style="width:40%;"><div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div><strong>Principal (Official Seal)</strong></div>
         </div>
       </div>
     `;
 
     UIComponents.openModal({
-      title: 'Annual Academic Calendar (A4)',
+      title: 'Print Academic Calendar (A4)',
+      size: 'lg',
       bodyHtml,
       footerHtml: `
         <button class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
-        <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print / Save PDF Calendar</button>
+        <button class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print / Save PDF</button>
       `
     });
 
+    const syncScope = (next) => {
+      scope = next;
+      const bY = document.getElementById('btn-print-scope-year');
+      const bM = document.getElementById('btn-print-scope-month');
+      const tb = document.getElementById('cal-print-tbody');
+      const sb = document.getElementById('cal-print-sub');
+      bY?.classList.toggle('btn-primary', scope === 'year');
+      bY?.classList.toggle('btn-secondary', scope !== 'year');
+      bM?.classList.toggle('btn-primary', scope === 'month');
+      bM?.classList.toggle('btn-secondary', scope !== 'month');
+      const list = scope === 'year' ? allSorted : allSorted.filter(e => String(e.date || '').startsWith(monthPrefix));
+      if (tb) tb.innerHTML = buildRowsHtml(list);
+      if (sb) sb.textContent = scope === 'year'
+        ? `ANNUAL INSTITUTIONAL ACADEMIC & EVENT CALENDAR • SESSION ${this._calendarStore.academic_year || year}`
+        : `MONTHLY ACADEMIC & EVENT CALENDAR • ${monthName.toUpperCase()} ${year}`;
+    };
+    document.getElementById('btn-print-scope-year')?.addEventListener('click', () => syncScope('year'));
+    document.getElementById('btn-print-scope-month')?.addEventListener('click', () => syncScope('month'));
     UIComponents.refreshIcons();
   }
 }
