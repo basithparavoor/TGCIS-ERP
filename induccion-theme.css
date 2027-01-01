@@ -9809,12 +9809,20 @@ html.dark-hall-mode .sp-tab-cnt {
   padding: 0.9rem 1.05rem;
 }
 
+.cal-select-chevron { display: none !important; }
+.cal-jump-controls .tms-custom-select-wrapper { min-width: 118px; }
 /* Mobile Responsiveness (<= 768px) */
 @media (max-width: 768px) {
-  .cal-toolbar-row { flex-direction: column; align-items: stretch; }
+  .cal-toolbar-row { flex-direction: column; align-items: stretch; gap: 0.55rem !important; }
   .cal-view-switch { width: 100%; justify-content: space-between; }
   .cal-view-btn { flex: 1; justify-content: center; padding: 0.42rem 0.5rem; font-size: 0.74rem; }
-  .cal-search-wrap { max-width: none; width: 100%; }
+  .cal-search-wrap {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
   .cal-month-grid.cal-rich-grid { padding: 0.45rem 0.4rem 0.65rem !important; gap: 3px !important; }
   .cal-inst-day-cell.cal-rich-cell,
   .cal-pad-cell.cal-rich-pad {
@@ -10183,9 +10191,13 @@ body.induccion-ui.dark-hall-mode .cal-agenda-date-tile {
   .cal-filter-pill { scroll-snap-align: start; padding: 0.38rem 0.78rem !important; font-size: 0.73rem !important; }
   .cal-fluent-top-header { padding: 0.85rem 0.9rem !important; gap: 0.65rem !important; }
   .cal-fluent-desc { display: none; }
-  .cal-jump-controls { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cal-page-wrapper { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+  .cal-workspace-layout { gap: 0.85rem !important; }
+  .cal-jump-controls { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cal-jump-controls .cal-select-wrap,
-  .cal-jump-controls .cal-nav-select { width: 100%; }
+  .cal-jump-controls .cal-nav-select,
+  .cal-jump-controls .tms-custom-select-wrapper,
+  .cal-jump-controls .tms-custom-select-trigger { width: 100% !important; min-width: 0 !important; }
   .cal-month-nav-bar { margin: 0.55rem 0.7rem 0.3rem !important; padding: 0.4rem 0.5rem !important; }
   .cal-month-nav-title { font-size: 0.95rem !important; }
   .cal-weekday-header { padding: 0.4rem 0.35rem 0.3rem !important; }
@@ -10208,19 +10220,19 @@ body.induccion-ui.dark-hall-mode .cal-agenda-date-tile {
     align-items: center;
     justify-content: center;
     position: fixed;
-    right: 16px;
-    bottom: 76px;
-    width: 50px;
-    height: 50px;
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     border: none;
     background: linear-gradient(135deg, #1A659F 0%, #0F4C7A 100%);
     color: #FFFFFF;
-    box-shadow: 0 8px 22px rgba(26, 101, 159, 0.42);
+    box-shadow: 0 8px 20px rgba(26, 101, 159, 0.38);
     z-index: 45;
     cursor: pointer;
   }
-  .cal-fab-add svg { width: 22px; height: 22px; }
+  .cal-fab-add svg { width: 20px; height: 20px; }
 }
 
 /* Dark Hall Mode overrides for v220 */

@@ -495,7 +495,7 @@ export class CalendarModule {
             <div class="cal-search-wrap">
               <i data-lucide="search" class="cal-search-ico"></i>
               <input type="text" id="cal-search-input" class="cal-search-input"
-                placeholder="Search events, scholars, Hijri months, holidays..."
+                placeholder="Search events, scholars, holidays..."
                 value="${esc(this._searchQuery)}" autocomplete="off" />
               ${this._searchQuery ? `
                 <button type="button" class="cal-search-clear" id="cal-search-clear" title="Clear search">
@@ -551,7 +551,7 @@ export class CalendarModule {
                       <option value="${idx + 1}" ${idx + 1 === month ? 'selected' : ''}>${m}</option>
                     `).join('')}
                   </select>
-                  <i data-lucide="chevron-down" class="cal-select-chevron"></i>
+                  <i data-lucide="chevron-down" class="cal-select-chevron" style="display:none;"></i>
                 </div>
                 <div class="cal-select-wrap">
                   <select id="cal-jump-year" class="cal-nav-select" title="Jump to year">
@@ -559,7 +559,7 @@ export class CalendarModule {
                       <option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>
                     `).join('')}
                   </select>
-                  <i data-lucide="chevron-down" class="cal-select-chevron"></i>
+                  <i data-lucide="chevron-down" class="cal-select-chevron" style="display:none;"></i>
                 </div>
               </div>
             </div>
@@ -670,7 +670,7 @@ export class CalendarModule {
                       <option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>
                     `).join('')}
                   </select>
-                  <i data-lucide="chevron-down" class="cal-select-chevron"></i>
+                  <i data-lucide="chevron-down" class="cal-select-chevron" style="display:none;"></i>
                 </div>
                 <button type="button" class="cal-nav-btn" id="cal-btn-next-year" title="Next Year">
                   <i data-lucide="chevron-right"></i>
@@ -722,7 +722,7 @@ export class CalendarModule {
                         <option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>
                       `).join('')}
                     </select>
-                    <i data-lucide="chevron-down" class="cal-select-chevron"></i>
+                    <i data-lucide="chevron-down" class="cal-select-chevron" style="display:none;"></i>
                   </div>
                 ` : ''}
                 ${(this._selectedCategory !== 'all' || this._searchQuery) ? `
