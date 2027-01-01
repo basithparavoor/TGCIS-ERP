@@ -4593,22 +4593,65 @@ body.induccion-ui #act-search {
   padding: 14px 16px !important;
   border-radius: 16px !important;
 }
+.gen-filter-subcard {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
 .gen-filter-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }
 .gen-filter-title {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   font-size: 0.78rem;
   font-weight: 800;
   color: #0F172A;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+.gen-filter-date-chip {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1A659F;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 999px;
+  padding: 2px 9px;
+  letter-spacing: 0.02em;
+}
+.gen-date-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gen-date-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.gen-date-pill:hover {
+  border-color: #1A659F;
+  color: #1A659F;
+}
+.gen-date-pill.is-active {
+  background: linear-gradient(135deg, #1A659F 0%, #134e7a 100%);
+  border-color: #1A659F;
+  color: #FFFFFF;
 }
 .gen-filter-count {
   font-size: 0.74rem;
@@ -4624,6 +4667,12 @@ body.induccion-ui #act-search {
   grid-template-columns: minmax(200px, 1.8fr) minmax(160px, 1fr) minmax(150px, 1fr);
   gap: 10px;
   align-items: end;
+}
+.gen-filter-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gen-filter-grid-multi {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
 .gen-filter-field {
   display: flex;
@@ -4664,7 +4713,9 @@ body.induccion-ui #act-search {
   font-size: 0.86rem !important;
 }
 @media (max-width: 768px) {
-  .gen-filter-grid {
+  .gen-filter-grid,
+  .gen-filter-grid-3,
+  .gen-filter-grid-multi {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
@@ -4748,11 +4799,30 @@ body.induccion-ui #act-search {
 }
 
 body.induccion-ui.dark-hall-mode .gen-filter-title { color: #F1F5F9; }
+body.induccion-ui.dark-hall-mode .gen-filter-subcard {
+  background: #0D131C;
+  border-color: #263548;
+}
 body.induccion-ui.dark-hall-mode .gen-filter-field label { color: #94A3B8; }
+body.induccion-ui.dark-hall-mode .gen-filter-date-chip,
 body.induccion-ui.dark-hall-mode .gen-filter-count {
   background: rgba(56, 189, 248, 0.14);
   border-color: rgba(56, 189, 248, 0.35);
   color: #7DD3FC;
+}
+body.induccion-ui.dark-hall-mode .gen-date-pill {
+  background: #0D131C;
+  border-color: #263548;
+  color: #CBD5E1;
+}
+body.induccion-ui.dark-hall-mode .gen-date-pill:hover {
+  border-color: #38BDF8;
+  color: #7DD3FC;
+}
+body.induccion-ui.dark-hall-mode .gen-date-pill.is-active {
+  background: #1A659F;
+  border-color: #38BDF8;
+  color: #FFFFFF;
 }
 body.induccion-ui.dark-hall-mode .gen-stat-present .gen-stat-label,
 body.induccion-ui.dark-hall-mode .gen-stat-present { color: #34D399; }

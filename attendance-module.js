@@ -182,10 +182,13 @@ export class AttendanceModule {
     // Stop any residual camera stream from previous sessions
     CameraManager.stopCamera();
 
-    this._selectedDate = this._selectedDate || new Date().toISOString().split('T')[0];
+    const localToday = this._getLocalTodayStr();
+    this._selectedDate = this._selectedDate || localToday;
     this._activeMode = this._activeMode || 'timetable'; // 'timetable' | 'qr' | 'nfc' | 'face' | 'register'
     this._scheduleTab = this._scheduleTab || 'today'; // 'today' | 'weekly' | 'live'
     this._selectedTeacherFilter = this._selectedTeacherFilter || 'all';
+    this._ttTypeFilter = this._ttTypeFilter || 'all';
+    this._ttSubjectFilter = this._ttSubjectFilter || 'all';
 
     // Fetch live datasets (force fresh cloud fetch for attendance so phone/desktop stay in sync)
     const forceCloud = navigator.onLine !== false;
@@ -225,8 +228,14 @@ export class AttendanceModule {
     this._levelAssignments = allLevelAssigns || [];
     this._staffDir = allStaffDir || [];
     this._genSearch = this._genSearch || '';
-    this._genDateFilter = this._genDateFilter || '';
+    // Default strictly to the active date (today) on first visit; explicit '' means "All Dates"
+    if (this._genDateFilter === undefined) {
+      this._genDateFilter = this._selectedDate;
+    }
     this._genLevelFilter = this._genLevelFilter || 'all';
+    this._genTypeFilter = this._genTypeFilter || 'all';
+    this._genSessionFilter = this._genSessionFilter || 'all';
+    this._genStaffFilter = this._genStaffFilter || 'all';
     
     // Filter attendance records to active campus
     const studentIdSet = new Set(this._students.map(s => s.id));
@@ -253,6 +262,7 @@ export class AttendanceModule {
           actionsHtml: `
             <div class="att-header-actions" style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <input type="date" id="att-global-date-input" class="form-input" value="${this._selectedDate}" style="font-weight:700; border-radius:12px; padding:6px 12px; font-size:0.86rem; background:#FFFFFF; border:1.5px solid #CBD5E1; color:#0F172A; width:auto; cursor:pointer;" title="Change Attendance Date">
+              ${this._selectedDate !== localToday ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-att-jump-today" style="border-radius:10px; font-weight:700; color:#1A659F; border-color:#BFDBFE;" title="Return to Today (${formatDateDDMMYYYY(localToday)})">Today</button>` : ''}
               <button type="button" class="btn btn-secondary" id="btn-open-leave-desk" style="color:#1A659F; border-color:#BAE6FD; background:#EFF6FF; font-weight:700;">
                 <i data-lucide="plane-takeoff"></i> Student Leave Desk
               </button>
@@ -310,6 +320,48 @@ export class AttendanceModule {
   }
 
   /* ------------------------------------------------------------------ */
+  /* Helpers: Local Today Date String & Attendance Type Classification  */
+  /* ------------------------------------------------------------------ */
+  static _getLocalTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  static _inferSessionType(sess) {
+    const explicit = String(sess?.sessionType || sess?.session_type || sess?.type || sess?.category || '').trim().toLowerCase();
+    if (explicit) {
+      if (/prayer|salah|fajr|dhuhr|zuhr|asr|maghrib|isha|jumuah|juma/.test(explicit)) return 'prayer';
+      if (/assembly|morning/.test(explicit)) return 'assembly';
+      if (/study|prep|tuition|reading/.test(explicit)) return 'study';
+      if (/hostel|night|dorm|bed|roll/.test(explicit)) return 'hostel';
+      if (/class|subject|period|lesson|hifz|quran/.test(explicit)) return 'class';
+      return 'other';
+    }
+    const name = `${sess?.sessionName || ''} ${sess?.location || ''}`.toLowerCase();
+    if (/fajr|dhuhr|zuhr|asr|maghrib|isha|prayer|salah|jumuah|juma|masjid|namaz/.test(name)) return 'prayer';
+    if (/assembly|morning line|parade/.test(name)) return 'assembly';
+    if (/study|revision|prep|library/.test(name)) return 'study';
+    if (/hostel|night|dorm|roll call|bed/.test(name)) return 'hostel';
+    if (/class|subject|period|arabic|quran|hifz|english|math|science|fiqh|tafsir|hadith|malayalam|urdu/.test(name)) return 'class';
+    return 'other';
+  }
+
+  static _sessionTypeLabel(code) {
+    const map = {
+      prayer: 'Prayer',
+      assembly: 'Assembly',
+      study: 'Study Hour',
+      hostel: 'Hostel / Roll Call',
+      class: 'Class / Subject',
+      other: 'Other / Custom'
+    };
+    return map[code] || 'Other / Custom';
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Calculate Attendance Stats from Real Records                       */
   /* ------------------------------------------------------------------ */
   static computeStatsForDate(dateStr) {
@@ -358,7 +410,7 @@ export class AttendanceModule {
   /* Helper: Check Schedule Time Status against Current Clock           */
   /* ------------------------------------------------------------------ */
   static getClassTimeStatus(classroom, selectedDate) {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = this._getLocalTodayStr();
     if (selectedDate !== todayStr) {
       return { label: 'SCHEDULED', badgeClass: 'badge-secondary', isLive: false, isSoon: false };
     }
@@ -397,7 +449,7 @@ export class AttendanceModule {
   /* ------------------------------------------------------------------ */
   static async recordAttendanceEntry({ student, status = 'present', method = 'MANUAL', classId = null, className = null, confidence = null, rfidUid = null, remarks = '', time = null }) {
     if (!student) return null;
-    const date = this._selectedDate || new Date().toISOString().split('T')[0];
+    const date = this._selectedDate || this._getLocalTodayStr();
     const punchTime = time || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
     // Deduplication key
@@ -509,20 +561,41 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v);
     const todayDayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(this._selectedDate + 'T00:00:00').getDay()];
 
-    const classesForTeacher = this._selectedTeacherFilter === 'all'
-      ? this._classrooms
-      : this._classrooms.filter(c => (c.teacher || '').toLowerCase().includes(this._selectedTeacherFilter.toLowerCase()));
+    this._ttTypeFilter = this._ttTypeFilter || 'all';
+    this._ttSubjectFilter = this._ttSubjectFilter || 'all';
 
-    const todayClasses = classesForTeacher.filter(c => {
+    // Build dynamic filter options from actual classrooms
+    const defaultFaculty = ['muhammad mubashir', 'Hafiz Tariq', 'Br. Abdul Basith', 'Rehana Parveen', 'Irfan Zahra'];
+    const facultyOptions = Array.from(new Set([
+      ...defaultFaculty,
+      ...(this._classrooms || []).map(c => String(c.teacher || '').trim()).filter(Boolean)
+    ])).sort((a, b) => a.localeCompare(b));
+    const sectionOptions = Array.from(new Set(
+      (this._classrooms || []).map(c => String(c.section || '').trim()).filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b));
+    const subjectOptions = Array.from(new Set(
+      (this._classrooms || []).map(c => String(c.name || '').trim()).filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b));
+
+    const classesFiltered = (this._classrooms || []).filter(c => {
+      if (this._selectedTeacherFilter !== 'all' && !(c.teacher || '').toLowerCase().includes(this._selectedTeacherFilter.toLowerCase())) return false;
+      if (this._ttTypeFilter !== 'all' && String(c.section || '').trim() !== this._ttTypeFilter) return false;
+      if (this._ttSubjectFilter !== 'all' && String(c.name || '').trim() !== this._ttSubjectFilter) return false;
+      return true;
+    });
+
+    const todayClasses = classesFiltered.filter(c => {
       const days = c.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       return days.includes(todayDayName);
     });
-    const weeklyClasses = classesForTeacher;
+    const weeklyClasses = classesFiltered;
     const liveClasses = todayClasses.filter(c => this.getClassTimeStatus(c, this._selectedDate).isLive);
 
     const displayClasses = this._scheduleTab === 'today'
       ? todayClasses
       : (this._scheduleTab === 'live' ? (liveClasses.length ? liveClasses : todayClasses.slice(0, 2)) : weeklyClasses);
+
+    const ttHasFilters = this._selectedTeacherFilter !== 'all' || this._ttTypeFilter !== 'all' || this._ttSubjectFilter !== 'all';
 
     // Compute live stats for each class from real attendance_records
     const getClassAttendanceStats = (clsId) => {
@@ -535,21 +608,45 @@ export class AttendanceModule {
     };
 
     viewport.innerHTML = `
-      <!-- Admin Teacher Filter Bar -->
-      <div class="att-filter-bar" style="background:#FFFFFF; border:1.5px solid #E2E8F0; border-radius:14px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:0.8rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">Filter by Faculty:</span>
-          <select class="form-select" id="att-admin-teacher-select" style="min-width:190px; border-radius:9999px;">
-            <option value="all">-- All Faculty Members &amp; Teachers --</option>
-            <option value="muhammad mubashir" ${this._selectedTeacherFilter === 'muhammad mubashir' ? 'selected' : ''}>muhammad mubashir (Teacher)</option>
-            <option value="Hafiz Tariq" ${this._selectedTeacherFilter === 'Hafiz Tariq' ? 'selected' : ''}>Hafiz Tariq (Hifz Faculty)</option>
-            <option value="Br. Abdul Basith" ${this._selectedTeacherFilter === 'Br. Abdul Basith' ? 'selected' : ''}>Br. Abdul Basith (Academic Council)</option>
-            <option value="Rehana Parveen" ${this._selectedTeacherFilter === 'Rehana Parveen' ? 'selected' : ''}>Rehana Parveen (Primary Teacher)</option>
-            <option value="Irfan Zahra" ${this._selectedTeacherFilter === 'Irfan Zahra' ? 'selected' : ''}>Irfan Zahra (Mathematics)</option>
-          </select>
+      <!-- Timetable Multi-Facet Filter Bar -->
+      <div class="card gen-filter-card" style="margin-bottom:16px;">
+        <div class="gen-filter-header">
+          <div class="gen-filter-title">
+            <i data-lucide="sliders-horizontal" style="width:14px; height:14px; color:#1A659F;"></i>
+            <span>Filter Timetable &amp; Periods</span>
+            <span class="gen-filter-date-chip">${esc(formatDateDDMMYYYY(this._selectedDate))}</span>
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${ttHasFilters ? `
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-clear-filters" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700;">
+                <i data-lucide="x" style="width:12px; height:12px;"></i> Clear
+              </button>
+            ` : ''}
+            <span class="gen-filter-count">${displayClasses.length} ${displayClasses.length === 1 ? 'period' : 'periods'}</span>
+          </div>
         </div>
-        <div style="font-size:0.82rem; color:#64748B;">
-          Showing <strong>${displayClasses.length}</strong> classroom periods for <strong>${this._scheduleTab.toUpperCase()}</strong> (${new Date(this._selectedDate).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })})
+        <div class="gen-filter-grid gen-filter-grid-3">
+          <div class="gen-filter-field">
+            <label for="att-admin-teacher-select">Faculty / Teacher</label>
+            <select class="form-select" id="att-admin-teacher-select">
+              <option value="all">All Faculty &amp; Teachers</option>
+              ${facultyOptions.map(f => `<option value="${esc(f)}" ${this._selectedTeacherFilter === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="gen-filter-field">
+            <label for="att-tt-type-select">Section / Type</label>
+            <select class="form-select" id="att-tt-type-select">
+              <option value="all">All Sections / Types</option>
+              ${sectionOptions.map(sec => `<option value="${esc(sec)}" ${this._ttTypeFilter === sec ? 'selected' : ''}>${esc(sec)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="gen-filter-field">
+            <label for="att-tt-subject-select">Subject / Class</label>
+            <select class="form-select" id="att-tt-subject-select">
+              <option value="all">All Subjects / Classes</option>
+              ${subjectOptions.map(sub => `<option value="${esc(sub)}" ${this._ttSubjectFilter === sub ? 'selected' : ''}>${esc(sub)}</option>`).join('')}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -669,14 +766,34 @@ export class AttendanceModule {
       });
     });
 
-    // Teacher Filter
-    const teacherSelect = viewport.querySelector('#att-admin-teacher-select');
-    if (teacherSelect) {
-      teacherSelect.addEventListener('change', (e) => {
-        this._selectedTeacherFilter = e.target.value;
-        this.renderTimetableMode(viewport);
-      });
-    }
+    // Timetable Filters
+    viewport.querySelector('#att-admin-teacher-select')?.addEventListener('change', (e) => {
+      this._selectedTeacherFilter = e.target.value;
+      this.renderTimetableMode(viewport);
+      UIComponents.enhanceAllSelects();
+      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#att-tt-type-select')?.addEventListener('change', (e) => {
+      this._ttTypeFilter = e.target.value;
+      this.renderTimetableMode(viewport);
+      UIComponents.enhanceAllSelects();
+      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#att-tt-subject-select')?.addEventListener('change', (e) => {
+      this._ttSubjectFilter = e.target.value;
+      this.renderTimetableMode(viewport);
+      UIComponents.enhanceAllSelects();
+      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#btn-tt-clear-filters')?.addEventListener('click', () => {
+      this._selectedTeacherFilter = 'all';
+      this._ttTypeFilter = 'all';
+      this._ttSubjectFilter = 'all';
+      this.renderTimetableMode(viewport);
+      UIComponents.enhanceAllSelects();
+      UIComponents.refreshIcons();
+    });
+    UIComponents.enhanceAllSelects();
 
     // Edit classroom
     viewport.querySelectorAll('.btn-edit-classroom-card').forEach(btn => {
@@ -2082,19 +2199,72 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v);
 
     this._registerGradeFilter = this._registerGradeFilter || 'all';
+    this._registerLevelFilter = this._registerLevelFilter || 'all';
+    this._registerMethodFilter = this._registerMethodFilter || 'all';
+    this._registerSubjectFilter = this._registerSubjectFilter || 'all';
+    this._registerStatusFilter = this._registerStatusFilter || 'all';
     this._registerSearchQuery = this._registerSearchQuery || '';
 
-    // Load active records for selected date
-    const dayRecords = (this._records || []).filter(r => r.date === this._selectedDate);
+    const localToday = this._getLocalTodayStr();
+
+    // Load active records strictly for selected date
+    const allDayRecords = (this._records || []).filter(r => r.date === this._selectedDate);
+    const subjectOptions = Array.from(new Set([
+      ...(this._classrooms || []).map(c => String(c.name || '').trim()).filter(Boolean),
+      ...allDayRecords.map(r => String(r.className || r.class_name || '').trim()).filter(Boolean)
+    ])).sort((a, b) => a.localeCompare(b));
+
+    const dayRecords = this._registerSubjectFilter === 'all'
+      ? allDayRecords
+      : allDayRecords.filter(r => {
+          const cName = String(r.className || r.class_name || '').trim();
+          const clsObj = (this._classrooms || []).find(c => c.id === (r.classId || r.class_id));
+          return cName === this._registerSubjectFilter || (clsObj && String(clsObj.name || '').trim() === this._registerSubjectFilter);
+        });
+
     const studentStatusMap = new Map();
-    dayRecords.forEach(r => studentStatusMap.set(r.studentId, { status: r.status, method: r.method, time: r.time }));
+    dayRecords.forEach(r => {
+      const sId = r.studentId || r.student_id;
+      if (sId) studentStatusMap.set(sId, { status: r.status, method: r.method, time: r.time, className: r.className || r.class_name || '' });
+    });
 
-    // Extract all classes for grade filter
-    const uniqueGrades = Array.from(new Set(this._students.map(s => s.grade).filter(Boolean)));
+    // Extract all classes & levels for filters
+    const uniqueGrades = Array.from(new Set(this._students.map(s => s.grade).filter(Boolean))).sort();
+    const allLevels = this._getGeneralLevelsList();
+    const uniqueLevels = (Array.isArray(this._assignedLevels) && this._assignedLevels.length)
+      ? this._assignedLevels
+      : Array.from(new Set([...allLevels, ...this._students.map(s => s.level).filter(Boolean)]));
 
-    // Filter students
+    // Filter students across all active facets
     let filteredStudents = this._students.filter(s => {
       if (this._registerGradeFilter !== 'all' && s.grade !== this._registerGradeFilter) return false;
+      if (this._registerLevelFilter !== 'all' && String(s.level || '') !== this._registerLevelFilter) return false;
+
+      const rec = studentStatusMap.get(s.id);
+      const activeLeave = (this._leaves || []).find(l =>
+        (l.studentId === s.id || l.admissionNo === s.admissionNo) &&
+        l.status === 'APPROVED_ON_LEAVE' &&
+        !l.actualReturn &&
+        this._selectedDate >= l.fromDate
+      );
+      const isSick = Boolean(s.isSick);
+
+      if (this._registerMethodFilter !== 'all') {
+        const recMethod = String(rec?.method || '').toUpperCase();
+        if (this._registerMethodFilter === 'NONE') {
+          if (rec) return false;
+        } else if (this._registerMethodFilter === 'MANUAL') {
+          if (!rec || (recMethod !== 'MANUAL' && recMethod !== 'ROLL_CALL')) return false;
+        } else if (recMethod !== this._registerMethodFilter) {
+          return false;
+        }
+      }
+
+      if (this._registerStatusFilter !== 'all') {
+        const stVal = activeLeave ? 'leave' : (isSick ? 'sick' : (rec ? String(rec.status || 'present').toLowerCase() : 'unmarked'));
+        if (this._registerStatusFilter !== stVal) return false;
+      }
+
       if (this._registerSearchQuery) {
         const q = this._registerSearchQuery.toLowerCase();
         const matchName = (s.fullName || '').toLowerCase().includes(q);
@@ -2104,9 +2274,18 @@ export class AttendanceModule {
       return true;
     });
 
+    const regHasFilters = Boolean(
+      this._registerSearchQuery ||
+      this._registerGradeFilter !== 'all' ||
+      this._registerLevelFilter !== 'all' ||
+      this._registerMethodFilter !== 'all' ||
+      this._registerSubjectFilter !== 'all' ||
+      this._registerStatusFilter !== 'all'
+    );
+
     const stats = this.computeStatsForDate(this._selectedDate);
 
-    // Calculate active leaves count for today
+    // Calculate active leaves count for selected date
     const activeLeavesCount = this._students.filter(s => 
       (this._leaves || []).some(l => 
         (l.studentId === s.id || l.admissionNo === s.admissionNo) && 
@@ -2121,8 +2300,8 @@ export class AttendanceModule {
         <!-- Register Top Controls & Institutional Counters -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
           <div>
-            <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:#0F172A;">Campus Master Attendance Ledger</h3>
-            <p style="margin:2px 0 0 0; font-size:0.8rem; color:#64748B;">Date: ${this._selectedDate} • Verified Roll Call &amp; Biometric Records</p>
+            <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:var(--text-primary, #0F172A);">Campus Master Attendance Ledger</h3>
+            <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-secondary, #64748B);">Date: <strong>${esc(formatDateDDMMYYYY(this._selectedDate))}</strong>${this._selectedDate === localToday ? ' (Today)' : ''} • Showing only this date's roll call &amp; biometric records</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-secondary btn-sm" id="btn-reg-mark-all-p"><i data-lucide="check-check"></i> Mark All Present</button>
@@ -2162,17 +2341,80 @@ export class AttendanceModule {
           </div>
         </div>
 
-        <!-- Filter and Search Row -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-          <div style="display:flex; gap:10px; flex:1; max-width:480px;">
-            <input type="text" id="reg-search-input" class="form-input" placeholder="Search by student name or admission no..." value="${esc(this._registerSearchQuery)}" style="border-radius:9999px; font-size:0.86rem;">
-            <select id="reg-grade-select" class="form-select" style="min-width:140px; border-radius:9999px;">
-              <option value="all">All Classes</option>
-              ${uniqueGrades.map(g => `<option value="${esc(g)}" ${this._registerGradeFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
-            </select>
+        <!-- Multi-Facet Filter Bar -->
+        <div class="gen-filter-card gen-filter-subcard" style="margin-bottom:14px;">
+          <div class="gen-filter-header">
+            <div class="gen-filter-title">
+              <i data-lucide="sliders-horizontal" style="width:14px; height:14px; color:#1A659F;"></i>
+              <span>Filter Ledger Records</span>
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${this._selectedDate !== localToday ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-reg-today" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700; color:#1A659F;">Today</button>` : ''}
+              ${regHasFilters ? `
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-reg-clear-filters" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700;">
+                  <i data-lucide="x" style="width:12px; height:12px;"></i> Reset Filters
+                </button>
+              ` : ''}
+              <span class="gen-filter-count">${filteredStudents.length} of ${this._students.length}</span>
+            </div>
           </div>
-          <div style="font-size:0.8rem; color:#64748B;">
-            Showing <strong>${filteredStudents.length}</strong> students
+          <div class="gen-filter-grid gen-filter-grid-multi">
+            <div class="gen-filter-field gen-filter-search-field">
+              <label for="reg-search-input">Search Student</label>
+              <div class="gen-filter-input-wrap">
+                <i data-lucide="search" class="gen-filter-ico"></i>
+                <input type="search" id="reg-search-input" class="form-input" placeholder="Name or Reg ID..." value="${esc(this._registerSearchQuery)}">
+              </div>
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-date-input">Date</label>
+              <input type="date" id="reg-date-input" class="form-input" value="${esc(this._selectedDate)}" title="Select Attendance Date">
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-level-select">Level</label>
+              <select id="reg-level-select" class="form-select">
+                <option value="all">All Levels</option>
+                ${uniqueLevels.map(lv => `<option value="${esc(lv)}" ${this._registerLevelFilter === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-grade-select">Class</label>
+              <select id="reg-grade-select" class="form-select">
+                <option value="all">All Classes</option>
+                ${uniqueGrades.map(g => `<option value="${esc(g)}" ${this._registerGradeFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-subject-select">Subject / Period</label>
+              <select id="reg-subject-select" class="form-select">
+                <option value="all">All Subjects / Daily</option>
+                ${subjectOptions.map(sub => `<option value="${esc(sub)}" ${this._registerSubjectFilter === sub ? 'selected' : ''}>${esc(sub)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-method-select">Attendance Type</label>
+              <select id="reg-method-select" class="form-select">
+                <option value="all" ${this._registerMethodFilter === 'all' ? 'selected' : ''}>All Types</option>
+                <option value="MANUAL" ${this._registerMethodFilter === 'MANUAL' ? 'selected' : ''}>Manual / Roll Call</option>
+                <option value="QR_SCAN" ${this._registerMethodFilter === 'QR_SCAN' ? 'selected' : ''}>QR Scan</option>
+                <option value="NFC_TAP" ${this._registerMethodFilter === 'NFC_TAP' ? 'selected' : ''}>NFC Tap</option>
+                <option value="FACE_RECOGNITION" ${this._registerMethodFilter === 'FACE_RECOGNITION' ? 'selected' : ''}>AI Face ID</option>
+                <option value="NONE" ${this._registerMethodFilter === 'NONE' ? 'selected' : ''}>Not Marked Yet</option>
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="reg-status-select">Status</label>
+              <select id="reg-status-select" class="form-select">
+                <option value="all" ${this._registerStatusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
+                <option value="present" ${this._registerStatusFilter === 'present' ? 'selected' : ''}>Present</option>
+                <option value="absent" ${this._registerStatusFilter === 'absent' ? 'selected' : ''}>Absent</option>
+                <option value="late" ${this._registerStatusFilter === 'late' ? 'selected' : ''}>Late</option>
+                <option value="excused" ${this._registerStatusFilter === 'excused' ? 'selected' : ''}>Excused</option>
+                <option value="leave" ${this._registerStatusFilter === 'leave' ? 'selected' : ''}>On Leave</option>
+                <option value="sick" ${this._registerStatusFilter === 'sick' ? 'selected' : ''}>Sickbay</option>
+                <option value="unmarked" ${this._registerStatusFilter === 'unmarked' ? 'selected' : ''}>Not Marked</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -2284,17 +2526,64 @@ export class AttendanceModule {
 
     // Filter listeners
     const searchInput = viewport.querySelector('#reg-search-input');
-    const gradeSelect = viewport.querySelector('#reg-grade-select');
-
     searchInput?.addEventListener('input', (e) => {
       this._registerSearchQuery = e.target.value;
-      this.renderRegisterMode(viewport);
+      const caret = e.target.selectionStart;
+      clearTimeout(this._regSearchTimer);
+      this._regSearchTimer = setTimeout(() => {
+        this.renderRegisterMode(viewport);
+        const inp = viewport.querySelector('#reg-search-input');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (_) {} }
+      }, 180);
     });
 
-    gradeSelect?.addEventListener('change', (e) => {
+    viewport.querySelector('#reg-date-input')?.addEventListener('change', (e) => {
+      this._selectedDate = e.target.value || this._getLocalTodayStr();
+      this._genDateFilter = this._selectedDate;
+      const topDate = this._container?.querySelector('#att-global-date-input');
+      if (topDate) topDate.value = this._selectedDate;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#btn-reg-today')?.addEventListener('click', () => {
+      this._selectedDate = this._getLocalTodayStr();
+      this._genDateFilter = this._selectedDate;
+      const topDate = this._container?.querySelector('#att-global-date-input');
+      if (topDate) topDate.value = this._selectedDate;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#reg-level-select')?.addEventListener('change', (e) => {
+      this._registerLevelFilter = e.target.value;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#reg-grade-select')?.addEventListener('change', (e) => {
       this._registerGradeFilter = e.target.value;
       this.renderRegisterMode(viewport);
     });
+    viewport.querySelector('#reg-subject-select')?.addEventListener('change', (e) => {
+      this._registerSubjectFilter = e.target.value;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#reg-method-select')?.addEventListener('change', (e) => {
+      this._registerMethodFilter = e.target.value;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#reg-status-select')?.addEventListener('change', (e) => {
+      this._registerStatusFilter = e.target.value;
+      this.renderRegisterMode(viewport);
+    });
+    viewport.querySelector('#btn-reg-clear-filters')?.addEventListener('click', () => {
+      this._registerSearchQuery = '';
+      this._registerGradeFilter = 'all';
+      this._registerLevelFilter = 'all';
+      this._registerMethodFilter = 'all';
+      this._registerSubjectFilter = 'all';
+      this._registerStatusFilter = 'all';
+      this.renderRegisterMode(viewport);
+    });
+
+    UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
+    UIComponents.refreshIcons();
 
     // Toggle status button
     viewport.querySelectorAll('.att-status-btn').forEach(btn => {
@@ -2533,10 +2822,18 @@ export class AttendanceModule {
     const dateInput = container.querySelector('#att-global-date-input');
     if (dateInput) {
       dateInput.addEventListener('change', (e) => {
-        this._selectedDate = e.target.value;
+        this._selectedDate = e.target.value || this._getLocalTodayStr();
+        // Keep General Attendance date filter synced with the top date switcher
+        this._genDateFilter = this._selectedDate;
         this.render(container);
       });
     }
+    container.querySelector('#btn-att-jump-today')?.addEventListener('click', () => {
+      const t = this._getLocalTodayStr();
+      this._selectedDate = t;
+      this._genDateFilter = t;
+      this.render(container);
+    });
 
     // Header Actions
     container.querySelector('#btn-top-nfc-enroller')?.addEventListener('click', () => {
@@ -2916,22 +3213,50 @@ export class AttendanceModule {
       return isMine || access.assignedLevels.includes(scope);
     });
 
+    // Default strictly to the selected date (today) on first visit; explicit '' means "All Dates"
+    const todayStr = this._getLocalTodayStr();
+    if (this._genDateFilter === undefined) {
+      this._genDateFilter = this._selectedDate || todayStr;
+    }
+    this._genTypeFilter = this._genTypeFilter || 'all';
+    this._genSessionFilter = this._genSessionFilter || 'all';
+    this._genStaffFilter = this._genStaffFilter || 'all';
+
+    // Dynamic dropdown options built from all sessions the user can access
+    const uniqueSessionNames = Array.from(new Set(
+      visibleSessions.map(s => String(s.sessionName || '').trim()).filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b));
+    const uniqueStaffNames = Array.from(new Set(
+      visibleSessions.map(s => String(s.takenBy || '').trim()).filter(Boolean)
+    )).sort((a, b) => a.localeCompare(b));
+
     const filtered = visibleSessions.filter(sess => {
       if (this._genDateFilter && sess.date !== this._genDateFilter) return false;
       if (this._genLevelFilter !== 'all' && sess.levelScope !== this._genLevelFilter) return false;
+      if (this._genTypeFilter !== 'all' && this._inferSessionType(sess) !== this._genTypeFilter) return false;
+      if (this._genSessionFilter !== 'all' && String(sess.sessionName || '').trim() !== this._genSessionFilter) return false;
+      if (this._genStaffFilter !== 'all' && String(sess.takenBy || '').trim() !== this._genStaffFilter) return false;
       if (this._genSearch) {
         const q = this._genSearch.toLowerCase();
-        const hay = `${sess.sessionName || ''} ${sess.levelScope || ''} ${sess.takenBy || ''} ${sess.location || ''} ${sess.notes || ''}`.toLowerCase();
+        const hay = `${sess.sessionName || ''} ${this._sessionTypeLabel(this._inferSessionType(sess))} ${sess.levelScope || ''} ${sess.takenBy || ''} ${sess.location || ''} ${sess.notes || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const todaySessions = visibleSessions.filter(s => s.date === todayStr);
-    const totalMarkedToday = todaySessions.reduce((acc, s) => acc + Number(s.counts?.total || (s.entries || []).length || 0), 0);
-    const totalPresentToday = todaySessions.reduce((acc, s) => acc + Number(s.counts?.present || 0), 0);
-    const avgRate = totalMarkedToday ? `${Math.round((totalPresentToday / totalMarkedToday) * 100)}%` : '—';
+    const filteredMarked = filtered.reduce((acc, s) => acc + Number(s.counts?.total || (s.entries || []).length || 0), 0);
+    const filteredPresent = filtered.reduce((acc, s) => acc + Number(s.counts?.present || 0), 0);
+    const filteredRate = filteredMarked ? `${Math.round((filteredPresent / filteredMarked) * 100)}%` : '—';
+    const activeDateLabel = this._genDateFilter ? formatDateDDMMYYYY(this._genDateFilter) : 'All Dates';
+    const isViewingToday = this._genDateFilter === todayStr;
+    const hasNonDefaultFilters = Boolean(
+      this._genSearch ||
+      this._genLevelFilter !== 'all' ||
+      this._genTypeFilter !== 'all' ||
+      this._genSessionFilter !== 'all' ||
+      this._genStaffFilter !== 'all' ||
+      this._genDateFilter !== todayStr
+    );
 
     const defaultTemplates = [
       { id: 'tpl-fajr', name: 'Fajr Prayer', defaultTime: '05:15', levelScope: 'ALL', location: 'Masjid / Prayer Hall' },
@@ -2990,23 +3315,26 @@ export class AttendanceModule {
           </div>
         ` : ''}
 
-        <!-- KPI Summary Strip (2x2 on mobile, 4-col desktop) -->
+        <!-- KPI Summary Strip (Synced to Selected Date & Active Filters) -->
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap:12px;">
           <div class="card" style="padding:14px 16px;">
-            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Total Sessions</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${visibleSessions.length}</div>
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">${this._genDateFilter ? 'Date Shown' : 'Range Shown'}</div>
+            <div style="font-size:1.15rem; font-weight:800; color:var(--text-primary, #0F172A); margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span>${esc(activeDateLabel)}</span>
+              ${isViewingToday ? `<span style="font-size:0.65rem; font-weight:800; padding:2px 7px; border-radius:999px; background:#EFF6FF; color:#1A659F; border:1px solid #BFDBFE;">TODAY</span>` : ''}
+            </div>
           </div>
           <div class="card" style="padding:14px 16px;">
-            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today's Sessions</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--text-primary, #0F172A); margin-top:2px;">${todaySessions.length}</div>
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Showing Sessions</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${filtered.length}<span style="font-size:0.8rem; font-weight:600; color:var(--text-muted, #64748B);"> / ${visibleSessions.length}</span></div>
           </div>
           <div class="card" style="padding:14px 16px;">
-            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today Present</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#059669; margin-top:2px;">${totalPresentToday}</div>
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Present Marked</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#059669; margin-top:2px;">${filteredPresent}</div>
           </div>
           <div class="card" style="padding:14px 16px;">
-            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Today Rate</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${avgRate}</div>
+            <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted, #64748B); text-transform:uppercase; letter-spacing:0.04em;">Attendance Rate</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#1A659F; margin-top:2px;">${filteredRate}</div>
           </div>
         </div>
 
@@ -3034,26 +3362,53 @@ export class AttendanceModule {
           </div>
         </div>
 
-        <!-- Improved Filter Card: Search, Level Filter & Date -->
+        <!-- Multi-Facet Filter Card: Date (defaults to today), Type, Subject/Session, Level, Staff & Search -->
         <div class="card gen-filter-card">
           <div class="gen-filter-header">
             <div class="gen-filter-title">
               <i data-lucide="sliders-horizontal" style="width:14px; height:14px; color:#1A659F;"></i>
               <span>Filter Attendance Sessions</span>
             </div>
-            ${(this._genSearch || this._genDateFilter || this._genLevelFilter !== 'all') ? `
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-clear-filters" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700;">
-                <i data-lucide="x" style="width:12px; height:12px;"></i> Clear Filters
-              </button>
-            ` : `<span class="gen-filter-count">${filtered.length} ${filtered.length === 1 ? 'session' : 'sessions'}</span>`}
+            <div class="gen-date-mode-pills">
+              <button type="button" class="gen-date-pill ${isViewingToday ? 'is-active' : ''}" id="btn-gen-date-today" title="Show only today's attendance (${esc(formatDateDDMMYYYY(todayStr))})">Today</button>
+              <button type="button" class="gen-date-pill ${!this._genDateFilter ? 'is-active' : ''}" id="btn-gen-date-all" title="Show attendance from all dates">All Dates</button>
+              ${hasNonDefaultFilters ? `
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-clear-filters" style="border-radius:999px; height:28px; padding:0 12px; font-size:0.74rem; font-weight:700;">
+                  <i data-lucide="rotate-ccw" style="width:12px; height:12px;"></i> Reset
+                </button>
+              ` : `<span class="gen-filter-count">${filtered.length} of ${visibleSessions.length}</span>`}
+            </div>
           </div>
-          <div class="gen-filter-grid">
+          <div class="gen-filter-grid gen-filter-grid-multi">
             <div class="gen-filter-field gen-filter-search-field">
               <label for="gen-filter-search">Search</label>
               <div class="gen-filter-input-wrap">
                 <i data-lucide="search" class="gen-filter-ico"></i>
                 <input type="search" id="gen-filter-search" class="form-input" value="${esc(this._genSearch)}" placeholder="Session name, staff, or location...">
               </div>
+            </div>
+            <div class="gen-filter-field">
+              <label for="gen-filter-date">Date</label>
+              <input type="date" id="gen-filter-date" class="form-input" value="${esc(this._genDateFilter)}" title="Filter by Date (blank shows all dates)">
+            </div>
+            <div class="gen-filter-field">
+              <label for="gen-filter-type">Attendance Type</label>
+              <select id="gen-filter-type" class="form-select">
+                <option value="all" ${this._genTypeFilter === 'all' ? 'selected' : ''}>All Types</option>
+                <option value="prayer" ${this._genTypeFilter === 'prayer' ? 'selected' : ''}>Prayer</option>
+                <option value="assembly" ${this._genTypeFilter === 'assembly' ? 'selected' : ''}>Assembly</option>
+                <option value="study" ${this._genTypeFilter === 'study' ? 'selected' : ''}>Study Hour</option>
+                <option value="hostel" ${this._genTypeFilter === 'hostel' ? 'selected' : ''}>Hostel / Roll Call</option>
+                <option value="class" ${this._genTypeFilter === 'class' ? 'selected' : ''}>Class / Subject</option>
+                <option value="other" ${this._genTypeFilter === 'other' ? 'selected' : ''}>Other / Custom</option>
+              </select>
+            </div>
+            <div class="gen-filter-field">
+              <label for="gen-filter-session">Subject / Session</label>
+              <select id="gen-filter-session" class="form-select">
+                <option value="all" ${this._genSessionFilter === 'all' ? 'selected' : ''}>All Subjects / Sessions</option>
+                ${uniqueSessionNames.map(nm => `<option value="${esc(nm)}" ${this._genSessionFilter === nm ? 'selected' : ''}>${esc(nm)}</option>`).join('')}
+              </select>
             </div>
             <div class="gen-filter-field">
               <label for="gen-filter-level">Level / Scope</label>
@@ -3064,8 +3419,11 @@ export class AttendanceModule {
               </select>
             </div>
             <div class="gen-filter-field">
-              <label for="gen-filter-date">Date</label>
-              <input type="date" id="gen-filter-date" class="form-input" value="${esc(this._genDateFilter)}" title="Filter by Date">
+              <label for="gen-filter-staff">Taken By / Staff</label>
+              <select id="gen-filter-staff" class="form-select">
+                <option value="all" ${this._genStaffFilter === 'all' ? 'selected' : ''}>All Staff</option>
+                ${uniqueStaffNames.map(st => `<option value="${esc(st)}" ${this._genStaffFilter === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+              </select>
             </div>
           </div>
         </div>
@@ -3074,11 +3432,14 @@ export class AttendanceModule {
         ${filtered.length === 0 ? `
           <div class="card" style="padding:42px 20px; text-align:center;">
             <div style="width:52px; height:52px; border-radius:14px; background:#EEF5FA; color:#1A659F; display:inline-flex; align-items:center; justify-content:center; margin-bottom:12px;">
-              <i data-lucide="clipboard-list" style="width:24px; height:24px;"></i>
+              <i data-lucide="calendar-search" style="width:24px; height:24px;"></i>
             </div>
-            <h4 style="margin:0 0 6px; font-size:1rem; font-weight:800; color:var(--text-primary, #0F172A);">No General Attendance Sessions Yet</h4>
-            <p style="margin:0 0 16px; font-size:0.84rem; color:var(--text-secondary, #64748B);">Create a session with any custom name (e.g. Morning Assembly, Night Roll Call, Study Hour) to record attendance with exact date and time.</p>
-            ${canCreate ? `<button type="button" class="btn btn-primary btn-sm" id="btn-gen-empty-new" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:10px; font-weight:700;"><i data-lucide="plus"></i> Take First Attendance</button>` : ''}
+            <h4 style="margin:0 0 6px; font-size:1rem; font-weight:800; color:var(--text-primary, #0F172A);">${this._genDateFilter ? `No Attendance Sessions on ${esc(formatDateDDMMYYYY(this._genDateFilter))}` : 'No Matching Attendance Sessions'}</h4>
+            <p style="margin:0 0 16px; font-size:0.84rem; color:var(--text-secondary, #64748B);">${visibleSessions.length > 0 ? `${visibleSessions.length} session(s) exist on other dates or under different filters.` : 'Create a session with any custom name (e.g. Morning Assembly, Night Roll Call, Study Hour) to record attendance with exact date and time.'}</p>
+            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+              ${canCreate ? `<button type="button" class="btn btn-primary btn-sm" id="btn-gen-empty-new" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; border-radius:10px; font-weight:700;"><i data-lucide="plus"></i> Take Attendance</button>` : ''}
+              ${(this._genDateFilter && visibleSessions.length > 0) ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-gen-empty-show-all" style="border-radius:10px; font-weight:700;"><i data-lucide="calendar-range"></i> View All Dates (${visibleSessions.length})</button>` : ''}
+            </div>
           </div>
         ` : `
           <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap:14px;">
@@ -3088,6 +3449,7 @@ export class AttendanceModule {
               const dateDisplay = formatDateDDMMYYYY(sess.date);
               const timeDisplay = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
               const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
+              const sessTypeLabel = this._sessionTypeLabel(this._inferSessionType(sess));
               const canDelete = access.canTakeAll || (access.user.id && sess.takenById === access.user.id);
               return `
                 <div class="card gen-att-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px; border-top:3px solid #1A659F;">
@@ -3099,7 +3461,10 @@ export class AttendanceModule {
                         <span style="display:inline-flex; align-items:center; gap:4px;"><i data-lucide="clock" style="width:12px; height:12px;"></i> ${esc(timeDisplay)}</span>
                       </div>
                     </div>
-                    <span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #BFDBFE; font-weight:800; font-size:0.7rem; padding:3px 9px; border-radius:999px; white-space:nowrap;">${esc(scopeLabel)}</span>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
+                      <span class="badge" style="background:#EEF5FA; color:#1A659F; border:1px solid #BFDBFE; font-weight:800; font-size:0.7rem; padding:3px 9px; border-radius:999px; white-space:nowrap;">${esc(scopeLabel)}</span>
+                      <span class="badge" style="background:rgba(26,101,159,0.08); color:var(--text-secondary, #475569); border:1px solid var(--border-color, #CBD5E1); font-weight:700; font-size:0.65rem; padding:2px 8px; border-radius:999px; white-space:nowrap;">${esc(sessTypeLabel)}</span>
+                    </div>
                   </div>
 
                   <div class="gen-stat-grid">
@@ -3172,25 +3537,67 @@ export class AttendanceModule {
     });
     viewport.querySelector('#gen-filter-search')?.addEventListener('input', (e) => {
       this._genSearch = e.target.value;
+      const caret = e.target.selectionStart;
       clearTimeout(this._genSearchTimer);
-      this._genSearchTimer = setTimeout(() => { this.renderGeneralAttendanceMode(viewport); UIComponents.refreshIcons(); }, 180);
+      this._genSearchTimer = setTimeout(() => {
+        this.renderGeneralAttendanceMode(viewport);
+        const inp = viewport.querySelector('#gen-filter-search');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch (_) {} }
+      }, 180);
     });
     viewport.querySelector('#gen-filter-date')?.addEventListener('change', (e) => {
       this._genDateFilter = e.target.value;
+      if (this._genDateFilter) {
+        this._selectedDate = this._genDateFilter;
+        const topDate = this._container?.querySelector('#att-global-date-input');
+        if (topDate) topDate.value = this._selectedDate;
+      }
       this.renderGeneralAttendanceMode(viewport);
-      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#gen-filter-type')?.addEventListener('change', (e) => {
+      this._genTypeFilter = e.target.value;
+      this.renderGeneralAttendanceMode(viewport);
+    });
+    viewport.querySelector('#gen-filter-session')?.addEventListener('change', (e) => {
+      this._genSessionFilter = e.target.value;
+      this.renderGeneralAttendanceMode(viewport);
     });
     viewport.querySelector('#gen-filter-level')?.addEventListener('change', (e) => {
       this._genLevelFilter = e.target.value;
       this.renderGeneralAttendanceMode(viewport);
-      UIComponents.refreshIcons();
+    });
+    viewport.querySelector('#gen-filter-staff')?.addEventListener('change', (e) => {
+      this._genStaffFilter = e.target.value;
+      this.renderGeneralAttendanceMode(viewport);
+    });
+    viewport.querySelector('#btn-gen-date-today')?.addEventListener('click', () => {
+      const t = this._getLocalTodayStr();
+      this._genDateFilter = t;
+      this._selectedDate = t;
+      const topDate = this._container?.querySelector('#att-global-date-input');
+      if (topDate) topDate.value = t;
+      this.renderGeneralAttendanceMode(viewport);
+    });
+    viewport.querySelector('#btn-gen-date-all')?.addEventListener('click', () => {
+      this._genDateFilter = '';
+      this.renderGeneralAttendanceMode(viewport);
+    });
+    viewport.querySelector('#btn-gen-empty-show-all')?.addEventListener('click', () => {
+      this._genDateFilter = '';
+      this.renderGeneralAttendanceMode(viewport);
     });
     viewport.querySelector('#btn-gen-clear-filters')?.addEventListener('click', () => {
+      const t = this._getLocalTodayStr();
       this._genSearch = '';
-      this._genDateFilter = '';
+      this._genDateFilter = t;
+      this._selectedDate = t;
       this._genLevelFilter = 'all';
+      this._genTypeFilter = 'all';
+      this._genSessionFilter = 'all';
+      this._genStaffFilter = 'all';
+      const topDate = this._container?.querySelector('#att-global-date-input');
+      if (topDate) topDate.value = t;
       this.renderGeneralAttendanceMode(viewport);
-      UIComponents.refreshIcons();
     });
 
     viewport.querySelectorAll('.gen-stat-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -3233,6 +3640,7 @@ export class AttendanceModule {
     }));
 
     UIComponents.enhanceAllSelects();
+    UIComponents.enhanceAllDatePickers();
     UIComponents.refreshIcons();
   }
 
