@@ -3816,9 +3816,18 @@ export class AttendanceModule {
       bodyHtml,
       maxWidth: '620px',
       footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
-        <button type="button" class="btn btn-secondary" id="btn-gap-pdf" style="color:#1A659F;"><i data-lucide="printer"></i> PDF</button>
-        <button type="button" class="btn btn-primary" id="btn-gap-edit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;"><i data-lucide="pencil"></i> Edit Attendance</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf-present" style="color:#15803D; border-color:#86EFAC; font-weight:700;" title="Download Present Students PDF"><i data-lucide="file-down"></i> Present (${counts.present})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf-absent" style="color:#B91C1C; border-color:#FCA5A5; font-weight:700;" title="Download Absent Students PDF"><i data-lucide="file-down"></i> Absent (${counts.absent})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf-leave" style="color:#B45309; border-color:#FCD34D; font-weight:700;" title="Download Leave Students PDF"><i data-lucide="file-down"></i> Leave (${counts.leave})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf" style="color:#1A659F; border-color:#93C5FD; font-weight:700;" title="Download Full Session PDF"><i data-lucide="printer"></i> All PDF</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('global-modal-close').click()">Close</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-gap-edit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;"><i data-lucide="pencil"></i> Edit</button>
+          </div>
+        </div>
       `
     });
 
@@ -3867,7 +3876,10 @@ export class AttendanceModule {
       renderRows();
     }));
     searchEl?.addEventListener('input', renderRows);
-    document.getElementById('btn-gap-pdf')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess));
+    document.getElementById('btn-gap-pdf-present')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess, 'present'));
+    document.getElementById('btn-gap-pdf-absent')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess, 'absent'));
+    document.getElementById('btn-gap-pdf-leave')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess, 'leave'));
+    document.getElementById('btn-gap-pdf')?.addEventListener('click', () => this.printGeneralAttendancePdf(sess, 'all'));
     document.getElementById('btn-gap-edit')?.addEventListener('click', () => {
       UIComponents.closeModal();
       this.openGeneralAttendanceModal(sess);
@@ -3877,9 +3889,22 @@ export class AttendanceModule {
     UIComponents.refreshIcons();
   }
 
-  static printGeneralAttendancePdf(sess) {
+  static printGeneralAttendancePdf(sess, statusFilter = 'all') {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
-    const c = sess.counts || { total: (sess.entries || []).length, present: 0, absent: 0, leave: 0, sick: 0 };
+    const allEntries = Array.isArray(sess.entries) ? sess.entries : [];
+    const filt = ['present', 'absent', 'leave', 'sick'].includes(statusFilter) ? statusFilter : 'all';
+    const filteredEntries = filt === 'all' ? allEntries : allEntries.filter(e => String(e.status || '').toLowerCase() === filt);
+    const labelMap = { all: 'Full Sheet', present: 'Present Students', absent: 'Absent Students', leave: 'Students on Leave', sick: 'Sick Students' };
+    const badgeMap = { all: 'Attendance', present: 'Present List', absent: 'Absent List', leave: 'Leave List', sick: 'Sick List' };
+    const filtLabel = labelMap[filt] || 'Attendance';
+
+    const c = sess.counts || {
+      total: allEntries.length,
+      present: allEntries.filter(e => e.status === 'present').length,
+      absent: allEntries.filter(e => e.status === 'absent').length,
+      leave: allEntries.filter(e => e.status === 'leave').length,
+      sick: allEntries.filter(e => e.status === 'sick').length
+    };
     const pct = c.total ? Math.round((c.present / c.total) * 100) : 0;
     const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
     const dateStr = formatDateDDMMYYYY(sess.date);
@@ -3890,11 +3915,11 @@ export class AttendanceModule {
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px; background:#ffffff;">
         ${renderPdfWatermarkImg(0.04, 280)}
         ${renderPdfBrandHeader({
-          badge: 'Attendance',
+          badge: badgeMap[filt] || 'Attendance',
           refNo: sess.id,
           date: dateStr,
-          docTitle: sess.sessionName || 'General Attendance Sheet',
-          docSubtitle: `Scope: ${scopeLabel} • Date: ${dateStr} • Time: ${timeStr}${sess.location ? ` • ${sess.location}` : ''}`
+          docTitle: `${sess.sessionName || 'General Attendance'} — ${filtLabel}`,
+          docSubtitle: `Scope: ${scopeLabel} • Date: ${dateStr} • Time: ${timeStr}${filt !== 'all' ? ` • Showing ${filteredEntries.length} ${filtLabel}` : ''}${sess.location ? ` • ${sess.location}` : ''}`
         })}
         <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-bottom:14px; text-align:center; font-size:10.5px;">
           <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:6px;"><strong>Total</strong><div style="font-size:14px; font-weight:800;">${c.total}</div></div>
@@ -3915,7 +3940,7 @@ export class AttendanceModule {
             </tr>
           </thead>
           <tbody>
-            ${(sess.entries || []).map((e, i) => `
+            ${filteredEntries.length ? filteredEntries.map((e, i) => `
               <tr>
                 <td style="border:1px solid #64748b; padding:5px 6px; text-align:center;">${i + 1}</td>
                 <td style="border:1px solid #64748b; padding:5px 8px; font-weight:700;">${esc(e.admissionNo || '—')}</td>
@@ -3923,18 +3948,19 @@ export class AttendanceModule {
                 <td style="border:1px solid #64748b; padding:5px 6px; text-align:center;">${esc(e.level || '—')}</td>
                 <td style="border:1px solid #64748b; padding:5px 6px; text-align:center; font-weight:800; color:${statusColor(e.status)};">${esc(String(e.status || '').toUpperCase())}</td>
               </tr>
-            `).join('')}
+            `).join('') : `<tr><td colspan="5" style="border:1px solid #64748b; padding:18px; text-align:center; color:#64748b;">No ${esc(filtLabel.toLowerCase())} recorded in this session.</td></tr>`}
           </tbody>
         </table>
         <div style="position:relative; z-index:1; display:flex; justify-content:space-between; margin-top:34px; font-size:11px; text-align:center;">
           <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Taken By</strong><div>${esc(sess.takenBy || 'Staff')}</div></div>
           <div style="min-width:165px; border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Principal / Authorized Sign</strong></div>
         </div>
-        ${renderPdfMiniFooter({ refNo: sess.id, note: `General Attendance • Recorded ${formatDateTime12h(sess.updatedAt || sess.recordedAt || new Date())}`, marginTop: '14px' })}
+        ${renderPdfMiniFooter({ refNo: sess.id, note: `General Attendance (${filtLabel}) • Recorded ${formatDateTime12h(sess.updatedAt || sess.recordedAt || new Date())}`, marginTop: '14px' })}
       </div>
     `;
-    exportPdf(`${sess.sessionName || 'General Attendance'}`, html, {
-      filename: `GeneralAttendance-${(sess.sessionName || 'Session').replace(/[^a-zA-Z0-9]+/g, '_')}-${sess.date}`,
+    const suffix = filt === 'all' ? '' : `-${filt.toUpperCase()}`;
+    exportPdf(`${sess.sessionName || 'General Attendance'} — ${filtLabel}`, html, {
+      filename: `GeneralAttendance-${(sess.sessionName || 'Session').replace(/[^a-zA-Z0-9]+/g, '_')}${suffix}-${sess.date}`,
       category: 'ATT',
       showHeader: false,
       showFooter: false
