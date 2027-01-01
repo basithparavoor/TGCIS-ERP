@@ -20,11 +20,17 @@ function ensureStyles() {
   display: flex;
   align-items: center;
   width: 100%;
-  min-width: 0;
+  min-width: 128px;
+  max-width: 100%;
+}
+.tgcis-time-wrap.is-inline {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 132px;
 }
 .tgcis-time-trigger {
   width: 100%;
-  min-width: 0;
+  min-width: 128px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -34,14 +40,22 @@ function ensureStyles() {
   background: #FFFFFF;
   border: 1.5px solid #E2E8F0;
   border-radius: 9999px;
-  padding: 9px 14px 9px 16px;
+  padding: 8px 12px 8px 14px;
   min-height: 40px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: #0F172A;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.tgcis-time-trigger > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  flex-shrink: 0;
 }
 .tgcis-time-trigger:hover {
   border-color: #1A659F;
@@ -65,6 +79,17 @@ function ensureStyles() {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .tgcis-time-wrap:not(.is-inline),
+  .tgcis-time-wrap:not(.is-inline) .tgcis-time-trigger {
+    min-width: 0;
+  }
+  .tgcis-time-trigger {
+    padding: 8px 10px 8px 11px;
+    font-size: 0.82rem;
+    gap: 5px;
+  }
 }
 .tgcis-tp-overlay {
   position: fixed;
@@ -536,8 +561,13 @@ export function enhanceTimePicker(input) {
   ensureStyles();
 
   input.dataset.tgcisTpEnhanced = '1';
+  const origInlineWidth = input.style.width || '';
+  const parentStyle = input.parentElement ? window.getComputedStyle(input.parentElement) : null;
+  const isInFlexRow = Boolean(parentStyle && (parentStyle.display === 'flex' || parentStyle.display === 'inline-flex') && !String(parentStyle.flexDirection || '').startsWith('column'));
+  const wantInline = origInlineWidth === 'auto' || isInFlexRow;
+
   const wrap = document.createElement('div');
-  wrap.className = 'tgcis-time-wrap';
+  wrap.className = 'tgcis-time-wrap' + (wantInline ? ' is-inline' : '');
 
   const trigger = document.createElement('button');
   trigger.type = 'button';

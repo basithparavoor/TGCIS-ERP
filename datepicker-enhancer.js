@@ -29,9 +29,16 @@ function ensureStyles() {
   display: flex !important;
   align-items: center !important;
   width: 100% !important;
-  min-width: 0 !important;
+  min-width: 158px !important;
+  max-width: 100% !important;
   box-sizing: border-box !important;
   cursor: pointer !important;
+}
+
+.tps-date-input-wrapper.is-inline {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  min-width: 162px !important;
 }
 
 .tps-date-input-field {
@@ -39,16 +46,20 @@ function ensureStyles() {
   background-color: #FFFFFF !important;
   border: 1.5px solid #E2E8F0 !important;
   border-radius: 9999px !important;
-  padding: 9px 42px 9px 16px !important;
+  padding: 8px 40px 8px 14px !important;
   min-height: 40px !important;
   width: 100% !important;
-  min-width: 0 !important;
+  min-width: 158px !important;
   box-sizing: border-box !important;
   font-family: 'Anek Malayalam', system-ui, -apple-system, sans-serif !important;
-  font-size: 0.9rem !important;
+  font-size: 0.88rem !important;
   font-weight: 600 !important;
   color: #0F172A !important;
   outline: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  font-variant-numeric: tabular-nums !important;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
 }
@@ -72,14 +83,32 @@ function ensureStyles() {
 
 .tps-date-icon {
   position: absolute !important;
-  right: 14px !important;
+  right: 12px !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
+  width: 18px !important;
+  height: 18px !important;
   color: #1A659F !important;
   pointer-events: none !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+}
+
+@media (max-width: 600px) {
+  .tps-date-input-wrapper:not(.is-inline),
+  .tps-date-input-wrapper:not(.is-inline) .tps-date-input-field {
+    min-width: 0 !important;
+  }
+  .tps-date-input-field {
+    padding: 8px 34px 8px 11px !important;
+    font-size: 0.82rem !important;
+  }
+  .tps-date-icon {
+    right: 10px !important;
+    width: 16px !important;
+    height: 16px !important;
+  }
 }
 
 /* Modal Overlay (matches Time Picker) */
@@ -1066,10 +1095,18 @@ export function enhanceDatePicker(input) {
   }
 
   // Wrap input with trigger & icon if not already wrapped
+  const origInlineWidth = input.style.width || '';
+  const parentStyle = input.parentElement ? window.getComputedStyle(input.parentElement) : null;
+  const isInFlexRow = Boolean(parentStyle && (parentStyle.display === 'flex' || parentStyle.display === 'inline-flex') && !String(parentStyle.flexDirection || '').startsWith('column'));
+  const wantInline = origInlineWidth === 'auto' || isInFlexRow;
+
   let wrapper = input.parentElement;
   if (!wrapper || !wrapper.classList.contains('tps-date-input-wrapper')) {
     wrapper = document.createElement('div');
-    wrapper.className = 'tps-date-input-wrapper tps-date-picker-trigger';
+    wrapper.className = 'tps-date-input-wrapper tps-date-picker-trigger' + (wantInline ? ' is-inline' : '');
+    if (wantInline) {
+      input.style.width = '';
+    }
     input.parentNode.insertBefore(wrapper, input);
     wrapper.appendChild(input);
 
@@ -1079,6 +1116,7 @@ export function enhanceDatePicker(input) {
     wrapper.appendChild(iconSpan);
   } else {
     wrapper.classList.add('tps-date-picker-trigger');
+    if (wantInline) wrapper.classList.add('is-inline');
   }
 
   function triggerHandler(e) {

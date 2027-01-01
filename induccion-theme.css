@@ -5123,6 +5123,53 @@ body.induccion-ui.dark-hall-mode .att-lock-badge {
   border-color: rgba(251, 191, 36, 0.4);
 }
 
+/* Pocket Money Responsive Filter Bar (zero clipping, full date picker clearance) */
+.pm-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.pm-filter-bar .form-select,
+.pm-filter-bar .form-input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  margin: 0 !important;
+  font-size: 0.85rem !important;
+}
+.pm-date-field {
+  min-width: 162px;
+  width: 100%;
+}
+.pm-date-field .tps-date-input-wrapper,
+.pm-date-field .tps-date-input-field {
+  width: 100% !important;
+  min-width: 158px !important;
+  height: 40px !important;
+}
+.pm-filter-search {
+  grid-column: span 2;
+}
+@media (max-width: 768px) {
+  .pm-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pm-date-field {
+    min-width: 0;
+  }
+  .pm-date-field .tps-date-input-wrapper,
+  .pm-date-field .tps-date-input-field {
+    min-width: 0 !important;
+    padding-right: 36px !important;
+    font-size: 0.8rem !important;
+  }
+  .pm-filter-search {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ==========================================================================
    UNIVERSAL INDUCCION TABLE TOOLS BAR: Filters | Sort + Asc/Desc | Columns
    ========================================================================== */
