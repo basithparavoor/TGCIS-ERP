@@ -5123,6 +5123,59 @@ body.induccion-ui.dark-hall-mode .att-lock-badge {
   border-color: rgba(251, 191, 36, 0.4);
 }
 
+/* Campus Master Attendance Ledger — Clickable KPI Chips (Light & Dark) */
+.reg-kpi-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  font-family: inherit;
+}
+.reg-kpi-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
+.reg-kpi-lbl { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #64748B; }
+.reg-kpi-val { font-size: 1.22rem; font-weight: 800; color: #0F172A; }
+.reg-kpi-val small { font-size: 0.75rem; font-weight: 700; }
+
+.reg-kpi-present { background: #ECFDF5; border-color: #A7F3D0; }
+.reg-kpi-present .reg-kpi-lbl { color: #065F46; }
+.reg-kpi-present .reg-kpi-val { color: #059669; }
+.reg-kpi-absent { background: #FEF2F2; border-color: #FECACA; }
+.reg-kpi-absent .reg-kpi-lbl { color: #991B1B; }
+.reg-kpi-absent .reg-kpi-val { color: #DC2626; }
+.reg-kpi-leave { background: #FFFBEB; border-color: #FCD34D; }
+.reg-kpi-leave .reg-kpi-lbl, .reg-kpi-leave .reg-kpi-val { color: #B45309; }
+.reg-kpi-late { background: #FFFBEB; border-color: #FDE68A; }
+.reg-kpi-late .reg-kpi-lbl, .reg-kpi-late .reg-kpi-val { color: #D97706; }
+.reg-kpi-excused { background: #EFF6FF; border-color: #BFDBFE; }
+.reg-kpi-excused .reg-kpi-lbl { color: #1E40AF; }
+.reg-kpi-excused .reg-kpi-val { color: #2563EB; }
+
+body.induccion-ui.dark-hall-mode .reg-kpi-btn { background: #0D131C; border-color: #263548; }
+body.induccion-ui.dark-hall-mode .reg-kpi-lbl { color: #94A3B8; }
+body.induccion-ui.dark-hall-mode .reg-kpi-val { color: #F8FAFC; }
+body.induccion-ui.dark-hall-mode .reg-kpi-present { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.35); }
+body.induccion-ui.dark-hall-mode .reg-kpi-present .reg-kpi-lbl,
+body.induccion-ui.dark-hall-mode .reg-kpi-present .reg-kpi-val { color: #34D399; }
+body.induccion-ui.dark-hall-mode .reg-kpi-absent { background: rgba(239, 68, 68, 0.14); border-color: rgba(248, 113, 113, 0.35); }
+body.induccion-ui.dark-hall-mode .reg-kpi-absent .reg-kpi-lbl,
+body.induccion-ui.dark-hall-mode .reg-kpi-absent .reg-kpi-val { color: #F87171; }
+body.induccion-ui.dark-hall-mode .reg-kpi-leave,
+body.induccion-ui.dark-hall-mode .reg-kpi-late { background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.35); }
+body.induccion-ui.dark-hall-mode .reg-kpi-leave .reg-kpi-lbl,
+body.induccion-ui.dark-hall-mode .reg-kpi-leave .reg-kpi-val,
+body.induccion-ui.dark-hall-mode .reg-kpi-late .reg-kpi-lbl,
+body.induccion-ui.dark-hall-mode .reg-kpi-late .reg-kpi-val { color: #FBBF24; }
+body.induccion-ui.dark-hall-mode .reg-kpi-excused { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); }
+body.induccion-ui.dark-hall-mode .reg-kpi-excused .reg-kpi-lbl,
+body.induccion-ui.dark-hall-mode .reg-kpi-excused .reg-kpi-val { color: #7DD3FC; }
+
 /* Pocket Money Responsive Filter Bar (zero clipping, full date picker clearance) */
 .pm-filter-bar {
   display: grid;

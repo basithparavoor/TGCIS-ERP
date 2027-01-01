@@ -2487,33 +2487,34 @@ export class AttendanceModule {
           </div>
         </div>
 
-        <!-- Ledger KPI Summary Chips -->
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; margin-bottom:16px;">
-          <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#64748B; font-weight:700; text-transform:uppercase;">Enrolled</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#0F172A;">${stats.totalEnrolled}</div>
-          </div>
-          <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#065F46; font-weight:700; text-transform:uppercase;">Present</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#059669;">${stats.presentCount} (${stats.clearanceRate})</div>
-          </div>
-          <div style="background:#FEF2F2; border:1px solid #FECACA; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#991B1B; font-weight:700; text-transform:uppercase;">Absent</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#DC2626;">${stats.absentCount}</div>
-          </div>
-          <div style="background:#FFFBEB; border:1px solid #FCD34D; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#92400E; font-weight:700; text-transform:uppercase;">On Leave</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#D97706;">${activeLeavesCount}</div>
-          </div>
-          <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#92400E; font-weight:700; text-transform:uppercase;">Late</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#D97706;">${stats.lateCount}</div>
-          </div>
-          <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:12px; padding:10px; text-align:center;">
-            <div style="font-size:0.7rem; color:#1E40AF; font-weight:700; text-transform:uppercase;">Excused</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#2563EB;">${stats.excusedCount}</div>
-          </div>
+        <!-- Ledger KPI Summary Chips (Clickable to Preview Students & Download PDFs) -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; margin-bottom:8px;">
+          <button type="button" class="reg-kpi-btn reg-kpi-all" data-reg-preview="all" title="Preview all enrolled students & download PDF">
+            <span class="reg-kpi-lbl">Enrolled</span>
+            <span class="reg-kpi-val">${stats.totalEnrolled}</span>
+          </button>
+          <button type="button" class="reg-kpi-btn reg-kpi-present" data-reg-preview="present" title="Preview Present students & download PDF">
+            <span class="reg-kpi-lbl">Present</span>
+            <span class="reg-kpi-val">${stats.presentCount} <small>(${stats.clearanceRate})</small></span>
+          </button>
+          <button type="button" class="reg-kpi-btn reg-kpi-absent" data-reg-preview="absent" title="Preview Absent students & download PDF">
+            <span class="reg-kpi-lbl">Absent</span>
+            <span class="reg-kpi-val">${stats.absentCount}</span>
+          </button>
+          <button type="button" class="reg-kpi-btn reg-kpi-leave" data-reg-preview="leave" title="Preview On Leave students & download PDF">
+            <span class="reg-kpi-lbl">On Leave</span>
+            <span class="reg-kpi-val">${activeLeavesCount}</span>
+          </button>
+          <button type="button" class="reg-kpi-btn reg-kpi-late" data-reg-preview="late" title="Preview Late students & download PDF">
+            <span class="reg-kpi-lbl">Late</span>
+            <span class="reg-kpi-val">${stats.lateCount}</span>
+          </button>
+          <button type="button" class="reg-kpi-btn reg-kpi-excused" data-reg-preview="excused" title="Preview Excused / Official Leave students & download PDF">
+            <span class="reg-kpi-lbl">Excused</span>
+            <span class="reg-kpi-val">${stats.excusedCount}</span>
+          </button>
         </div>
+        <div style="font-size:0.71rem; color:var(--text-muted, #64748B); margin-bottom:14px; text-align:center;">Tap any count above to preview students &amp; download separate PDFs (Present / Absent / On Leave / All)</div>
 
         <!-- Multi-Facet Filter Bar -->
         <div class="gen-filter-card gen-filter-subcard" style="margin-bottom:14px;">
@@ -2667,7 +2668,13 @@ export class AttendanceModule {
                           <div style="font-size:0.7rem; color:#1A659F; font-weight:600;">
                             Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'APPROVED')}</span>
                           </div>
-                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#059669; font-weight:700;">Returned later (kept Official)</span>`}
+                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#059669; font-weight:700;">Returned</span>`}
+                          ${(activeLeave.actualReturn || this._isAdminOrPrincipal()) ? `
+                            <div style="display:inline-flex; gap:6px; margin-top:2px;">
+                              <button type="button" class="att-status-btn btn-p ${st === 'present' ? 'active' : ''}" data-status="present" title="Override Present">P</button>
+                              <button type="button" class="att-status-btn btn-a ${st === 'absent' ? 'active' : ''}" data-status="absent" title="Override Absent">A</button>
+                            </div>
+                          ` : ''}
                         </div>
                       ` : `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
@@ -2677,7 +2684,13 @@ export class AttendanceModule {
                           <div style="font-size:0.7rem; color:#B45309; font-weight:600;">
                             Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'ACTIVE')}</span>
                           </div>
-                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#B45309; font-weight:700;">Returned later (kept On Leave)</span>`}
+                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#B45309; font-weight:700;">Returned — Can mark P/A</span>`}
+                          ${(activeLeave.actualReturn || this._isAdminOrPrincipal()) ? `
+                            <div style="display:inline-flex; gap:6px; margin-top:2px;">
+                              <button type="button" class="att-status-btn btn-p ${st === 'present' ? 'active' : ''}" data-status="present" title="Mark Present">P</button>
+                              <button type="button" class="att-status-btn btn-a ${st === 'absent' ? 'active' : ''}" data-status="absent" title="Mark Absent">A</button>
+                            </div>
+                          ` : ''}
                         </div>
                       `) : isSick ? `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
@@ -2704,6 +2717,13 @@ export class AttendanceModule {
         </div>
       </div>
     `;
+
+    // Clickable KPI chips -> Preview Students & PDF Downloads
+    viewport.querySelectorAll('.reg-kpi-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.openRegisterPreviewModal(btn.dataset.regPreview || 'all');
+      });
+    });
 
     // Filter listeners
     const searchInput = viewport.querySelector('#reg-search-input');
@@ -2828,22 +2848,16 @@ export class AttendanceModule {
 
       const rows = viewport.querySelectorAll('.reg-student-row');
       let count = 0;
+      const stampedRemarks = this._stampRecOwner('');
       for (const row of rows) {
         const sId = row.dataset.studentId;
         const student = this._students.find(s => s.id === sId);
         if (!student) continue;
 
-        // Skip students on active leave (leave locks attendance until verified return)
-        const activeLeave = (this._leaves || []).find(l => 
-          (l.studentId === student.id || l.admissionNo === student.admissionNo) && 
-          l.status === 'APPROVED_ON_LEAVE' && 
-          !l.actualReturn && 
-          this._selectedDate >= l.fromDate
-        );
-        if (activeLeave || student.isSick) continue;
-
         const activeBtn = row.querySelector('.att-status-btn.active');
-        const status = activeBtn ? activeBtn.dataset.status : 'present';
+        // If no P/A toggle is rendered (e.g. locked unreturned leave for non-admin or sickbay), skip
+        if (!activeBtn) continue;
+        const status = activeBtn.dataset.status || 'present';
 
         // Preserve existing biometric check-in method and timestamp if unchanged
         const existingRec = (this._records || []).find(r => (r.studentId === student.id || r.student_id === student.id) && r.date === this._selectedDate);
@@ -2861,7 +2875,7 @@ export class AttendanceModule {
           time: punchTime,
           confidence,
           rfidUid,
-          remarks: (existingRec && existingRec.remarks) ? existingRec.remarks : 'Saved from Daily Register Ledger'
+          remarks: (existingRec && existingRec.remarks) ? existingRec.remarks : stampedRemarks
         });
         count++;
       }
@@ -2903,6 +2917,204 @@ export class AttendanceModule {
       UIComponents.showToast('Attendance ledger exported to CSV.', 'success');
     });
 
+    UIComponents.refreshIcons();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Daily Register KPI Preview Modal + Separate PDFs                   */
+  /* ------------------------------------------------------------------ */
+  static openRegisterPreviewModal(initialStatus = 'present') {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const dayRecords = (this._records || []).filter(r => r.date === this._selectedDate);
+    const recMap = new Map();
+    dayRecords.forEach(r => {
+      const sid = r.studentId || r.student_id;
+      if (sid) recMap.set(sid, r);
+    });
+
+    const items = (this._students || []).map(s => {
+      const lv = this._getLeaveForStudentAt(s, this._selectedDate, null);
+      const isOff = isOfficialLeave(lv);
+      const rec = recMap.get(s.id);
+      const rawSt = String(rec?.status || '').toLowerCase();
+      let bucket = 'unmarked';
+      if (lv && !lv.actualReturn) bucket = isOff ? 'excused' : 'leave';
+      else if (s.isSick) bucket = 'sick';
+      else if (rawSt === 'present') bucket = 'present';
+      else if (rawSt === 'official_leave' || rawSt === 'official' || rawSt === 'excused') bucket = 'excused';
+      else if (rawSt === 'absent') bucket = 'absent';
+      else if (rawSt === 'leave') bucket = 'leave';
+      else if (rawSt === 'late') bucket = 'late';
+      else if (lv) bucket = isOff ? 'excused' : 'leave';
+      return {
+        student: s,
+        bucket,
+        isOfficial: isOff,
+        method: rec?.method ? String(rec.method).replace(/_/g, ' ') : (lv ? (isOff ? 'OFFICIAL LEAVE' : 'ON LEAVE') : (s.isSick ? 'SICKBAY' : '—')),
+        time: rec?.time || ''
+      };
+    });
+
+    const counts = {
+      all: items.length,
+      present: items.filter(i => i.bucket === 'present' || i.bucket === 'excused').length,
+      absent: items.filter(i => i.bucket === 'absent').length,
+      leave: items.filter(i => i.bucket === 'leave').length,
+      late: items.filter(i => i.bucket === 'late').length,
+      excused: items.filter(i => i.bucket === 'excused').length,
+      sick: items.filter(i => i.bucket === 'sick').length
+    };
+    const labelMap = {
+      all: 'All Enrolled',
+      present: 'Present',
+      absent: 'Absent',
+      leave: 'On Leave',
+      late: 'Late',
+      excused: 'Official / Excused',
+      sick: 'Sickbay'
+    };
+    const pillClassMap = {
+      present: 'is-present',
+      absent: 'is-absent',
+      leave: 'is-leave',
+      late: 'is-leave',
+      excused: 'is-official',
+      sick: 'is-sick',
+      unmarked: 'is-leave'
+    };
+
+    const printRegPdf = (filterKey) => {
+      const subset = filterKey === 'all'
+        ? items
+        : filterKey === 'present'
+          ? items.filter(i => i.bucket === 'present' || i.bucket === 'excused')
+          : items.filter(i => i.bucket === filterKey);
+      const lbl = labelMap[filterKey] || 'Attendance';
+      const dateDisplay = formatDateDDMMYYYY(this._selectedDate);
+      const html = `
+        <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:8px;">
+          ${renderPdfWatermarkImg()}
+          ${renderPdfBrandHeader({
+            badge: `Daily Ledger — ${lbl}`,
+            refNo: `REG-${this._selectedDate}-${filterKey.toUpperCase()}`,
+            date: dateDisplay,
+            docTitle: `Campus Master Attendance — ${lbl} (${subset.length})`,
+            docSubtitle: `Date: ${dateDisplay} • Total Students: ${subset.length}`
+          })}
+          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.5px;">
+            <thead>
+              <tr style="background:#eef5fa; color:#0b2239;">
+                <th style="border:1px solid #334155; padding:5px; width:30px;">#</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Reg ID</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Student Name</th>
+                <th style="border:1px solid #334155; padding:5px;">Level / Class</th>
+                <th style="border:1px solid #334155; padding:5px;">Method / Time</th>
+                <th style="border:1px solid #334155; padding:5px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subset.map((it, i) => `
+                <tr>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${i + 1}</td>
+                  <td style="border:1px solid #64748b; padding:4px; font-weight:700;">${esc(it.student.admissionNo || '—')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; font-weight:600;">${esc(it.student.fullName || '')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${esc(it.student.level || it.student.grade || '—')}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${esc(it.method)}${it.time ? ` • ${esc(it.time)}` : ''}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:800;">${esc((labelMap[it.bucket] || it.bucket).toUpperCase())}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="6" style="border:1px solid #64748b; padding:16px; text-align:center; color:#64748b;">No students in this category.</td></tr>`}
+            </tbody>
+          </table>
+          ${renderPdfMiniFooter({ refNo: `REG-${this._selectedDate}`, note: `Campus Master Attendance Ledger • ${lbl} (${subset.length})`, marginTop: '14px' })}
+        </div>
+      `;
+      exportPdf(`Attendance Ledger — ${lbl} (${dateDisplay})`, html, {
+        filename: `MasterLedger_${filterKey}_${this._selectedDate}`,
+        category: 'ATT',
+        showHeader: false,
+        showFooter: false
+      });
+    };
+
+    let activeTab = labelMap[initialStatus] ? initialStatus : 'present';
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="gap-meta-bar" style="border-left:4px solid #1A659F; border-radius:12px; padding:10px 14px; font-size:0.8rem; display:flex; flex-wrap:wrap; gap:6px 14px;">
+          <span><strong>Date:</strong> ${esc(formatDateDDMMYYYY(this._selectedDate))}</span>
+          <span><strong>Enrolled:</strong> ${counts.all}</span>
+          <span><strong>Present:</strong> ${counts.present}</span>
+          <span><strong>Absent:</strong> ${counts.absent}</span>
+          <span><strong>On Leave:</strong> ${counts.leave}</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${['present', 'absent', 'leave', 'late', 'excused', 'sick', 'all'].map(k => `<button type="button" class="gap-tab-btn reg-prev-tab ${activeTab === k ? 'is-active' : ''}" data-status="${k}">${esc(k === 'excused' ? 'Official' : labelMap[k])} <span>${counts[k]}</span></button>`).join('')}
+        </div>
+        <input type="search" id="reg-prev-search" class="form-input" placeholder="Search by student name or Reg ID..." style="border-radius:10px;">
+        <div id="reg-prev-list" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Daily Register — ${labelMap[activeTab]} (${counts[activeTab]})`,
+      maxWidth: '640px',
+      bodyHtml,
+      footerHtml: `
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-regp-pdf-p" style="color:#15803D; border-color:#86EFAC; font-weight:700;"><i data-lucide="file-down"></i> Present (${counts.present})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-regp-pdf-a" style="color:#B91C1C; border-color:#FCA5A5; font-weight:700;"><i data-lucide="file-down"></i> Absent (${counts.absent})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-regp-pdf-l" style="color:#B45309; border-color:#FCD34D; font-weight:700;"><i data-lucide="file-down"></i> Leave (${counts.leave})</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-regp-pdf-all" style="color:#1A659F; border-color:#93C5FD; font-weight:700;"><i data-lucide="printer"></i> All PDF</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        </div>
+      `
+    });
+
+    const listEl = document.getElementById('reg-prev-list');
+    const searchEl = document.getElementById('reg-prev-search');
+    const titleEl = document.getElementById('global-modal-title');
+    const renderRows = () => {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const rows = items.filter(it => {
+        if (activeTab === 'present' && it.bucket !== 'present' && it.bucket !== 'excused') return false;
+        else if (activeTab !== 'all' && activeTab !== 'present' && it.bucket !== activeTab) return false;
+        if (q && !`${it.student.fullName || ''} ${it.student.admissionNo || ''} ${it.student.level || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (titleEl) titleEl.textContent = `Daily Register — ${labelMap[activeTab]} (${counts[activeTab]})`;
+      if (!listEl) return;
+      if (!rows.length) {
+        listEl.innerHTML = `<div style="padding:26px; text-align:center; color:var(--text-muted); font-size:0.86rem;">No students in "${esc(labelMap[activeTab])}".</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.map(it => {
+        const stCls = pillClassMap[it.bucket] || 'is-leave';
+        return `
+          <div class="gap-stu-row is-${esc(it.bucket === 'excused' ? 'official_leave' : it.bucket)}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-radius:12px;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+              ${this._renderStudentAvatar(it.student, 38, it.bucket === 'excused' ? '#60A5FA' : (it.bucket === 'absent' ? '#FCA5A5' : (it.bucket === 'leave' ? '#FCD34D' : '#86EFAC')))}
+              <div style="min-width:0;">
+                <div class="gap-stu-name" style="font-weight:800; font-size:0.86rem; overflow-wrap:anywhere;">${esc(it.student.fullName || 'Student')}</div>
+                <div class="gap-stu-sub" style="font-size:0.72rem;">${esc(it.student.admissionNo || '—')} ${it.student.level ? `• ${esc(it.student.level)}` : ''}${it.time ? ` • ${esc(it.time)}` : ''}</div>
+              </div>
+            </div>
+            <span class="gap-status-pill ${stCls}">${esc(it.bucket === 'excused' ? 'OFFICIAL' : (labelMap[it.bucket] || it.bucket))}</span>
+          </div>
+        `;
+      }).join('');
+    };
+    document.querySelectorAll('.reg-prev-tab').forEach(b => b.addEventListener('click', () => {
+      activeTab = b.dataset.status;
+      document.querySelectorAll('.reg-prev-tab').forEach(x => x.classList.toggle('is-active', x.dataset.status === activeTab));
+      renderRows();
+    }));
+    searchEl?.addEventListener('input', renderRows);
+    document.getElementById('btn-regp-pdf-p')?.addEventListener('click', () => printRegPdf('present'));
+    document.getElementById('btn-regp-pdf-a')?.addEventListener('click', () => printRegPdf('absent'));
+    document.getElementById('btn-regp-pdf-l')?.addEventListener('click', () => printRegPdf('leave'));
+    document.getElementById('btn-regp-pdf-all')?.addEventListener('click', () => printRegPdf('all'));
+    renderRows();
     UIComponents.refreshIcons();
   }
 
