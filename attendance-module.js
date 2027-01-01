@@ -4379,64 +4379,174 @@ export class AttendanceModule {
   static openMonthlyHeatmapModal() {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const now = new Date();
-    let selMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const todayStr = this._getLocalTodayStr();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const monthBounds = (ym) => {
+      const [yStr, mStr] = String(ym || '').split('-');
+      const y = parseInt(yStr, 10) || now.getFullYear();
+      const m = (parseInt(mStr, 10) || (now.getMonth() + 1)) - 1;
+      const last = new Date(y, m + 1, 0).getDate();
+      return {
+        year: y,
+        monthIdx: m,
+        daysInMonth: last,
+        from: `${y}-${pad2(m + 1)}-01`,
+        to: `${y}-${pad2(m + 1)}-${pad2(last)}`
+      };
+    };
+    let selMonth = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+    const initBounds = monthBounds(selMonth);
+    let selFrom = initBounds.from;
+    let selTo = initBounds.to;
     let selLevel = 'ALL';
     const levels = this._getGeneralLevelsList();
 
-    const buildStats = (ym, lv) => {
-      const [yStr, mStr] = ym.split('-');
-      const year = parseInt(yStr, 10) || now.getFullYear();
-      const monthIdx = (parseInt(mStr, 10) || 1) - 1;
-      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+    const buildDateList = (fromStr, toStr) => {
+      const out = [];
+      const start = new Date(`${fromStr}T00:00:00`);
+      const end = new Date(`${toStr}T00:00:00`);
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return out;
+      const cur = new Date(start);
+      let guard = 0;
+      while (cur <= end && guard < 93) {
+        const y = cur.getFullYear();
+        const m = pad2(cur.getMonth() + 1);
+        const d = pad2(cur.getDate());
+        out.push({ key: `${y}-${m}-${d}`, day: cur.getDate(), label: `${d}/${m}` });
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+      return out;
+    };
+
+    const buildStats = (fromStr, toStr, lv) => {
+      const dates = buildDateList(fromStr, toStr);
+      const dateSet = new Set(dates.map(d => d.key));
       const students = (this._students || []).filter(s => lv === 'ALL' || String(s.level || '').trim() === lv)
         .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
 
-      const map = new Map(); // studentId -> { day -> 'P'|'A'|'L'|'S' }
+      // studentId -> { 'YYYY-MM-DD' -> [{ code, label, source }] }
+      const entryMap = new Map();
+      const pushEntry = (sid, dt, code, label, source) => {
+        if (!sid || !dt || !dateSet.has(dt) || !code) return;
+        if (!entryMap.has(sid)) entryMap.set(sid, {});
+        const byDay = entryMap.get(sid);
+        if (!byDay[dt]) byDay[dt] = [];
+        byDay[dt].push({ code, label: label || source, source });
+      };
+
+      // 1. Include ALL daily/class/biometric attendance_records in the selected period
+      let recordCount = 0;
+      const recordSessionKeys = new Set();
       (this._records || []).forEach(r => {
         const dt = String(r.date || '').slice(0, 10);
-        if (!dt.startsWith(ym)) return;
-        const dNum = parseInt(dt.slice(8, 10), 10);
-        if (!dNum || !r.studentId) return;
+        if (!dateSet.has(dt)) return;
+        const sid = r.studentId || r.student_id;
+        if (!sid) return;
         const st = String(r.status || '').toLowerCase();
         const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : (st === 'leave' || st === 'excused') ? 'L' : st === 'sick' ? 'S' : '';
         if (!code) return;
-        if (!map.has(r.studentId)) map.set(r.studentId, {});
-        map.get(r.studentId)[dNum] = code;
+        const lbl = r.className || r.class_name || (r.method ? String(r.method).replace(/_/g, ' ') : 'Daily Record');
+        pushEntry(sid, dt, code, lbl, 'record');
+        recordCount++;
+        recordSessionKeys.add(`${dt}|${r.classId || r.class_id || lbl}`);
       });
-      // Merge general attendance sessions
+
+      // 2. Include ALL general_attendance_sessions in the selected period (never skip same-day sessions!)
+      let genSessionCount = 0;
+      let genEntryCount = 0;
       (this._generalSessions || []).forEach(sess => {
         const dt = String(sess.date || '').slice(0, 10);
-        if (!dt.startsWith(ym)) return;
-        const dNum = parseInt(dt.slice(8, 10), 10);
+        if (!dateSet.has(dt)) return;
+        genSessionCount++;
+        const sName = sess.sessionName || 'General Attendance';
+        const sTime = sess.time ? formatTime12h(sess.time) : '';
+        const lbl = sTime ? `${sName} (${sTime})` : sName;
         (sess.entries || []).forEach(e => {
-          if (!e.studentId) return;
+          const sid = e.studentId || e.student_id;
+          if (!sid) return;
           const st = String(e.status || '').toLowerCase();
-          const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'sick' ? 'S' : '';
+          const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : (st === 'leave' || st === 'excused') ? 'L' : st === 'sick' ? 'S' : '';
           if (!code) return;
-          if (!map.has(e.studentId)) map.set(e.studentId, {});
-          if (!map.get(e.studentId)[dNum]) map.get(e.studentId)[dNum] = code;
+          pushEntry(sid, dt, code, lbl, 'general');
+          genEntryCount++;
         });
       });
 
       const rows = students.map(s => {
-        const dayMap = map.get(s.id) || {};
+        const byDay = entryMap.get(s.id) || {};
+        const dayCells = {};
         let p = 0, a = 0, l = 0, sk = 0;
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dtStr = `${ym}-${String(d).padStart(2, '0')}`;
-          if (!dayMap[d] && this._getActiveLeaveForStudent(s, dtStr)) dayMap[d] = 'L';
-          if (dayMap[d] === 'P') p++;
-          else if (dayMap[d] === 'A') a++;
-          else if (dayMap[d] === 'L') l++;
-          else if (dayMap[d] === 'S') sk++;
-        }
-        const denom = p + a;
-        const pct = denom > 0 ? Math.round((p / denom) * 100) : 100;
-        return { student: s, dayMap, p, a, l, sk, denom, pct, shortage: denom > 0 && pct < 75 };
-      });
-      return { year, monthIdx, daysInMonth, rows, shortages: rows.filter(r => r.shortage) };
-    };
 
-    const colorOf = (c) => c === 'P' ? '#DCFCE7;color:#065F46' : c === 'A' ? '#FEE2E2;color:#991B1B' : c === 'L' ? '#FEF3C7;color:#92400E' : c === 'S' ? '#FFE4E6;color:#9F1239' : '#F8FAFC;color:#CBD5E1';
+        dates.forEach(({ key }) => {
+          const list = byDay[key] ? [...byDay[key]] : [];
+          // If no attendance session was recorded for this student on this day, check approved active leave (up to today)
+          if (!list.length && key <= todayStr) {
+            const lvHit = this._getActiveLeaveForStudent(s, key);
+            if (lvHit && (!lvHit.toDate || key <= lvHit.toDate)) {
+              list.push({ code: 'L', label: `On Leave (${lvHit.gatePassNo || 'Approved'})`, source: 'leave' });
+            }
+          }
+          if (!list.length) return;
+          let dp = 0, da = 0, dl = 0, ds = 0;
+          list.forEach(item => {
+            if (item.code === 'P') { p++; dp++; }
+            else if (item.code === 'A') { a++; da++; }
+            else if (item.code === 'L') { l++; dl++; }
+            else if (item.code === 'S') { sk++; ds++; }
+          });
+          // Cell summary: exact code if 1 session or unanimous; otherwise compact P/total ratio
+          const total = list.length;
+          let text = '·';
+          let tone = 'empty';
+          if (total === 1) {
+            text = list[0].code;
+            tone = list[0].code === 'P' ? 'p' : list[0].code === 'A' ? 'a' : list[0].code === 'L' ? 'l' : 's';
+          } else if (dp === total) {
+            text = `P${total}`;
+            tone = 'p';
+          } else if (da === total) {
+            text = `A${total}`;
+            tone = 'a';
+          } else if (dl === total) {
+            text = `L${total}`;
+            tone = 'l';
+          } else if (ds === total) {
+            text = `S${total}`;
+            tone = 's';
+          } else if (dp > 0 && da > 0) {
+            text = `${dp}/${dp + da}`;
+            tone = (dp / (dp + da)) >= 0.75 ? 'mix-ok' : 'mix-warn';
+          } else if (dp > 0) {
+            text = `P${dp}`;
+            tone = 'p';
+          } else if (da > 0) {
+            text = `A${da}`;
+            tone = 'a';
+          } else if (dl > 0) {
+            text = `L${dl}`;
+            tone = 'l';
+          } else if (ds > 0) {
+            text = `S${ds}`;
+            tone = 's';
+          }
+          const tooltip = `${formatDateDDMMYYYY(key)} (${total} mark${total === 1 ? '' : 's'}): ${list.map(x => `${x.label}: ${x.code}`).join(' • ')}`;
+          dayCells[key] = { text, tone, tooltip, total, dp, da, dl, ds };
+        });
+
+        const denom = p + a;
+        const totalAll = p + a + l + sk;
+        const pct = denom > 0 ? Math.round((p / denom) * 100) : 100;
+        return { student: s, dayCells, p, a, l, sk, totalAll, denom, pct, shortage: denom > 0 && pct < 75 };
+      });
+
+      return {
+        dates,
+        rows,
+        shortages: rows.filter(r => r.shortage),
+        meta: { genSessionCount, genEntryCount, recordSessionCount: recordSessionKeys.size, recordCount }
+      };
+    };
 
     UIComponents.openModal({
       title: 'Monthly Attendance Heatmap & Shortage Alerts',
@@ -4448,88 +4558,131 @@ export class AttendanceModule {
     const renderHm = () => {
       const wrap = document.getElementById('hm-body-wrap');
       if (!wrap) return;
-      const { daysInMonth, rows, shortages } = buildStats(selMonth, selLevel);
+      const { dates, rows, shortages, meta } = buildStats(selFrom, selTo, selLevel);
+      const periodLabel = `${formatDateDDMMYYYY(selFrom)} – ${formatDateDDMMYYYY(selTo)}`;
+      const isSingleMonth = selFrom.slice(0, 7) === selTo.slice(0, 7);
+
       wrap.innerHTML = `
-        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:14px;">
+        <div class="hm-controls" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:12px;">
           <div>
-            <label class="form-label" style="font-size:0.74rem; font-weight:700;">Month</label>
+            <label class="form-label" style="font-size:0.72rem; font-weight:700;">Quick Month</label>
             <input type="month" id="hm-month" class="form-input" value="${esc(selMonth)}" style="height:36px;">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.74rem; font-weight:700;">Level</label>
+            <label class="form-label" style="font-size:0.72rem; font-weight:700;">From Date</label>
+            <input type="date" id="hm-from" class="form-input" value="${esc(selFrom)}" style="height:36px;">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.72rem; font-weight:700;">To Date</label>
+            <input type="date" id="hm-to" class="form-input" value="${esc(selTo)}" style="height:36px;">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.72rem; font-weight:700;">Level</label>
             <select id="hm-level" class="form-select" style="height:36px;">
               <option value="ALL" ${selLevel === 'ALL' ? 'selected' : ''}>All Levels</option>
               ${levels.map(lv => `<option value="${esc(lv)}" ${selLevel === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
             </select>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; font-size:0.72rem; font-weight:700;">
-            <span style="padding:4px 8px; border-radius:6px; background:#DCFCE7; color:#065F46;">P = Present</span>
-            <span style="padding:4px 8px; border-radius:6px; background:#FEE2E2; color:#991B1B;">A = Absent</span>
-            <span style="padding:4px 8px; border-radius:6px; background:#FEF3C7; color:#92400E;">L = Leave</span>
-            <span style="padding:4px 8px; border-radius:6px; background:#FFE4E6; color:#9F1239;">S = Sick</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; font-size:0.71rem; font-weight:700;">
+            <span class="hm-legend is-p">P = Present</span>
+            <span class="hm-legend is-a">A = Absent</span>
+            <span class="hm-legend is-l">L = Leave</span>
+            <span class="hm-legend is-s">S = Sick</span>
+            <span class="hm-legend is-mix-warn">P/N = Mixed Day</span>
           </div>
         </div>
 
+        <div class="hm-scope-bar">
+          <span><strong>Period:</strong> ${esc(periodLabel)} (${dates.length} day${dates.length === 1 ? '' : 's'})</span>
+          <span><strong>Included:</strong> ${meta.genSessionCount} General Session(s) &amp; ${meta.recordSessionCount} Class/Biometric Session(s)</span>
+          <span><strong>Total Marks:</strong> ${meta.genEntryCount + meta.recordCount}</span>
+        </div>
+
         ${shortages.length ? `
-          <div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:0.82rem;">
+          <div class="hm-alert is-warn">
             <strong>Shortage Alert (&lt; 75% Attendance): ${shortages.length} student(s)</strong> —
             ${shortages.slice(0, 6).map(r => `${esc(r.student.fullName)} (${r.pct}%)`).join(', ')}${shortages.length > 6 ? ` +${shortages.length - 6} more` : ''}
           </div>
-        ` : `<div style="margin-bottom:12px; padding:10px 14px; border-radius:10px; background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:0.82rem;"><strong>All students are at or above 75% attendance</strong> for the selected month.</div>`}
+        ` : `<div class="hm-alert is-ok"><strong>All students are at or above 75% attendance</strong> across all recorded sessions in the selected period.</div>`}
 
-        <div style="overflow-x:auto; border:1px solid var(--border-color,#E2E8F0); border-radius:10px;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.72rem; min-width:720px;">
+        <div class="hm-table-wrap">
+          <table class="hm-table" style="width:100%; border-collapse:collapse; font-size:0.72rem; min-width:720px;">
             <thead>
-              <tr style="background:#EFF6FF; color:#0B2239;">
-                <th style="padding:6px 8px; text-align:left; position:sticky; left:0; background:#EFF6FF; z-index:2; min-width:155px;">STUDENT</th>
-                ${Array.from({ length: daysInMonth }, (_, i) => `<th style="padding:4px 2px; text-align:center; width:22px;">${i + 1}</th>`).join('')}
+              <tr>
+                <th class="hm-sticky-col" style="padding:6px 8px; text-align:left; min-width:160px;">STUDENT</th>
+                ${dates.map(d => `<th style="padding:4px 2px; text-align:center; width:26px;" title="${esc(formatDateDDMMYYYY(d.key))}">${isSingleMonth ? d.day : esc(d.label)}</th>`).join('')}
                 <th style="padding:6px 6px; text-align:center;">P</th>
                 <th style="padding:6px 6px; text-align:center;">A</th>
                 <th style="padding:6px 6px; text-align:center;">L</th>
                 <th style="padding:6px 6px; text-align:center;">S</th>
+                <th style="padding:6px 6px; text-align:center;" title="Total Attendance Marks">TOT</th>
                 <th style="padding:6px 8px; text-align:center;">%</th>
               </tr>
             </thead>
             <tbody>
               ${rows.map(r => `
-                <tr style="border-top:1px solid #E2E8F0; ${r.shortage ? 'background:#FFF7F7;' : ''}">
-                  <td style="padding:5px 8px; font-weight:700; position:sticky; left:0; background:${r.shortage ? '#FFF7F7' : '#fff'}; z-index:1;">
-                    ${esc(r.student.fullName)}
-                    <div style="font-size:0.64rem; color:#64748B; font-weight:500;">${esc(r.student.admissionNo || '')} • ${esc(r.student.level || '')}</div>
+                <tr class="hm-row ${r.shortage ? 'is-shortage' : ''}">
+                  <td class="hm-sticky-col" style="padding:5px 8px; font-weight:700;">
+                    <div class="hm-stu-name">${esc(r.student.fullName)}</div>
+                    <div class="hm-stu-sub">${esc(r.student.admissionNo || '')} • ${esc(r.student.level || '')}</div>
                   </td>
-                  ${Array.from({ length: daysInMonth }, (_, i) => {
-                    const code = r.dayMap[i + 1] || '';
-                    return `<td style="padding:2px; text-align:center;"><div style="width:18px; height:18px; line-height:18px; margin:auto; border-radius:4px; font-weight:800; font-size:0.62rem; background:${colorOf(code)};">${code || '·'}</div></td>`;
+                  ${dates.map(d => {
+                    const cell = r.dayCells[d.key];
+                    if (!cell) return `<td style="padding:2px; text-align:center;"><div class="hm-cell is-empty">·</div></td>`;
+                    return `<td style="padding:2px; text-align:center;"><div class="hm-cell is-${esc(cell.tone)}" title="${esc(cell.tooltip)}">${esc(cell.text)}</div></td>`;
                   }).join('')}
-                  <td style="text-align:center; font-weight:700; color:#059669;">${r.p}</td>
-                  <td style="text-align:center; font-weight:700; color:#DC2626;">${r.a}</td>
-                  <td style="text-align:center; font-weight:700; color:#D97706;">${r.l}</td>
-                  <td style="text-align:center; font-weight:700; color:#BE123C;">${r.sk}</td>
-                  <td style="text-align:center; font-weight:800; color:${r.shortage ? '#DC2626' : '#059669'};">${r.denom > 0 ? `${r.pct}%` : '—'}</td>
+                  <td style="text-align:center; font-weight:700; color:#10B981;">${r.p}</td>
+                  <td style="text-align:center; font-weight:700; color:#EF4444;">${r.a}</td>
+                  <td style="text-align:center; font-weight:700; color:#F59E0B;">${r.l}</td>
+                  <td style="text-align:center; font-weight:700; color:#F43F5E;">${r.sk}</td>
+                  <td style="text-align:center; font-weight:700; opacity:0.85;">${r.totalAll}</td>
+                  <td style="text-align:center; font-weight:800; color:${r.shortage ? '#EF4444' : '#10B981'};">${r.denom > 0 ? `${r.pct}%` : '—'}</td>
                 </tr>
-              `).join('') || `<tr><td colspan="${daysInMonth + 6}" style="text-align:center; padding:24px; color:#64748B;">No students found in this scope.</td></tr>`}
+              `).join('') || `<tr><td colspan="${dates.length + 7}" style="text-align:center; padding:24px; color:var(--text-muted, #64748B);">No students found in this scope.</td></tr>`}
             </tbody>
           </table>
         </div>
+        <div style="margin-top:8px; font-size:0.72rem; color:var(--text-muted, #64748B);">
+          Counts every attendance session (Prayer, Assembly, Study Hour, Roll Call, QR/NFC/Face &amp; Classes) in the selected period. Hover any day cell to see session-by-session breakdown (e.g. <code>P3</code> = 3 Present, <code>2/3</code> = 2 Present of 3 marks).
+        </div>
       `;
 
-      document.getElementById('hm-month')?.addEventListener('change', (e) => { selMonth = e.target.value || selMonth; renderHm(); });
+      document.getElementById('hm-month')?.addEventListener('change', (e) => {
+        selMonth = e.target.value || selMonth;
+        const b = monthBounds(selMonth);
+        selFrom = b.from;
+        selTo = b.to;
+        renderHm();
+      });
+      document.getElementById('hm-from')?.addEventListener('change', (e) => {
+        selFrom = e.target.value || selFrom;
+        if (selFrom > selTo) selTo = selFrom;
+        renderHm();
+      });
+      document.getElementById('hm-to')?.addEventListener('change', (e) => {
+        selTo = e.target.value || selTo;
+        if (selTo < selFrom) selFrom = selTo;
+        renderHm();
+      });
       document.getElementById('hm-level')?.addEventListener('change', (e) => { selLevel = e.target.value || 'ALL'; renderHm(); });
+      UIComponents.enhanceAllSelects();
+      UIComponents.enhanceAllDatePickers();
       UIComponents.refreshIcons();
     };
     renderHm();
 
     document.getElementById('btn-hm-print')?.addEventListener('click', () => {
-      const { rows, shortages } = buildStats(selMonth, selLevel);
+      const { rows, shortages, meta } = buildStats(selFrom, selTo, selLevel);
+      const periodLabel = `${formatDateDDMMYYYY(selFrom)} to ${formatDateDDMMYYYY(selTo)}`;
       const html = `
         <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:8px;">
           ${renderPdfWatermarkImg()}
           ${renderPdfBrandHeader({
-            badge: 'Monthly Attendance Report',
-            refNo: `HM-${selMonth}-${selLevel}`,
+            badge: 'Attendance & Shortage Report',
+            refNo: `HM-${selFrom}-${selTo}-${selLevel}`,
             date: formatDateDDMMYYYY(new Date()),
-            docTitle: `Monthly Attendance & Shortage Report (${selMonth})`,
-            docSubtitle: `Scope: ${selLevel === 'ALL' ? 'All Levels' : selLevel} • ${rows.length} Students • ${shortages.length} Shortage Alert(s) (<75%)`
+            docTitle: `Attendance & Shortage Report (${periodLabel})`,
+            docSubtitle: `Scope: ${selLevel === 'ALL' ? 'All Levels' : selLevel} • ${meta.genSessionCount} General + ${meta.recordSessionCount} Class/Biometric Sessions • ${shortages.length} Shortage Alert(s) (<75%)`
           })}
           <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10.5px;">
             <thead>
@@ -4542,6 +4695,7 @@ export class AttendanceModule {
                 <th style="border:1px solid #334155; padding:5px;">Absent</th>
                 <th style="border:1px solid #334155; padding:5px;">Leave</th>
                 <th style="border:1px solid #334155; padding:5px;">Sick</th>
+                <th style="border:1px solid #334155; padding:5px;">Total</th>
                 <th style="border:1px solid #334155; padding:5px;">%</th>
                 <th style="border:1px solid #334155; padding:5px;">Status</th>
               </tr>
@@ -4557,17 +4711,18 @@ export class AttendanceModule {
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.a}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.l}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.sk}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:700;">${r.totalAll}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:800; color:${r.shortage ? '#dc2626' : '#059669'};">${r.denom > 0 ? `${r.pct}%` : '—'}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:700;">${r.shortage ? 'SHORTAGE' : 'OK'}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
-          ${renderPdfMiniFooter({ refNo: `HM-${selMonth}`, note: 'Attendance Shortage Threshold: 75% • TGCIS Parent Report', marginTop: '14px' })}
+          ${renderPdfMiniFooter({ refNo: `HM-${selFrom}`, note: `Includes ALL attendance sessions (${meta.genEntryCount + meta.recordCount} total marks) • Shortage Threshold: 75% • TGCIS Report`, marginTop: '14px' })}
         </div>
       `;
-      exportPdf(`Monthly Attendance Heatmap (${selMonth})`, html, {
-        filename: `Attendance_Heatmap_${selMonth}_${selLevel}`,
+      exportPdf(`Attendance Heatmap (${periodLabel})`, html, {
+        filename: `Attendance_Heatmap_${selFrom}_${selTo}_${selLevel}`,
         category: 'ATT',
         showHeader: false,
         showFooter: false

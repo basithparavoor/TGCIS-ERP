@@ -4974,6 +4974,107 @@ body.induccion-ui.dark-hall-mode .gap-status-pill.is-absent { background: rgba(2
 body.induccion-ui.dark-hall-mode .gap-status-pill.is-leave { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border-color: rgba(251, 191, 36, 0.4); }
 body.induccion-ui.dark-hall-mode .gap-status-pill.is-sick { background: rgba(244, 63, 94, 0.16); color: #FB7185; border-color: rgba(251, 113, 133, 0.4); }
 
+/* Monthly Attendance Heatmap — Light & Dark Hall Mode */
+.hm-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #F4F8FC;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #1A659F;
+  font-size: 0.78rem;
+  color: #334155;
+}
+.hm-scope-bar strong { color: #0F172A; }
+.hm-legend {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.hm-legend.is-p, .hm-cell.is-p { background: #DCFCE7; color: #065F46; }
+.hm-legend.is-a, .hm-cell.is-a { background: #FEE2E2; color: #991B1B; }
+.hm-legend.is-l, .hm-cell.is-l { background: #FEF3C7; color: #92400E; }
+.hm-legend.is-s, .hm-cell.is-s { background: #FFE4E6; color: #9F1239; }
+.hm-cell.is-mix-ok { background: #D1FAE5; color: #065F46; }
+.hm-legend.is-mix-warn, .hm-cell.is-mix-warn { background: #FFEDD5; color: #9A3412; }
+.hm-cell.is-empty { background: #F8FAFC; color: #CBD5E1; }
+
+.hm-alert {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+.hm-alert.is-warn { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+.hm-alert.is-ok { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
+
+.hm-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+}
+.hm-table thead tr { background: #EFF6FF; color: #0B2239; }
+.hm-sticky-col { position: sticky; left: 0; z-index: 1; background: #FFFFFF; }
+.hm-table thead .hm-sticky-col { z-index: 2; background: #EFF6FF; }
+.hm-row { border-top: 1px solid #E2E8F0; }
+.hm-row.is-shortage, .hm-row.is-shortage .hm-sticky-col { background: #FFF7F7; }
+.hm-stu-name { color: #0F172A; }
+.hm-stu-sub { font-size: 0.64rem; color: #64748B; font-weight: 500; }
+.hm-cell {
+  min-width: 22px;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 2px;
+  margin: auto;
+  border-radius: 4px;
+  font-weight: 800;
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+
+body.induccion-ui.dark-hall-mode .hm-scope-bar {
+  background: #0D131C;
+  border-color: #263548;
+  border-left-color: #38BDF8;
+  color: #CBD5E1;
+}
+body.induccion-ui.dark-hall-mode .hm-scope-bar strong { color: #F8FAFC; }
+body.induccion-ui.dark-hall-mode .hm-alert.is-warn {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #FCA5A5;
+}
+body.induccion-ui.dark-hall-mode .hm-alert.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #6EE7B7;
+}
+body.induccion-ui.dark-hall-mode .hm-table-wrap { border-color: #263548; }
+body.induccion-ui.dark-hall-mode .hm-table thead tr,
+body.induccion-ui.dark-hall-mode .hm-table thead .hm-sticky-col { background: #0D131C; color: #E2E8F0; }
+body.induccion-ui.dark-hall-mode .hm-row { border-top-color: #1E293B; }
+body.induccion-ui.dark-hall-mode .hm-sticky-col { background: #111822; }
+body.induccion-ui.dark-hall-mode .hm-row.is-shortage,
+body.induccion-ui.dark-hall-mode .hm-row.is-shortage .hm-sticky-col { background: rgba(239, 68, 68, 0.12); }
+body.induccion-ui.dark-hall-mode .hm-stu-name { color: #F8FAFC; }
+body.induccion-ui.dark-hall-mode .hm-stu-sub { color: #94A3B8; }
+body.induccion-ui.dark-hall-mode .hm-legend.is-p,
+body.induccion-ui.dark-hall-mode .hm-cell.is-p { background: rgba(16, 185, 129, 0.22); color: #34D399; }
+body.induccion-ui.dark-hall-mode .hm-legend.is-a,
+body.induccion-ui.dark-hall-mode .hm-cell.is-a { background: rgba(239, 68, 68, 0.24); color: #F87171; }
+body.induccion-ui.dark-hall-mode .hm-legend.is-l,
+body.induccion-ui.dark-hall-mode .hm-cell.is-l { background: rgba(245, 158, 11, 0.22); color: #FBBF24; }
+body.induccion-ui.dark-hall-mode .hm-legend.is-s,
+body.induccion-ui.dark-hall-mode .hm-cell.is-s { background: rgba(244, 63, 94, 0.22); color: #FB7185; }
+body.induccion-ui.dark-hall-mode .hm-cell.is-mix-ok { background: rgba(52, 211, 153, 0.18); color: #6EE7B7; }
+body.induccion-ui.dark-hall-mode .hm-legend.is-mix-warn,
+body.induccion-ui.dark-hall-mode .hm-cell.is-mix-warn { background: rgba(249, 115, 22, 0.24); color: #FDBA74; }
+body.induccion-ui.dark-hall-mode .hm-cell.is-empty { background: #141C27; color: #475569; }
+
 /* ==========================================================================
    UNIVERSAL INDUCCION TABLE TOOLS BAR: Filters | Sort + Asc/Desc | Columns
    ========================================================================== */
