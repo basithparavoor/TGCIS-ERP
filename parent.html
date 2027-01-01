@@ -221,6 +221,85 @@
       });
     }
 
+    function printPocketMoneyPdf(ward, txs, bal, totalIn, totalOut) {
+      let running = 0;
+      const asc = [...txs].sort((a, b) => String(a.txDate || a.createdAt || '').localeCompare(String(b.txDate || b.createdAt || '')) || String(a.verifiedAt || a.createdAt || '').localeCompare(String(b.verifiedAt || b.createdAt || '')));
+      const rowsHtml = asc.map((t, i) => {
+        const amt = Number(t.amount || 0);
+        const kind = String(t.txType || t.tx_type || t.type || t.transactionType || 'credit').toLowerCase();
+        const isIn = kind.includes('credit') || kind.includes('deposit') || kind === 'in';
+        const st = String(t.status || 'verified').toLowerCase();
+        if (st === 'verified') running += (isIn ? amt : -amt);
+        const dtStr = t.txDate ? fmtDate(t.txDate) : fmtDate(t.createdAt || t.created_at);
+        const tmRaw = t.txTime || t.verifiedAt || t.verified_at || t.createdAt || t.created_at || '';
+        const tmStr = tmRaw ? formatTime12h(tmRaw) : '';
+        const byStr = t.givenByStaffName || t.given_by_staff_name || t.staffName || t.staff_name || t.recordedBy || '—';
+        return `
+          <tr>
+            <td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i + 1}</td>
+            <td style="border:1px solid #94a3b8; padding:5px; white-space:nowrap;">${esc(dtStr)}${tmStr && tmStr !== '—' ? `<div style="font-size:8.5px; color:#475569;">${esc(tmStr)}</div>` : ''}</td>
+            <td style="border:1px solid #94a3b8; padding:5px;">
+              <div style="font-weight:700;">${esc(t.category || (isIn ? 'Deposit' : 'Expense'))}</div>
+              ${t.remarks ? `<div style="font-size:8.5px; color:#475569;">${esc(t.remarks)}</div>` : ''}
+            </td>
+            <td style="border:1px solid #94a3b8; padding:5px; font-size:9px;">${esc(byStr)}<div style="color:#64748b; font-size:8px;">${esc(t.paymentMode || t.payment_mode || 'Cash')}</div></td>
+            <td style="border:1px solid #94a3b8; padding:5px; text-align:center; font-weight:700;">${st === 'verified' ? (isIn ? 'Deposit (+)' : 'Given (−)') : st.toUpperCase()}</td>
+            <td style="border:1px solid #94a3b8; padding:5px; text-align:right; font-weight:700; color:${isIn ? '#059669' : '#dc2626'};">${isIn ? '+' : '−'}${fmtMoney(amt)}</td>
+            <td style="border:1px solid #94a3b8; padding:5px; text-align:right; font-weight:800;">${st === 'verified' ? fmtMoney(running) : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+      const html = `
+        <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:8px;">
+          ${renderPdfWatermarkImg()}
+          ${renderPdfBrandHeader({
+            badge: 'Pocket Money Passbook',
+            refNo: `PM-${ward.admissionNo || ward.id}`,
+            date: fmtDate(new Date()),
+            docTitle: `Student Pocket Money Statement — ${ward.fullName}`,
+            docSubtitle: `Reg ID: ${ward.admissionNo || '—'}${ward.level ? ` • ${ward.level}` : ''}${ward.grade ? ` • ${ward.grade}` : ''} • Separate from Academic Fees`
+          })}
+          <div style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px;">
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f0fdf4;">
+              <div style="font-size:9px; font-weight:700; color:#475569; text-transform:uppercase;">Total Deposited (+)</div>
+              <div style="font-size:13px; font-weight:800; color:#059669;">${fmtMoney(totalIn)}</div>
+            </div>
+            <div style="border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#fef2f2;">
+              <div style="font-size:9px; font-weight:700; color:#475569; text-transform:uppercase;">Total Used / Given (−)</div>
+              <div style="font-size:13px; font-weight:800; color:#dc2626;">${fmtMoney(totalOut)}</div>
+            </div>
+            <div style="border:1.5px solid #1A659F; border-radius:8px; padding:8px 10px; background:#eff6ff;">
+              <div style="font-size:9px; font-weight:700; color:#1A659F; text-transform:uppercase;">Current Balance</div>
+              <div style="font-size:13px; font-weight:800; color:${bal < 0 ? '#dc2626' : '#0284c7'};">${fmtMoney(bal)}</div>
+            </div>
+          </div>
+          <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:10px;">
+            <thead>
+              <tr style="background:#eef5fa; color:#0b2239;">
+                <th style="border:1px solid #334155; padding:6px; width:26px;">#</th>
+                <th style="border:1px solid #334155; padding:6px; text-align:left; width:82px;">Date &amp; Time</th>
+                <th style="border:1px solid #334155; padding:6px; text-align:left;">Category / Remarks</th>
+                <th style="border:1px solid #334155; padding:6px; text-align:left; width:100px;">Staff &amp; Mode</th>
+                <th style="border:1px solid #334155; padding:6px; width:74px;">Type</th>
+                <th style="border:1px solid #334155; padding:6px; text-align:right; width:78px;">Amount</th>
+                <th style="border:1px solid #334155; padding:6px; text-align:right; width:80px;">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="7" style="border:1px solid #94a3b8; padding:16px; text-align:center; color:#64748b;">No pocket money transactions recorded yet.</td></tr>'}
+            </tbody>
+          </table>
+          ${renderPdfMiniFooter({ refNo: `PM-${ward.admissionNo || ward.id}`, note: 'Official Student Pocket Money Wallet Statement (Separate from College/Hostel Fees) • TGCIS Parent Portal', marginTop: '14px' })}
+        </div>
+      `;
+      exportPdf(`Pocket Money Passbook — ${ward.fullName}`, html, {
+        filename: `PocketMoney_${ward.admissionNo || ward.id}`,
+        category: 'PM',
+        showHeader: false,
+        showFooter: false
+      });
+    }
+
     function printExamFeeReceiptPdf(ward, pay) {
       const html = `
         <div style="font-family:'Anek Malayalam',sans-serif; color:#0f172a; position:relative; padding:14px;">
@@ -447,13 +526,30 @@
         const wardSick = (sickLogs || []).filter(isWardMatch).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
 
         // Pocket Money (strictly separate from fees!)
-        const wardPocket = (pocketTx || []).filter(isWardMatch);
-        const pocketBalance = wardPocket.length
-          ? wardPocket.reduce((acc, t) => {
-              const amt = Number(t.amount || 0);
-              const kind = String(t.type || t.transactionType || '').toLowerCase();
-              return (kind.includes('deposit') || kind.includes('credit') || kind === 'in') ? acc + amt : acc - amt;
-            }, 0)
+        const isPocketCredit = (t) => {
+          const kind = String(t?.txType || t?.tx_type || t?.type || t?.transactionType || 'credit').toLowerCase();
+          return kind.includes('deposit') || kind.includes('credit') || kind === 'in';
+        };
+        const wardPocketAll = (pocketTx || []).filter(isWardMatch).sort((a, b) =>
+          String(a.txDate || a.createdAt || '').localeCompare(String(b.txDate || b.createdAt || '')) ||
+          String(a.verifiedAt || a.createdAt || '').localeCompare(String(b.verifiedAt || b.createdAt || ''))
+        );
+        let pmRunning = 0, pocketTotalIn = 0, pocketTotalOut = 0, pocketPendingCount = 0;
+        const wardPocketWithBal = wardPocketAll.map((t) => {
+          const amt = Number(t.amount || 0);
+          const isIn = isPocketCredit(t);
+          const st = String(t.status || 'verified').toLowerCase();
+          if (st === 'verified') {
+            if (isIn) { pocketTotalIn += amt; pmRunning += amt; }
+            else { pocketTotalOut += amt; pmRunning -= amt; }
+          } else if (st === 'pending') {
+            pocketPendingCount++;
+          }
+          return { ...t, _isIn: isIn, _status: st, _runBal: pmRunning };
+        });
+        const wardPocketNewest = [...wardPocketWithBal].reverse();
+        const pocketBalance = wardPocketAll.length
+          ? pmRunning
           : Number(activeWard.pocketBalance || activeWard.pocketMoneyBalance || 0);
 
         // Exam Fees & Receipts
@@ -517,10 +613,10 @@
               <div class="parent-kpi-val" style="color:${attPct !== null && attPct < 75 ? '#dc2626' : '#059669'};">${attPct !== null ? `${attPct}%` : '—'}</div>
               <div class="parent-kpi-sub">${presentCnt} Present • ${absentCnt} Absent</div>
             </div>
-            <div class="parent-kpi" style="border-top:3px solid #0284c7;">
+            <div class="parent-kpi" id="kpi-parent-pocket" style="border-top:3px solid ${pocketBalance < 0 ? '#dc2626' : '#0284c7'}; cursor:pointer;" title="Jump to Pocket Money Transactions">
               <div class="parent-kpi-label">Pocket Money</div>
-              <div class="parent-kpi-val" style="color:#0284c7;">${fmtMoney(pocketBalance)}</div>
-              <div class="parent-kpi-sub">Wallet (separate from fees)</div>
+              <div class="parent-kpi-val" style="color:${pocketBalance < 0 ? '#dc2626' : '#0284c7'};">${fmtMoney(pocketBalance)}</div>
+              <div class="parent-kpi-sub">${wardPocketAll.length} transaction(s) &bull; View below</div>
             </div>
           </div>
 
@@ -591,6 +687,98 @@
                 </table>
               </div>
             ` : `<div style="padding:20px; text-align:center; color:var(--text-muted); background:var(--bg-subtle,#f8fafc); border-radius:10px; font-size:0.86rem;">No fee invoices issued yet. Once the Accounts desk raises an invoice, paid receipts and pending balances will appear here for download.</div>`}
+          </div>
+
+          <!-- Pocket Money Wallet & Transactions -->
+          <div class="card parent-sec-card" id="parent-pocket-money-section">
+            <div class="card-header" style="flex-wrap:wrap; gap:10px;">
+              <div>
+                <h3 class="card-title" style="display:flex; align-items:center; gap:7px; font-size:1.02rem;"><i data-lucide="wallet" style="color:#0284c7; width:17px;"></i> Pocket Money Wallet &amp; Transactions</h3>
+                <p class="card-desc" style="margin:2px 0 0;">Live passbook of all student pocket money deposits and expenses (strictly separate from college &amp; hostel fees).</p>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn btn-secondary btn-sm pm-parent-filter is-active" data-pm-filter="all" style="border-radius:999px; font-weight:700;">All (${wardPocketNewest.length})</button>
+                <button type="button" class="btn btn-secondary btn-sm pm-parent-filter" data-pm-filter="credit" style="border-radius:999px; font-weight:700; color:#059669;">Deposits (+)</button>
+                <button type="button" class="btn btn-secondary btn-sm pm-parent-filter" data-pm-filter="debit" style="border-radius:999px; font-weight:700; color:#dc2626;">Expenses (−)</button>
+                ${wardPocketAll.length ? `<button type="button" class="btn btn-primary btn-sm" id="btn-parent-pm-pdf" style="background:#1A659F; border:none; border-radius:9px; font-weight:700;"><i data-lucide="download"></i> Passbook PDF</button>` : ''}
+              </div>
+            </div>
+            <div class="parent-info-grid" style="margin-bottom:14px;">
+              <div class="parent-info-item"><div class="parent-info-k">Current Wallet Balance</div><div class="parent-info-v" style="font-size:1.05rem; color:${pocketBalance < 0 ? '#dc2626' : '#0284c7'};">${fmtMoney(pocketBalance)}</div></div>
+              <div class="parent-info-item"><div class="parent-info-k">Total Deposited (+)</div><div class="parent-info-v" style="color:#059669;">${fmtMoney(pocketTotalIn)}</div></div>
+              <div class="parent-info-item"><div class="parent-info-k">Total Used / Given (−)</div><div class="parent-info-v" style="color:#dc2626;">${fmtMoney(pocketTotalOut)}</div></div>
+              <div class="parent-info-item"><div class="parent-info-k">Entries</div><div class="parent-info-v">${wardPocketAll.length}${pocketPendingCount > 0 ? ` <span style="font-size:0.72rem; color:#d97706;">(${pocketPendingCount} pending)</span>` : ''}</div></div>
+            </div>
+            ${wardPocketNewest.length ? `
+              <div class="table-responsive ind-desktop-table-wrap ind-mode-active">
+                <table class="tms-table" style="width:100%; font-size:0.83rem;">
+                  <thead>
+                    <tr>
+                      <th>Date &amp; Time</th>
+                      <th>Category &amp; Remarks</th>
+                      <th>Handled By &amp; Mode</th>
+                      <th style="text-align:center;">Status</th>
+                      <th style="text-align:right;">Amount</th>
+                      <th style="text-align:right;">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody id="parent-pm-tbody">
+                    ${wardPocketNewest.map((t) => {
+                      const amt = Number(t.amount || 0);
+                      const dtStr = t.txDate ? fmtDate(t.txDate) : fmtDate(t.createdAt || t.created_at);
+                      const tmRaw = t.txTime || t.verifiedAt || t.verified_at || t.createdAt || t.created_at || '';
+                      const tmStr = tmRaw ? formatTime12h(tmRaw) : '';
+                      const byStr = t.givenByStaffName || t.given_by_staff_name || t.staffName || t.staff_name || t.recordedBy || '—';
+                      const holderTxt = String(t.walletHolderType || t.wallet_holder_type || '').toLowerCase() === 'staff' ? `Staff Wallet: ${t.staffName || byStr}` : 'Treasury Safe';
+                      const badgeCls = t._status === 'verified' ? 'badge-success' : (t._status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                      return `
+                        <tr class="parent-pm-row" data-pm-kind="${t._isIn ? 'credit' : 'debit'}">
+                          <td style="white-space:nowrap;">
+                            <div style="font-weight:700;">${esc(dtStr)}</div>
+                            ${tmStr && tmStr !== '—' ? `<div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-mono);">${esc(tmStr)}</div>` : ''}
+                          </td>
+                          <td>
+                            <div style="font-weight:700;">${esc(t.category || (t._isIn ? 'Deposit' : 'Expense'))}</div>
+                            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(t.remarks || '—')}</div>
+                          </td>
+                          <td style="font-size:0.78rem;">
+                            <div style="font-weight:600;">${esc(byStr)}</div>
+                            <div style="font-size:0.7rem; color:var(--text-muted);">${esc(t.paymentMode || t.payment_mode || 'Cash')} &bull; ${esc(holderTxt)}</div>
+                          </td>
+                          <td style="text-align:center;"><span class="badge ${badgeCls}">${esc(t._status)}</span></td>
+                          <td style="text-align:right; font-weight:800; color:${t._isIn ? '#059669' : '#dc2626'}; font-variant-numeric:tabular-nums;">${t._isIn ? '+' : '−'}${fmtMoney(amt)}</td>
+                          <td style="text-align:right; font-weight:800; color:${t._runBal < 0 ? '#dc2626' : '#0284c7'}; font-variant-numeric:tabular-nums;">${t._status === 'verified' ? fmtMoney(t._runBal) : '—'}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="ind-mobile-list ind-mode-active" id="parent-pm-mobile">
+                ${wardPocketNewest.map((t) => {
+                  const amt = Number(t.amount || 0);
+                  const dtStr = t.txDate ? fmtDate(t.txDate) : fmtDate(t.createdAt || t.created_at);
+                  const tmRaw = t.txTime || t.verifiedAt || t.verified_at || t.createdAt || t.created_at || '';
+                  const tmStr = tmRaw ? formatTime12h(tmRaw) : '';
+                  const byStr = t.givenByStaffName || t.given_by_staff_name || t.staffName || t.staff_name || t.recordedBy || '—';
+                  return `
+                    <div class="ind-mobile-row parent-pm-row" data-pm-kind="${t._isIn ? 'credit' : 'debit'}">
+                      <div class="ind-mobile-row-top">
+                        <div>
+                          <div class="ind-mobile-row-title">${esc(t.category || (t._isIn ? 'Deposit' : 'Expense'))}</div>
+                          <div class="ind-mobile-row-sub">${esc(dtStr)}${tmStr && tmStr !== '—' ? ` · ${esc(tmStr)}` : ''} · ${esc(t.paymentMode || t.payment_mode || 'Cash')}</div>
+                        </div>
+                        <strong style="color:${t._isIn ? '#059669' : '#dc2626'};">${t._isIn ? '+' : '−'}${fmtMoney(amt)}</strong>
+                      </div>
+                      <div class="ind-mobile-row-meta">
+                        <span>${esc(t.remarks || byStr)}</span>
+                        <span style="font-weight:800; color:${t._runBal < 0 ? '#dc2626' : '#0284c7'};">Bal: ${t._status === 'verified' ? fmtMoney(t._runBal) : 'Pending'}</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<div style="padding:20px; text-align:center; color:var(--text-muted); background:var(--bg-subtle,#f8fafc); border-radius:10px; font-size:0.86rem;">No pocket money transactions recorded yet. Whenever cash is deposited or given for student needs, it will appear here live.</div>`}
           </div>
 
           <!-- Exam Fees & Sickbay -->
@@ -700,6 +888,23 @@
         `;
 
         document.getElementById('parent-ward-switch')?.addEventListener('change', (e) => { selectedWardId = e.target.value; loadAndRender(); });
+        document.getElementById('kpi-parent-pocket')?.addEventListener('click', () => {
+          document.getElementById('parent-pocket-money-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        document.getElementById('btn-parent-pm-pdf')?.addEventListener('click', () => printPocketMoneyPdf(activeWard, wardPocketAll, pocketBalance, pocketTotalIn, pocketTotalOut));
+        document.querySelectorAll('.pm-parent-filter').forEach((btn) => btn.addEventListener('click', () => {
+          const mode = btn.dataset.pmFilter || 'all';
+          document.querySelectorAll('.pm-parent-filter').forEach((x) => {
+            const on = x.dataset.pmFilter === mode;
+            x.classList.toggle('is-active', on);
+            x.style.background = on ? '#1A659F' : '';
+            x.style.color = on ? '#FFFFFF' : (x.dataset.pmFilter === 'credit' ? '#059669' : (x.dataset.pmFilter === 'debit' ? '#dc2626' : ''));
+            x.style.borderColor = on ? '#1A659F' : '';
+          });
+          document.querySelectorAll('.parent-pm-row').forEach((row) => {
+            row.style.display = (mode === 'all' || row.dataset.pmKind === mode) ? '' : 'none';
+          });
+        }));
         document.getElementById('btn-parent-fee-statement')?.addEventListener('click', () => printFeeStatementPdf(activeWard, wardInvoices, totalBilled, totalPaid, totalPending));
         document.getElementById('btn-parent-dl-marklist')?.addEventListener('click', () => printMarklistPdf(activeWard, wardPublishedMarks));
         document.querySelectorAll('.btn-dl-fee-receipt').forEach(btn => btn.addEventListener('click', () => {
@@ -726,7 +931,7 @@
 
       await loadAndRender();
       window.addEventListener('tgcis_realtime_update', (ev) => {
-        if (['attendance_records', 'student_leaves', 'student_sick_logs', 'exam_marks', 'students'].includes(ev?.detail?.table)) {
+        if (['attendance_records', 'student_leaves', 'student_sick_logs', 'exam_marks', 'students', 'pocket_money_transactions'].includes(ev?.detail?.table)) {
           loadAndRender();
         }
       });
