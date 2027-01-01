@@ -192,7 +192,7 @@ export class UIComponents {
     }, 3500);
   }
 
-  static openModal({ title, bodyHtml, footerHtml = '', maxWidth = '' }) {
+  static openModal({ title, bodyHtml, footerHtml = '', maxWidth = '', size = '' }) {
     let overlay = document.getElementById('global-modal-overlay');
     if (!overlay) {
       overlay = document.createElement('div');
@@ -215,13 +215,16 @@ export class UIComponents {
       });
 
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) this.closeModal();
+        if (e.target === overlay || e.target.closest?.('[data-modal-close], [data-close-modal], [data-dismiss="modal"]')) {
+          this.closeModal();
+        }
       });
     }
 
     const modalWin = overlay.querySelector('.modal-window');
     if (modalWin) {
-      modalWin.style.maxWidth = maxWidth || '680px';
+      const sizeMap = { sm: '460px', md: '680px', lg: '920px', xl: 'min(1280px, 96vw)' };
+      modalWin.style.maxWidth = maxWidth || sizeMap[String(size || '').toLowerCase()] || '680px';
     }
 
     const titleEl = document.getElementById('global-modal-title');
