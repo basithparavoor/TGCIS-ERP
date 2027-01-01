@@ -19,15 +19,141 @@ import { TMS_LOGO } from './logo.js';
 export const EVENT_CATEGORIES = [
   { id: 'all', name: 'All Categories', color: '#64748b', trackColor: '#f1f5f9', badgeClass: 'is-all', icon: 'layers' },
   { id: 'holiday', name: 'Official Holiday', color: '#f59e0b', trackColor: '#fef3c7', badgeClass: 'is-holiday', icon: 'sun' },
+  { id: 'islamic', name: 'Islamic / Scholarly', color: '#059669', trackColor: '#dcfce7', badgeClass: 'is-islamic', icon: 'moon' },
+  { id: 'hijri_month', name: 'Hijri Month Start', color: '#0284c7', trackColor: '#e0f2fe', badgeClass: 'is-hijri', icon: 'star' },
+  { id: 'observance', name: 'Intl / National Day', color: '#1A659F', trackColor: '#eff6ff', badgeClass: 'is-observance', icon: 'globe' },
   { id: 'hostel_leave', name: 'School / Hostel Break', color: '#ef4444', trackColor: '#fee2e2', badgeClass: 'is-hostel-leave', icon: 'plane-takeoff' },
   { id: 'exam', name: 'Examinations & Tests', color: '#9333ea', trackColor: '#f3e8ff', badgeClass: 'is-exam', icon: 'award' },
   { id: 'ptm', name: 'Parent-Teacher Meeting (PTM)', color: '#2563eb', trackColor: '#eff6ff', badgeClass: 'is-ptm', icon: 'users' },
   { id: 'sports', name: 'Sports & Cultural Meet', color: '#ea580c', trackColor: '#ffedd5', badgeClass: 'is-sports', icon: 'trophy' },
-  { id: 'working_day', name: 'Special Working Session', color: '#059669', trackColor: '#ecfdf5', badgeClass: 'is-special-work', icon: 'zap' },
+  { id: 'working_day', name: 'Special Working Session', color: '#0d9488', trackColor: '#ccfbf1', badgeClass: 'is-special-work', icon: 'zap' },
   { id: 'fee', name: 'Fee Collection Deadline', color: '#d97706', trackColor: '#fef3c7', badgeClass: 'is-fee', icon: 'credit-card' }
 ];
 
-export const DEFAULT_CALENDAR_STORE = { events: [] };
+const CALENDAR_SEED_VERSION = 'tgcis-2027-28-v1';
+
+// Official Thaiba Garden Academic Calendar 2027-28 (imported from PDF)
+const TGCIS_2027_SEED_EVENTS = [
+  // JANUARY 2027
+  { id: 'tgcis-2027-01-01-haytami', date: '2027-01-01', name: 'Ibn Hajar al-Haytami, d. 974 AH', type: 'islamic', description: 'Commemoration of Imam Ibn Hajar al-Haytami (d. 974 AH).' },
+  { id: 'tgcis-2027-01-02-nawawi', date: '2027-01-02', name: 'Imam al-Nawawi, d. 676 AH', type: 'islamic', description: 'Commemoration of Imam al-Nawawi (d. 676 AH).' },
+  { id: 'tgcis-2027-01-04-braille', date: '2027-01-04', name: 'World Braille Day', type: 'observance' },
+  { id: 'tgcis-2027-01-05-isra', date: '2027-01-05', name: "Isra' and Mi'raj (27 Rajab)", type: 'islamic', description: '27 Rajab — Night Journey and Ascension.' },
+  { id: 'tgcis-2027-01-07-shafii', date: '2027-01-07', name: "Imam al-Shafi'i, d. 204 AH", type: 'islamic', description: "Commemoration of Imam Muhammad ibn Idris al-Shafi'i (d. 204 AH)." },
+  { id: 'tgcis-2027-01-09-shaban', date: '2027-01-09', name: "1 Sha'ban", type: 'hijri_month', description: "Beginning of the Islamic month of Sha'ban." },
+  { id: 'tgcis-2027-01-12-youth', date: '2027-01-12', name: 'National Youth Day / Swami Vivekananda Jayanti', type: 'observance' },
+  { id: 'tgcis-2027-01-14-poush', date: '2027-01-14', name: 'Poush Sankranti / Gangasagar Mela', type: 'holiday' },
+  { id: 'tgcis-2027-01-23-netaji', date: '2027-01-23', name: 'Netaji Jayanti', type: 'holiday' },
+  { id: 'tgcis-2027-01-24-edu', date: '2027-01-24', name: 'Intl Day of Education', type: 'observance' },
+  { id: 'tgcis-2027-01-24-girl', date: '2027-01-24', name: 'National Girl Child Day', type: 'observance' },
+  { id: 'tgcis-2027-01-25-voters', date: '2027-01-25', name: "National Voters' Day", type: 'observance' },
+  { id: 'tgcis-2027-01-26-republic', date: '2027-01-26', name: 'Republic Day', type: 'holiday' },
+
+  // FEBRUARY 2027
+  { id: 'tgcis-2027-02-03-kathir', date: '2027-02-03', name: 'Hafiz Ibn Kathir, d. 774 AH', type: 'islamic' },
+  { id: 'tgcis-2027-02-04-cancer', date: '2027-02-04', name: 'World Cancer Day', type: 'observance' },
+  { id: 'tgcis-2027-02-05-sakhawi', date: '2027-02-05', name: 'Hafiz al-Sakhawi, d. 902 AH', type: 'islamic' },
+  { id: 'tgcis-2027-02-08-ramadan', date: '2027-02-08', name: '1 Ramadan', type: 'hijri_month', description: 'Beginning of the blessed month of Ramadan.' },
+  { id: 'tgcis-2027-02-11-women-sci', date: '2027-02-11', name: 'Women & Girls in Science Day', type: 'observance' },
+  { id: 'tgcis-2027-02-21-mother-lang', date: '2027-02-21', name: 'Intl Mother Language Day (Bhasha Dibas)', type: 'observance' },
+  { id: 'tgcis-2027-02-24-badr', date: '2027-02-24', name: 'Battle of Badr (17 Ramadan)', type: 'islamic' },
+
+  // MARCH 2027
+  { id: 'tgcis-2027-03-08-women', date: '2027-03-08', name: "Intl Women's Day", type: 'observance' },
+  { id: 'tgcis-2027-03-09-eid-fitr', date: '2027-03-09', name: 'Eid al-Fitr', type: 'holiday', description: 'Celebration of Eid al-Fitr (1 Shawwal).' },
+  { id: 'tgcis-2027-03-09-razi', date: '2027-03-09', name: 'Fakhr al-Din al-Razi, d. 606 AH', type: 'islamic' },
+  { id: 'tgcis-2027-03-09-bukhari', date: '2027-03-09', name: 'Imam al-Bukhari, d. 256 AH', type: 'islamic' },
+  { id: 'tgcis-2027-03-21-forests', date: '2027-03-21', name: 'Intl Day of Forests; Elimination of Racial Discrimination', type: 'observance' },
+  { id: 'tgcis-2027-03-22-water', date: '2027-03-22', name: 'World Water Day', type: 'observance' },
+
+  // APRIL 2027
+  { id: 'tgcis-2027-04-08-dhul-qadah', date: '2027-04-08', name: "1 Dhul Qa'dah", type: 'hijri_month' },
+  { id: 'tgcis-2027-04-10-dhahabi', date: '2027-04-10', name: 'Imam al-Dhahabi, d. 748 AH', type: 'islamic' },
+  { id: 'tgcis-2027-04-14-ambedkar', date: '2027-04-14', name: 'Dr B.R. Ambedkar Jayanti', type: 'holiday' },
+  { id: 'tgcis-2027-04-15-poila', date: '2027-04-15', name: 'Poila Boishakh – Bengali New Year (Bangla Dibas)', type: 'holiday' },
+  { id: 'tgcis-2027-04-22-earth', date: '2027-04-22', name: 'Earth Day', type: 'observance' },
+  { id: 'tgcis-2027-04-23-book', date: '2027-04-23', name: 'World Book Day', type: 'observance' },
+  { id: 'tgcis-2027-04-24-panchayat', date: '2027-04-24', name: 'National Panchayati Raj Day', type: 'observance' },
+
+  // MAY 2027
+  { id: 'tgcis-2027-05-01-rafii', date: '2027-05-01', name: "Imam al-Rafi'i, d. 623 AH (Al-'Aziz)", type: 'islamic' },
+  { id: 'tgcis-2027-05-01-labour', date: '2027-05-01', name: 'Labour Day / May Day', type: 'holiday' },
+  { id: 'tgcis-2027-05-03-press', date: '2027-05-03', name: 'World Press Freedom Day', type: 'observance' },
+  { id: 'tgcis-2027-05-07-dhul-hijjah', date: '2027-05-07', name: '1 Dhul Hijjah', type: 'hijri_month' },
+  { id: 'tgcis-2027-05-09-rabindra', date: '2027-05-09', name: 'Rabindra Jayanti (25 Boishakh)', type: 'holiday' },
+  { id: 'tgcis-2027-05-16-eid-adha', date: '2027-05-16', name: 'Eid al-Adha', type: 'holiday', description: 'Festival of Sacrifice (10 Dhul Hijjah).' },
+  { id: 'tgcis-2027-05-22-raja-ram', date: '2027-05-22', name: 'Raja Ram Mohan Roy Jayanti', type: 'observance' },
+
+  // JUNE 2027
+  { id: 'tgcis-2027-06-03-asqalani', date: '2027-06-03', name: "Ibn Hajar al-'Asqalani, d. 852 AH", type: 'islamic' },
+  { id: 'tgcis-2027-06-05-env', date: '2027-06-05', name: 'World Environment Day', type: 'observance' },
+  { id: 'tgcis-2027-06-06-muharram', date: '2027-06-06', name: '1 Muharram', type: 'hijri_month', description: 'Islamic New Year — 1 Muharram.' },
+  { id: 'tgcis-2027-06-15-ashura', date: '2027-06-15', name: 'Ashura (10 Muharram)', type: 'islamic' },
+  { id: 'tgcis-2027-06-21-yoga', date: '2027-06-21', name: 'Intl Yoga Day', type: 'observance' },
+  { id: 'tgcis-2027-06-26-drug', date: '2027-06-26', name: 'Intl Day Against Drug Abuse', type: 'observance' },
+  { id: 'tgcis-2027-06-26-bankim', date: '2027-06-26', name: 'Bankim Chandra Chattopadhyay Jayanti', type: 'observance' },
+
+  // JULY 2027
+  { id: 'tgcis-2027-07-05-safar', date: '2027-07-05', name: '1 Safar', type: 'hijri_month' },
+  { id: 'tgcis-2027-07-15-daqiq', date: '2027-07-15', name: "Ibn Daqiq al-'Eid, d. 702 AH", type: 'islamic' },
+  { id: 'tgcis-2027-07-26-kargil', date: '2027-07-26', name: 'Kargil Vijay Diwas', type: 'observance' },
+
+  // AUGUST 2027
+  { id: 'tgcis-2027-08-03-rabii', date: '2027-08-03', name: "1 Rabi' I", type: 'hijri_month' },
+  { id: 'tgcis-2027-08-07-baishe', date: '2027-08-07', name: 'Baishe Srabon – Tagore Death Anniversary', type: 'observance' },
+  { id: 'tgcis-2027-08-09-quit-india', date: '2027-08-09', name: 'Quit India Day', type: 'observance' },
+  { id: 'tgcis-2027-08-14-mawlid', date: '2027-08-14', name: "Mawlid al-Nabi ﷺ (12 Rabi' I)", type: 'holiday', description: "Birth anniversary of Prophet Muhammad ﷺ (12 Rabi' al-Awwal)." },
+  { id: 'tgcis-2027-08-15-indep', date: '2027-08-15', name: 'Independence Day', type: 'holiday' },
+  { id: 'tgcis-2027-08-19-humanitarian', date: '2027-08-19', name: 'World Humanitarian Day', type: 'observance' },
+  { id: 'tgcis-2027-08-29-sports', date: '2027-08-29', name: 'National Sports Day', type: 'observance' },
+
+  // SEPTEMBER 2027
+  { id: 'tgcis-2027-09-01-mawardi', date: '2027-09-01', name: 'Imam al-Mawardi, d. 450 AH', type: 'islamic' },
+  { id: 'tgcis-2027-09-05-teachers', date: '2027-09-05', name: "Teachers' Day", type: 'observance' },
+  { id: 'tgcis-2027-09-08-literacy', date: '2027-09-08', name: 'Intl Literacy Day', type: 'observance' },
+  { id: 'tgcis-2027-09-17-qushayri', date: '2027-09-17', name: 'Imam al-Qushayri, d. 465 AH', type: 'islamic' },
+  { id: 'tgcis-2027-09-21-peace', date: '2027-09-21', name: 'Intl Day of Peace', type: 'observance' },
+  { id: 'tgcis-2027-09-26-juwayni', date: '2027-09-26', name: 'Imam al-Haramayn al-Juwayni, d. 478 AH', type: 'islamic' },
+  { id: 'tgcis-2027-09-26-salah', date: '2027-09-26', name: 'Ibn al-Salah, d. 643 AH (Muqaddimah)', type: 'islamic' },
+  { id: 'tgcis-2027-09-26-vidyasagar', date: '2027-09-26', name: 'Ishwar Chandra Vidyasagar Jayanti', type: 'observance' },
+
+  // OCTOBER 2027
+  { id: 'tgcis-2027-10-01-jumada1', date: '2027-10-01', name: '1 Jumada I', type: 'hijri_month' },
+  { id: 'tgcis-2027-10-02-gandhi', date: '2027-10-02', name: 'Gandhi Jayanti', type: 'holiday' },
+  { id: 'tgcis-2027-10-09-izz', date: '2027-10-09', name: "Sultan al-'Ulama 'Izz ibn 'Abd al-Salam, d. 660 AH", type: 'islamic' },
+  { id: 'tgcis-2027-10-10-bayhaqi', date: '2027-10-10', name: 'Imam al-Bayhaqi, d. 458 AH', type: 'islamic' },
+  { id: 'tgcis-2027-10-10-mental', date: '2027-10-10', name: 'World Mental Health Day', type: 'observance' },
+  { id: 'tgcis-2027-10-19-suyuti-1', date: '2027-10-19', name: 'Imam al-Suyuti, d. 911 AH', type: 'islamic' },
+  { id: 'tgcis-2027-10-28-suyuti-2', date: '2027-10-28', name: 'Imam al-Suyuti, d. 911 AH', type: 'islamic' },
+  { id: 'tgcis-2027-10-31-jumada2', date: '2027-10-31', name: '1 Jumada II', type: 'hijri_month' },
+
+  // NOVEMBER 2027
+  { id: 'tgcis-2027-11-02-subki', date: '2027-11-02', name: 'Taqi al-Din al-Subki, d. 756 AH', type: 'islamic' },
+  { id: 'tgcis-2027-11-13-ghazali', date: '2027-11-13', name: 'Imam al-Ghazali, d. 505 AH', type: 'islamic' },
+  { id: 'tgcis-2027-11-14-children', date: '2027-11-14', name: "Children's Day", type: 'observance' },
+  { id: 'tgcis-2027-11-14-nanak', date: '2027-11-14', name: 'Guru Nanak Jayanti', type: 'holiday' },
+  { id: 'tgcis-2027-11-20-shirazi', date: '2027-11-20', name: 'Abu Ishaq al-Shirazi, d. 476 AH', type: 'islamic' },
+  { id: 'tgcis-2027-11-26-constitution', date: '2027-11-26', name: 'Constitution Day', type: 'observance' },
+  { id: 'tgcis-2027-11-29-rajab', date: '2027-11-29', name: '1 Rajab', type: 'hijri_month' },
+
+  // DECEMBER 2027
+  { id: 'tgcis-2027-12-01-aids', date: '2027-12-01', name: 'World AIDS Day', type: 'observance' },
+  { id: 'tgcis-2027-12-03-disabilities', date: '2027-12-03', name: 'Intl Day of Persons with Disabilities', type: 'observance' },
+  { id: 'tgcis-2027-12-10-human-rights', date: '2027-12-10', name: 'Human Rights Day', type: 'observance' },
+  { id: 'tgcis-2027-12-18-migrants', date: '2027-12-18', name: 'Intl Migrants Day', type: 'observance' },
+  { id: 'tgcis-2027-12-21-haytami', date: '2027-12-21', name: 'Ibn Hajar al-Haytami, d. 974 AH', type: 'islamic' },
+  { id: 'tgcis-2027-12-22-nawawi', date: '2027-12-22', name: 'Imam al-Nawawi, d. 676 AH', type: 'islamic' },
+  { id: 'tgcis-2027-12-23-kisan', date: '2027-12-23', name: 'Kisan Diwas', type: 'observance' },
+  { id: 'tgcis-2027-12-27-shafii', date: '2027-12-27', name: "Imam al-Shafi'i, d. 204 AH", type: 'islamic' },
+  { id: 'tgcis-2027-12-29-shaban', date: '2027-12-29', name: "1 Sha'ban", type: 'hijri_month' }
+].map((ev) => ({ ...ev, is_all_day: true, target_audience: 'all', description: ev.description || '' }));
+
+export const DEFAULT_CALENDAR_STORE = {
+  academic_year: '2027-28',
+  seed_version: CALENDAR_SEED_VERSION,
+  deleted_seed_ids: [],
+  events: TGCIS_2027_SEED_EVENTS
+};
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -699,7 +825,13 @@ export class CalendarModule {
         const allDates = btn.getAttribute('data-all-dates');
         const id = btn.getAttribute('data-event-id');
 
-        if (!confirm('Are you sure you want to delete this event from the academic calendar?')) return;
+        const ok = await UIComponents.confirm({
+          title: 'Delete Calendar Event?',
+          message: 'Remove this event from the academic calendar?',
+          confirmText: 'Delete',
+          icon: 'trash-2'
+        });
+        if (!ok) return;
 
         await this._deleteEvent({ id, rangeId, allDates });
         UIComponents.showToast('Event removed from academic calendar.', 'info');
@@ -1246,11 +1378,17 @@ export class CalendarModule {
     });
 
     document.getElementById('btn-restore-default-calendar')?.addEventListener('click', async () => {
-      if (!confirm(`Reset academic calendar to verified institutional default events for session ${TMS_CONFIG.academic?.currentYear || new Date().getFullYear()}?`)) return;
+      const ok = await UIComponents.confirm({
+        title: 'Restore 2027-28 Calendar?',
+        message: 'Reset academic calendar to the official Thaiba Garden 2027-28 events?',
+        confirmText: 'Restore Defaults',
+        icon: 'rotate-ccw'
+      });
+      if (!ok) return;
       this._calendarStore = JSON.parse(JSON.stringify(DEFAULT_CALENDAR_STORE));
       await this._saveCalendar();
       UIComponents.closeModal();
-      UIComponents.showToast('Academic calendar restored to institutional defaults.', 'success');
+      UIComponents.showToast('Academic calendar restored to Thaiba Garden 2027-28 defaults.', 'success');
       await this.render(this._container);
     });
 
@@ -1630,19 +1768,39 @@ export class CalendarModule {
    * Deletes event or multi-day series
    */
   static async _deleteEvent({ id, rangeId, allDates }) {
+    const deleted = [];
+    if (!Array.isArray(this._calendarStore.deleted_seed_ids)) this._calendarStore.deleted_seed_ids = [];
+    const rememberSeed = (ev) => {
+      if (ev?.id) deleted.push(String(ev.id));
+      if (ev?.id && String(ev.id).startsWith('tgcis-2027-') && !this._calendarStore.deleted_seed_ids.includes(ev.id)) {
+        this._calendarStore.deleted_seed_ids.push(ev.id);
+      }
+    };
     if (rangeId) {
-      this._calendarStore.events = (this._calendarStore.events || []).filter(e => e.range_id !== rangeId);
+      this._calendarStore.events = (this._calendarStore.events || []).filter(e => {
+        if (e.range_id === rangeId) { rememberSeed(e); return false; }
+        return true;
+      });
     } else if (allDates) {
       const datesArr = Array.isArray(allDates) ? allDates : allDates.split(',').filter(Boolean);
-      this._calendarStore.events = (this._calendarStore.events || []).filter(e => !datesArr.includes(e.date));
+      this._calendarStore.events = (this._calendarStore.events || []).filter(e => {
+        if (datesArr.includes(e.date)) { rememberSeed(e); return false; }
+        return true;
+      });
     } else if (id) {
-      this._calendarStore.events = (this._calendarStore.events || []).filter(e => String(e.id) !== String(id));
+      this._calendarStore.events = (this._calendarStore.events || []).filter(e => {
+        if (String(e.id) === String(id)) { rememberSeed(e); return false; }
+        return true;
+      });
     }
     await this._saveCalendar();
+    for (const delId of deleted) {
+      try { await dbService.delete('calendar_events', delId); } catch (_) {}
+    }
   }
 
   /**
-   * Loads calendar data from localStorage and syncs with Supabase
+   * Loads calendar data from localStorage, seeds Thaiba Garden 2027-28 defaults, and syncs with Supabase
    */
   static async _loadCalendar() {
     try {
@@ -1654,8 +1812,27 @@ export class CalendarModule {
       console.warn('Failed parsing cached academic calendar:', e);
     }
 
-    if (!this._calendarStore || !Array.isArray(this._calendarStore.events) || this._calendarStore.events.length === 0) {
+    if (!this._calendarStore || !Array.isArray(this._calendarStore.events)) {
       this._calendarStore = JSON.parse(JSON.stringify(DEFAULT_CALENDAR_STORE));
+    }
+
+    // One-time non-destructive merge of the official 2027-28 PDF seed events
+    const deletedSeed = new Set(Array.isArray(this._calendarStore.deleted_seed_ids) ? this._calendarStore.deleted_seed_ids : []);
+    if (this._calendarStore.seed_version !== CALENDAR_SEED_VERSION || this._calendarStore.events.length === 0) {
+      let added = 0;
+      TGCIS_2027_SEED_EVENTS.forEach(ev => {
+        if (deletedSeed.has(ev.id)) return;
+        const exists = this._calendarStore.events.some(x => x.id === ev.id || (x.date === ev.date && String(x.name || '').toLowerCase() === ev.name.toLowerCase()));
+        if (!exists) {
+          this._calendarStore.events.push({ ...ev });
+          added++;
+        }
+      });
+      this._calendarStore.academic_year = '2027-28';
+      this._calendarStore.seed_version = CALENDAR_SEED_VERSION;
+      if (added > 0 || !localStorage.getItem('tps_academic_calendar')) {
+        try { localStorage.setItem('tps_academic_calendar', JSON.stringify(this._calendarStore)); } catch (_) {}
+      }
     }
 
     // Try fetching from database if available
@@ -1663,15 +1840,16 @@ export class CalendarModule {
       const dbEvents = await dbService.select('calendar_events');
       if (Array.isArray(dbEvents) && dbEvents.length > 0) {
         dbEvents.forEach(dbEv => {
-          const s = dbEv.start_date || dbEv.date;
-          if (!s) return;
-
-          const exists = this._calendarStore.events.some(x => x.date === s && x.name === (dbEv.title || dbEv.name));
+          const sRaw = dbEv.start_date || dbEv.date;
+          if (!sRaw) return;
+          const s = String(sRaw).slice(0, 10);
+          const nm = dbEv.title || dbEv.name || 'Event';
+          const exists = this._calendarStore.events.some(x => x.id === dbEv.id || (x.date === s && String(x.name || '').toLowerCase() === nm.toLowerCase()));
           if (!exists) {
             this._calendarStore.events.push({
               id: dbEv.id || `db-${Date.now()}`,
               date: s,
-              name: dbEv.title || dbEv.name || 'Event',
+              name: nm,
               type: dbEv.category || dbEv.type || 'holiday',
               is_all_day: dbEv.is_all_day !== false,
               start_time: dbEv.start_time || null,
