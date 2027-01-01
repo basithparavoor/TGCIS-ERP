@@ -53,6 +53,33 @@ export class PocketMoneyModule {
   static _dateTo = '';
   static _page = 1;
   static _pageSize = 10;
+  static _searchTimer = null;
+  static _searchCaret = null;
+  static _cache = null;
+
+  static _localTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  static _resolveCurrentStaff(user = authService.getCurrentUser() || {}) {
+    const uid = String(user.id || '').trim();
+    const uEmail = String(user.email || '').trim().toLowerCase();
+    const uName = String(user.name || user.fullName || '').trim().toLowerCase();
+    return this._staff.find((s) =>
+      (uid && s.id === uid) ||
+      (uEmail && String(s.email || '').trim().toLowerCase() === uEmail) ||
+      (uName && String(s.name || '').trim().toLowerCase() === uName)
+    ) || null;
+  }
+
+  static _txHolderType(t) {
+    return String(t?.walletHolderType || t?.wallet_holder_type || 'treasury').toLowerCase();
+  }
+
+  static _txType(t) {
+    return String(t?.txType || t?.tx_type || 'credit').toLowerCase();
+  }
 
   static _isTreasurer() {
     const u = authService.getCurrentUser() || {};
@@ -61,20 +88,26 @@ export class PocketMoneyModule {
       PermissionEngine.can(CAPABILITIES.MANAGE_FINANCE);
   }
 
-  static async render(container) {
+  static async render(container, opts = {}) {
     this._container = container;
+    const { skipFetch = false, restoreSearchFocus = false } = opts || {};
     let rawStudents = [], rawTxs = [], rawStaff = [], rawProfiles = [], rawHandovers = [], rawLevels = [];
-    try {
-      [rawStudents, rawTxs, rawStaff, rawProfiles, rawHandovers, rawLevels] = await Promise.all([
-        dbService.select('students').catch(() => []),
-        dbService.select('pocket_money_transactions').catch(() => []),
-        dbService.select('staff_directory').catch(() => []),
-        dbService.select('profiles').catch(() => []),
-        dbService.select('staff_wallet_handovers').catch(() => []),
-        dbService.select('staff_level_assignments').catch(() => [])
-      ]);
-    } catch (e) {
-      console.warn('Pocket Money load error:', e);
+    if (skipFetch && this._cache) {
+      ({ rawStudents, rawTxs, rawStaff, rawProfiles, rawHandovers, rawLevels } = this._cache);
+    } else {
+      try {
+        [rawStudents, rawTxs, rawStaff, rawProfiles, rawHandovers, rawLevels] = await Promise.all([
+          dbService.select('students').catch(() => []),
+          dbService.select('pocket_money_transactions').catch(() => []),
+          dbService.select('staff_directory').catch(() => []),
+          dbService.select('profiles').catch(() => []),
+          dbService.select('staff_wallet_handovers').catch(() => []),
+          dbService.select('staff_level_assignments').catch(() => [])
+        ]);
+        this._cache = { rawStudents, rawTxs, rawStaff, rawProfiles, rawHandovers, rawLevels };
+      } catch (e) {
+        console.warn('Pocket Money load error:', e);
+      }
     }
 
     const activeSchoolId = institutionService.getActiveSchoolId();
@@ -96,24 +129,67 @@ export class PocketMoneyModule {
 
     this._levelAssignments = (rawLevels || []).filter(matchSchool);
 
-    // Unified Staff Directory (staff_directory + staff/accountant/admin profiles)
+    // Unified Staff Directory (staff_directory + staff/accountant/admin profiles + current user)
     const staffMap = new Map();
+    const staffByEmail = new Map();
+    const staffByName = new Map();
+    const registerStaff = (entry) => {
+      if (!entry?.id || !entry?.name) return;
+      const em = String(entry.email || '').trim().toLowerCase();
+      const nm = String(entry.name || '').trim().toLowerCase();
+      if (staffMap.has(entry.id)) {
+        const cur = staffMap.get(entry.id);
+        if (!cur.email && em) cur.email = em;
+        return;
+      }
+      // Avoid duplicate rows when profiles.id differs from staff_directory.id for the same person
+      const existingId = (em && staffByEmail.get(em)) || (nm && staffByName.get(nm));
+      if (existingId && staffMap.has(existingId)) {
+        const cur = staffMap.get(existingId);
+        if (!cur.altIds) cur.altIds = [];
+        cur.altIds.push(entry.id);
+        if (!cur.email && em) cur.email = em;
+        return;
+      }
+      staffMap.set(entry.id, { id: entry.id, name: entry.name, email: em, role: entry.role || 'Staff', altIds: [] });
+      if (em) staffByEmail.set(em, entry.id);
+      if (nm) staffByName.set(nm, entry.id);
+    };
     (rawStaff || []).forEach((s) => {
-      if (s.name || s.fullName) staffMap.set(s.id, { id: s.id, name: s.name || s.fullName, role: s.designation || s.role || 'Staff' });
+      if (s.name || s.fullName) registerStaff({ id: s.id, name: s.name || s.fullName, email: s.email || '', role: s.designation || s.role || 'Staff' });
     });
     (rawProfiles || []).forEach((p) => {
-      if (p.role && !['student', 'parent', 'pending'].includes(p.role) && (p.fullName || p.name)) {
-        if (!staffMap.has(p.id)) staffMap.set(p.id, { id: p.id, name: p.fullName || p.name, role: p.role });
+      if (p.role && !['student', 'parent', 'pending'].includes(String(p.role).toLowerCase()) && (p.fullName || p.name)) {
+        registerStaff({ id: p.id, name: p.fullName || p.name, email: p.email || '', role: p.role });
       }
     });
+    const curUser = authService.getCurrentUser() || {};
+    if (curUser.id && (curUser.name || curUser.fullName || curUser.email)) {
+      registerStaff({ id: curUser.id, name: curUser.name || curUser.fullName || curUser.email, email: curUser.email || '', role: curUser.role || 'Staff' });
+    }
     this._staff = Array.from(staffMap.values()).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+    // Map any alternate IDs (e.g. profile.id vs staff_directory.id) to canonical wallet ID
+    const canonicalStaffId = (rawId, rawName = '') => {
+      if (rawId && staffMap.has(rawId)) return rawId;
+      if (rawId) {
+        for (const s of staffMap.values()) {
+          if (s.altIds && s.altIds.includes(rawId)) return s.id;
+        }
+      }
+      const nm = String(rawName || '').trim().toLowerCase();
+      if (nm && staffByName.has(nm)) return staffByName.get(nm);
+      if (rawId) return rawId;
+      if (nm) return `name:${nm}`;
+      return null;
+    };
 
     // Student balances from verified transactions
     const calcBal = new Map();
     this._txs.forEach((t) => {
-      if (t.status !== 'verified') return;
+      if (String(t.status || 'verified').toLowerCase() !== 'verified') return;
       const amt = Number(t.amount || 0);
-      calcBal.set(t.studentId, (calcBal.get(t.studentId) || 0) + (t.txType === 'credit' ? amt : -amt));
+      calcBal.set(t.studentId, (calcBal.get(t.studentId) || 0) + (this._txType(t) === 'credit' ? amt : -amt));
     });
     this._balMap = new Map();
     this._students.forEach((s) => {
@@ -123,25 +199,45 @@ export class PocketMoneyModule {
     // Staff Wallet balances (Collected by staff - Given by staff - Handed over to treasury/accountant)
     this._walletMap = new Map();
     const ensureWallet = (id, name) => {
-      if (!id) return null;
-      if (!this._walletMap.has(id)) {
-        const stObj = staffMap.get(id);
-        this._walletMap.set(id, { id, name: name || stObj?.name || 'Staff', role: stObj?.role || 'Staff', collected: 0, given: 0, handedOver: 0, netHeld: 0 });
+      const cid = canonicalStaffId(id, name);
+      if (!cid) return null;
+      if (!this._walletMap.has(cid)) {
+        const stObj = staffMap.get(cid);
+        this._walletMap.set(cid, {
+          id: cid,
+          name: stObj?.name || name || 'Staff',
+          role: stObj?.role || 'Staff',
+          email: stObj?.email || '',
+          collected: 0,
+          given: 0,
+          handedOver: 0,
+          pendingCollected: 0,
+          pendingGiven: 0,
+          netHeld: 0
+        });
       }
-      return this._walletMap.get(id);
+      return this._walletMap.get(cid);
     };
     this._staff.forEach((s) => ensureWallet(s.id, s.name));
     this._txs.forEach((t) => {
-      if (t.status !== 'verified') return;
-      if (t.walletHolderType !== 'staff' || !t.staffId) return;
-      const w = ensureWallet(t.staffId, t.staffName);
+      if (this._txHolderType(t) !== 'staff') return;
+      const sid = t.staffId || t.staff_id || t.givenByStaffId || t.given_by_staff_id || '';
+      const sname = t.staffName || t.staff_name || t.givenByStaffName || t.given_by_staff_name || t.recordedBy || '';
+      const w = ensureWallet(sid, sname);
       if (!w) return;
       const amt = Number(t.amount || 0);
-      if (t.txType === 'credit') w.collected += amt;
-      else w.given += amt;
+      const isCredit = this._txType(t) === 'credit';
+      const st = String(t.status || 'verified').toLowerCase();
+      if (st === 'verified') {
+        if (isCredit) w.collected += amt;
+        else w.given += amt;
+      } else if (st === 'pending') {
+        if (isCredit) w.pendingCollected += amt;
+        else w.pendingGiven += amt;
+      }
     });
     this._handovers.forEach((h) => {
-      const from = ensureWallet(h.fromStaffId, h.fromStaffName);
+      const from = ensureWallet(h.fromStaffId || h.from_staff_id, h.fromStaffName || h.from_staff_name);
       if (from) from.handedOver += Number(h.amount || 0);
     });
     let totalHeldByStaff = 0;
@@ -149,6 +245,7 @@ export class PocketMoneyModule {
       w.netHeld = w.collected - w.given - w.handedOver;
       if (w.netHeld > 0) totalHeldByStaff += w.netHeld;
     });
+    this._currentWalletId = this._resolveCurrentStaff(curUser)?.id || canonicalStaffId(curUser.id, curUser.name || curUser.email) || null;
 
     const netBalance = Array.from(this._balMap.values()).reduce((sum, v) => sum + v, 0);
     const treasurySafe = netBalance - totalHeldByStaff;
@@ -300,14 +397,46 @@ export class PocketMoneyModule {
 
     this._bindEvents(container, { filteredStudents, filteredTxs, canManage });
     UIComponents.refreshIcons();
+
+    if (restoreSearchFocus) {
+      const searchEl = container.querySelector('#pm-search');
+      if (searchEl) {
+        searchEl.focus();
+        const pos = typeof this._searchCaret === 'number' ? this._searchCaret : searchEl.value.length;
+        try { searchEl.setSelectionRange(pos, pos); } catch (_) {}
+      }
+    }
   }
 
   static _renderWalletsAndLevelsView(canManage) {
-    const wallets = Array.from(this._walletMap.values()).sort((a, b) => Math.abs(b.netHeld) - Math.abs(a.netHeld));
-    const activeWallets = wallets.filter((w) => w.collected > 0 || w.given > 0 || w.handedOver > 0 || this._levelAssignments.some((a) => a.staffId === w.id));
+    const wallets = Array.from(this._walletMap.values()).sort((a, b) => {
+      if (a.id === this._currentWalletId) return -1;
+      if (b.id === this._currentWalletId) return 1;
+      return Math.abs(b.netHeld) - Math.abs(a.netHeld);
+    });
+    const activeWallets = wallets.filter((w) =>
+      w.id === this._currentWalletId ||
+      w.collected > 0 || w.given > 0 || w.handedOver > 0 ||
+      w.pendingCollected > 0 || w.pendingGiven > 0 ||
+      this._levelAssignments.some((a) => a.staffId === w.id)
+    );
+    const todayStr = this._localTodayStr();
+    const treasuryTodayCredit = this._txs
+      .filter((t) => this._txHolderType(t) !== 'staff' && this._txType(t) === 'credit' && String(t.status || 'verified').toLowerCase() === 'verified' && String(t.txDate || '').slice(0, 10) === todayStr)
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     return `
       <div style="display:flex; flex-direction:column; gap:18px;">
+        ${treasuryTodayCredit > 0 ? `
+          <div class="card" style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35);">
+            <div style="font-size:0.84rem; color:var(--text-main);">
+              <strong>${fmtMoney(treasuryTodayCredit)}</strong> was recorded today into <strong>Main Treasury / Accountant Safe</strong> (not a Staff Wallet). If you are holding that cash personally, click <strong>Switch Wallet</strong> on that entry in the Master Ledger.
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-pm-view-treasury-today" style="border-radius:10px; font-weight:700; white-space:nowrap;">
+              <i data-lucide="arrow-right-left"></i> View Treasury Entries
+            </button>
+          </div>
+        ` : ''}
         <!-- Level Teachers Shortcut (moved to Academics -> Level Teachers) -->
         <div class="card" style="padding:13px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(26,101,159,0.05); border:1px solid rgba(26,101,159,0.2);">
           <div style="font-size:0.84rem; color:var(--text-main);">
@@ -348,9 +477,13 @@ export class PocketMoneyModule {
                 <tbody>
                   ${activeWallets.map((w) => {
                     const lvls = this._levelAssignments.filter((a) => a.staffId === w.id).map((a) => `<span class="badge badge-info">${esc(a.level)}</span>`).join(' ');
+                    const isMe = w.id === this._currentWalletId;
+                    const pendingNote = (w.pendingCollected > 0 || w.pendingGiven > 0)
+                      ? `<div style="font-size:0.7rem; color:#d97706; margin-top:2px;">Pending: +${fmtMoney(w.pendingCollected)} / −${fmtMoney(w.pendingGiven)}</div>`
+                      : '';
                     return `
                       <tr>
-                        <td><div style="font-weight:700;">${esc(w.name)}</div><div style="font-size:0.74rem; color:var(--text-muted);">${esc(w.role)}</div></td>
+                        <td><div style="font-weight:700; display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span>${esc(w.name)}</span>${isMe ? '<span class="badge badge-info" style="font-size:0.65rem;">You</span>' : ''}</div><div style="font-size:0.74rem; color:var(--text-muted);">${esc(w.role)}</div>${pendingNote}</td>
                         <td>${lvls || '<span style="color:var(--text-muted); font-size:0.78rem;">—</span>'}</td>
                         <td style="text-align:right; color:#059669;">${fmtMoney(w.collected)}</td>
                         <td style="text-align:right; color:#dc2626;">${fmtMoney(w.given)}</td>
@@ -504,6 +637,7 @@ export class PocketMoneyModule {
                       <button type="button" class="tms-table-action-btn pm-approve" data-id="${esc(t.id)}" style="color:#059669;" title="Approve"><i data-lucide="check" style="width:14px;height:14px;"></i></button>
                       <button type="button" class="tms-table-action-btn pm-reject" data-id="${esc(t.id)}" style="color:#d97706;" title="Reject"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
                     ` : ''}
+                    ${canManage ? `<button type="button" class="tms-table-action-btn pm-move-wallet" data-id="${esc(t.id)}" style="color:#1A659F;" title="Switch Wallet (Staff Wallet ↔ Treasury Safe)"><i data-lucide="wallet" style="width:14px;height:14px;"></i></button>` : ''}
                     ${canManage ? `<button type="button" class="tms-table-action-btn pm-del-tx" data-id="${esc(t.id)}" style="color:#ef4444;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
                   </td>
                 </tr>
@@ -527,7 +661,10 @@ export class PocketMoneyModule {
               </div>
               <div class="ind-mobile-row-meta">
                 <span>${isCredit ? 'By' : 'Given by'}: ${esc(t.givenByStaffName || t.recordedBy || '—')}</span>
-                <span class="badge ${statusCls}">${esc(t.status || 'verified')}</span>
+                <div style="display:inline-flex; align-items:center; gap:6px;">
+                  ${canManage ? `<button type="button" class="btn btn-secondary btn-sm pm-move-wallet" data-id="${esc(t.id)}" style="padding:2px 8px; font-size:0.7rem; height:24px; border-radius:999px;">Wallet</button>` : ''}
+                  <span class="badge ${statusCls}">${esc(t.status || 'verified')}</span>
+                </div>
               </div>
             </div>
           `;
@@ -537,8 +674,20 @@ export class PocketMoneyModule {
   }
 
   static _bindEvents(container, { filteredStudents, filteredTxs }) {
+    container.querySelector('#btn-pm-view-treasury-today')?.addEventListener('click', () => {
+      this._tab = 'ledger';
+      this._holderFilter = 'treasury';
+      this._dateFrom = this._localTodayStr();
+      this._dateTo = this._localTodayStr();
+      this._page = 1;
+      this.render(container, { skipFetch: true });
+    });
+    container.querySelectorAll('.pm-move-wallet').forEach((b) => b.addEventListener('click', () => {
+      const tx = this._txs.find((x) => x.id === b.dataset.id);
+      if (tx) this.openMoveWalletModal(tx);
+    }));
     container.querySelectorAll('[data-pm-tab]').forEach((b) => b.addEventListener('click', () => {
-      this._tab = b.dataset.pmTab; this._page = 1; this.render(container);
+      this._tab = b.dataset.pmTab; this._page = 1; this.render(container, { skipFetch: true });
     }));
     container.querySelector('#btn-pm-new-tx')?.addEventListener('click', () => this.openTransactionModal(null, 'credit'));
     container.querySelector('#btn-pm-bulk')?.addEventListener('click', () => {
@@ -583,19 +732,23 @@ export class PocketMoneyModule {
       await this.render(container);
     }));
 
-    // Filters
-    container.querySelector('#pm-filter-level')?.addEventListener('change', (e) => { this._levelFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-filter-bal')?.addEventListener('change', (e) => { this._balFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-filter-type')?.addEventListener('change', (e) => { this._typeFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-filter-holder')?.addEventListener('change', (e) => { this._holderFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-filter-mode')?.addEventListener('change', (e) => { this._modeFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-filter-status')?.addEventListener('change', (e) => { this._statusFilter = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-date-from')?.addEventListener('change', (e) => { this._dateFrom = e.target.value; this._page = 1; this.render(container); });
-    container.querySelector('#pm-date-to')?.addEventListener('change', (e) => { this._dateTo = e.target.value; this._page = 1; this.render(container); });
-    let t = null;
+    // Filters (skipFetch keeps filtering & typing instant without 6 DB calls per keystroke)
+    container.querySelector('#pm-filter-level')?.addEventListener('change', (e) => { this._levelFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-filter-bal')?.addEventListener('change', (e) => { this._balFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-filter-type')?.addEventListener('change', (e) => { this._typeFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-filter-holder')?.addEventListener('change', (e) => { this._holderFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-filter-mode')?.addEventListener('change', (e) => { this._modeFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-filter-status')?.addEventListener('change', (e) => { this._statusFilter = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-date-from')?.addEventListener('change', (e) => { this._dateFrom = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
+    container.querySelector('#pm-date-to')?.addEventListener('change', (e) => { this._dateTo = e.target.value; this._page = 1; this.render(container, { skipFetch: true }); });
     container.querySelector('#pm-search')?.addEventListener('input', (e) => {
-      clearTimeout(t);
-      t = setTimeout(() => { this._search = e.target.value; this._page = 1; this.render(container); }, 220);
+      this._search = e.target.value;
+      this._searchCaret = e.target.selectionStart;
+      clearTimeout(this._searchTimer);
+      this._searchTimer = setTimeout(() => {
+        this._page = 1;
+        this.render(container, { skipFetch: true, restoreSearchFocus: true });
+      }, 160);
     });
 
     container.querySelector('#btn-pm-export-csv')?.addEventListener('click', () => {
@@ -625,8 +778,64 @@ export class PocketMoneyModule {
     });
 
     bindPaginationEvents(container.querySelector('#pm-pagination'), {
-      onPageChange: (p) => { this._page = p; this.render(container); },
-      onPageSizeChange: (sz) => { this._pageSize = sz; this._page = 1; this.render(container); }
+      onPageChange: (p) => { this._page = p; this.render(container, { skipFetch: true }); },
+      onPageSizeChange: (sz) => { this._pageSize = sz; this._page = 1; this.render(container, { skipFetch: true }); }
+    });
+  }
+
+  static openMoveWalletModal(tx) {
+    const user = authService.getCurrentUser() || {};
+    const curStaff = this._resolveCurrentStaff(user);
+    const defaultStaffId = tx.staffId || curStaff?.id || user.id || '';
+    const curHolder = this._txHolderType(tx);
+    const bodyHtml = `
+      <div style="font-size:0.86rem; color:var(--text-muted); margin-bottom:14px;">
+        <strong>${esc(tx.studentName || 'Student')}</strong> &bull; ${esc(formatTxDate(tx))} &bull; <strong>${fmtMoney(tx.amount)}</strong> (${esc(this._txType(tx).toUpperCase())})
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label class="form-label">Money Held In / Paid From</label>
+        <select class="form-select" id="pm-mv-holder">
+          <option value="staff" ${curHolder !== 'staff' ? 'selected' : ''}>Staff Wallet (Held by Staff)</option>
+          <option value="treasury" ${curHolder === 'staff' ? 'selected' : ''}>Main Treasury / Accountant Safe</option>
+        </select>
+      </div>
+      <div class="form-group" id="pm-mv-staff-wrap">
+        <label class="form-label">Assign to Staff Wallet</label>
+        <select class="form-select" id="pm-mv-staff">
+          ${this._staff.map((st) => `<option value="${esc(st.id)}" ${st.id === defaultStaffId ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
+        </select>
+      </div>
+    `;
+    UIComponents.openModal({
+      title: 'Switch Transaction Wallet',
+      bodyHtml,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-pm-mv-save">Update Wallet</button>
+      `,
+      maxWidth: '460px'
+    });
+    const syncVis = () => {
+      const h = document.getElementById('pm-mv-holder')?.value || 'staff';
+      const w = document.getElementById('pm-mv-staff-wrap');
+      if (w) w.style.display = h === 'staff' ? 'block' : 'none';
+    };
+    syncVis();
+    document.getElementById('pm-mv-holder')?.addEventListener('change', syncVis);
+    document.getElementById('btn-pm-mv-save')?.addEventListener('click', async () => {
+      const holderType = document.getElementById('pm-mv-holder')?.value || 'staff';
+      const staffSelId = document.getElementById('pm-mv-staff')?.value || user.id || null;
+      const staffObj = this._staff.find((x) => x.id === staffSelId);
+      const staffName = holderType === 'staff' ? (staffObj?.name || user.name || user.email || 'Staff') : 'Treasury Safe';
+      await dbService.update('pocket_money_transactions', tx.id, {
+        walletHolderType: holderType,
+        staffId: holderType === 'staff' ? staffSelId : null,
+        staffName
+      });
+      await auditService.log('POCKET_MONEY_WALLET_CHANGED', 'POCKET_MONEY', { student: tx.studentName, amount: tx.amount, holderType, staffName }, tx.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Moved ${fmtMoney(tx.amount)} to ${staffName}.`, 'success');
+      await this.render(this._container);
     });
   }
 
@@ -711,7 +920,7 @@ export class PocketMoneyModule {
   static openTransactionModal(student = null, initialType = 'credit') {
     const user = authService.getCurrentUser() || {};
     const canManage = this._isTreasurer();
-    const defaultStaff = this._staff.find((st) => st.id === user.id) || (student ? this._staff.find((st) => this._levelAssignments.some((a) => a.level === student.level && a.staffId === st.id)) : null);
+    const defaultStaff = this._resolveCurrentStaff(user) || (student ? this._staff.find((st) => this._levelAssignments.some((a) => a.level === student.level && a.staffId === st.id)) : null);
 
     const bodyHtml = `
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -743,20 +952,21 @@ export class PocketMoneyModule {
         <div class="form-group">
           <label class="form-label">Money Held In / Paid From</label>
           <select class="form-select" id="pm-tx-holder">
-            <option value="staff" ${!canManage ? 'selected' : ''}>Staff Wallet (Held by Staff)</option>
-            <option value="treasury" ${canManage ? 'selected' : ''}>Main Treasury / Accountant Safe</option>
+            <option value="staff" selected>Staff Wallet (Held by Staff)</option>
+            <option value="treasury">Main Treasury / Accountant Safe</option>
           </select>
+          <div id="pm-holder-hint" style="font-size:0.72rem; color:#1A659F; margin-top:4px; font-weight:600;"></div>
         </div>
         <div class="form-group">
           <label class="form-label" id="pm-staff-lbl">Staff Member (Who Holds / Gave)</label>
           <select class="form-select" id="pm-tx-staff">
-            <option value="">${esc(user.name || 'Current User')}</option>
-            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${defaultStaff?.id === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})</option>`).join('')}
+            ${!defaultStaff ? `<option value="${esc(user.id || '')}" selected>${esc(user.name || 'Current User')} (Me)</option>` : ''}
+            ${this._staff.map((st) => `<option value="${esc(st.id)}" ${defaultStaff?.id === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)})${st.id === this._currentWalletId ? ' — Me' : ''}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Date</label>
-          <input type="date" class="form-input" id="pm-tx-date" value="${new Date().toISOString().slice(0, 10)}">
+          <input type="date" class="form-input" id="pm-tx-date" value="${this._localTodayStr()}">
         </div>
         <div class="form-group">
           <label class="form-label">Time</label>
@@ -791,9 +1001,27 @@ export class PocketMoneyModule {
       if (catEl) catEl.innerHTML = (tp === 'credit' ? CREDIT_CATEGORIES : DEBIT_CATEGORIES).map((c) => `<option>${esc(c)}</option>`).join('');
       const lbl = document.getElementById('pm-staff-lbl');
       if (lbl) lbl.textContent = tp === 'credit' ? 'Staff Who Collected / Holds' : 'Staff Who Gave Money';
+      syncHolderHint();
+    };
+    const syncHolderHint = () => {
+      const hint = document.getElementById('pm-holder-hint');
+      if (!hint) return;
+      const h = document.getElementById('pm-tx-holder')?.value || 'staff';
+      const tp = document.getElementById('pm-tx-type')?.value || 'credit';
+      const stEl = document.getElementById('pm-tx-staff');
+      const stLabel = stEl?.options?.[stEl.selectedIndex]?.textContent?.replace(/\s*\([^)]*\)\s*$/,'').replace(/\s*—\s*Me$/,'').trim() || user.name || 'Staff';
+      if (h === 'staff') {
+        hint.style.color = '#059669';
+        hint.textContent = tp === 'credit' ? `Will add to ${stLabel}'s Staff Wallet.` : `Will deduct from ${stLabel}'s Staff Wallet.`;
+      } else {
+        hint.style.color = '#d97706';
+        hint.textContent = 'Goes to Main Treasury Safe (will NOT show in Staff Wallet).';
+      }
     };
     syncCats();
     document.getElementById('pm-tx-type')?.addEventListener('change', syncCats);
+    document.getElementById('pm-tx-holder')?.addEventListener('change', syncHolderHint);
+    document.getElementById('pm-tx-staff')?.addEventListener('change', syncHolderHint);
 
     document.getElementById('btn-pm-save')?.addEventListener('click', async () => {
       const stuId = document.getElementById('pm-tx-stu')?.value;
