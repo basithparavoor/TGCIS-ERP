@@ -213,7 +213,8 @@ export class PocketMoneyModule {
           handedOver: 0,
           pendingCollected: 0,
           pendingGiven: 0,
-          netHeld: 0
+          netHeld: 0,
+          entries: []
         });
       }
       return this._walletMap.get(cid);
@@ -231,6 +232,16 @@ export class PocketMoneyModule {
       if (st === 'verified') {
         if (isCredit) w.collected += amt;
         else w.given += amt;
+        w.entries.push({
+          kind: isCredit ? 'credit' : 'debit',
+          date: t.txDate || t.createdAt || t.created_at || '',
+          time: formatTxTime(t),
+          sortKey: `${String(t.txDate || t.createdAt || '').slice(0, 10)}T${t.verifiedAt || t.verified_at || t.createdAt || t.created_at || '00:00'}`,
+          title: `${t.studentName || 'Student'}${t.category ? ' · ' + t.category : ''}`,
+          remarks: t.remarks || '',
+          delta: isCredit ? amt : -amt,
+          amount: amt
+        });
       } else if (st === 'pending') {
         if (isCredit) w.pendingCollected += amt;
         else w.pendingGiven += amt;
@@ -238,17 +249,34 @@ export class PocketMoneyModule {
     });
     this._handovers.forEach((h) => {
       const from = ensureWallet(h.fromStaffId || h.from_staff_id, h.fromStaffName || h.from_staff_name);
-      if (from) from.handedOver += Number(h.amount || 0);
+      if (from) {
+        const amt = Number(h.amount || 0);
+        from.handedOver += amt;
+        from.entries.push({
+          kind: 'handover',
+          date: h.handoverDate || h.handover_date || h.createdAt || h.created_at || '',
+          time: formatTime12h(h.createdAt || h.created_at || '') || '',
+          sortKey: `${String(h.handoverDate || h.handover_date || h.createdAt || '').slice(0, 10)}T${h.createdAt || h.created_at || '23:59'}`,
+          title: `Handover to ${h.toStaffName || h.to_staff_name || 'Accountant / Safe'}`,
+          remarks: h.remarks || h.paymentMode || '',
+          delta: -amt,
+          amount: amt
+        });
+      }
     });
-    let totalHeldByStaff = 0;
+    let netStaffHeld = 0;
+    let staffPositiveHeld = 0;
+    let staffOwedTotal = 0;
     this._walletMap.forEach((w) => {
       w.netHeld = w.collected - w.given - w.handedOver;
-      if (w.netHeld > 0) totalHeldByStaff += w.netHeld;
+      netStaffHeld += w.netHeld;
+      if (w.netHeld > 0) staffPositiveHeld += w.netHeld;
+      else if (w.netHeld < 0) staffOwedTotal += Math.abs(w.netHeld);
     });
     this._currentWalletId = this._resolveCurrentStaff(curUser)?.id || canonicalStaffId(curUser.id, curUser.name || curUser.email) || null;
 
     const netBalance = Array.from(this._balMap.values()).reduce((sum, v) => sum + v, 0);
-    const treasurySafe = netBalance - totalHeldByStaff;
+    const treasurySafe = netBalance - netStaffHeld;
     const totalPositive = Array.from(this._balMap.values()).filter((v) => v > 0).reduce((sum, v) => sum + v, 0);
     const totalNegative = Array.from(this._balMap.values()).filter((v) => v < 0).reduce((sum, v) => sum + v, 0);
     const pendingTxs = this._txs.filter((t) => t.status === 'pending');
@@ -306,7 +334,7 @@ export class PocketMoneyModule {
         <div class="kpi-grid" style="margin-bottom:22px;">
           ${UIComponents.renderKpiCard({ title: 'Total Student Balance', value: fmtMoney(netBalance), icon: 'wallet', color: 'blue', subtitle: `+${fmtMoney(totalPositive)} / ${fmtMoney(totalNegative)}` })}
           ${UIComponents.renderKpiCard({ title: 'In Treasury / Accountant Safe', value: fmtMoney(treasurySafe), icon: 'landmark', color: 'emerald', subtitle: 'Settled Central Cash' })}
-          ${UIComponents.renderKpiCard({ title: 'Held in Staff Wallets', value: fmtMoney(totalHeldByStaff), icon: 'user-check', color: 'amber', subtitle: 'Pending Handover' })}
+          ${UIComponents.renderKpiCard({ title: 'Net in Staff Wallets', value: fmtMoney(netStaffHeld), icon: 'user-check', color: netStaffHeld < 0 ? 'rose' : 'amber', subtitle: staffOwedTotal > 0 ? `Held ${fmtMoney(staffPositiveHeld)} · Owed ${fmtMoney(staffOwedTotal)}` : 'Pending Handover' })}
           ${UIComponents.renderKpiCard({ title: 'Pending Approvals', value: pendingTxs.length, icon: 'clock', color: pendingTxs.length > 0 ? 'rose' : 'purple', subtitle: 'Needs Review' })}
         </div>
 
@@ -421,16 +449,17 @@ export class PocketMoneyModule {
       this._levelAssignments.some((a) => a.staffId === w.id)
     );
     const todayStr = this._localTodayStr();
-    const treasuryTodayCredit = this._txs
-      .filter((t) => this._txHolderType(t) !== 'staff' && this._txType(t) === 'credit' && String(t.status || 'verified').toLowerCase() === 'verified' && String(t.txDate || '').slice(0, 10) === todayStr)
-      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const treasuryTodayTxs = this._txs
+      .filter((t) => this._txHolderType(t) !== 'staff' && String(t.status || 'verified').toLowerCase() === 'verified' && String(t.txDate || '').slice(0, 10) === todayStr);
+    const treasuryTodayCredit = treasuryTodayTxs.filter((t) => this._txType(t) === 'credit').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const treasuryTodayDebit = treasuryTodayTxs.filter((t) => this._txType(t) !== 'credit').reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     return `
       <div style="display:flex; flex-direction:column; gap:18px;">
-        ${treasuryTodayCredit > 0 ? `
+        ${treasuryTodayTxs.length > 0 ? `
           <div class="card" style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35);">
             <div style="font-size:0.84rem; color:var(--text-main);">
-              <strong>${fmtMoney(treasuryTodayCredit)}</strong> was recorded today into <strong>Main Treasury / Accountant Safe</strong> (not a Staff Wallet). If you are holding that cash personally, click <strong>Switch Wallet</strong> on that entry in the Master Ledger.
+              <strong>${treasuryTodayTxs.length}</strong> transaction(s) today (${treasuryTodayCredit > 0 ? `+${fmtMoney(treasuryTodayCredit)}` : ''}${treasuryTodayCredit > 0 && treasuryTodayDebit > 0 ? ' / ' : ''}${treasuryTodayDebit > 0 ? `−${fmtMoney(treasuryTodayDebit)}` : ''}) went to <strong>Main Treasury Safe</strong> (not a Staff Wallet). If paid/collected personally, click <strong>Switch Wallet</strong> in Master Ledger.
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-pm-view-treasury-today" style="border-radius:10px; font-weight:700; white-space:nowrap;">
               <i data-lucide="arrow-right-left"></i> View Treasury Entries
@@ -489,8 +518,15 @@ export class PocketMoneyModule {
                         <td style="text-align:right; color:#dc2626;">${fmtMoney(w.given)}</td>
                         <td style="text-align:right; color:var(--text-muted);">${fmtMoney(w.handedOver)}</td>
                         <td style="text-align:right; font-weight:800; color:${w.netHeld > 0 ? '#d97706' : (w.netHeld < 0 ? '#dc2626' : '#059669')};">${fmtMoney(w.netHeld)}</td>
-                        <td style="text-align:right;">
-                          ${w.netHeld > 0 ? `<button type="button" class="btn btn-primary btn-sm btn-settle-wallet" data-staff-id="${esc(w.id)}" data-staff-name="${esc(w.name)}" data-amount="${w.netHeld.toFixed(2)}">Handover</button>` : '<span class="badge badge-success">Settled</span>'}
+                        <td style="text-align:right; white-space:nowrap;">
+                          <div style="display:inline-flex; align-items:center; gap:6px;">
+                            <button type="button" class="btn btn-secondary btn-sm btn-wallet-passbook" data-staff-id="${esc(w.id)}" title="View Running Wallet Balance">Passbook</button>
+                            ${w.netHeld > 0
+                              ? `<button type="button" class="btn btn-primary btn-sm btn-settle-wallet" data-staff-id="${esc(w.id)}" data-staff-name="${esc(w.name)}" data-amount="${w.netHeld.toFixed(2)}">Handover</button>`
+                              : w.netHeld < 0
+                                ? `<span class="badge badge-danger" title="Staff paid from own pocket — to be reimbursed or offset by student deposit">Owed to Staff</span>`
+                                : '<span class="badge badge-success">Settled</span>'}
+                          </div>
                         </td>
                       </tr>
                     `;
@@ -705,6 +741,10 @@ export class PocketMoneyModule {
       window.location.hash = '#/academics';
     });
     container.querySelector('#btn-pm-handover-new')?.addEventListener('click', () => this.openHandoverModal(null));
+    container.querySelectorAll('.btn-wallet-passbook').forEach((b) => b.addEventListener('click', () => {
+      const w = this._walletMap.get(b.dataset.staffId);
+      if (w) this.openStaffWalletPassbook(w);
+    }));
     container.querySelectorAll('.btn-settle-wallet').forEach((b) => b.addEventListener('click', () => {
       this.openHandoverModal({ id: b.dataset.staffId, name: b.dataset.staffName, amount: Number(b.dataset.amount || 0) });
     }));
@@ -917,6 +957,76 @@ export class PocketMoneyModule {
     });
   }
 
+  static openStaffWalletPassbook(wallet) {
+    const entries = [...(wallet.entries || [])].sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+    let running = 0;
+    const rowsHtml = entries.map((e) => {
+      running += e.delta;
+      const isPlus = e.delta > 0;
+      const typeLabel = e.kind === 'handover' ? 'Handover' : (e.kind === 'credit' ? 'Collected (+)' : 'Given (−)');
+      const badgeCls = e.kind === 'handover' ? 'badge-secondary' : (e.kind === 'credit' ? 'badge-success' : 'badge-danger');
+      return `
+        <tr>
+          <td style="white-space:nowrap; font-size:0.78rem;">
+            <div style="font-weight:700;">${esc(e.date ? formatDateDDMMYYYY(e.date) : '—')}</div>
+            ${e.time ? `<div style="font-size:0.68rem; color:var(--text-muted); font-family:var(--font-mono);">${esc(e.time)}</div>` : ''}
+          </td>
+          <td style="font-size:0.82rem;">
+            <div style="font-weight:600;">${esc(e.title)}</div>
+            ${e.remarks ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(e.remarks)}</div>` : ''}
+          </td>
+          <td><span class="badge ${badgeCls}">${typeLabel}</span></td>
+          <td style="text-align:right; font-weight:700; color:${isPlus ? '#059669' : '#dc2626'}; font-variant-numeric:tabular-nums;">${isPlus ? '+' : '−'}${fmtMoney(Math.abs(e.delta))}</td>
+          <td style="text-align:right; font-weight:800; color:${running > 0 ? '#d97706' : (running < 0 ? '#dc2626' : '#059669')}; font-variant-numeric:tabular-nums;">${fmtMoney(running)}</td>
+        </tr>
+      `;
+    }).join('');
+    UIComponents.openModal({
+      title: `Staff Wallet Passbook — ${wallet.name}`,
+      maxWidth: '720px',
+      bodyHtml: `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div style="padding:10px 12px; border-radius:10px; background:var(--bg-subtle, #F8FAFC); border:1px solid var(--border-color, #E2E8F0);">
+            <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Collected (+)</div>
+            <div style="font-size:1.05rem; font-weight:800; color:#059669;">${fmtMoney(wallet.collected)}</div>
+          </div>
+          <div style="padding:10px 12px; border-radius:10px; background:var(--bg-subtle, #F8FAFC); border:1px solid var(--border-color, #E2E8F0);">
+            <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Given (−)</div>
+            <div style="font-size:1.05rem; font-weight:800; color:#dc2626;">${fmtMoney(wallet.given)}</div>
+          </div>
+          <div style="padding:10px 12px; border-radius:10px; background:var(--bg-subtle, #F8FAFC); border:1px solid var(--border-color, #E2E8F0);">
+            <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Handed Over (−)</div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--text-muted);">${fmtMoney(wallet.handedOver)}</div>
+          </div>
+          <div style="padding:10px 12px; border-radius:10px; background:var(--bg-subtle, #F8FAFC); border:1px solid var(--border-color, #E2E8F0);">
+            <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Net Balance</div>
+            <div style="font-size:1.05rem; font-weight:800; color:${wallet.netHeld > 0 ? '#d97706' : (wallet.netHeld < 0 ? '#dc2626' : '#059669')};">${fmtMoney(wallet.netHeld)}</div>
+          </div>
+        </div>
+        <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:10px;">
+          Positive balance = cash in staff's hand to handover. Negative balance = staff paid from own pocket (e.g., gave ₹50 → −₹50.00; received ₹200 → +₹150.00).
+        </div>
+        <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+          <table class="tms-table" style="width:100%;">
+            <thead>
+              <tr>
+                <th>DATE &amp; TIME</th>
+                <th>DETAILS</th>
+                <th>TYPE</th>
+                <th style="text-align:right;">AMOUNT</th>
+                <th style="text-align:right;">WALLET BAL</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">No verified Staff Wallet transactions yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`
+    });
+  }
+
   static openTransactionModal(student = null, initialType = 'credit') {
     const user = authService.getCurrentUser() || {};
     const canManage = this._isTreasurer();
@@ -1008,20 +1118,29 @@ export class PocketMoneyModule {
       if (!hint) return;
       const h = document.getElementById('pm-tx-holder')?.value || 'staff';
       const tp = document.getElementById('pm-tx-type')?.value || 'credit';
+      const amtVal = Number(document.getElementById('pm-tx-amt')?.value || 0);
       const stEl = document.getElementById('pm-tx-staff');
+      const stId = stEl?.value || '';
+      const stWallet = this._walletMap.get(stId);
+      const curBal = Number(stWallet?.netHeld || 0);
       const stLabel = stEl?.options?.[stEl.selectedIndex]?.textContent?.replace(/\s*\([^)]*\)\s*$/,'').replace(/\s*—\s*Me$/,'').trim() || user.name || 'Staff';
       if (h === 'staff') {
-        hint.style.color = '#059669';
-        hint.textContent = tp === 'credit' ? `Will add to ${stLabel}'s Staff Wallet.` : `Will deduct from ${stLabel}'s Staff Wallet.`;
+        const delta = tp === 'credit' ? amtVal : -amtVal;
+        const nextBal = curBal + delta;
+        hint.style.color = nextBal < 0 ? '#dc2626' : '#059669';
+        hint.textContent = amtVal > 0
+          ? `${stLabel}'s wallet: ${fmtMoney(curBal)} → ${fmtMoney(nextBal)}`
+          : (tp === 'credit' ? `Adds to ${stLabel}'s Staff Wallet (now ${fmtMoney(curBal)}).` : `Deducts from ${stLabel}'s Staff Wallet (now ${fmtMoney(curBal)}).`);
       } else {
         hint.style.color = '#d97706';
-        hint.textContent = 'Goes to Main Treasury Safe (will NOT show in Staff Wallet).';
+        hint.textContent = 'Goes to Main Treasury Safe (will NOT change Staff Wallet).';
       }
     };
     syncCats();
     document.getElementById('pm-tx-type')?.addEventListener('change', syncCats);
     document.getElementById('pm-tx-holder')?.addEventListener('change', syncHolderHint);
     document.getElementById('pm-tx-staff')?.addEventListener('change', syncHolderHint);
+    document.getElementById('pm-tx-amt')?.addEventListener('input', syncHolderHint);
 
     document.getElementById('btn-pm-save')?.addEventListener('click', async () => {
       const stuId = document.getElementById('pm-tx-stu')?.value;
@@ -1029,7 +1148,7 @@ export class PocketMoneyModule {
       const amount = Number(document.getElementById('pm-tx-amt')?.value || 0);
       const txType = document.getElementById('pm-tx-type')?.value || 'credit';
       if (!st || amount <= 0) { UIComponents.showToast('Select a student and valid amount.', 'warning'); return; }
-      const holderType = document.getElementById('pm-tx-holder')?.value || 'treasury';
+      const holderType = document.getElementById('pm-tx-holder')?.value || 'staff';
       const staffSelId = document.getElementById('pm-tx-staff')?.value || user.id || null;
       const staffObj = this._staff.find((x) => x.id === staffSelId);
       const staffName = staffObj?.name || user.name || user.email || 'Staff';
