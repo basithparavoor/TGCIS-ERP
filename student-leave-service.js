@@ -33,9 +33,24 @@ export const LEAVE_TYPES = [
   { id: 'medical', label: 'Doctor / Hospital', icon: 'heart-pulse' },
   { id: 'family', label: 'Family / Ceremony', icon: 'users' },
   { id: 'emergency', label: 'Emergency Outpass', icon: 'alert-triangle' },
+  { id: 'official_leave', label: 'Official Leave (Counts as Present)', icon: 'award', isOfficial: true },
   { id: 'festival', label: 'Festival / Holiday Break', icon: 'moon' },
   { id: 'other', label: 'Other Permitted Outpass', icon: 'file-text' }
 ];
+
+export function isOfficialLeave(leave) {
+  if (!leave) return false;
+  if (leave.isOfficial === true || leave.is_official === true) return true;
+  const t = String(leave.leaveType || leave.leave_type || '').toLowerCase();
+  return t.includes('official leave') || t.includes('on duty') || t === 'official';
+}
+
+export function isPrincipalOrAdmin(user) {
+  const u = user || {};
+  const role = String(u.role || '').toLowerCase();
+  const email = String(u.email || '').toLowerCase();
+  return ['admin', 'super_admin', 'central_admin', 'principal'].includes(role) || email === 'cmbasith786@gmail.com';
+}
 
 export const INITIAL_STUDENT_LEAVES = [];
 

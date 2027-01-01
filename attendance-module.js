@@ -18,7 +18,7 @@ import { ClassroomModal, DAYS_CONFIG } from './classroom-modal.js?v=7';
 import { SAMPLE_STUDENTS } from './student-module.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
-import { StudentLeaveService } from './student-leave-service.js';
+import { StudentLeaveService, isOfficialLeave, isPrincipalOrAdmin } from './student-leave-service.js';
 import { authService } from './auth-service.js';
 import { PermissionEngine } from './permission-engine.js';
 import { matchFrameAgainstStudents } from './face-recognition-service.js';
@@ -330,6 +330,142 @@ export class AttendanceModule {
     return `${y}-${m}-${day}`;
   }
 
+  static _isAdminOrPrincipal() {
+    const user = authService.getCurrentUser() || {};
+    return PermissionEngine.isSuperAdmin() || isPrincipalOrAdmin(user);
+  }
+
+  static _parseTimeToMins(tStr) {
+    if (!tStr) return null;
+    const raw = String(tStr).trim();
+    const m12 = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+    if (m12) {
+      let h = parseInt(m12[1], 10);
+      const min = parseInt(m12[2], 10);
+      const ap = m12[3].toUpperCase();
+      if (ap === 'PM' && h < 12) h += 12;
+      if (ap === 'AM' && h === 12) h = 0;
+      return h * 60 + min;
+    }
+    const m24 = raw.match(/^(\d{1,2}):(\d{2})/);
+    if (m24) {
+      return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+    }
+    return null;
+  }
+
+  static _stampRecOwner(remarks = '', user = null) {
+    const u = user || authService.getCurrentUser() || {};
+    const clean = String(remarks || '').replace(/\s*\[by:[^\]]*\]/gi, '').trim();
+    const key = String(u.id || u.email || '').trim();
+    const name = String(u.name || u.fullName || u.email || 'Staff').replace(/[\[\]|]/g, '').trim();
+    if (!key && !name) return clean;
+    return `${clean ? clean + ' ' : ''}[by:${key}|${name}]`;
+  }
+
+  static _extractRecOwner(rec) {
+    const m = String(rec?.remarks || '').match(/\[by:([^|\]]*)\|([^\]]*)\]/i);
+    if (!m) return { key: '', name: '' };
+    return { key: String(m[1] || '').trim(), name: String(m[2] || '').trim() };
+  }
+
+  static _isSameUser(keyOrId, email, user = null) {
+    const u = user || authService.getCurrentUser() || {};
+    const uid = String(u.id || '').trim().toLowerCase();
+    const uem = String(u.email || '').trim().toLowerCase();
+    const k = String(keyOrId || '').trim().toLowerCase();
+    const e = String(email || '').trim().toLowerCase();
+    if (k && (k === uid || k === uem)) return true;
+    if (e && (e === uem || e === uid)) return true;
+    return false;
+  }
+
+  static _canEditGeneralSession(sess) {
+    if (!sess) return { allowed: true, reason: '' };
+    if (this._isAdminOrPrincipal()) return { allowed: true, reason: '' };
+    const user = authService.getCurrentUser() || {};
+    const hasOwner = Boolean(sess.takenById || sess.takenByEmail);
+    if (hasOwner && !this._isSameUser(sess.takenById, sess.takenByEmail, user)) {
+      return { allowed: false, reason: `Taken by ${sess.takenBy || 'another staff'}` };
+    }
+    const todayStr = this._getLocalTodayStr();
+    if (sess.date && String(sess.date).slice(0, 10) !== todayStr) {
+      return { allowed: false, reason: `Locked after ${formatDateDDMMYYYY(sess.date)}` };
+    }
+    return { allowed: true, reason: '' };
+  }
+
+  static _canEditPeriodAttendance(cls, dateStr, existingRecords = []) {
+    if (this._isAdminOrPrincipal()) return { allowed: true, reason: '' };
+    const user = authService.getCurrentUser() || {};
+    // Lock if another staff member submitted this period's attendance
+    for (const r of (existingRecords || [])) {
+      const owner = this._extractRecOwner(r);
+      if (owner.key && !this._isSameUser(owner.key, owner.key, user)) {
+        return { allowed: false, reason: `Taken by ${owner.name || 'another staff'}` };
+      }
+    }
+    const todayStr = this._getLocalTodayStr();
+    if (dateStr < todayStr) {
+      return { allowed: false, reason: `Locked (${formatDateDDMMYYYY(dateStr)})` };
+    }
+    if (dateStr === todayStr && cls?.endTime) {
+      const endMins = this._parseTimeToMins(cls.endTime);
+      if (endMins !== null) {
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        if (nowMins > endMins + 15) {
+          return { allowed: false, reason: 'Locked (15m after period)' };
+        }
+      }
+    }
+    return { allowed: true, reason: '' };
+  }
+
+  static _getLeaveForStudentAt(student, dateStr, timeStr = null) {
+    if (!student || !dateStr) return null;
+    const targetMins = timeStr ? this._parseTimeToMins(timeStr) : null;
+    const refTs = targetMins !== null
+      ? new Date(`${dateStr}T${String(Math.floor(targetMins / 60)).padStart(2, '0')}:${String(targetMins % 60).padStart(2, '0')}:00`).getTime()
+      : null;
+
+    return (this._leaves || []).find(l => {
+      const matchesStudent = l.studentId === student.id || (student.admissionNo && l.admissionNo === student.admissionNo);
+      if (!matchesStudent) return false;
+      const st = String(l.status || '').toUpperCase();
+      if (st !== 'APPROVED_ON_LEAVE' && st !== 'RETURNED') return false;
+      const fromD = String(l.fromDate || '').slice(0, 10);
+      const toD = String(l.toDate || l.fromDate || '').slice(0, 10);
+      if (fromD && dateStr < fromD) return false;
+
+      // Active unreturned leave
+      if (!l.actualReturn && !l.returnedAt) {
+        return true;
+      }
+
+      // Returned leave: keep as ON LEAVE if attendance was taken BEFORE the student returned!
+      const outMs = l.outAt ? new Date(l.outAt).getTime() : (fromD ? new Date(`${fromD}T00:00:00`).getTime() : NaN);
+      const retRaw = l.returnedAt || l.actualReturn;
+      let retMs = retRaw ? new Date(retRaw).getTime() : NaN;
+      if (isNaN(retMs) && typeof retRaw === 'string') {
+        // Parse DD/MM/YYYY format fallback
+        const m = retRaw.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m) retMs = new Date(`${m[3]}-${m[2]}-${m[1]}T23:59:59`).getTime();
+      }
+      if (refTs !== null && !isNaN(outMs) && !isNaN(retMs)) {
+        return refTs >= outMs && refTs < retMs;
+      }
+      // Date-only check for historical heatmap when time isn't specified
+      if (fromD && dateStr >= fromD) {
+        const retDate = !isNaN(retMs)
+          ? (() => { const d = new Date(retMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()
+          : toD;
+        return dateStr <= (retDate || toD);
+      }
+      return false;
+    }) || null;
+  }
+
   static _inferSessionType(sess) {
     const explicit = String(sess?.sessionType || sess?.session_type || sess?.type || sess?.category || '').trim().toLowerCase();
     if (explicit) {
@@ -383,8 +519,8 @@ export class AttendanceModule {
     let excusedCount = 0;
 
     studentStatusMap.forEach(status => {
-      if (status === 'present') presentCount++;
-      else if (status === 'absent') absentCount++;
+      if (status === 'present' || status === 'official_leave' || status === 'official') presentCount++;
+      else if (status === 'absent' || status === 'leave') absentCount++;
       else if (status === 'late') lateCount++;
       else if (status === 'excused') excusedCount++;
     });
@@ -727,22 +863,29 @@ export class AttendanceModule {
               </div>
 
               <!-- Bottom Action & Attendance Status -->
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px; padding-top:8px; border-top:1px solid #F1F5F9;">
-                <div>
-                  ${attStats ? `
-                    <span class="badge" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0; border-radius:9999px; padding:3px 10px; font-weight:700; font-size:0.76rem;">
-                      ✓ Recorded: ${attStats.present} / ${attStats.total} Present (${attStats.pct}%)
-                    </span>
-                  ` : `
-                    <span class="badge" style="background:#FFFBEB; color:#B45309; border:1px solid #FDE68A; border-radius:9999px; padding:3px 10px; font-weight:700; font-size:0.76rem;">
-                      Pending Attendance Call
-                    </span>
-                  `}
-                </div>
-                <button type="button" class="btn btn-sm btn-take-attendance" data-cls-id="${esc(c.id)}" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); color:#FFFFFF; border:none; border-radius:10px; font-weight:700; padding:6px 14px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                  <i data-lucide="check-square" style="width:14px; height:14px;"></i> ${attStats ? 'Update Attendance' : 'Take Attendance'}
-                </button>
-              </div>
+              ${(() => {
+                const clsDayRecs = (this._records || []).filter(r => r.classId === c.id && r.date === this._selectedDate);
+                const editPerm = this._canEditPeriodAttendance(c, this._selectedDate, clsDayRecs);
+                return `
+                  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:4px; padding-top:8px; border-top:1px solid #F1F5F9;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      ${attStats ? `
+                        <span class="badge" style="background:#ECFDF5; color:#059669; border:1px solid #A7F3D0; border-radius:9999px; padding:3px 10px; font-weight:700; font-size:0.76rem;">
+                          ✓ Recorded: ${attStats.present} / ${attStats.total} Present (${attStats.pct}%)
+                        </span>
+                      ` : `
+                        <span class="badge" style="background:#FFFBEB; color:#B45309; border:1px solid #FDE68A; border-radius:9999px; padding:3px 10px; font-weight:700; font-size:0.76rem;">
+                          Pending Attendance Call
+                        </span>
+                      `}
+                      ${!editPerm.allowed ? `<span class="att-lock-badge"><i data-lucide="lock" style="width:11px;height:11px;"></i> ${esc(editPerm.reason)}</span>` : ''}
+                    </div>
+                    <button type="button" class="btn btn-sm btn-take-attendance" data-cls-id="${esc(c.id)}" style="background:${editPerm.allowed ? 'linear-gradient(135deg, #1A659F 0%, #134e7a 100%)' : '#475569'}; color:#FFFFFF; border:none; border-radius:10px; font-weight:700; padding:6px 14px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                      <i data-lucide="${editPerm.allowed ? 'check-square' : 'eye'}" style="width:14px; height:14px;"></i> ${!editPerm.allowed ? 'View Only' : (attStats ? 'Update Attendance' : 'Take Attendance')}
+                    </button>
+                  </div>
+                `;
+              })()}
             </div>
           `;
         }).join('') : `
@@ -847,11 +990,18 @@ export class AttendanceModule {
 
     // Pre-load existing records for this class & date
     const existingRecords = (this._records || []).filter(r => r.classId === cls.id && r.date === this._selectedDate);
+    const editPerm = this._canEditPeriodAttendance(cls, this._selectedDate, existingRecords);
     const existingStatusMap = new Map();
     existingRecords.forEach(r => existingStatusMap.set(r.studentId, r.status));
 
     const bodyHtml = `
       <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif);">
+        ${!editPerm.allowed ? `
+          <div style="margin-bottom:12px; padding:10px 14px; border-radius:11px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); color:#B45309; font-size:0.82rem; font-weight:700; display:flex; align-items:center; gap:8px;">
+            <i data-lucide="lock" style="width:15px;height:15px;flex-shrink:0;"></i>
+            <span>View Only — ${esc(editPerm.reason)}. Only an Admin / Principal can edit this period attendance.</span>
+          </div>
+        ` : ''}
         <!-- Class Session Summary Banner -->
         <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px 18px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div>
@@ -895,20 +1045,19 @@ export class AttendanceModule {
             </thead>
             <tbody>
               ${students.map(s => {
-                const activeLeave = (this._leaves || []).find(l => 
-                  (l.studentId === s.id || l.admissionNo === s.admissionNo) && 
-                  l.status === 'APPROVED_ON_LEAVE' && 
-                  !l.actualReturn && 
-                  this._selectedDate >= l.fromDate
-                );
+                const activeLeave = this._getLeaveForStudentAt(s, this._selectedDate, cls.startTime || null);
+                const isOfficial = isOfficialLeave(activeLeave);
                 const isSick = Boolean(s.isSick);
-                const currentStatus = existingStatusMap.get(s.id) === 'absent' ? 'absent' : 'present';
-                const rowBg = activeLeave ? 'background:rgba(245,158,11,0.09);' : (isSick ? 'background:rgba(239,68,68,0.08);' : '');
+                const savedSt = String(existingStatusMap.get(s.id) || '').toLowerCase();
+                const currentStatus = savedSt === 'absent' ? 'absent' : 'present';
+                const rowBg = activeLeave
+                  ? (isOfficial ? 'background:rgba(26,101,159,0.12);' : 'background:rgba(245,158,11,0.09);')
+                  : (isSick ? 'background:rgba(239,68,68,0.08);' : '');
                 return `
                   <tr style="border-bottom:1px solid #F1F5F9; ${rowBg}" data-student-id="${esc(s.id)}" class="session-roll-row">
                     <td style="padding:10px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <div class="tms-student-avatar" style="width:36px; height:36px; overflow:hidden; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.74rem; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : 'border:1.5px solid #BFDBFE;')}">
+                        <div class="tms-student-avatar" style="width:36px; height:36px; overflow:hidden; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#EEF5FA; color:#1A659F; font-weight:800; font-size:0.74rem; ${activeLeave ? (isOfficial ? 'border:2px solid #1A659F;' : 'border:2px solid #F59E0B;') : (isSick ? 'border:2px solid #EF4444;' : 'border:1.5px solid #BFDBFE;')}">
                           ${this._renderStudentAvatarInner(s)}
                         </div>
                         <div>
@@ -920,14 +1069,21 @@ export class AttendanceModule {
                     <td style="padding:10px 14px;"><span class="tms-id-badge" style="font-size:0.75rem;">${esc(s.admissionNo)}</span></td>
                     <td style="padding:10px 14px;"><span class="tms-category-badge" style="font-size:0.7rem;">${esc(s.category || 'GENERAL')}</span></td>
                     <td style="padding:10px 14px; text-align:center;">
-                      ${activeLeave ? `
+                      ${activeLeave ? (isOfficial ? `
+                        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
+                          <span class="gap-status-pill is-official" style="display:inline-flex; align-items:center; gap:4px;">
+                            <i data-lucide="award" style="width:12px; height:12px;"></i> OFFICIAL LEAVE
+                          </span>
+                          <span style="font-size:0.68rem; color:#1A659F; font-weight:600;">Counts as Present · ${esc(activeLeave.gatePassNo || 'Approved')}</span>
+                        </div>
+                      ` : `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
                           <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px; display:inline-flex; align-items:center; gap:4px;">
                             <i data-lucide="door-open" style="width:12px; height:12px;"></i> LEAVE
                           </span>
                           <span style="font-size:0.68rem; color:#B45309; font-weight:600;">${esc(activeLeave.gatePassNo || 'Outpass Active')}</span>
                         </div>
-                      ` : isSick ? `
+                      `) : isSick ? `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:2px;">
                           <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1.5px solid #EF4444; font-weight:800; font-size:0.74rem; padding:3px 10px; border-radius:9999px; display:inline-flex; align-items:center; gap:4px;">
                             <i data-lucide="heart-pulse" style="width:12px; height:12px;"></i> SICK
@@ -936,8 +1092,8 @@ export class AttendanceModule {
                         </div>
                       ` : `
                         <div style="display:inline-flex; gap:8px;">
-                          <button type="button" class="att-status-btn btn-p ${currentStatus === 'present' ? 'active' : ''}" data-status="present" title="Present">P</button>
-                          <button type="button" class="att-status-btn btn-a ${currentStatus === 'absent' ? 'active' : ''}" data-status="absent" title="Absent">A</button>
+                          <button type="button" class="att-status-btn btn-p ${currentStatus === 'present' ? 'active' : ''}" data-status="present" title="Present" ${!editPerm.allowed ? 'disabled' : ''}>P</button>
+                          <button type="button" class="att-status-btn btn-a ${currentStatus === 'absent' ? 'active' : ''}" data-status="absent" title="Absent" ${!editPerm.allowed ? 'disabled' : ''}>A</button>
                         </div>
                       `}
                     </td>
@@ -953,11 +1109,13 @@ export class AttendanceModule {
     const footerHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
         <button class="btn btn-secondary" id="btn-session-cancel" style="border-radius:12px; font-weight:700; padding:10px 20px;">
-          Cancel
+          ${editPerm.allowed ? 'Cancel' : 'Close'}
         </button>
-        <button class="btn btn-primary" id="btn-session-save" style="border-radius:12px; font-weight:700; padding:10px 28px; background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;">
-          <i data-lucide="check"></i> Submit &amp; Lock Attendance Session
-        </button>
+        ${editPerm.allowed ? `
+          <button class="btn btn-primary" id="btn-session-save" style="border-radius:12px; font-weight:700; padding:10px 28px; background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;">
+            <i data-lucide="check"></i> Submit &amp; Lock Attendance Session
+          </button>
+        ` : `<span class="att-lock-badge"><i data-lucide="lock" style="width:12px;height:12px;"></i> ${esc(editPerm.reason)}</span>`}
       </div>
     `;
 
@@ -1070,6 +1228,10 @@ export class AttendanceModule {
 
     // Real Persistence
     modal.querySelector('#btn-session-save')?.addEventListener('click', async () => {
+      if (!editPerm.allowed) {
+        UIComponents.showToast(`Locked: ${editPerm.reason}. Only Admin/Principal can edit.`, 'warning');
+        return;
+      }
       const saveBtn = modal.querySelector('#btn-session-save');
       if (saveBtn) {
         saveBtn.disabled = true;
@@ -1079,6 +1241,7 @@ export class AttendanceModule {
       let count = 0;
       let presentCount = 0;
       let absentCount = 0;
+      const stampedRemarks = this._stampRecOwner('');
 
       const rows = modal.querySelectorAll('.session-roll-row');
       for (const row of rows) {
@@ -1086,14 +1249,24 @@ export class AttendanceModule {
         const student = students.find(s => s.id === studentId);
         if (!student) continue;
 
-        // Skip students on active leave (leave locks attendance until marked returned)
-        const activeLeave = (this._leaves || []).find(l => 
-          (l.studentId === student.id || l.admissionNo === student.admissionNo) && 
-          l.status === 'APPROVED_ON_LEAVE' && 
-          !l.actualReturn && 
-          this._selectedDate >= l.fromDate
-        );
-        if (activeLeave || student.isSick) continue;
+        // Preserve Leave / Official Leave status even if student returns after attendance
+        const leaveHit = this._getLeaveForStudentAt(student, this._selectedDate, cls.startTime || null);
+        if (leaveHit) {
+          const isOff = isOfficialLeave(leaveHit);
+          await AttendanceModule.recordAttendanceEntry({
+            student,
+            status: isOff ? 'official_leave' : 'leave',
+            method: 'ROLL_CALL',
+            classId: cls.id,
+            className: cls.name,
+            remarks: stampedRemarks
+          });
+          if (isOff) presentCount++;
+          else absentCount++;
+          count++;
+          continue;
+        }
+        if (student.isSick) continue;
 
         const activeBtn = row.querySelector('.att-status-btn.active');
         const status = activeBtn ? activeBtn.dataset.status : 'present';
@@ -1105,7 +1278,8 @@ export class AttendanceModule {
           status,
           method: 'ROLL_CALL',
           classId: cls.id,
-          className: cls.name
+          className: cls.name,
+          remarks: stampedRemarks
         });
         count++;
       }
@@ -2433,23 +2607,18 @@ export class AttendanceModule {
             </thead>
             <tbody>
               ${filteredStudents.length ? filteredStudents.map(s => {
-                const activeLeave = (this._leaves || []).find(l => 
-                  (l.studentId === s.id || l.admissionNo === s.admissionNo) && 
-                  l.status === 'APPROVED_ON_LEAVE' && 
-                  !l.actualReturn && 
-                  this._selectedDate >= l.fromDate
-                );
-
+                const activeLeave = this._getLeaveForStudentAt(s, this._selectedDate, null);
+                const isOfficial = isOfficialLeave(activeLeave);
                 const isSick = Boolean(s.isSick);
                 const rec = studentStatusMap.get(s.id) || { status: 'present', method: 'MANUAL', time: '' };
                 const st = (rec.status || 'present').toLowerCase() === 'absent' ? 'absent' : 'present';
                 const methodBadgeClass = rec.method === 'QR_SCAN' ? 'method-qr' : (rec.method === 'NFC_TAP' ? 'method-nfc' : (rec.method === 'FACE_RECOGNITION' ? 'method-face' : 'method-roll'));
 
                 return `
-                  <tr style="border-bottom:1px solid #F1F5F9; ${activeLeave ? 'background:rgba(245,158,11,0.09);' : (isSick ? 'background:rgba(239,68,68,0.08);' : '')}" data-student-id="${esc(s.id)}" class="reg-student-row">
+                  <tr style="border-bottom:1px solid #F1F5F9; ${activeLeave ? (isOfficial ? 'background:rgba(26,101,159,0.12);' : 'background:rgba(245,158,11,0.09);') : (isSick ? 'background:rgba(239,68,68,0.08);' : '')}" data-student-id="${esc(s.id)}" class="reg-student-row">
                     <td style="padding:12px 14px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? 'border:2px solid #F59E0B;' : (isSick ? 'border:2px solid #EF4444;' : '')}">
+                        <div class="tms-student-avatar" style="width:36px; height:36px; ${activeLeave ? (isOfficial ? 'border:2px solid #1A659F;' : 'border:2px solid #F59E0B;') : (isSick ? 'border:2px solid #EF4444;' : '')}">
                           ${s.photo ? `<img src="${esc(s.photo)}">` : '<i data-lucide="user" style="width:16px;height:16px;color:#64748b;"></i>'}
                         </div>
                         <div>
@@ -2461,11 +2630,15 @@ export class AttendanceModule {
                     <td style="padding:12px 14px;"><span class="tms-id-badge">${esc(s.admissionNo)}</span></td>
                     <td style="padding:12px 14px;"><strong>${esc(s.grade)}</strong></td>
                     <td style="padding:12px 14px;">
-                      ${activeLeave ? `
+                      ${activeLeave ? (isOfficial ? `
+                        <span class="gap-status-pill is-official" style="font-size:0.72rem; display:inline-flex; align-items:center; gap:4px;">
+                          <i data-lucide="award" style="width:11px; height:11px;"></i> OFFICIAL LEAVE
+                        </span>
+                      ` : `
                         <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-size:0.74rem; font-weight:700; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
                           <i data-lucide="door-open" style="width:11px; height:11px;"></i> ON LEAVE
                         </span>
-                      ` : isSick ? `
+                      `) : isSick ? `
                         <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1px solid #EF4444; font-size:0.74rem; font-weight:700; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
                           <i data-lucide="heart-pulse" style="width:11px; height:11px;"></i> SICKBAY
                         </span>
@@ -2486,7 +2659,17 @@ export class AttendanceModule {
                       </div>
                     </td>
                     <td style="padding:12px 14px; text-align:center;">
-                      ${activeLeave ? `
+                      ${activeLeave ? (isOfficial ? `
+                        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
+                          <span class="gap-status-pill is-official" style="display:inline-flex; align-items:center; gap:5px;">
+                            <i data-lucide="award" style="width:13px; height:13px;"></i> OFFICIAL LEAVE (Present)
+                          </span>
+                          <div style="font-size:0.7rem; color:#1A659F; font-weight:600;">
+                            Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'APPROVED')}</span>
+                          </div>
+                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#059669; font-weight:700;">Returned later (kept Official)</span>`}
+                        </div>
+                      ` : `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
                           <span class="badge" style="background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800; font-size:0.76rem; padding:4px 12px; border-radius:9999px; display:inline-flex; align-items:center; gap:5px;">
                             <i data-lucide="door-open" style="width:13px; height:13px;"></i> LEAVE (${esc(activeLeave.leaveType ? activeLeave.leaveType.split('/')[0].trim() : 'Outpass')})
@@ -2494,11 +2677,9 @@ export class AttendanceModule {
                           <div style="font-size:0.7rem; color:#B45309; font-weight:600;">
                             Pass: <span class="font-mono" style="font-weight:700;">${esc(activeLeave.gatePassNo || 'ACTIVE')}</span>
                           </div>
-                          <button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return">
-                            <i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned
-                          </button>
+                          ${!activeLeave.actualReturn ? `<button type="button" class="btn btn-xs btn-outline btn-mark-returned-reg" data-leave-id="${esc(activeLeave.id)}" style="background:#FFFFFF; color:#1A659F; border:1px solid #1A659F; font-weight:700; border-radius:6px; padding:2px 10px; font-size:0.72rem; cursor:pointer; margin-top:2px;" title="Assigned staff marks student return"><i data-lucide="corner-down-left" style="width:11px; height:11px;"></i> Mark Returned</button>` : `<span style="font-size:0.68rem; color:#B45309; font-weight:700;">Returned later (kept On Leave)</span>`}
                         </div>
-                      ` : isSick ? `
+                      `) : isSick ? `
                         <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
                           <span class="badge" style="background:#FEE2E2; color:#991B1B; border:1.5px solid #EF4444; font-weight:800; font-size:0.76rem; padding:4px 12px; border-radius:9999px; display:inline-flex; align-items:center; gap:5px;">
                             <i data-lucide="heart-pulse" style="width:13px; height:13px;"></i> SICK
@@ -3450,7 +3631,9 @@ export class AttendanceModule {
               const timeDisplay = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
               const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
               const sessTypeLabel = this._sessionTypeLabel(this._inferSessionType(sess));
-              const canDelete = access.canTakeAll || (access.user.id && sess.takenById === access.user.id);
+              const editPerm = this._canEditGeneralSession(sess);
+              const canDelete = this._isAdminOrPrincipal() || editPerm.allowed;
+              const offCount = Number(c.officialLeave || (sess.entries || []).filter(e => e.status === 'official_leave').length || 0);
               return `
                 <div class="card gen-att-card" style="padding:16px 18px; display:flex; flex-direction:column; gap:12px; border-top:3px solid #1A659F;">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
@@ -3498,12 +3681,13 @@ export class AttendanceModule {
                     ${(sess.location || sess.notes) ? `<div style="font-size:0.73rem; color:var(--text-muted, #64748B); margin-top:6px;">${sess.location ? `<strong>Location:</strong> ${esc(sess.location)}` : ''}${sess.location && sess.notes ? ' • ' : ''}${sess.notes ? esc(sess.notes) : ''}</div>` : ''}
                   </div>
 
-                  <div style="display:flex; flex-wrap:wrap; gap:6px; border-top:1px dashed var(--border-color, #E2E8F0); padding-top:10px;">
-                    <button type="button" class="btn btn-secondary btn-sm btn-gen-edit" data-id="${esc(sess.id)}" style="flex:1 1 auto; border-radius:9px; font-weight:700; font-size:0.78rem;"><i data-lucide="pencil" style="width:13px; height:13px;"></i> View / Edit</button>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; border-top:1px dashed var(--border-color, #E2E8F0); padding-top:10px; align-items:center;">
+                    <button type="button" class="btn btn-secondary btn-sm btn-gen-edit" data-id="${esc(sess.id)}" style="flex:1 1 auto; border-radius:9px; font-weight:700; font-size:0.78rem;"><i data-lucide="${editPerm.allowed ? 'pencil' : 'eye'}" style="width:13px; height:13px;"></i> ${editPerm.allowed ? 'View / Edit' : 'View Only'}</button>
                     <button type="button" class="btn btn-secondary btn-sm btn-gen-pdf" data-id="${esc(sess.id)}" style="flex:1 1 auto; border-radius:9px; font-weight:700; font-size:0.78rem; color:#1A659F;"><i data-lucide="printer" style="width:13px; height:13px;"></i> PDF</button>
                     <button type="button" class="btn btn-secondary btn-sm btn-gen-csv" data-id="${esc(sess.id)}" style="border-radius:9px; font-weight:700; font-size:0.78rem;" title="Export CSV"><i data-lucide="download" style="width:13px; height:13px;"></i></button>
-                    ${canDelete ? `<button type="button" class="btn btn-secondary btn-sm btn-gen-del" data-id="${esc(sess.id)}" style="border-radius:9px; color:#DC2626; border-color:#FECACA;" title="Delete Session"><i data-lucide="trash-2" style="width:13px; height:13px;"></i></button>` : ''}
+                    ${canDelete ? `<button type="button" class="btn btn-secondary btn-sm btn-gen-del" data-id="${esc(sess.id)}" style="border-radius:9px; color:#DC2626; border-color:#FECACA;" title="Delete Session"><i data-lucide="trash-2" style="width:13px; height:13px;"></i></button>` : `<span class="att-lock-badge" title="${esc(editPerm.reason)}"><i data-lucide="lock" style="width:11px;height:11px;"></i> Locked</span>`}
                   </div>
+                  ${offCount > 0 ? `<div style="font-size:0.7rem; color:#1A659F; font-weight:700; margin-top:-6px;">Includes ${offCount} Official Leave (counted as Present)</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -3701,6 +3885,8 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const access = this._getGeneralAttendanceAccess();
     const isEdit = Boolean(existing?.id);
+    const editPerm = isEdit ? this._canEditGeneralSession(existing) : { allowed: true, reason: '' };
+    const isReadOnly = isEdit && !editPerm.allowed;
 
     if (!isEdit && !access.canTakeAll && !access.assignedLevels.length) {
       UIComponents.showToast('No level is assigned to your staff account yet.', 'warning');
@@ -3727,14 +3913,22 @@ export class AttendanceModule {
     const statusMap = new Map();
 
     const getScopedStudents = (scopeVal, dateVal) => {
+      const timeVal = document.getElementById('ga-time')?.value || defaultTime;
       const list = (this._students || []).filter(s => scopeVal === 'ALL' || String(s.level || '').trim() === scopeVal)
         .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
       list.forEach(s => {
         if (!statusMap.has(s.id)) {
-          const lv = this._getActiveLeaveForStudent(s, dateVal);
-          if (lv) statusMap.set(s.id, 'leave');
+          // 1. Preserve historical Leave / Official Leave saved on this session even if student returned later!
+          const savedSt = String(existingMap.get(s.id) || '').toLowerCase();
+          if (savedSt === 'official_leave' || savedSt === 'leave' || savedSt === 'sick' || savedSt === 'absent' || savedSt === 'present') {
+            statusMap.set(s.id, savedSt);
+            return;
+          }
+          // 2. Otherwise check active leave or returned leave overlapping this attendance date & time
+          const lv = this._getLeaveForStudentAt(s, dateVal, timeVal);
+          if (lv) statusMap.set(s.id, isOfficialLeave(lv) ? 'official_leave' : 'leave');
           else if (s.isSick) statusMap.set(s.id, 'sick');
-          else statusMap.set(s.id, existingMap.get(s.id) === 'absent' ? 'absent' : 'present');
+          else statusMap.set(s.id, 'present');
         }
       });
       return list;
@@ -3742,6 +3936,12 @@ export class AttendanceModule {
 
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:14px;">
+        ${isReadOnly ? `
+          <div style="padding:10px 14px; border-radius:11px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); color:#B45309; font-size:0.82rem; font-weight:700; display:flex; align-items:center; gap:8px;">
+            <i data-lucide="lock" style="width:15px;height:15px;flex-shrink:0;"></i>
+            <span>View Only — ${esc(editPerm.reason)}. Only an Admin / Principal can edit this session.</span>
+          </div>
+        ` : ''}
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap:10px;">
           <div class="form-group" style="margin:0; grid-column:1 / -1;">
             <label class="form-label" style="font-weight:700;">Session Name *</label>
@@ -3828,8 +4028,10 @@ export class AttendanceModule {
       bodyHtml,
       maxWidth: '720px',
       footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-ga-save" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700;"><i data-lucide="check-circle-2"></i> Save Attendance</button>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">${isReadOnly ? 'Close' : 'Cancel'}</button>
+        ${isReadOnly
+          ? `<span class="att-lock-badge"><i data-lucide="lock" style="width:12px;height:12px;"></i> ${esc(editPerm.reason)}</span>`
+          : `<button type="button" class="btn btn-primary" id="btn-ga-save" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none; font-weight:700;"><i data-lucide="check-circle-2"></i> Save Attendance</button>`}
       `
     });
 
@@ -3840,10 +4042,11 @@ export class AttendanceModule {
     const searchEl = document.getElementById('ga-stu-search');
 
     const updateCounts = (pool) => {
-      let p = 0, a = 0, l = 0, sk = 0;
+      let p = 0, a = 0, l = 0, ol = 0, sk = 0;
       pool.forEach(s => {
         const st = statusMap.get(s.id) || 'present';
-        if (st === 'leave') l++;
+        if (st === 'official_leave') ol++;
+        else if (st === 'leave') l++;
         else if (st === 'sick') sk++;
         else if (st === 'absent') a++;
         else p++;
@@ -3851,6 +4054,7 @@ export class AttendanceModule {
       if (countsEl) {
         countsEl.innerHTML = `
           <span class="ga-count-pill is-p">P: ${p}</span>
+          ${ol > 0 ? `<span class="ga-count-pill is-ol">Official: ${ol}</span>` : ''}
           <span class="ga-count-pill is-a">A: ${a}</span>
           <span class="ga-count-pill is-l">Leave: ${l}</span>
           <span class="ga-count-pill is-s">Sick: ${sk}</span>
@@ -3874,11 +4078,15 @@ export class AttendanceModule {
       }
 
       listEl.innerHTML = visible.map(s => {
-        const leave = this._getActiveLeaveForStudent(s, dateVal);
-        const sick = Boolean(s.isSick);
-        const cur = leave ? 'leave' : (sick ? 'sick' : (statusMap.get(s.id) === 'absent' ? 'absent' : 'present'));
-        const rowStateCls = leave ? 'is-leave' : (sick ? 'is-sick' : '');
-        const borderCol = leave ? '#F59E0B' : (sick ? '#F43F5E' : '#BFDBFE');
+        const timeVal = document.getElementById('ga-time')?.value || defaultTime;
+        const leave = this._getLeaveForStudentAt(s, dateVal, timeVal);
+        const curSaved = statusMap.get(s.id);
+        const isOff = curSaved === 'official_leave' || isOfficialLeave(leave);
+        const isLv = curSaved === 'leave' || Boolean(leave);
+        const isSk = curSaved === 'sick' || Boolean(s.isSick);
+        const cur = isOff ? 'official_leave' : (isLv ? 'leave' : (isSk ? 'sick' : (curSaved === 'absent' ? 'absent' : 'present')));
+        const rowStateCls = isOff ? 'is-official' : (isLv ? 'is-leave' : (isSk ? 'is-sick' : ''));
+        const borderCol = isOff ? '#1A659F' : (isLv ? '#F59E0B' : (isSk ? '#F43F5E' : '#BFDBFE'));
 
         return `
           <div class="ga-roll-row ${rowStateCls}" data-sid="${esc(s.id)}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; flex-wrap:nowrap;">
@@ -3889,14 +4097,16 @@ export class AttendanceModule {
                 <div class="ga-roll-sub" style="font-size:0.72rem; margin-top:1px;">${esc(s.admissionNo || '—')} ${s.level ? `• ${esc(s.level)}` : ''}</div>
               </div>
             </div>
-            ${leave ? `
-              <span class="gap-status-pill is-leave">LEAVE</span>
-            ` : sick ? `
+            ${isOff ? `
+              <span class="gap-status-pill is-official">OFFICIAL LEAVE</span>
+            ` : isLv ? `
+              <span class="gap-status-pill is-leave">ON LEAVE</span>
+            ` : isSk ? `
               <span class="gap-status-pill is-sick">SICK</span>
             ` : `
               <div style="display:inline-flex; gap:6px; flex-shrink:0;">
-                <button type="button" class="att-status-btn btn-p ga-tog ${cur === 'present' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="present">P</button>
-                <button type="button" class="att-status-btn btn-a ga-tog ${cur === 'absent' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="absent">A</button>
+                <button type="button" class="att-status-btn btn-p ga-tog ${cur === 'present' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="present" ${isReadOnly ? 'disabled' : ''}>P</button>
+                <button type="button" class="att-status-btn btn-a ga-tog ${cur === 'absent' ? 'active' : ''}" data-sid="${esc(s.id)}" data-st="absent" ${isReadOnly ? 'disabled' : ''}>A</button>
               </div>
             `}
           </div>
@@ -3922,16 +4132,24 @@ export class AttendanceModule {
     searchEl?.addEventListener('input', () => renderList());
 
     document.getElementById('btn-ga-all-p')?.addEventListener('click', () => {
+      if (isReadOnly) return;
       const dateVal = dateEl?.value || defaultDate;
+      const timeVal = document.getElementById('ga-time')?.value || defaultTime;
       getScopedStudents(scopeEl?.value || initialScope, dateVal).forEach(s => {
-        if (!this._getActiveLeaveForStudent(s, dateVal) && !s.isSick) statusMap.set(s.id, 'present');
+        const cur = statusMap.get(s.id);
+        if (cur === 'leave' || cur === 'official_leave' || cur === 'sick') return;
+        if (!this._getLeaveForStudentAt(s, dateVal, timeVal) && !s.isSick) statusMap.set(s.id, 'present');
       });
       renderList();
     });
     document.getElementById('btn-ga-all-a')?.addEventListener('click', () => {
+      if (isReadOnly) return;
       const dateVal = dateEl?.value || defaultDate;
+      const timeVal = document.getElementById('ga-time')?.value || defaultTime;
       getScopedStudents(scopeEl?.value || initialScope, dateVal).forEach(s => {
-        if (!this._getActiveLeaveForStudent(s, dateVal) && !s.isSick) statusMap.set(s.id, 'absent');
+        const cur = statusMap.get(s.id);
+        if (cur === 'leave' || cur === 'official_leave' || cur === 'sick') return;
+        if (!this._getLeaveForStudentAt(s, dateVal, timeVal) && !s.isSick) statusMap.set(s.id, 'absent');
       });
       renderList();
     });
@@ -4092,6 +4310,10 @@ export class AttendanceModule {
     document.getElementById('global-modal-close')?.addEventListener('click', stopGaCam, { once: true });
 
     document.getElementById('btn-ga-save')?.addEventListener('click', async () => {
+      if (isReadOnly) {
+        UIComponents.showToast(`Locked: ${editPerm.reason}. Only Admin / Principal can edit.`, 'warning');
+        return;
+      }
       const sessionName = document.getElementById('ga-name')?.value.trim();
       const levelScope = scopeEl?.value || initialScope;
       const date = dateEl?.value || defaultDate;
@@ -4105,11 +4327,17 @@ export class AttendanceModule {
       }
 
       const pool = getScopedStudents(levelScope, date);
-      let present = 0, absent = 0, leave = 0, sick = 0;
+      let present = 0, absent = 0, leave = 0, officialLeave = 0, sick = 0;
       const entries = pool.map(s => {
-        const activeLeave = this._getActiveLeaveForStudent(s, date);
-        const st = activeLeave ? 'leave' : (s.isSick ? 'sick' : (statusMap.get(s.id) === 'absent' ? 'absent' : 'present'));
-        if (st === 'leave') leave++;
+        const savedSt = String(statusMap.get(s.id) || '').toLowerCase();
+        const lvHit = this._getLeaveForStudentAt(s, date, time);
+        let st;
+        if (savedSt === 'official_leave' || isOfficialLeave(lvHit)) st = 'official_leave';
+        else if (savedSt === 'leave' || lvHit) st = 'leave';
+        else if (savedSt === 'sick' || s.isSick) st = 'sick';
+        else st = savedSt === 'absent' ? 'absent' : 'present';
+        if (st === 'official_leave') { officialLeave++; present++; }
+        else if (st === 'leave') leave++;
         else if (st === 'sick') sick++;
         else if (st === 'absent') absent++;
         else present++;
@@ -4138,7 +4366,7 @@ export class AttendanceModule {
         takenByEmail: existing?.takenByEmail || access.user.email || '',
         takenByRole: existing?.takenByRole || access.role || 'staff',
         recordedAt: existing?.recordedAt || `${date}T${time}:00`,
-        counts: { total: entries.length, present, absent, leave, sick },
+        counts: { total: entries.length, present, absent, leave, officialLeave, sick },
         entries,
         updatedAt: nowIso
       };
@@ -4175,20 +4403,23 @@ export class AttendanceModule {
     const esc = (v) => UIComponents.escapeHtml(v ?? '');
     const entries = Array.isArray(sess?.entries) ? sess.entries : [];
     const stuMap = new Map((this._students || []).map(s => [s.id, s]));
+    const editPerm = this._canEditGeneralSession(sess);
     const counts = {
       all: entries.length,
       present: entries.filter(e => e.status === 'present').length,
+      official_leave: entries.filter(e => e.status === 'official_leave').length,
       absent: entries.filter(e => e.status === 'absent').length,
       leave: entries.filter(e => e.status === 'leave').length,
       sick: entries.filter(e => e.status === 'sick').length
     };
-    let activeTab = ['all', 'present', 'absent', 'leave', 'sick'].includes(initialStatus) ? initialStatus : 'present';
+    let activeTab = ['all', 'present', 'official_leave', 'absent', 'leave', 'sick'].includes(initialStatus) ? initialStatus : 'present';
     const dateDisplay = formatDateDDMMYYYY(sess.date);
     const timeDisplay = sess.time ? formatTime12h(sess.time) : (sess.recordedAt ? formatTime12h(sess.recordedAt) : '—');
     const scopeLabel = sess.levelScope === 'ALL' ? 'All Students' : (sess.levelScope || 'All Students');
 
     const statusMeta = {
       present: { label: 'Present', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+      official_leave: { label: 'Official Leave', bg: '#DBEAFE', color: '#1E40AF', border: '#60A5FA' },
       absent: { label: 'Absent', bg: '#FEE2E2', color: '#B91C1C', border: '#FCA5A5' },
       leave: { label: 'Leave', bg: '#FEF3C7', color: '#92400E', border: '#FCD34D' },
       sick: { label: 'Sick', bg: '#FFE4E6', color: '#9F1239', border: '#FDA4AF' }
@@ -4204,8 +4435,8 @@ export class AttendanceModule {
         </div>
 
         <div id="gap-tab-bar" style="display:flex; flex-wrap:wrap; gap:6px;">
-          ${['present', 'absent', 'leave', 'sick', 'all'].map(k => {
-            const label = k === 'all' ? 'All' : statusMeta[k].label;
+          ${['present', ...(counts.official_leave > 0 ? ['official_leave'] : []), 'absent', 'leave', 'sick', 'all'].map(k => {
+            const label = k === 'all' ? 'All' : (k === 'official_leave' ? 'Official' : statusMeta[k].label);
             return `<button type="button" class="gap-tab-btn ${activeTab === k ? 'is-active' : ''}" data-status="${k}">${esc(label)} <span>${counts[k]}</span></button>`;
           }).join('')}
         </div>
@@ -4231,9 +4462,11 @@ export class AttendanceModule {
             <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf-leave" style="color:#B45309; border-color:#FCD34D; font-weight:700;" title="Download Leave Students PDF"><i data-lucide="file-down"></i> Leave (${counts.leave})</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-gap-pdf" style="color:#1A659F; border-color:#93C5FD; font-weight:700;" title="Download Full Session PDF"><i data-lucide="printer"></i> All PDF</button>
           </div>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('global-modal-close').click()">Close</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-gap-edit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;"><i data-lucide="pencil"></i> Edit</button>
+            ${editPerm.allowed
+              ? `<button type="button" class="btn btn-primary btn-sm" id="btn-gap-edit" style="background:linear-gradient(135deg, #1A659F 0%, #134e7a 100%); border:none;"><i data-lucide="pencil"></i> Edit</button>`
+              : `<span class="att-lock-badge" title="${esc(editPerm.reason)}"><i data-lucide="lock" style="width:11px;height:11px;"></i> Locked</span>`}
           </div>
         </div>
       `
@@ -4444,7 +4677,7 @@ export class AttendanceModule {
         const sid = r.studentId || r.student_id;
         if (!sid) return;
         const st = String(r.status || '').toLowerCase();
-        const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : (st === 'leave' || st === 'excused') ? 'L' : st === 'sick' ? 'S' : '';
+        const code = (st === 'official_leave' || st === 'official') ? 'OL' : st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'excused' ? 'OL' : st === 'sick' ? 'S' : '';
         if (!code) return;
         const lbl = r.className || r.class_name || (r.method ? String(r.method).replace(/_/g, ' ') : 'Daily Record');
         pushEntry(sid, dt, code, lbl, 'record');
@@ -4466,7 +4699,7 @@ export class AttendanceModule {
           const sid = e.studentId || e.student_id;
           if (!sid) return;
           const st = String(e.status || '').toLowerCase();
-          const code = st === 'present' ? 'P' : st === 'absent' ? 'A' : (st === 'leave' || st === 'excused') ? 'L' : st === 'sick' ? 'S' : '';
+          const code = (st === 'official_leave' || st === 'official') ? 'OL' : st === 'present' ? 'P' : st === 'absent' ? 'A' : st === 'leave' ? 'L' : st === 'excused' ? 'OL' : st === 'sick' ? 'S' : '';
           if (!code) return;
           pushEntry(sid, dt, code, lbl, 'general');
           genEntryCount++;
@@ -4476,35 +4709,49 @@ export class AttendanceModule {
       const rows = students.map(s => {
         const byDay = entryMap.get(s.id) || {};
         const dayCells = {};
-        let p = 0, a = 0, l = 0, sk = 0;
+        let p = 0, ol = 0, a = 0, l = 0, sk = 0;
 
         dates.forEach(({ key }) => {
           const list = byDay[key] ? [...byDay[key]] : [];
-          // If no attendance session was recorded for this student on this day, check approved active leave (up to today)
+          // If no attendance session was recorded for this student on this day, check active OR returned leave overlapping this date
           if (!list.length && key <= todayStr) {
-            const lvHit = this._getActiveLeaveForStudent(s, key);
-            if (lvHit && (!lvHit.toDate || key <= lvHit.toDate)) {
-              list.push({ code: 'L', label: `On Leave (${lvHit.gatePassNo || 'Approved'})`, source: 'leave' });
+            const lvHit = this._getLeaveForStudentAt(s, key, null);
+            if (lvHit) {
+              const isOff = isOfficialLeave(lvHit);
+              list.push({
+                code: isOff ? 'OL' : 'L',
+                label: isOff ? `Official Leave (${lvHit.gatePassNo || 'Approved'})` : `On Leave (${lvHit.gatePassNo || 'Approved'})`,
+                source: 'leave'
+              });
             }
           }
           if (!list.length) return;
-          let dp = 0, da = 0, dl = 0, ds = 0;
+          let dp = 0, dol = 0, da = 0, dl = 0, ds = 0;
           list.forEach(item => {
             if (item.code === 'P') { p++; dp++; }
+            else if (item.code === 'OL') { ol++; dol++; }
             else if (item.code === 'A') { a++; da++; }
             else if (item.code === 'L') { l++; dl++; }
             else if (item.code === 'S') { sk++; ds++; }
           });
-          // Cell summary: exact code if 1 session or unanimous; otherwise compact P/total ratio
+          // Cell summary: OL counts as Present, L counts as Absent!
+          const dayPres = dp + dol;
+          const dayAbs = da + dl;
           const total = list.length;
           let text = '·';
           let tone = 'empty';
           if (total === 1) {
             text = list[0].code;
-            tone = list[0].code === 'P' ? 'p' : list[0].code === 'A' ? 'a' : list[0].code === 'L' ? 'l' : 's';
+            tone = list[0].code === 'OL' ? 'ol' : list[0].code === 'P' ? 'p' : list[0].code === 'A' ? 'a' : list[0].code === 'L' ? 'l' : 's';
+          } else if (dol === total) {
+            text = `OL${total}`;
+            tone = 'ol';
           } else if (dp === total) {
             text = `P${total}`;
             tone = 'p';
+          } else if (dayPres === total) {
+            text = `P${total}`;
+            tone = 'ol';
           } else if (da === total) {
             text = `A${total}`;
             tone = 'a';
@@ -4514,30 +4761,30 @@ export class AttendanceModule {
           } else if (ds === total) {
             text = `S${total}`;
             tone = 's';
-          } else if (dp > 0 && da > 0) {
-            text = `${dp}/${dp + da}`;
-            tone = (dp / (dp + da)) >= 0.75 ? 'mix-ok' : 'mix-warn';
-          } else if (dp > 0) {
-            text = `P${dp}`;
-            tone = 'p';
-          } else if (da > 0) {
-            text = `A${da}`;
-            tone = 'a';
-          } else if (dl > 0) {
-            text = `L${dl}`;
-            tone = 'l';
+          } else if (dayPres > 0 && dayAbs > 0) {
+            text = `${dayPres}/${dayPres + dayAbs}`;
+            tone = (dayPres / (dayPres + dayAbs)) >= 0.75 ? 'mix-ok' : 'mix-warn';
+          } else if (dayPres > 0) {
+            text = dol > 0 && dp === 0 ? `OL${dol}` : `P${dayPres}`;
+            tone = dol > 0 && dp === 0 ? 'ol' : 'p';
+          } else if (dayAbs > 0) {
+            text = dl > 0 && da === 0 ? `L${dl}` : `A${dayAbs}`;
+            tone = dl > 0 && da === 0 ? 'l' : 'a';
           } else if (ds > 0) {
             text = `S${ds}`;
             tone = 's';
           }
           const tooltip = `${formatDateDDMMYYYY(key)} (${total} mark${total === 1 ? '' : 's'}): ${list.map(x => `${x.label}: ${x.code}`).join(' • ')}`;
-          dayCells[key] = { text, tone, tooltip, total, dp, da, dl, ds };
+          dayCells[key] = { text, tone, tooltip, total, dp, dol, da, dl, ds };
         });
 
-        const denom = p + a;
-        const totalAll = p + a + l + sk;
-        const pct = denom > 0 ? Math.round((p / denom) * 100) : 100;
-        return { student: s, dayCells, p, a, l, sk, totalAll, denom, pct, shortage: denom > 0 && pct < 75 };
+        // Official Leave (OL) counts as PRESENT; Regular Leave (L) counts as ABSENT (with L shown separately inside Absences!)
+        const effPresent = p + ol;
+        const effAbsent = a + l;
+        const denom = effPresent + effAbsent;
+        const totalAll = effPresent + effAbsent + sk;
+        const pct = denom > 0 ? Math.round((effPresent / denom) * 100) : 100;
+        return { student: s, dayCells, p, ol, effPresent, a, l, effAbsent, sk, totalAll, denom, pct, shortage: denom > 0 && pct < 75 };
       });
 
       return {
@@ -4585,8 +4832,9 @@ export class AttendanceModule {
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; font-size:0.71rem; font-weight:700;">
             <span class="hm-legend is-p">P = Present</span>
+            <span class="hm-legend is-ol">OL = Official (Present)</span>
             <span class="hm-legend is-a">A = Absent</span>
-            <span class="hm-legend is-l">L = Leave</span>
+            <span class="hm-legend is-l">L = Leave (Absent)</span>
             <span class="hm-legend is-s">S = Sick</span>
             <span class="hm-legend is-mix-warn">P/N = Mixed Day</span>
           </div>
@@ -4631,8 +4879,8 @@ export class AttendanceModule {
                     if (!cell) return `<td style="padding:2px; text-align:center;"><div class="hm-cell is-empty">·</div></td>`;
                     return `<td style="padding:2px; text-align:center;"><div class="hm-cell is-${esc(cell.tone)}" title="${esc(cell.tooltip)}">${esc(cell.text)}</div></td>`;
                   }).join('')}
-                  <td style="text-align:center; font-weight:700; color:#10B981;">${r.p}</td>
-                  <td style="text-align:center; font-weight:700; color:#EF4444;">${r.a}</td>
+                  <td style="text-align:center; font-weight:700; color:#10B981;" title="Present: ${r.p}${r.ol ? ` + Official Leave: ${r.ol}` : ''}">${r.effPresent}${r.ol > 0 ? `<div style="font-size:0.6rem; color:#38BDF8;">(${r.ol} OL)</div>` : ''}</td>
+                  <td style="text-align:center; font-weight:700; color:#EF4444;" title="Absent: ${r.a}${r.l ? ` + Leave: ${r.l}` : ''}">${r.effAbsent}${r.l > 0 ? `<div style="font-size:0.6rem; color:#F59E0B;">(${r.l}L)</div>` : ''}</td>
                   <td style="text-align:center; font-weight:700; color:#F59E0B;">${r.l}</td>
                   <td style="text-align:center; font-weight:700; color:#F43F5E;">${r.sk}</td>
                   <td style="text-align:center; font-weight:700; opacity:0.85;">${r.totalAll}</td>
@@ -4643,7 +4891,7 @@ export class AttendanceModule {
           </table>
         </div>
         <div style="margin-top:8px; font-size:0.72rem; color:var(--text-muted, #64748B);">
-          Counts every attendance session (Prayer, Assembly, Study Hour, Roll Call, QR/NFC/Face &amp; Classes) in the selected period. Hover any day cell to see session-by-session breakdown (e.g. <code>P3</code> = 3 Present, <code>2/3</code> = 2 Present of 3 marks).
+          <strong>Rules:</strong> <strong>Official Leave (OL, Blue)</strong> counts as <strong>Present</strong>. Regular <strong>Leave (L, Amber)</strong> counts as <strong>Absent</strong> and is shown in parentheses inside the <strong>A</strong> column (e.g. <code>5 (3L)</code>). Hover any day cell for the session-by-session breakdown.
         </div>
       `;
 
@@ -4707,8 +4955,8 @@ export class AttendanceModule {
                   <td style="border:1px solid #64748b; padding:4px; font-weight:700;">${esc(r.student.admissionNo || '—')}</td>
                   <td style="border:1px solid #64748b; padding:4px; font-weight:600;">${esc(r.student.fullName || '')}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${esc(r.student.level || '—')}</td>
-                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.p}</td>
-                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.a}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.effPresent}${r.ol > 0 ? ` <span style="font-size:8.5px; color:#1A659F;">(${r.ol} OL)</span>` : ''}</td>
+                  <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.effAbsent}${r.l > 0 ? ` <span style="font-size:8.5px; color:#b45309;">(${r.l}L)</span>` : ''}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.l}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center;">${r.sk}</td>
                   <td style="border:1px solid #64748b; padding:4px; text-align:center; font-weight:700;">${r.totalAll}</td>
@@ -4718,7 +4966,7 @@ export class AttendanceModule {
               `).join('')}
             </tbody>
           </table>
-          ${renderPdfMiniFooter({ refNo: `HM-${selFrom}`, note: `Includes ALL attendance sessions (${meta.genEntryCount + meta.recordCount} total marks) • Shortage Threshold: 75% • TGCIS Report`, marginTop: '14px' })}
+          ${renderPdfMiniFooter({ refNo: `HM-${selFrom}`, note: `Official Leave (OL) counts as Present • Regular Leave (L) counts as Absent & shown inside Absent • ${meta.genEntryCount + meta.recordCount} total marks • Threshold: 75%`, marginTop: '14px' })}
         </div>
       `;
       exportPdf(`Attendance Heatmap (${periodLabel})`, html, {

@@ -14,7 +14,7 @@ import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { formatDateDDMMYYYY, formatDateTime12h } from './config.js';
-import { StudentLeaveService, LEAVE_TYPES, formatOutDuration } from './student-leave-service.js';
+import { StudentLeaveService, LEAVE_TYPES, formatOutDuration, isOfficialLeave, isPrincipalOrAdmin } from './student-leave-service.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 
@@ -241,13 +241,20 @@ export class StudentLeaveModule {
                     ? (l.durationOut || (l.outAt && l.returnedAt ? formatOutDuration(l.outAt, l.returnedAt) : '—'))
                     : (isActive && l.outAt ? `<span style="color:#d97706; font-weight:700;">${esc(formatOutDuration(l.outAt))} (live)</span>` : `${l.totalDays || 1} day(s)`);
 
+                  const isOfficial = isOfficialLeave(l);
                   const statusBadge = isActive
-                    ? `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-weight:800;">ON LEAVE</span>`
+                    ? (isOfficial
+                      ? `<span class="badge" style="background:#EFF6FF; color:#1A659F; border:1.5px solid #1A659F; font-weight:800;">OFFICIAL LEAVE</span>`
+                      : `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; font-weight:800;">ON LEAVE</span>`)
                     : isReturned
-                      ? `<span class="badge badge-success">RETURNED</span>`
+                      ? `<span class="badge badge-success">RETURNED</span>${isOfficial ? '<div style="font-size:0.65rem; color:#1A659F; font-weight:800; margin-top:2px;">Official Leave</div>' : ''}`
                       : isPending
-                        ? `<span class="badge badge-warning">PENDING</span>`
+                        ? (isOfficial
+                          ? `<span class="badge" style="background:#EFF6FF; color:#1A659F; border:1px dashed #1A659F; font-weight:800;">PENDING PRINCIPAL</span>`
+                          : `<span class="badge badge-warning">PENDING</span>`)
                         : `<span class="badge badge-danger">${esc(l.status || 'REJECTED')}</span>`;
+                  const curUser = authService.getCurrentUser() || {};
+                  const canApproveThis = !isOfficial || isPrincipalOrAdmin(curUser) || PermissionEngine.isSuperAdmin();
 
                   return `
                     <tr>
@@ -287,12 +294,14 @@ export class StudentLeaveModule {
                             </button>
                           ` : ''}
                           ${isPending ? `
-                            <button type="button" class="btn btn-primary btn-sm btn-sl-approve" data-id="${esc(l.id)}" title="Approve & Issue Outpass">
-                              <i data-lucide="check"></i> Approve
-                            </button>
-                            <button type="button" class="btn btn-secondary btn-sm btn-sl-reject" data-id="${esc(l.id)}" style="color:#dc2626;" title="Reject">
-                              <i data-lucide="x"></i>
-                            </button>
+                            ${canApproveThis ? `
+                              <button type="button" class="btn btn-primary btn-sm btn-sl-approve" data-id="${esc(l.id)}" title="${isOfficial ? 'Principal Verify & Approve Official Leave' : 'Approve & Issue Outpass'}">
+                                <i data-lucide="check"></i> ${isOfficial ? 'Verify Official' : 'Approve'}
+                              </button>
+                              <button type="button" class="btn btn-secondary btn-sm btn-sl-reject" data-id="${esc(l.id)}" style="color:#dc2626;" title="Reject">
+                                <i data-lucide="x"></i>
+                              </button>
+                            ` : `<span style="font-size:0.7rem; color:#1A659F; font-weight:700; padding:4px 8px;">Awaiting Principal</span>`}
                           ` : ''}
                           <button type="button" class="btn btn-secondary btn-sm btn-sl-print" data-id="${esc(l.id)}" title="Print Gate Pass">
                             <i data-lucide="printer"></i>
@@ -401,6 +410,10 @@ export class StudentLeaveModule {
         const leave = this._leaves.find((l) => l.id === btn.dataset.id);
         if (!leave) return;
         const user = authService.getCurrentUser() || {};
+        if (isOfficialLeave(leave) && !isPrincipalOrAdmin(user) && !PermissionEngine.isSuperAdmin()) {
+          UIComponents.showToast('Only the Principal or Admin can verify and approve an Official Leave.', 'warning');
+          return;
+        }
         const nowIso = new Date().toISOString();
         const updates = {
           status: 'APPROVED_ON_LEAVE',
@@ -517,6 +530,11 @@ export class StudentLeaveModule {
             <select class="form-select" id="sl-f-type" required>
               ${LEAVE_TYPES.map((t) => `<option value="${esc(t.label)}">${esc(t.label)}</option>`).join('')}
             </select>
+            <div id="sl-f-official-note" style="display:none; margin-top:6px; padding:7px 10px; border-radius:9px; background:rgba(26,101,159,0.1); border:1px solid rgba(26,101,159,0.35); color:#1A659F; font-size:0.74rem; font-weight:700;">
+              ${(isPrincipalOrAdmin(user) || PermissionEngine.isSuperAdmin())
+                ? 'Official Leave: Approved immediately by Principal/Admin. Shows in BLUE while taking attendance and counts as PRESENT in reports.'
+                : 'Official Leave: Will be submitted to Principal for verification. Once approved, it shows in BLUE and counts as PRESENT in reports.'}
+            </div>
           </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-weight:700;">Destination / Place *</label>
@@ -690,6 +708,23 @@ export class StudentLeaveModule {
     });
     renderStudentPicker();
 
+    const syncOfficialNote = () => {
+      const tp = document.getElementById('sl-f-type')?.value || '';
+      const note = document.getElementById('sl-f-official-note');
+      const saveBtn = document.getElementById('btn-sl-save-outpass');
+      const off = isOfficialLeave({ leaveType: tp });
+      const canAutoApprove = isPrincipalOrAdmin(user) || PermissionEngine.isSuperAdmin();
+      if (note) note.style.display = off ? 'block' : 'none';
+      if (saveBtn) {
+        saveBtn.innerHTML = off && !canAutoApprove
+          ? '<i data-lucide="send"></i> Submit for Principal Verification'
+          : '<i data-lucide="check-circle-2"></i> Issue Gate Pass &amp; Mark Out';
+        UIComponents.refreshIcons();
+      }
+    };
+    document.getElementById('sl-f-type')?.addEventListener('change', syncOfficialNote);
+    syncOfficialNote();
+
     document.getElementById('btn-sl-save-outpass')?.addEventListener('click', async () => {
       const studentId = stuHidden?.value || selectedStudent?.id || '';
       const leaveType = document.getElementById('sl-f-type')?.value || 'Home Visit';
@@ -720,6 +755,11 @@ export class StudentLeaveModule {
       const activeSchool = institutionService.getActiveSchoolId();
       const schoolId = selectedStudent?.school_id || selectedStudent?.schoolId || (activeSchool && activeSchool !== 'all' ? activeSchool : 'tgcis');
 
+      const isOff = isOfficialLeave({ leaveType });
+      const isPrinc = isPrincipalOrAdmin(user) || PermissionEngine.isSuperAdmin();
+      const needsPrincipalVerify = isOff && !isPrinc;
+      const finalStatus = needsPrincipalVerify ? 'PENDING' : 'APPROVED_ON_LEAVE';
+
       const record = {
         id: `LV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
         school_id: schoolId,
@@ -746,7 +786,7 @@ export class StudentLeaveModule {
         returnedAt: null,
         returnedMarkedBy: null,
         durationOut: null,
-        status: 'APPROVED_ON_LEAVE',
+        status: finalStatus,
         appliedBy: 'staff',
         appliedByName: issuedBy,
         createdAt: new Date().toISOString()
@@ -757,20 +797,38 @@ export class StudentLeaveModule {
         UIComponents.showToast(`Saved locally, but cloud sync failed: ${saved._syncError}`, 'warning');
         return;
       }
+      if (!needsPrincipalVerify) {
+        try {
+          await dbService.update('students', studentId, {
+            leaveStatus: 'approved',
+            activeLeaveId: record.id
+          });
+        } catch (_) {}
+      }
       try {
-        await dbService.update('students', studentId, {
-          leaveStatus: 'approved',
-          activeLeaveId: record.id
-        });
-      } catch (_) {}
-      try {
-        auditService.log('STUDENT_LEAVE_ISSUED', `Outpass ${passNo} issued for ${record.studentName} (${leaveType} → ${destination}) by ${issuedBy} (${issuedByRole}).`, record);
+        auditService.log(
+          needsPrincipalVerify ? 'OFFICIAL_LEAVE_SUBMITTED' : 'STUDENT_LEAVE_ISSUED',
+          needsPrincipalVerify
+            ? `Official Leave ${passNo} submitted for ${record.studentName} by ${issuedBy} — awaiting Principal verification.`
+            : `Outpass ${passNo} issued for ${record.studentName} (${leaveType} → ${destination}) by ${issuedBy} (${issuedByRole}).`,
+          record
+        );
       } catch (_) {}
 
       UIComponents.closeModal();
-      UIComponents.showToast(`Gate Pass ${passNo} issued! ${record.studentName} is marked ON LEAVE.`, 'success');
+      if (needsPrincipalVerify) {
+        UIComponents.showToast(`Official Leave submitted! Waiting for Principal verification.`, 'info');
+        this._tab = 'pending';
+      } else {
+        UIComponents.showToast(
+          isOff
+            ? `Official Leave approved (${passNo})! ${record.studentName} shows in BLUE and counts as Present.`
+            : `Gate Pass ${passNo} issued! ${record.studentName} is marked ON LEAVE.`,
+          'success'
+        );
+        this._tab = 'active';
+      }
       window.dispatchEvent(new CustomEvent('tms_student_leave_updated', { detail: record }));
-      this._tab = 'active';
       this.render(container);
     });
 

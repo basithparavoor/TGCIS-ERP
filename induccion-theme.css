@@ -5075,6 +5075,54 @@ body.induccion-ui.dark-hall-mode .hm-legend.is-mix-warn,
 body.induccion-ui.dark-hall-mode .hm-cell.is-mix-warn { background: rgba(249, 115, 22, 0.24); color: #FDBA74; }
 body.induccion-ui.dark-hall-mode .hm-cell.is-empty { background: #141C27; color: #475569; }
 
+/* Official Leave (Blue — counts as Present) & Edit Lock Badges */
+.ga-roll-row.is-official { background: rgba(26, 101, 159, 0.1); border-color: #1A659F; }
+.gap-stu-row.is-official_leave, .gap-stu-row.is-official { border-color: #93C5FD; }
+.gap-status-pill.is-official, .gap-status-pill.is-official_leave {
+  background: #EFF6FF;
+  color: #1A659F;
+  border-color: #60A5FA;
+}
+.ga-count-pill.is-ol { background: #DBEAFE; color: #1E40AF; }
+.hm-legend.is-ol, .hm-cell.is-ol { background: #DBEAFE; color: #1E40AF; }
+.att-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+body.induccion-ui.dark-hall-mode .ga-roll-row.is-official {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-official_leave,
+body.induccion-ui.dark-hall-mode .gap-stu-row.is-official {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-official,
+body.induccion-ui.dark-hall-mode .gap-status-pill.is-official_leave {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+body.induccion-ui.dark-hall-mode .ga-count-pill.is-ol,
+body.induccion-ui.dark-hall-mode .hm-legend.is-ol,
+body.induccion-ui.dark-hall-mode .hm-cell.is-ol {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7DD3FC;
+}
+body.induccion-ui.dark-hall-mode .att-lock-badge {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
 /* ==========================================================================
    UNIVERSAL INDUCCION TABLE TOOLS BAR: Filters | Sort + Asc/Desc | Columns
    ========================================================================== */
