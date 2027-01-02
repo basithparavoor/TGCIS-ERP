@@ -125,6 +125,7 @@ export class ExamLogisticsModule {
   static _currentExamName = '';
   static _examFilterInit = false;
   static _halls = [];
+  static _quranHalls = [];
   static _timetable = [];
   static _arrangements = []; // exam_day_arrangements
   static _marks = []; // exam_marks
@@ -206,11 +207,12 @@ export class ExamLogisticsModule {
       ]);
     }
 
-    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [], rawAppSettings = [];
+    let rawHalls = [], rawQuranHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [], rawAppSettings = [];
     const forceCloud = typeof navigator === 'undefined' || navigator.onLine !== false;
     try {
-      [rawHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles, rawAppSettings] = await Promise.all([
+      [rawHalls, rawQuranHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles, rawAppSettings] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
+        dbService.select('quran_exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
         dbService.select('exam_day_arrangements').catch(() => []),
         dbService.select('exam_marks').catch(() => []),
@@ -236,6 +238,7 @@ export class ExamLogisticsModule {
     };
 
     this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
+    this._quranHalls = (rawQuranHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
     this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     this._arrangements = (rawArr || []).filter(matchSchool);
     this._marks = (rawMarks || []).filter(matchSchool);
@@ -1015,6 +1018,107 @@ export class ExamLogisticsModule {
     return { state: 'live', label: 'Live Now', note: 'Exam & marking unlocked now' };
   }
 
+  static _parseQuranHallLevels(qh) {
+    if (!qh) return [];
+    if (Array.isArray(qh.levels)) return qh.levels.map((x) => String(x || '').trim()).filter(Boolean);
+    if (typeof qh.levels === 'string') {
+      try {
+        const parsed = JSON.parse(qh.levels);
+        if (Array.isArray(parsed)) return parsed.map((x) => String(x || '').trim()).filter(Boolean);
+      } catch (_) {}
+      return qh.levels.split(',').map((x) => x.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  static _resolveDutyHallCode(duty) {
+    const direct = String(duty?.hallCode || '').trim().toUpperCase();
+    if (direct) return direct;
+    if (duty?.hallId) {
+      const hObj = (this._halls || []).find((h) => h.id === duty.hallId);
+      if (hObj?.hallCode) return String(hObj.hallCode).trim().toUpperCase();
+      const qObj = (this._quranHalls || []).find((q) => q.id === duty.hallId);
+      if (qObj?.hallCode) return String(qObj.hallCode).trim().toUpperCase();
+    }
+    const nm = String(duty?.hallName || '').trim();
+    const m = nm.match(/\b(H\d+)\b/i);
+    return m ? m[1].toUpperCase() : '';
+  }
+
+  static _getQuranHallForDuty(duty) {
+    if (!duty || !(this._quranHalls || []).length) return null;
+    const dDate = String(duty.examDate || '').trim();
+    if (duty.hallId) {
+      const byId = this._quranHalls.find((q) => q.id === duty.hallId);
+      if (byId) return byId;
+    }
+    const code = this._resolveDutyHallCode(duty);
+    if (code) {
+      const byCodeSameDate = this._quranHalls.find((q) =>
+        String(q.hallCode || '').trim().toUpperCase() === code && (!dDate || !q.examDate || String(q.examDate).slice(0, 10) === dDate)
+      );
+      if (byCodeSameDate) return byCodeSameDate;
+      const byCode = this._quranHalls.find((q) => String(q.hallCode || '').trim().toUpperCase() === code);
+      if (byCode) return byCode;
+    }
+    const nm = String(duty.hallName || '').trim().toLowerCase();
+    if (nm) {
+      const byName = this._quranHalls.find((q) => String(q.hallName || '').trim().toLowerCase() === nm);
+      if (byName) return byName;
+    }
+    return null;
+  }
+
+  static _isQuranDuty(duty) {
+    const dDate = String(duty?.examDate || '').trim();
+    if (duty?.source === 'quran') return true;
+    if (dDate && this._isQuranExamDay(dDate)) return true;
+    return /(quran|qur'an|hifz)/i.test(String(duty?.subject || ''));
+  }
+
+  static _getDutyLevelScope(duty) {
+    if (!duty) return [];
+    // 1. Explicit level(s) saved on the duty itself
+    if (Array.isArray(duty.levels) && duty.levels.length) {
+      return duty.levels.map((x) => String(x || '').trim()).filter(Boolean);
+    }
+    const explicitLv = String(duty.level || duty.levelOrClass || '').trim();
+    if (explicitLv) return [explicitLv];
+
+    const dDate = String(duty.examDate || '').trim();
+    const hallCode = this._resolveDutyHallCode(duty);
+
+    // 2. Quran & Hifz oral exam day: resolve exact level(s) assigned to this hall
+    if (this._isQuranDuty(duty)) {
+      const qh = this._getQuranHallForDuty(duty);
+      const qLevels = this._parseQuranHallLevels(qh);
+      if (qLevels.length) return qLevels;
+      // Fallback to documented TGCIS Quran Hall convention only if hall not yet saved in quran_exam_halls
+      const defaultMap = {
+        H1: ['Level 1'],
+        H2: ['Level 2'],
+        H3: ['Level 3'],
+        H4: ['Level 4', 'Level 5']
+      };
+      if (hallCode && defaultMap[hallCode]) return defaultMap[hallCode];
+      return [];
+    }
+
+    // 3. Regular exam day: derive levels seated in this hall from Daily Hall Arrangement
+    if (dDate) {
+      const arr = this._getDayArrangement(dDate);
+      const hallSeats = (arr?.seats || []).filter((s) =>
+        (duty.hallId && s.hallId === duty.hallId) ||
+        (hallCode && String(s.hallCode || '').trim().toUpperCase() === hallCode)
+      );
+      if (hallSeats.length) {
+        return Array.from(new Set(hallSeats.map((s) => String(s.level || '').trim()).filter(Boolean)))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      }
+    }
+    return [];
+  }
+
   static _getMyInvigilatorDuties(user = null, activeOnly = false) {
     const u = user || authService.getCurrentUser() || {};
     const uId = String(u.id || '').trim();
@@ -1028,7 +1132,9 @@ export class ExamLogisticsModule {
     const out = [];
     const seen = new Set();
     const pushDuty = (d) => {
-      const key = `${d.examDate || ''}|${d.hallId || ''}|${String(d.subject || '').toLowerCase()}`;
+      const hCode = this._resolveDutyHallCode(d);
+      const hallKey = hCode || String(d.hallId || d.hallName || '').toLowerCase();
+      const key = `${d.examDate || ''}|${hallKey}|${String(d.subject || '').toLowerCase()}`;
       if (seen.has(key)) return;
       seen.add(key);
       out.push(d);
@@ -1040,6 +1146,7 @@ export class ExamLogisticsModule {
           id: inv.id,
           source: 'inv',
           hallId: inv.hallId || '',
+          hallCode: inv.hallCode || '',
           hallName: inv.hallName || '—',
           roleLabel: inv.roleLabel || 'Invigilator',
           subject: inv.subject || 'General Duty',
@@ -1048,6 +1155,26 @@ export class ExamLogisticsModule {
           endTime: inv.endTime || ''
         });
       }
+    });
+
+    // Also pick up duties assigned via Quran & Hifz Exam Halls
+    (this._quranHalls || []).forEach((qh) => {
+      if (!isMatch(qh.invigilatorId, qh.invigilatorEmail, qh.invigilatorName)) return;
+      const dDate = qh.examDate ? String(qh.examDate).slice(0, 10) : '';
+      const qLevels = this._parseQuranHallLevels(qh);
+      pushDuty({
+        id: `qh_${qh.id}`,
+        source: 'quran',
+        hallId: qh.id,
+        hallCode: String(qh.hallCode || '').trim().toUpperCase(),
+        hallName: qh.hallCode ? `${qh.hallCode} — ${qh.hallName || `Exam Hall ${qh.hallCode}`}` : (qh.hallName || 'Quran Hall'),
+        roleLabel: 'Quran Invigilator',
+        subject: 'QURAN',
+        levels: qLevels,
+        examDate: dDate,
+        startTime: qh.startTime || '',
+        endTime: qh.endTime || ''
+      });
     });
 
     // Also pick up duties assigned via Daily Hall Arrangement -> Invigilator dropdown
@@ -1064,6 +1191,7 @@ export class ExamLogisticsModule {
             id: `arr_${arr.examDate}_${hallId}`,
             source: 'arr',
             hallId,
+            hallCode: hallObj?.hallCode || '',
             hallName: hallObj ? `${hallObj.hallName} (${hallObj.hallCode})` : hallId,
             roleLabel: 'Hall Invigilator',
             subject: Array.from(new Set(dayPapers.map((p) => p.subject).filter(Boolean))).join(', ') || 'General Duty',
@@ -1087,10 +1215,43 @@ export class ExamLogisticsModule {
     const subjRaw = String(duty?.subject || '').trim().toLowerCase();
     const isGeneral = !subjRaw || subjRaw === 'general duty';
     const dayPapers = (this._timetable || []).filter((p) => !dDate || p.examDate === dDate);
-    if (isGeneral) return dayPapers;
-    const subjParts = subjRaw.split(',').map((s) => s.trim()).filter(Boolean);
-    const exact = dayPapers.filter((p) => subjParts.includes(String(p.subject || '').trim().toLowerCase()));
-    return exact.length ? exact : dayPapers;
+    let scoped = dayPapers;
+    if (!isGeneral) {
+      const subjParts = subjRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      const exact = dayPapers.filter((p) => subjParts.includes(String(p.subject || '').trim().toLowerCase()));
+      if (exact.length) scoped = exact;
+    }
+
+    // Scope strictly to the hall's assigned level(s) for Quran exam days
+    if (this._isQuranDuty(duty)) {
+      const assignedLevels = this._getDutyLevelScope(duty);
+      if (assignedLevels.length) {
+        const lvSet = new Set(assignedLevels.map((l) => String(l).trim().toLowerCase()));
+        const byLevel = scoped.filter((p) => lvSet.has(String(p.levelOrClass || '').trim().toLowerCase()));
+        if (byLevel.length) return byLevel;
+        return [];
+      }
+      return scoped;
+    }
+
+    // For regular non-Quran exam days, narrow papers to students actually seated in this hall
+    if (dDate) {
+      const hallCode = this._resolveDutyHallCode(duty);
+      const arr = this._getDayArrangement(dDate);
+      const hallSeats = (arr?.seats || []).filter((s) =>
+        (duty.hallId && s.hallId === duty.hallId) ||
+        (hallCode && String(s.hallCode || '').trim().toUpperCase() === hallCode)
+      );
+      if (hallSeats.length) {
+        const pairSet = new Set(hallSeats.map((s) => `${String(s.level || '').trim().toLowerCase()}|${String(s.subject || '').trim().toLowerCase()}`));
+        const lvSet = new Set(hallSeats.map((s) => String(s.level || '').trim().toLowerCase()).filter(Boolean));
+        const byPair = scoped.filter((p) => pairSet.has(`${String(p.levelOrClass || '').trim().toLowerCase()}|${String(p.subject || '').trim().toLowerCase()}`));
+        if (byPair.length) return byPair;
+        const byLevel = scoped.filter((p) => lvSet.has(String(p.levelOrClass || '').trim().toLowerCase()));
+        if (byLevel.length) return byLevel;
+      }
+    }
+    return scoped;
   }
 
   static _getAllowedSubTabs() {
@@ -1373,6 +1534,7 @@ export class ExamLogisticsModule {
               ${myDuties.map((duty) => {
                 const ws = this._getDutyWindowStatus(duty);
                 const isLive = ws.state === 'live';
+                const scopeLevels = this._getDutyLevelScope(duty);
                 const papers = this._getDutyPapers(duty);
                 const badgeCls = ws.state === 'live' ? 'badge-success' : (ws.state === 'upcoming' ? 'badge-info' : 'badge-secondary');
                 return `
@@ -1383,9 +1545,10 @@ export class ExamLogisticsModule {
                           <span style="font-weight:800; font-size:1rem; color:var(--text-main);">${esc(duty.hallName || 'Assigned Hall')}</span>
                           <span class="badge ${badgeCls}">${esc(ws.label)}</span>
                           <span class="badge badge-secondary" style="font-size:0.7rem;">${esc(duty.roleLabel || 'Invigilator')}</span>
+                          ${scopeLevels.length ? `<span class="badge badge-info" style="font-size:0.7rem;">${esc(scopeLevels.join(' & '))}</span>` : ''}
                         </div>
                         <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;">
-                          <strong>${esc(duty.examDate ? formatDateDDMMYYYY(duty.examDate) : '—')}</strong>${duty.startTime ? ` &bull; ${esc(fmtTimeRange(duty.startTime, duty.endTime))}` : ''} &bull; ${esc(duty.subject || 'General Duty')}
+                          <strong>${esc(duty.examDate ? formatDateDDMMYYYY(duty.examDate) : '—')}</strong>${duty.startTime ? ` &bull; ${esc(fmtTimeRange(duty.startTime, duty.endTime))}` : ''} &bull; ${esc(duty.subject || 'General Duty')}${scopeLevels.length ? ` &bull; <strong>${esc(scopeLevels.join(', '))}</strong>` : ''}
                         </div>
                       </div>
                       <span style="font-size:0.74rem; font-weight:700; color:${isLive ? '#059669' : 'var(--text-muted)'};">${esc(ws.note)}</span>
@@ -1889,28 +2052,31 @@ export class ExamLogisticsModule {
     });
 
     // Assigned Invigilator Live-Window Conduct & Marking Actions
-    const checkLiveDuty = (dutyId) => {
+    const checkLiveDutyPaper = (dutyId, paperId) => {
       const myDuties = this._getMyInvigilatorDuties(authService.getCurrentUser() || {}, false);
       const duty = myDuties.find((d) => String(d.id) === String(dutyId));
       if (!duty) {
         UIComponents.showToast('You are not assigned to this duty.', 'error');
-        return false;
+        return null;
       }
       const ws = this._getDutyWindowStatus(duty);
       if (ws.state !== 'live') {
         UIComponents.showToast(`Action locked — ${ws.note}.`, 'warning');
-        return false;
+        return null;
       }
-      return true;
+      const paper = this._getDutyPapers(duty).find((x) => String(x.id) === String(paperId));
+      if (!paper) {
+        UIComponents.showToast('This paper is outside your assigned hall.', 'error');
+        return null;
+      }
+      return paper;
     };
     container.querySelectorAll('.btn-my-duty-att').forEach((b) => b.addEventListener('click', () => {
-      if (!checkLiveDuty(b.dataset.did)) return;
-      const p = this._timetable.find((x) => x.id === b.dataset.pid);
+      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
       if (p) this.openExamAttendanceModal(p);
     }));
     container.querySelectorAll('.btn-my-duty-marks').forEach((b) => b.addEventListener('click', () => {
-      if (!checkLiveDuty(b.dataset.did)) return;
-      const p = this._timetable.find((x) => x.id === b.dataset.pid);
+      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
       if (p) this.openMarksEntryModal(p);
     }));
   }
