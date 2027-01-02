@@ -386,16 +386,19 @@ if (!window._tgcisPresenceTimer) {
       }
     ];
 
+    const isExamFeeOnly = PermissionEngine.isExamFeeOnlyFinance();
     let html = '';
     navSections.forEach(section => {
       const authorized = section.items.filter(item => PermissionEngine.canAccessModule(item.module));
       if (authorized.length > 0) {
-        html += `<div class="sidebar-group-title">${section.title}</div>`;
+        html += `<div class="sidebar-group-title">${isExamFeeOnly && section.title === 'Academics & Operations' ? 'Exam Fee Desk' : section.title}</div>`;
         authorized.forEach(item => {
+          const dispLabel = (isExamFeeOnly && item.module === 'examinations') ? 'Exam Fee Collection' : item.label;
+          const dispIcon = (isExamFeeOnly && item.module === 'examinations') ? 'indian-rupee' : item.icon;
           html += `
-            <a class="nav-item" href="#/${item.module}" data-module="${item.module}" data-tooltip="${esc(item.label)}">
-              <i data-lucide="${item.icon}"></i>
-              <span>${item.label}</span>
+            <a class="nav-item" href="#/${item.module}" data-module="${item.module}" data-tooltip="${esc(dispLabel)}">
+              <i data-lucide="${dispIcon}"></i>
+              <span>${dispLabel}</span>
               <i data-lucide="chevron-right" class="nav-active-chevron"></i>
             </a>
           `;
@@ -403,13 +406,15 @@ if (!window._tgcisPresenceTimer) {
       }
     });
 
-    html += `
-      <div class="sidebar-group-title" style="margin-top: 14px;">Dedicated Portals</div>
-      <a class="nav-item" href="/admission" target="_blank" data-tooltip="Admission Form (A4)">
-        <i data-lucide="file-text"></i>
-        <span>Admission Form (A4)</span>
-      </a>
-    `;
+    if (!isExamFeeOnly) {
+      html += `
+        <div class="sidebar-group-title" style="margin-top: 14px;">Dedicated Portals</div>
+        <a class="nav-item" href="/admission" target="_blank" data-tooltip="Admission Form (A4)">
+          <i data-lucide="file-text"></i>
+          <span>Admission Form (A4)</span>
+        </a>
+      `;
+    }
 
     nav.innerHTML = html;
     UIComponents.refreshIcons();
@@ -1613,7 +1618,7 @@ if (!window._tgcisPresenceTimer) {
 
   async renderDashboard(container) {
     const esc = (v) => UIComponents.escapeHtml(v);
-    const [rawStudents, rawStaff, rawInvoices, rawAttendance, rawApplications, rawGeneralSessions, rawLeaves, rawExamFees, rawExamTimetable] = await Promise.all([
+    const [rawStudents, rawStaff, rawInvoices, rawAttendance, rawApplications, rawGeneralSessions, rawLeaves, rawExamFees, rawExamTimetable, rawExamFeeConfigs] = await Promise.all([
       dbService.select('students'),
       dbService.select('staff_directory'),
       dbService.select('invoices'),
@@ -1622,9 +1627,216 @@ if (!window._tgcisPresenceTimer) {
       dbService.select('general_attendance_sessions').catch(() => []),
       dbService.select('student_leaves').catch(() => []),
       dbService.select('exam_fee_payments').catch(() => []),
-      dbService.select('exam_timetable').catch(() => [])
+      dbService.select('exam_timetable').catch(() => []),
+      dbService.select('exam_fee_configs').catch(() => [])
     ]);
     const user = authService.getCurrentUser() || {};
+
+    // Dedicated Financial & Exam Fee Dashboard for Finance / Exam-Fee-Only staff (no academic/attendance/admission clutter)
+    if (PermissionEngine.isExamFeeOnlyFinance(user)) {
+      const pad2f = (n) => String(n).padStart(2, '0');
+      const nowF = new Date();
+      const hrF = nowF.getHours();
+      const greetF = hrF < 12 ? 'Good morning' : (hrF < 17 ? 'Good afternoon' : 'Good evening');
+      const schoolStudents = institutionService.filterByActiveSchool(rawStudents || []);
+      const stuList = schoolStudents.length > 0 ? schoolStudents : (rawStudents || []);
+      const schoolIdF = String(institutionService.getActiveSchoolId() || 'tgcis').toLowerCase();
+      const matchSch = (r) => {
+        const rs = String(r?.schoolId || r?.school_id || 'tgcis').toLowerCase();
+        return schoolIdF === 'all' || rs === schoolIdF;
+      };
+      const feeCfgs = (rawExamFeeConfigs || []).filter(matchSch);
+      const feePays = (rawExamFees || []).filter(matchSch).filter(p => !p.status || p.status === 'paid');
+      const terms = Array.from(new Set([
+        ...(rawExamTimetable || []).filter(matchSch).map(t => t.term),
+        ...feeCfgs.map(c => c.term),
+        ...feePays.map(p => p.term)
+      ].filter(Boolean))).sort();
+      const activeTerm = terms[terms.length - 1] || 'Term 1 Exam';
+      const termPays = feePays.filter(p => !p.term || p.term === activeTerm);
+      const paidByStu = new Map();
+      termPays.forEach(p => {
+        const key = String(p.studentId || p.student_id || '');
+        if (key) paidByStu.set(key, p);
+      });
+      const getExpected = (stu) => {
+        const lv = stu?.level || stu?.grade || '';
+        const exact = feeCfgs.find(c => c.term === activeTerm && c.levelOrClass === lv);
+        if (exact) return Number(exact.amount || 0);
+        const def = feeCfgs.find(c => c.term === activeTerm && c.levelOrClass === 'All');
+        return Number(def?.amount || 0);
+      };
+      const expectedTotal = stuList.reduce((s, stu) => s + getExpected(stu), 0);
+      const collectedTerm = termPays.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+      const collectedAll = feePays.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+      const paidCount = stuList.filter(stu => paidByStu.has(String(stu.id))).length;
+      const pendingCount = Math.max(0, stuList.length - paidCount);
+      const pendingAmount = Math.max(0, expectedTotal - collectedTerm);
+      const ratePct = expectedTotal > 0 ? Math.min(100, Math.round((collectedTerm / expectedTotal) * 100)) : (stuList.length ? Math.round((paidCount / stuList.length) * 100) : 0);
+
+      // 6-Month Live Exam Fee Collection Trend
+      const mNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const mKeys = [], mLabels = [], mTotals = new Map();
+      for (let i = 5; i >= 0; i--) {
+        const md = new Date(nowF.getFullYear(), nowF.getMonth() - i, 1);
+        const k = `${md.getFullYear()}-${pad2f(md.getMonth() + 1)}`;
+        mKeys.push(k); mLabels.push(mNames[md.getMonth()]); mTotals.set(k, 0);
+      }
+      const exYm = (raw) => {
+        if (!raw) return '';
+        const m = String(raw).match(/^(\d{4})-(\d{2})/);
+        if (m) return `${m[1]}-${m[2]}`;
+        const d = new Date(raw);
+        return isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${pad2f(d.getMonth() + 1)}`;
+      };
+      feePays.forEach(p => {
+        const k = exYm(p.paidAt || p.paid_at || p.date || p.createdAt);
+        if (mTotals.has(k)) mTotals.set(k, mTotals.get(k) + (parseFloat(p.amount) || 0));
+      });
+      const mData = mKeys.map(k => Math.round(mTotals.get(k) || 0));
+
+      // Level-wise Exam Fee Collection Progress
+      const lvMap = new Map();
+      for (let lv = 1; lv <= 8; lv++) lvMap.set(`Level ${lv}`, { total: 0, paid: 0, amt: 0 });
+      stuList.forEach(stu => {
+        const rawLv = String(stu.level || stu.grade || '').trim();
+        const m = rawLv.match(/level\s*(\d+)/i);
+        const k = m ? `Level ${m[1]}` : (rawLv || 'Unassigned');
+        if (!lvMap.has(k)) lvMap.set(k, { total: 0, paid: 0, amt: 0 });
+        const b = lvMap.get(k);
+        b.total++;
+        const pay = paidByStu.get(String(stu.id));
+        if (pay) { b.paid++; b.amt += parseFloat(pay.amount) || 0; }
+      });
+      const lvRows = Array.from(lvMap.entries())
+        .filter(([k, v]) => /^Level [1-8]$/.test(k) || v.total > 0)
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+        .map(([name, v]) => ({ name, ...v, pct: v.total ? Math.round((v.paid / v.total) * 100) : 0 }));
+
+      // Recent 10 Exam Fee Receipts
+      const recentPays = [...feePays]
+        .sort((a, b) => String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || '')))
+        .slice(0, 10);
+
+      container.innerHTML = `
+        <div class="tms-content-wrapper">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="badge badge-info" style="font-size:0.75rem;"><i data-lucide="indian-rupee" style="width:12px; height:12px;"></i> Exam Fee Finance Desk</span>
+              <span style="font-size:0.8rem; color:var(--text-secondary);">${nowF.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+            </div>
+            <a href="#/examinations" class="btn btn-primary btn-sm"><i data-lucide="indian-rupee"></i> <span>Collect Exam Fees</span></a>
+          </div>
+
+          <div style="background:linear-gradient(120deg, #0B2239 0%, #1A659F 60%, #134E7A 100%); border-radius:18px; padding:24px 26px; color:#FFFFFF; margin-bottom:20px; box-shadow:0 16px 36px -10px rgba(26,101,159,0.28);">
+            <div style="font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.12em; color:#BAE6FD; margin-bottom:6px;">Finance &amp; Exam Fee Collection Portal</div>
+            <h2 style="margin:0 0 4px 0; font-size:clamp(1.2rem, 2.5vw, 1.65rem); font-weight:800; color:#FFFFFF;">${greetF}, ${esc(user.name || 'Finance Officer')}</h2>
+            <p style="margin:0 0 18px 0; font-size:0.85rem; color:rgba(255,255,255,0.8);">Active Term: <strong>${esc(activeTerm)}</strong> &bull; Viewing all ${stuList.length} enrolled students for exam fee collection.</p>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; border-top:1px solid rgba(255,255,255,0.16); padding-top:14px;">
+              <div style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.16); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; color:#BAE6FD;">Collected (Term)</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#FFFFFF;">₹${collectedTerm.toLocaleString('en-IN')}</div>
+              </div>
+              <div style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.16); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; color:#BAE6FD;">Pending Amount</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#FDE68A;">₹${pendingAmount.toLocaleString('en-IN')}</div>
+              </div>
+              <div style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.16); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; color:#BAE6FD;">Students Paid</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#FFFFFF;">${paidCount} <span style="font-size:0.8rem; color:#BAE6FD;">/ ${stuList.length}</span></div>
+              </div>
+              <div style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.16); border-radius:12px; padding:10px 14px;">
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; color:#BAE6FD;">Collection Rate</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#6EE7B7;">${ratePct}%</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom:20px;">
+            ${UIComponents.renderKpiCard({ title: 'Expected Exam Fee', value: `₹${expectedTotal.toLocaleString('en-IN')}`, icon: 'receipt', color: 'blue', subtitle: activeTerm })}
+            ${UIComponents.renderKpiCard({ title: 'Collected (All Time)', value: `₹${collectedAll.toLocaleString('en-IN')}`, icon: 'check-circle-2', color: 'emerald', subtitle: `${feePays.length} receipt(s)` })}
+            ${UIComponents.renderKpiCard({ title: 'Pending Students', value: pendingCount, icon: 'clock', color: 'amber', subtitle: 'Yet to pay this term' })}
+            ${UIComponents.renderKpiCard({ title: 'Total Students', value: stuList.length, icon: 'users', color: 'purple', subtitle: 'All levels available' })}
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:20px; margin-bottom:20px;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" style="display:flex; align-items:center; gap:8px;"><i data-lucide="bar-chart-3" style="width:18px; height:18px; color:#1A659F;"></i> Monthly Exam Fee Collections</h3>
+                  <p class="card-desc">Live Exam Fee Receipts (Last 6 Months)</p>
+                </div>
+                <span class="badge badge-info">₹${collectedAll.toLocaleString('en-IN')}</span>
+              </div>
+              ${UIComponents.renderBarChart({ id: 'fin-exam-fee-chart', data: mData, labels: mLabels, height: 205, color: '#1A659F', valuePrefix: '₹' })}
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" style="display:flex; align-items:center; gap:8px;"><i data-lucide="layers" style="width:18px; height:18px; color:#1A659F;"></i> Level-wise Collection Progress</h3>
+                  <p class="card-desc">${esc(activeTerm)} • Paid vs Enrolled</p>
+                </div>
+                <span class="badge badge-secondary">${paidCount}/${stuList.length} Paid</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px; padding:6px 0;">
+                ${lvRows.map(r => `
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; color:var(--text-primary); margin-bottom:4px;">
+                      <span>${esc(r.name)}</span>
+                      <span style="font-variant-numeric:tabular-nums;">${r.paid}/${r.total} <span style="color:#1A659F;">₹${r.amt.toLocaleString('en-IN')}</span></span>
+                    </div>
+                    <div style="height:8px; background:var(--bg-canvas-subtle, #EEF2F6); border-radius:9999px; overflow:hidden;">
+                      <div style="width:${r.paid > 0 ? Math.max(4, r.pct) : 0}%; height:100%; background:linear-gradient(90deg, #1A659F 0%, #38BDF8 100%); border-radius:9999px;"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" style="display:flex; align-items:center; gap:8px;"><i data-lucide="receipt" style="width:18px; height:18px; color:#1A659F;"></i> Recent Exam Fee Receipts</h3>
+                <p class="card-desc">Latest collected examination fee payments</p>
+              </div>
+              <a href="#/examinations" class="btn btn-secondary btn-sm">Open Full Collection Table →</a>
+            </div>
+            <div class="table-responsive">
+              <table class="tms-table">
+                <thead>
+                  <tr>
+                    <th>Receipt</th>
+                    <th>Student</th>
+                    <th>Level</th>
+                    <th>Term</th>
+                    <th>Mode</th>
+                    <th>Date</th>
+                    <th style="text-align:right;">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${recentPays.length ? recentPays.map(p => `
+                    <tr>
+                      <td class="font-mono" style="font-weight:700;">${esc(p.receiptNo || p.id || '—')}</td>
+                      <td><strong>${esc(p.studentName || 'Student')}</strong><div style="font-size:0.72rem; color:var(--text-muted);">${esc(p.admissionNo || '')}</div></td>
+                      <td>${esc(p.level || p.grade || '—')}</td>
+                      <td>${esc(p.term || activeTerm)}</td>
+                      <td>${esc(p.paymentMode || p.mode || 'Cash')}</td>
+                      <td>${esc(p.paidAt || p.date || p.createdAt ? new Date(p.paidAt || p.date || p.createdAt).toLocaleDateString('en-GB') : '—')}</td>
+                      <td style="text-align:right; font-weight:800; color:#059669;">₹${(parseFloat(p.amount) || 0).toLocaleString('en-IN')}</td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">No exam fee payments collected yet. Click <strong>Collect Exam Fees</strong> to start.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      UIComponents.refreshIcons();
+      return;
+    }
     const isCentral = institutionService.isCentralManagementMode();
     const isCentralAdmin = institutionService.isUserCentralAdmin(user);
     const activeSchool = institutionService.getActiveSchool();

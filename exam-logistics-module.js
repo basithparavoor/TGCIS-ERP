@@ -186,6 +186,7 @@ export class ExamLogisticsModule {
     ]);
 
     let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    const forceCloud = typeof navigator === 'undefined' || navigator.onLine !== false;
     try {
       [rawHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
@@ -193,10 +194,10 @@ export class ExamLogisticsModule {
         dbService.select('exam_day_arrangements').catch(() => []),
         dbService.select('exam_marks').catch(() => []),
         dbService.select('exam_attendance').catch(() => []),
-        dbService.select('exam_fee_configs').catch(() => []),
-        dbService.select('exam_fee_payments').catch(() => []),
+        dbService.select('exam_fee_configs', null, forceCloud).catch(() => []),
+        dbService.select('exam_fee_payments', null, forceCloud).catch(() => []),
         dbService.select('exam_invigilators').catch(() => []),
-        dbService.select('students').catch(() => []),
+        dbService.select('students', null, forceCloud).catch(() => []),
         dbService.select('staff_directory').catch(() => []),
         dbService.select('profiles').catch(() => [])
       ]);
@@ -220,7 +221,10 @@ export class ExamLogisticsModule {
     this._feeConfigs = (rawFeeCfg || []).filter(matchSchool);
     this._feePayments = (rawFeePay || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
-    this._students = institutionService.filterByActiveSchool(rawStudents || [])
+    const filteredBySchool = institutionService.filterByActiveSchool(rawStudents || []);
+    // Ensure Exam Fee collectors always see all students even if their profile lacks a campus tag
+    const stuSource = (filteredBySchool.length > 0 || !(rawStudents || []).length) ? filteredBySchool : (rawStudents || []);
+    this._students = [...stuSource]
       .sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
 
     // Unified, deduplicated staff list (merge staff_directory + profiles by email / normalized name / id)
@@ -312,6 +316,7 @@ export class ExamLogisticsModule {
         </div>
         ` : ''}
 
+        ${allowedTabs.length > 1 ? `
         <!-- Sub-navigation tabs (auto-dropdown via tab-dropdown.js) -->
         <div class="tms-segmented-tabs">
           ${showTab('halls') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'halls' ? 'active' : ''}" data-exlog-tab="halls">
@@ -342,6 +347,7 @@ export class ExamLogisticsModule {
             <i data-lucide="file-text"></i><span>Question Papers (A5)</span>
           </button>` : ''}
         </div>
+        ` : ''}
 
         <div id="exlog-body">
           ${this._subTab === 'halls' ? this._renderHallsView() : ''}

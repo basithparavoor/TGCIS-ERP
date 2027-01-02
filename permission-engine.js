@@ -274,6 +274,25 @@ export class PermissionEngine {
     return WindowPermissionsService.isWindowFull(user, windowKey);
   }
 
+  /**
+   * True when the signed-in user is scoped strictly to Exam Fee Collection
+   * (Finance / Accountant / exam_fees-only staff without full Exams or Admin access).
+   * Automatically becomes false once Admin enables Exams, Timetable, or other modules.
+   */
+  static isExamFeeOnlyFinance(userOverride = null) {
+    const user = userOverride || this._user();
+    if (!user || !user.role) return false;
+    if (this._isSuperAdmin(user)) return false;
+    const role = String(user.role || '').toLowerCase();
+    if (['super_admin', 'central_admin', 'admin', 'principal', 'coordinator', 'teacher', 'academic_director', 'deputy_director', 'chairman', 'md', 'dmd', 'student', 'parent'].includes(role)) {
+      return false;
+    }
+    const examsPerm = WindowPermissionsService.getWindowPermission(user, 'exams');
+    if (examsPerm === 'full' || examsPerm === 'view') return false;
+    const examFeePerm = WindowPermissionsService.getWindowPermission(user, 'exam_fees');
+    return ['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view';
+  }
+
   static canAccessModule(moduleId) {
     const user = this._user();
     if (!user || !user.role) return false;
@@ -283,6 +302,16 @@ export class PermissionEngine {
 
     if (this._isSuperAdmin(user) || user.role === TMS_CONFIG.roles.ADMIN) {
       return true;
+    }
+
+    // Strict Exam-Fee-Only Finance view: ONLY Dashboard + Exam Fee Collection (+ any module explicitly granted by Admin custom override)
+    if (this.isExamFeeOnlyFinance(user)) {
+      if (moduleId === 'dashboard' || moduleId === 'examinations') return true;
+      const custom = WindowPermissionsService.getUserCustomPermissions(user.id);
+      if (custom && (custom[moduleId] === 'full' || custom[moduleId] === 'view')) {
+        return true;
+      }
+      return false;
     }
 
     // Check Window-Level Permission override if set

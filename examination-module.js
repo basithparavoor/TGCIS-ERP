@@ -12,6 +12,7 @@ import { TMS_LOGO } from './logo.js';
 import { WhatsAppService } from './whatsapp-service.js';
 import { exportPdf, formatPdfFilename, shareContent } from './export-utils.js';
 import { ExamLogisticsModule } from './exam-logistics-module.js';
+import { PermissionEngine } from './permission-engine.js';
 
 export const STANDARD_SUBJECTS = [
   { code: 'ENG', name: 'English Language & Literature', maxTheory: 80, maxPractical: 20 },
@@ -81,9 +82,20 @@ export class ExaminationModule {
     const remedialCount = recordedList.filter(a => (a.percentage || 0) < 33).length;
     const passRate = recordedList.length ? `${Math.round((passCount / recordedList.length) * 100)}%` : '—';
 
+    const isFeeOnly = PermissionEngine.isExamFeeOnlyFinance();
     container.innerHTML = `
       <div class="tms-content-wrapper">
-        ${UIComponents.renderPageHeader({
+        ${isFeeOnly ? UIComponents.renderPageHeader({
+          title: 'Exam Fee Collection',
+          subtitle: 'Collect, verify, and issue receipts for student examination fees across all levels.',
+          breadcrumbs: [
+            { label: 'Finance Desk' },
+            { label: 'Exam Fee Collection', active: true }
+          ],
+          icon: 'indian-rupee',
+          badge: 'Exam Fee Desk',
+          actionsHtml: ''
+        }) : UIComponents.renderPageHeader({
           title: 'Examinations & Assessment Engine',
           subtitle: 'Exam halls, timetable, bench seating arrangement, Quran & Hifz oral exam, hall tickets, fees, invigilators & marks.',
           breadcrumbs: [

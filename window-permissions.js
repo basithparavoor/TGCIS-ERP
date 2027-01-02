@@ -345,7 +345,7 @@ export const DEFAULT_RBAC_MATRIX = {
     exams: "full", marks: "full", notices: "full", reports: "full"
   },
   finance: {
-    dashboard: "full", students: "view", exam_fees: "full", fees: "full", reports: "full", notices: "view"
+    dashboard: "full", exam_fees: "full"
   },
   hr: {
     dashboard: "full", attendance: "full", attendance_report: "full", faculty_leaves: "full",
