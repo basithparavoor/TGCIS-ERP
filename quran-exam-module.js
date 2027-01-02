@@ -1320,11 +1320,6 @@ export class QuranExamModule {
     const countBreakdown = Array.from(levelCounts.entries())
       .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
       .map(([lv, cnt]) => `${esc(lv)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
-    const chk = (label) => `
-      <div style="display:flex; align-items:center; gap:6px; padding:${compact2Up ? '2px 0' : '3.5px 0'}; border-bottom:0.5px dashed #cbd5e1;">
-        <span style="display:inline-block; width:${compact2Up ? '9.5px' : '11px'}; height:${compact2Up ? '9.5px' : '11px'}; border:1.2px solid #0b2239; border-radius:2px; flex-shrink:0;"></span>
-        <span>${esc(label)}</span>
-      </div>`;
     const invResolved = this._resolveHallInvigilator(hall)?.name || '';
 
     return `
@@ -1369,18 +1364,7 @@ export class QuranExamModule {
               <td style="border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'}; font-weight:800;">${invResolved ? esc(invResolved) : '________________________________'}</td>
             </tr>
           </table>
-          <div style="border:1px solid #cbd5e1; border-radius:6px; padding:${compact2Up ? '4px 8px' : '6px 9px'}; background:#f8fafc; font-size:${compact2Up ? '8.2px' : '8.9px'}; margin-bottom:${compact2Up ? '5px' : '8px'};">
-            <div style="font-size:${compact2Up ? '7.3px' : '8px'}; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:${compact2Up ? '2px' : '3px'};">Envelope Contents Checklist</div>
-            ${chk('Quran & Hifz Score Sheet (Recitation & Hifz Marks)')}
-            ${chk('Student Attendance & Signature Sheet')}
-            ${chk('Absentee / Special Remarks Sheet')}
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:${compact2Up ? '6px' : '16px'}; text-align:center; font-size:8px;">
-            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:${compact2Up ? '3px 4px' : '5px 4px'};"><div style="color:#64748b; font-weight:700; font-size:6.8px; text-transform:uppercase;">Present</div><div style="font-weight:900; font-size:${compact2Up ? '9.5px' : '11px'}; margin-top:1px;">_____</div></div>
-            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:${compact2Up ? '3px 4px' : '5px 4px'};"><div style="color:#64748b; font-weight:700; font-size:6.8px; text-transform:uppercase;">Absent</div><div style="font-weight:900; font-size:${compact2Up ? '9.5px' : '11px'}; margin-top:1px;">_____</div></div>
-            <div style="border:1px solid #cbd5e1; border-radius:5px; padding:${compact2Up ? '3px 4px' : '5px 4px'};"><div style="color:#64748b; font-weight:700; font-size:6.8px; text-transform:uppercase;">Checked</div><div style="font-weight:900; font-size:${compact2Up ? '9.5px' : '11px'}; margin-top:1px;">_____</div></div>
-          </div>
-          <table style="width:100%; border-collapse:collapse; border:none; font-size:${compact2Up ? '8.2px' : '8.8px'}; margin-top:${compact2Up ? '4px' : '8px'};">
+          <table style="width:100%; border-collapse:collapse; border:none; font-size:${compact2Up ? '8.2px' : '8.8px'}; margin-top:${compact2Up ? '16px' : '24px'};">
             <tr>
               <td style="width:40%; border:none; background:transparent; padding:0; vertical-align:bottom;">
                 <div style="height:${compact2Up ? '28px' : '38px'}; border-bottom:1.2px solid #0f172a; margin-bottom:2px;"></div>
