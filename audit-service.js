@@ -11,11 +11,32 @@ class AuditService {
   }
 
   async log(action, category, details = {}, entityRef = null) {
-    const user = authService.getCurrentUser() || {
-      id: 'system_daemon',
-      name: 'System Daemon',
-      role: 'system'
-    };
+    // Always attribute audit logs to the REAL authenticated actor (auth.uid()),
+    // even when Admin is previewing another user via View As User (prevents 403 RLS error
+    // and keeps the audit trail honest).
+    const actualUser = (authService.getActualUser ? authService.getActualUser() : null)
+      || authService.getCurrentUser()
+      || {
+        id: 'system_daemon',
+        name: 'System Daemon',
+        role: 'system'
+      };
+    const isPreview = authService.isViewingAsUser && authService.isViewingAsUser();
+    const previewUser = isPreview ? authService.getCurrentUser() : null;
+    const user = actualUser;
+
+    let serializedDetails;
+    if (previewUser) {
+      const base = (details && typeof details === 'object' && !Array.isArray(details))
+        ? details
+        : { message: typeof details === 'string' ? details : details };
+      serializedDetails = JSON.stringify({
+        ...base,
+        _viewingAs: { id: previewUser.id, name: previewUser.name, role: previewUser.role }
+      });
+    } else {
+      serializedDetails = typeof details === 'string' ? details : JSON.stringify(details);
+    }
 
     const entry = {
       id: 'AUD-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substr(2, 4).toUpperCase(),
@@ -27,7 +48,7 @@ class AuditService {
       action: action, // e.g., 'STUDENT_ENROLLED', 'ATTENDANCE_CORRECTION', 'FEE_PAYMENT_COLLECTED'
       category: category, // e.g., 'ACADEMIC', 'FINANCE', 'ATTENDANCE', 'AUTH', 'SECURITY'
       entityRef: entityRef, // e.g., 'TMS-STU-1001', 'INV-2024-001'
-      details: typeof details === 'string' ? details : JSON.stringify(details),
+      details: serializedDetails,
       ipAddress: null, // Client-side JS cannot determine the true source IP; leave unset.
       clientAgent: navigator.userAgent
     };
