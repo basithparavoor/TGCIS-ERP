@@ -118,6 +118,7 @@ export class QuranExamModule {
     const inv = this._resolveHallInvigilator(hall);
     if (inv?.id && u.id && inv.id === u.id) return true;
     if (inv?.name && u.name && inv.name.trim().toLowerCase() === u.name.trim().toLowerCase()) return true;
+    // Allow assigned Finance/accountant invigilators when resolved cleanly; otherwise only unassigned halls for teachers
     if (['teacher', 'mentor', 'boys_mentor'].includes(role) && !inv?.id && !inv?.name) return true;
     return false;
   }
@@ -186,10 +187,26 @@ export class QuranExamModule {
     this._evals = (rawEvals || []).filter(matchSchool);
     this._invigilators = (rawInv || []).filter(matchSchool);
 
+    // For non-admin Finance/exam-fee-only users scanning a Quran Score Sheet QR, restrict strictly to their own assigned hall(s)
+    const curUser = authService.getCurrentUser() || {};
+    const curRole = String(curUser.role || '').toLowerCase();
+    const isRestrictedInvig = !this._isAdmin() && ['finance', 'accountant'].includes(curRole);
+    const matchesCurrentUser = (h) => {
+      const inv = this._resolveHallInvigilator(h);
+      if (!inv) return false;
+      if (inv.id && curUser.id && String(inv.id) === String(curUser.id)) return true;
+      if (inv.name && curUser.name && String(inv.name).trim().toLowerCase() === String(curUser.name).trim().toLowerCase()) return true;
+      return false;
+    };
+    if (isRestrictedInvig) {
+      this._halls = this._halls.filter(matchesCurrentUser);
+    }
+
     if (!this._selectedHallId || !this._halls.some((h) => h.id === this._selectedHallId)) {
       this._selectedHallId = this._halls[0]?.id || '';
     }
     // Deep-link support from Score Sheet QR: #/examinations/quran?hall=H1 (or hall ID)
+    let qrDeniedHall = '';
     try {
       const hashStr = String(window.location.hash || '');
       const qIdx = hashStr.indexOf('?');
@@ -202,9 +219,14 @@ export class QuranExamModule {
             String(h.hallCode || '').trim().toLowerCase() === needle
           );
           if (matched) this._selectedHallId = matched.id;
+          else if (isRestrictedInvig) qrDeniedHall = hallParam.trim().toUpperCase();
         }
       }
     } catch (_) {}
+    if (qrDeniedHall && !this._halls.length) {
+      container.innerHTML = `<div class="card" style="text-align:center; padding:32px 20px;"><h3 style="margin:0 0 6px;">Hall ${esc(qrDeniedHall)} Not Assigned</h3><p style="color:var(--text-muted); margin:0;">You are not assigned as the invigilator for this Quran &amp; Hifz hall.</p></div>`;
+      return;
+    }
 
     const activeHall = this._halls.find((h) => h.id === this._selectedHallId) || null;
     const hallStudents = activeHall ? this._getHallStudents(activeHall) : [];

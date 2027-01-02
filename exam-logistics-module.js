@@ -1454,9 +1454,14 @@ export class ExamLogisticsModule {
     if (this._isAdminUser() || ['coordinator', 'exam_controller', 'teacher'].includes(role)) {
       return allTabs;
     }
+    const isQuranQrLink = String(window.location.hash || '').toLowerCase().includes('/examinations/quran');
+    const hasMyQuranDuty = () => this._getMyInvigilatorDuties(user, false).some((d) => this._isQuranDuty(d));
+
     if (PermissionEngine.isExamFeeOnlyFinance(user)) {
-      // Invigilation duties moved to the dedicated "My Duties & Tasks" tab (#/duties)
-      return ['fees'];
+      // Exam Fees by default; also unlock ONLY Quran hall marks entry when an assigned invigilator scans the Score Sheet QR
+      const allowed = ['fees'];
+      if (isQuranQrLink && hasMyQuranDuty()) allowed.push('quran');
+      return allowed;
     }
     const examsPerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exams')
@@ -1464,7 +1469,7 @@ export class ExamLogisticsModule {
     if (examsPerm === 'full' || examsPerm === 'view') {
       return allTabs;
     }
-    // Finance / Accountant / Exam-Fee-Only staff: Exam Fees only (invigilation is in My Duties & Tasks)
+    // Finance / Accountant / Exam-Fee-Only staff: Exam Fees only (plus assigned Quran hall when scanned via QR)
     const allowed = [];
     const examFeePerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exam_fees')
@@ -1472,6 +1477,7 @@ export class ExamLogisticsModule {
     if (['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view') {
       allowed.push('fees');
     }
+    if (isQuranQrLink && hasMyQuranDuty()) allowed.push('quran');
     return allowed.length ? allowed : ['fees'];
   }
 

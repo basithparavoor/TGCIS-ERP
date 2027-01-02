@@ -51,6 +51,16 @@ BEGIN
       OR lower(COALESCE(auth.jwt()->>''email'', '''')) = lower(''cmbasith786@gmail.com'')
     )';
   END IF;
+  IF to_regclass('public.quran_exam_evaluations') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS "quran_exam_evaluations_manage" ON public.quran_exam_evaluations';
+    EXECUTE 'CREATE POLICY "quran_exam_evaluations_manage" ON public.quran_exam_evaluations FOR ALL TO authenticated USING (
+      public.has_role(ARRAY[''admin'',''principal'',''coordinator'',''teacher'',''finance'',''accountant'',''super_admin''])
+      OR lower(COALESCE(auth.jwt()->>''email'', '''')) = lower(''cmbasith786@gmail.com'')
+    ) WITH CHECK (
+      public.has_role(ARRAY[''admin'',''principal'',''coordinator'',''teacher'',''finance'',''accountant'',''super_admin''])
+      OR lower(COALESCE(auth.jwt()->>''email'', '''')) = lower(''cmbasith786@gmail.com'')
+    )';
+  END IF;
 END $$;
 
 -- 2c. Ensure exam_invigilators has staff_email & staff_phone columns (prevents HTTP 400 on insert)
