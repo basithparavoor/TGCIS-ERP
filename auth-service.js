@@ -508,7 +508,12 @@ class AuthService {
         const raw = sessionStorage.getItem(this.viewAsKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.id) return parsed;
+          if (parsed && parsed.id) {
+            if (typeof window !== 'undefined') window.tmsViewAsUser = parsed;
+            return parsed;
+          }
+        } else if (typeof window !== 'undefined') {
+          window.tmsViewAsUser = null;
         }
       } catch (_) { /* ignore */ }
     }
@@ -519,6 +524,8 @@ class AuthService {
     if (!this._canRealUserPreview() || !profileObj) return false;
     const role = String(profileObj.role || 'teacher').toLowerCase();
     const isSuper = role === 'super_admin' || profileObj.isSuperAdmin === true || profileObj.is_super_admin === true;
+    const rawSid = String(profileObj.school_id || profileObj.schoolId || 'tgcis').trim().toLowerCase();
+    const normSid = (!rawSid || rawSid === 'tps') ? 'tgcis' : rawSid;
     const preview = {
       id: profileObj.id,
       email: (profileObj.email || '').toLowerCase().trim(),
@@ -528,16 +535,25 @@ class AuthService {
       isPending: role === 'pending' || profileObj.approvalStatus === 'pending' || profileObj.approval_status === 'pending',
       isRejected: role === 'rejected' || profileObj.isActive === false || profileObj.is_active === false,
       isActive: profileObj.isActive !== false && profileObj.is_active !== false,
+      approval_status: profileObj.approval_status || profileObj.approvalStatus || null,
       title: profileObj.title || role,
       scope: profileObj.scope || (isSuper ? TMS_CONFIG.scopes.SCHOOL_WIDE : TMS_CONFIG.scopes.OWN_RECORDS),
       department: profileObj.department || '—',
-      school_id: profileObj.school_id || profileObj.schoolId || 'tgcis',
-      schoolId: profileObj.school_id || profileObj.schoolId || 'tgcis',
+      school_id: normSid,
+      schoolId: normSid,
       campus: profileObj.campus || null,
+      assignedClass: profileObj.assignedClass || profileObj.assigned_class || null,
+      assignedSection: profileObj.assignedSection || profileObj.assigned_section || null,
+      assignedLevel: profileObj.assignedLevel || profileObj.assigned_level || null,
+      phone: profileObj.phone || '',
+      staff_id: profileObj.staff_id || profileObj.staffId || null,
+      studentId: profileObj.studentId || profileObj.student_id || null,
+      children: profileObj.children || null,
       access_mode: profileObj.access_mode || profileObj.accessMode || 'default',
       accessMode: profileObj.access_mode || profileObj.accessMode || 'default',
       custom_modules: profileObj.custom_modules || profileObj.customModules || null,
       customModules: profileObj.custom_modules || profileObj.customModules || null,
+      window_permissions: profileObj.window_permissions || profileObj.windowPermissions || null,
       permissions: profileObj.permissions || null,
       avatar: profileObj.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
       _isViewAsPreview: true

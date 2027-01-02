@@ -481,15 +481,40 @@ class InstitutionService {
   /* Active School Switcher & Context Management                               */
   /* -------------------------------------------------------------------------- */
 
-  getActiveSchoolId() {
+  _getEffectiveSessionUser() {
     try {
-      const user = (typeof window !== 'undefined' && (window.tmsCurrentUser || JSON.parse(localStorage.getItem('tms_auth_session') || '{}'))) || null;
-      if (user && user.role && !this.isUserCentralAdmin(user)) {
-        const assignedSchool = user.school_id || user.schoolId;
-        if (assignedSchool) return String(assignedSchool).toLowerCase();
+      if (typeof window !== 'undefined') {
+        const real = window.tmsCurrentUser || JSON.parse(localStorage.getItem('tms_auth_session') || 'null');
+        const realCanPreview = real && (
+          real.isSuperAdmin === true ||
+          ['super_admin', 'admin', 'central_admin'].includes(String(real.role || '').toLowerCase())
+        );
+        if (realCanPreview) {
+          const pv = window.tmsViewAsUser || JSON.parse(sessionStorage.getItem('tgcis_view_as_user') || 'null');
+          if (pv && pv.id) return pv;
+        }
+        return real || null;
       }
     } catch (e) {}
-    return this.activeSchoolId || 'all';
+    return null;
+  }
+
+  _normalizeCampusId(id) {
+    const s = String(id || '').trim().toLowerCase();
+    if (!s || s === 'tps') return 'tgcis';
+    return s;
+  }
+
+  getActiveSchoolId() {
+    try {
+      const user = this._getEffectiveSessionUser();
+      if (user && user.role && !this.isUserCentralAdmin(user)) {
+        const assignedSchool = user.school_id || user.schoolId;
+        return assignedSchool ? this._normalizeCampusId(assignedSchool) : 'tgcis';
+      }
+    } catch (e) {}
+    const active = this.activeSchoolId || 'all';
+    return String(active).toLowerCase() === 'tps' ? 'tgcis' : active;
   }
 
   isCentralManagementMode() {
@@ -529,7 +554,7 @@ class InstitutionService {
   setActiveSchoolId(id) {
     let targetId = id || 'all';
     try {
-      const user = (typeof window !== 'undefined' && (window.tmsCurrentUser || JSON.parse(localStorage.getItem('tms_auth_session') || '{}'))) || null;
+      const user = this._getEffectiveSessionUser();
       if (user && user.role && !this.isUserCentralAdmin(user)) {
         const assignedSchool = user.school_id || user.schoolId;
         if (assignedSchool) targetId = String(assignedSchool).toLowerCase();
@@ -581,7 +606,7 @@ class InstitutionService {
 
     let currentId = this.getActiveSchoolId();
     try {
-      const user = (typeof window !== 'undefined' && (window.tmsCurrentUser || JSON.parse(localStorage.getItem('tms_auth_session') || '{}'))) || null;
+      const user = this._getEffectiveSessionUser();
       if (user && user.role && !this.isUserCentralAdmin(user)) {
         const assignedSchool = user.school_id || user.schoolId;
         if (assignedSchool) currentId = String(assignedSchool).toLowerCase();
@@ -591,11 +616,9 @@ class InstitutionService {
     if (currentId === 'all') {
       return items; // In Central Group Mode, show all records across all schools
     }
-    const target = currentId.toLowerCase();
+    const target = this._normalizeCampusId(currentId);
     return items.filter(item => {
-      const sid = (item[schoolIdKey] || item.schoolId || item.school_code || '').toLowerCase();
-      // If item has no school_id, associate with default school 'tps'
-      if (!sid) return target === 'tps';
+      const sid = this._normalizeCampusId(item[schoolIdKey] || item.schoolId || item.school_code || '');
       return sid === target;
     });
   }
@@ -605,13 +628,13 @@ class InstitutionService {
     if (!record.school_id && !record.schoolId) {
       let currentId = this.getActiveSchoolId();
       try {
-        const user = (typeof window !== 'undefined' && (window.tmsCurrentUser || JSON.parse(localStorage.getItem('tms_auth_session') || '{}'))) || null;
+        const user = this._getEffectiveSessionUser();
         if (user && user.role && !this.isUserCentralAdmin(user)) {
           const assignedSchool = user.school_id || user.schoolId;
           if (assignedSchool) currentId = String(assignedSchool).toLowerCase();
         }
       } catch (e) {}
-      record.school_id = (currentId === 'all') ? 'tps' : currentId;
+      record.school_id = (currentId === 'all') ? 'tgcis' : this._normalizeCampusId(currentId);
     }
     return record;
   }

@@ -227,7 +227,7 @@ export class AdminModule {
 
     let profiles = [];
     try {
-      profiles = await dbService.select('profiles');
+      profiles = await dbService.select('profiles', null, true).catch(() => dbService.select('profiles'));
     } catch (e) {
       profiles = [];
     }
@@ -359,7 +359,7 @@ export class AdminModule {
   static renderViewAsUserTab(container, profiles = []) {
     const actual = authService.getActualUser ? authService.getActualUser() : authService.getCurrentUser();
     const activePreview = authService.isViewingAsUser && authService.isViewingAsUser() ? authService.getCurrentUser() : null;
-    const sorted = [...(profiles || [])].sort((a, b) => String(a.name || a.fullName || a.email || '').localeCompare(String(b.name || b.fullName || b.email || '')));
+    let sorted = [...(profiles || [])].sort((a, b) => String(a.name || a.fullName || a.email || '').localeCompare(String(b.name || b.fullName || b.email || '')));
 
     const renderList = (query = '') => {
       const q = query.trim().toLowerCase();
@@ -430,8 +430,9 @@ export class AdminModule {
               <h3 class="card-title">View As User (Role &amp; Sidebar Preview)</h3>
               <p class="card-desc" style="margin-top:2px;">Preview the ERP exactly as any user sees it — sidebar modules, desk duties, and permissions. Your real Admin session remains intact with an <strong>Exit View</strong> banner at the top.</p>
             </div>
-            <div class="ind-roster-controls">
-              <input type="text" class="form-input" id="view-as-search" placeholder="Search name, email, role, campus..." style="width:260px; max-width:100%; height:36px;">
+            <div class="ind-roster-controls" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <input type="text" class="form-input" id="view-as-search" placeholder="Search name, email, role, campus..." style="width:240px; max-width:100%; height:36px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-view-as-refresh" title="Reload latest roles & campuses from Supabase"><i data-lucide="refresh-cw"></i> Refresh</button>
             </div>
           </div>
         </div>
@@ -454,6 +455,20 @@ export class AdminModule {
 
     renderList('');
     container.querySelector('#view-as-search')?.addEventListener('input', (e) => renderList(e.target.value));
+    container.querySelector('#btn-view-as-refresh')?.addEventListener('click', async () => {
+      const btn = container.querySelector('#btn-view-as-refresh');
+      if (btn) { btn.disabled = true; }
+      try {
+        const fresh = await dbService.select('profiles', null, true);
+        sorted = [...(fresh || [])].sort((a, b) => String(a.name || a.fullName || a.email || '').localeCompare(String(b.name || b.fullName || b.email || '')));
+        renderList(container.querySelector('#view-as-search')?.value || '');
+        UIComponents.showToast('Loaded latest user roles & campuses from Supabase.', 'success');
+      } catch (err) {
+        UIComponents.showToast('Could not refresh profiles from Supabase.', 'warning');
+      } finally {
+        if (btn) { btn.disabled = false; }
+      }
+    });
   }
 
   static async refreshPendingBadges() {
@@ -4711,7 +4726,7 @@ export class AdminModule {
 
     let profiles = [];
     try {
-      profiles = await dbService.select('profiles');
+      profiles = await dbService.select('profiles', null, true).catch(() => dbService.select('profiles'));
     } catch (e) {
       profiles = [];
     }

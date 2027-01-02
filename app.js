@@ -618,6 +618,8 @@ if (!window._tgcisPresenceTimer) {
     }
     const pv = authService.getCurrentUser() || {};
     const actual = authService.getActualUser ? (authService.getActualUser() || {}) : {};
+    const pvSchool = institutionService.getActiveSchool ? institutionService.getActiveSchool() : null;
+    const pvCampus = pvSchool ? (pvSchool.code || pvSchool.shortName || '') : '';
     banner.style.display = 'flex';
     banner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:8px 18px; background:linear-gradient(90deg, #0f172a 0%, #1A659F 100%); color:#f8fafc; font-size:0.82rem; font-weight:600; border-bottom:2px solid #38bdf8; z-index:45; position:sticky; top:0;';
     banner.innerHTML = `
@@ -628,6 +630,7 @@ if (!window._tgcisPresenceTimer) {
         <span style="overflow:hidden; text-overflow:ellipsis;">
           Viewing as: <strong style="color:#fff;">${esc(pv.name || pv.email || 'User')}</strong>
           <span style="display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:rgba(255,255,255,0.16); color:#e0f2fe; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em;">${esc(String(pv.role || 'user').replace(/_/g, ' '))}</span>
+          ${pvCampus ? `<span style="display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:rgba(56,189,248,0.2); color:#bae6fd; font-size:0.7rem;">${esc(pvCampus)}</span>` : ''}
           <span style="opacity:0.78; margin-left:8px; font-weight:500;">(Signed in as ${esc(actual.name || actual.email || 'Admin')})</span>
         </span>
       </div>
@@ -657,11 +660,27 @@ if (!window._tgcisPresenceTimer) {
 
   bindGlobalEvents() {
     window.addEventListener('tgcis_view_as_changed', () => {
+      institutionService.syncConfigWithActiveSchool();
+      const brandH2 = document.querySelector('#sidebar-brand-box h2');
+      const brandP = document.querySelector('#sidebar-brand-box p');
+      const isCentralNow = institutionService.isCentralManagementMode();
+      const currentSchool = institutionService.getActiveSchool();
+      if (brandH2) {
+        const newTitle = isCentralNow ? 'TGCIS' : (currentSchool.shortName || currentSchool.name);
+        brandH2.innerText = newTitle;
+        brandH2.title = newTitle;
+      }
+      if (brandP) {
+        const newSub = isCentralNow ? 'Central ERP' : (currentSchool.code ? `Campus ERP • ${currentSchool.code}` : 'Campus ERP');
+        brandP.innerText = newSub;
+        brandP.title = newSub;
+      }
       this.renderViewAsBanner();
       this.syncUserIdentityUI();
       this.renderBranchSwitcher();
       this.populateSidebarNav();
-      if (window.location.hash === '#/dashboard') {
+      const curMod = (window.location.hash || '#/dashboard').replace(/^#\/?/, '').split(/[/?]/)[0] || 'dashboard';
+      if (curMod === 'dashboard') {
         this.handleRoute();
       } else {
         window.location.hash = '#/dashboard';
