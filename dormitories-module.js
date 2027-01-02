@@ -3,6 +3,7 @@
  * Adapted from INDUCCION's app/dormitories/page.tsx (TGCIS Royal Blue + Dark Hall Mode)
  */
 
+import { TMS_CONFIG } from './config.js';
 import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
@@ -11,6 +12,23 @@ import { downloadCsv } from './export-utils.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
+
+function _dormStuInitials(name) {
+  const parts = String(name || 'ST').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'ST';
+}
+
+function renderDormStudentAvatar(student, size = 36, clickable = true) {
+  const name = student?.fullName || 'Student';
+  const safeName = esc(name);
+  const initials = esc(_dormStuInitials(name));
+  const photo = String(student?.photo || '').trim();
+  const base = `width:${size}px; height:${size}px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-size:${Math.round(size * 0.34)}px; font-weight:800; color:#1A659F; background:#e0f2fe; border:1.5px solid #bae6fd; overflow:hidden;`;
+  if (photo) {
+    return `<span class="${clickable ? 'dorm-stu-avatar' : ''}" ${clickable ? `data-photo="${esc(photo)}" data-name="${safeName}" title="Click to preview photo"` : ''} style="${base}${clickable ? ' cursor:pointer;' : ''}"><img src="${esc(photo)}" alt="${safeName}" style="width:100%; height:100%; object-fit:cover; object-position:top; display:block;" onerror="this.remove(); this.parentElement.textContent='${initials}'; this.parentElement.style.cursor='default';"></span>`;
+  }
+  return `<span style="${base}">${initials}</span>`;
+}
 
 function getSeatLabel(dorm, idx) {
   const custom = Array.isArray(dorm.seatNumbers) ? dorm.seatNumbers[idx - 1] : null;
@@ -28,24 +46,58 @@ function buildSeatSequence(maxSeats, prefix = '', startNum = 1) {
 export class DormitoriesModule {
   static _dorms = [];
   static _students = [];
-  static _filters = { search: '', dorm: 'all', state: 'all', gender: 'all' };
+  static _levelMap = {}; // { [dormId]: ['Level 1', ...] }
+  static _filters = { search: '', dorm: 'all', level: 'all', state: 'all', gender: 'all' };
   static _page = 1;
   static _pageSize = 10;
+
+  static _levelMapSettingId(schoolId = null) {
+    const sid = String(schoolId || institutionService.getActiveSchoolId() || 'tgcis').toLowerCase();
+    return `dorm_level_map_${sid === 'all' ? 'tgcis' : sid}`;
+  }
+
+  static _getAllLevels() {
+    const cfg = Array.isArray(TMS_CONFIG?.academic?.levels) && TMS_CONFIG.academic.levels.length
+      ? TMS_CONFIG.academic.levels
+      : ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8'];
+    const extra = this._students.map((s) => String(s.level || '').trim()).filter(Boolean);
+    return Array.from(new Set([...cfg, ...extra])).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  static _getDormLevels(dormId) {
+    const arr = this._levelMap?.[dormId];
+    return Array.isArray(arr) ? arr.filter(Boolean) : [];
+  }
+
+  static async _saveLevelMap() {
+    const sid = this._levelMapSettingId();
+    try { localStorage.setItem(sid, JSON.stringify(this._levelMap || {})); } catch (_) {}
+    await dbService.upsert('app_settings', { id: sid, value: this._levelMap || {} }).catch(() => {});
+  }
 
   static async render(container) {
     this._container = container;
     let rawDorms = [];
     let rawStudents = [];
+    let rawSettings = [];
     try {
-      [rawDorms, rawStudents] = await Promise.all([
+      [rawDorms, rawStudents, rawSettings] = await Promise.all([
         dbService.select('dormitories'),
-        dbService.select('students')
+        dbService.select('students'),
+        dbService.select('app_settings').catch(() => [])
       ]);
     } catch (e) {
       console.warn('Dormitories load error:', e);
     }
 
     const activeSchoolId = institutionService.getActiveSchoolId();
+    const settingId = this._levelMapSettingId(activeSchoolId);
+    let savedMap = (rawSettings || []).find((r) => r && (r.id === settingId || r.key === settingId))?.value || null;
+    if (!savedMap && typeof localStorage !== 'undefined') {
+      try { savedMap = JSON.parse(localStorage.getItem(settingId) || 'null'); } catch (_) {}
+    }
+    this._levelMap = (savedMap && typeof savedMap === 'object' && !Array.isArray(savedMap)) ? { ...savedMap } : {};
+
     this._dorms = (rawDorms || [])
       .filter((d) => !activeSchoolId || activeSchoolId === 'all' || !d.schoolId || d.schoolId === activeSchoolId)
       .sort((a, b) => Number(a.displayOrder || 1) - Number(b.displayOrder || 1));
@@ -73,6 +125,7 @@ export class DormitoriesModule {
         if (filter.dorm === '__missing__' && s.dormitoryId) return false;
         if (filter.dorm !== '__missing__' && s.dormitoryId !== filter.dorm) return false;
       }
+      if (filter.level && filter.level !== 'all' && String(s.level || '') !== filter.level) return false;
       if (filter.state === 'assigned' && !s.dormitoryId) return false;
       if (filter.state === 'unassigned' && s.dormitoryId) return false;
       if (filter.gender !== 'all') {
@@ -99,6 +152,7 @@ export class DormitoriesModule {
           badge: `${occupiedCount} / ${totalCapacity} Occupied`,
           actionsHtml: `
             <button type="button" class="btn btn-secondary" id="btn-dorm-export"><i data-lucide="download"></i> Export CSV</button>
+            <button type="button" class="btn btn-secondary" id="btn-dorm-create-by-level"><i data-lucide="layers"></i> Create by Levels</button>
             <button type="button" class="btn btn-secondary" id="btn-dorm-auto-assign"><i data-lucide="wand-2"></i> Auto-Assign Pending</button>
             <button type="button" class="btn btn-primary" id="btn-dorm-add"><i data-lucide="plus"></i> Add Dormitory</button>
           `
@@ -119,6 +173,10 @@ export class DormitoriesModule {
             const used = occ.size;
             const pct = Math.min(100, Math.round((used / max) * 100));
             const scopeBadge = '<span class="badge badge-info">Boys</span>';
+            const dormLevels = this._getDormLevels(d.id);
+            const levelBadges = dormLevels.length
+              ? dormLevels.map((lv) => `<span class="badge badge-success" style="font-size:0.7rem;">${esc(lv)}</span>`).join('')
+              : '<span class="badge badge-secondary" style="font-size:0.7rem;">All Levels</span>';
             const seatTiles = [];
             for (let i = 1; i <= max; i++) {
               const st = occ.get(i);
@@ -149,6 +207,7 @@ export class DormitoriesModule {
                       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <h3 class="card-title" style="margin:0;">${esc(d.roomName)}</h3>
                         ${scopeBadge}
+                        ${levelBadges}
                       </div>
                       <p class="card-desc" style="margin:2px 0 0;">
                         ${used} / ${max} beds occupied (${pct}%)${d.notes ? ' · ' + esc(d.notes) : ''}
@@ -187,6 +246,10 @@ export class DormitoriesModule {
                 <p class="card-desc" style="margin-top:2px;">Search, filter, assign, or transfer dormitory beds across all enrolled students.</p>
               </div>
               <div class="ind-roster-controls">
+                <select class="form-select" id="dorm-filter-level" style="height:38px; min-width:128px; border-radius:12px;">
+                  <option value="all" ${filter.level === 'all' ? 'selected' : ''}>All Levels</option>
+                  ${this._getAllLevels().map((lv) => `<option value="${esc(lv)}" ${filter.level === lv ? 'selected' : ''}>${esc(lv)}</option>`).join('')}
+                </select>
                 <select class="form-select" id="dorm-filter-room" style="height:38px; min-width:136px; border-radius:12px;">
                   <option value="all" ${filter.dorm === 'all' ? 'selected' : ''}>All Rooms</option>
                   <option value="__missing__" ${filter.dorm === '__missing__' ? 'selected' : ''}>Missing Bed (${unassignedCount})</option>
@@ -219,7 +282,12 @@ export class DormitoriesModule {
                   const d = s.dormitoryId ? dormMap.get(s.dormitoryId) : null;
                   return `
                     <tr>
-                      <td style="font-weight:700;">${esc(s.fullName)}</td>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          ${renderDormStudentAvatar(s, 36, true)}
+                          <span style="font-weight:700;">${esc(s.fullName)}</span>
+                        </div>
+                      </td>
                       <td><span class="tms-id-badge">${esc(s.admissionNo || '—')}</span></td>
                       <td>
                         ${s.level ? `<span class="badge badge-info">${esc(s.level)}</span>` : ''}
@@ -246,9 +314,12 @@ export class DormitoriesModule {
               return `
                 <div class="ind-mobile-row">
                   <div class="ind-mobile-row-top">
-                    <div style="min-width:0;">
-                      <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
-                      <div class="ind-mobile-row-sub">${esc(s.level || 'No Level')} · ${esc(s.grade || 'No class')}</div>
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      ${renderDormStudentAvatar(s, 38, true)}
+                      <div style="min-width:0;">
+                        <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
+                        <div class="ind-mobile-row-sub">${esc(s.level || 'No Level')} · ${esc(s.grade || 'No class')}</div>
+                      </div>
                     </div>
                     <span class="tms-id-badge">${esc(s.admissionNo || '—')}</span>
                   </div>
@@ -281,6 +352,7 @@ export class DormitoriesModule {
   static _bindEvents(container, dormMap, occupantsByDorm, filteredStudents) {
     container.querySelector('#btn-dorm-add')?.addEventListener('click', () => this.openDormModal(null));
     container.querySelector('#btn-dorm-empty-add')?.addEventListener('click', () => this.openDormModal(null));
+    container.querySelector('#btn-dorm-create-by-level')?.addEventListener('click', () => this.openCreateByLevelsModal());
     container.querySelector('#btn-dorm-auto-assign')?.addEventListener('click', () => this.autoAssignPending());
     container.querySelector('#btn-dorm-export')?.addEventListener('click', () => {
       const header = ['Admission No', 'Student Name', 'Level', 'School Class', 'Dormitory', 'Seat / Bed', 'Guardian Phone'];
@@ -323,9 +395,29 @@ export class DormitoriesModule {
           await dbService.update('students', s.id, { dormitoryId: null, dormSeatIndex: null, dormSeatNo: null });
         }
         await dbService.delete('dormitories', d.id);
+        if (this._levelMap && this._levelMap[d.id]) {
+          delete this._levelMap[d.id];
+          await this._saveLevelMap();
+        }
         await auditService.log('DORMITORY_DELETED', 'DORMITORIES', { roomName: d.roomName }, d.id);
         UIComponents.showToast(`Deleted "${d.roomName}".`, 'success');
         await this.render(container);
+      });
+    });
+
+    // Student Photo Click-to-Preview
+    container.querySelectorAll('.dorm-stu-avatar[data-photo]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = el.dataset.photo;
+        const name = el.dataset.name || 'Student Photo';
+        if (!url) return;
+        UIComponents.openModal({
+          title: name,
+          bodyHtml: `<div style="display:flex; justify-content:center; align-items:center; padding:6px;"><img src="${esc(url)}" alt="${esc(name)}" style="max-width:100%; max-height:68vh; border-radius:14px; object-fit:contain; box-shadow:0 12px 30px rgba(15,23,42,0.2);"></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`,
+          maxWidth: '460px'
+        });
       });
     });
 
@@ -346,10 +438,16 @@ export class DormitoriesModule {
     });
 
     // Filters
+    const levelSel = container.querySelector('#dorm-filter-level');
     const roomSel = container.querySelector('#dorm-filter-room');
     const stateSel = container.querySelector('#dorm-filter-state');
     const searchEl = container.querySelector('#dorm-filter-search');
 
+    levelSel?.addEventListener('change', () => {
+      this._filters.level = levelSel.value;
+      this._page = 1;
+      this.render(container);
+    });
     roomSel?.addEventListener('change', () => {
       this._filters.dorm = roomSel.value;
       this._page = 1;
@@ -415,9 +513,23 @@ export class DormitoriesModule {
             <label class="form-label">Display Order</label>
             <input type="number" class="form-input" id="dm-order" min="1" value="${Number(dorm?.displayOrder || nextOrder)}">
           </div>
-          <div class="form-group">
+          <div class="form-group" style="grid-column:1/-1;">
             <label class="form-label">Notes (Optional)</label>
             <input class="form-input" id="dm-notes" value="${esc(dorm?.notes || '')}" placeholder="Floor, wing, warden...">
+          </div>
+          <div class="form-group" style="grid-column:1/-1;">
+            <label class="form-label">Assigned Levels <span style="font-weight:500; color:var(--text-muted);">(leave unchecked for All Levels)</span></label>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
+              ${(() => {
+                const curLvs = new Set(isEdit ? this._getDormLevels(dorm.id) : []);
+                return this._getAllLevels().map((lv) => `
+                  <label style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card, #ffffff); font-size:0.8rem; font-weight:700; cursor:pointer;">
+                    <input type="checkbox" class="dm-level-chk" value="${esc(lv)}" ${curLvs.has(lv) ? 'checked' : ''} style="width:14px; height:14px;">
+                    <span>${esc(lv)}</span>
+                  </label>
+                `).join('');
+              })()}
+            </div>
           </div>
         </div>
         <div style="margin-top:12px; padding:12px; border:1px solid var(--border-color); border-radius:12px; background:var(--bg-subtle, #f8fafc);">
@@ -437,7 +549,7 @@ export class DormitoriesModule {
       title: isEdit ? `Edit Dormitory — ${dorm.roomName}` : 'Add New Dormitory',
       bodyHtml,
       footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-dm-save">${isEdit ? 'Save Changes' : 'Create Dormitory'}</button>
       `,
       maxWidth: '640px'
@@ -493,12 +605,21 @@ export class DormitoriesModule {
         notes: document.getElementById('dm-notes')?.value.trim() || null
       };
 
+      const selectedLevels = Array.from(document.querySelectorAll('.dm-level-chk:checked')).map((c) => c.value);
+
       if (isEdit) {
         await dbService.update('dormitories', dorm.id, payload);
-        await auditService.log('DORMITORY_UPDATED', 'DORMITORIES', { roomName, maxSeats }, dorm.id);
+        if (selectedLevels.length) this._levelMap[dorm.id] = selectedLevels;
+        else delete this._levelMap[dorm.id];
+        await this._saveLevelMap();
+        await auditService.log('DORMITORY_UPDATED', 'DORMITORIES', { roomName, maxSeats, levels: selectedLevels }, dorm.id);
       } else {
-        await dbService.insert('dormitories', payload);
-        await auditService.log('DORMITORY_CREATED', 'DORMITORIES', { roomName, maxSeats });
+        const created = await dbService.insert('dormitories', payload);
+        if (created?.id && selectedLevels.length) {
+          this._levelMap[created.id] = selectedLevels;
+          await this._saveLevelMap();
+        }
+        await auditService.log('DORMITORY_CREATED', 'DORMITORIES', { roomName, maxSeats, levels: selectedLevels });
       }
       UIComponents.closeModal();
       UIComponents.showToast(isEdit ? `Updated "${roomName}".` : `Created "${roomName}" with ${maxSeats} beds.`, 'success');
@@ -508,14 +629,129 @@ export class DormitoriesModule {
     UIComponents.refreshIcons();
   }
 
+  static openCreateByLevelsModal() {
+    const allLevels = this._getAllLevels();
+    const existingByLv = new Set();
+    this._dorms.forEach((d) => this._getDormLevels(d.id).forEach((lv) => existingByLv.add(lv)));
+    const countForLv = (lv) => this._students.filter((s) => String(s.level || '') === lv).length;
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:0.84rem; color:var(--text-muted);">
+          Select the <strong>Levels</strong> you want to create dedicated dormitories for. Each room will be linked to its level automatically for filtering &amp; Auto-Assign.
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Room Name Template</label>
+            <input type="text" class="form-input" id="cbl-name-tpl" value="{LEVEL} Dormitory">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Seat Prefix Template</label>
+            <input type="text" class="form-input font-mono" id="cbl-pfx-tpl" value="L{N}-">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Beds per Room (min)</label>
+            <input type="number" class="form-input" id="cbl-seats" min="1" max="200" value="12">
+          </div>
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.82rem; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="cbl-fit-count" checked style="width:15px; height:15px;">
+          Auto-size beds to match each level's student count (if higher than min)
+        </label>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
+          ${allLevels.map((lv) => {
+            const cnt = countForLv(lv);
+            const hasDorm = existingByLv.has(lv);
+            return `
+              <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card, #ffffff); cursor:pointer;">
+                <span style="display:inline-flex; align-items:center; gap:7px; font-weight:700; font-size:0.82rem;">
+                  <input type="checkbox" class="cbl-lv-chk" value="${esc(lv)}" ${!hasDorm ? 'checked' : ''} style="width:15px; height:15px;">
+                  <span>${esc(lv)}</span>
+                </span>
+                <span style="font-size:0.7rem; color:${hasDorm ? '#059669' : 'var(--text-muted)'}; font-weight:700;">${hasDorm ? 'Exists' : `${cnt} stu`}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>
+        <div style="font-size:0.74rem; color:var(--text-muted);">
+          Tip: Use <code>{LEVEL}</code> for full level name (e.g. <em>Level 1</em>) and <code>{N}</code> for number (e.g. <em>1</em>).
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: 'Create Dormitories Based on Levels',
+      bodyHtml,
+      maxWidth: '640px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-cbl-create"><i data-lucide="layers"></i> Create Selected Dorms</button>
+      `
+    });
+    UIComponents.refreshIcons();
+
+    document.getElementById('btn-cbl-create')?.addEventListener('click', async () => {
+      const selected = Array.from(document.querySelectorAll('.cbl-lv-chk:checked')).map((c) => c.value);
+      if (!selected.length) {
+        UIComponents.showToast('Select at least one level.', 'warning');
+        return;
+      }
+      const nameTpl = document.getElementById('cbl-name-tpl')?.value.trim() || '{LEVEL} Dormitory';
+      const pfxTpl = document.getElementById('cbl-pfx-tpl')?.value ?? 'L{N}-';
+      const minSeats = Math.max(1, Number(document.getElementById('cbl-seats')?.value || 12));
+      const fitCount = Boolean(document.getElementById('cbl-fit-count')?.checked);
+      const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
+
+      const btn = document.getElementById('btn-cbl-create');
+      if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }
+
+      let nextOrder = this._dorms.length + 1;
+      let createdCount = 0;
+      for (const lv of selected) {
+        const numMatch = String(lv).match(/\d+/);
+        const lvNum = numMatch ? numMatch[0] : String(nextOrder);
+        const roomName = nameTpl.replace(/\{LEVEL\}/gi, lv).replace(/\{N\}/gi, lvNum);
+        const seatPrefix = pfxTpl.replace(/\{LEVEL\}/gi, lv.replace(/\s+/g, '')).replace(/\{N\}/gi, lvNum);
+        const stuCnt = countForLv(lv);
+        const maxSeats = fitCount ? Math.max(minSeats, stuCnt) : minSeats;
+        const payload = {
+          schoolId,
+          roomName,
+          genderScope: 'MALE',
+          maxSeats,
+          seatPrefix,
+          seatStartNumber: 1,
+          seatNumbers: buildSeatSequence(maxSeats, seatPrefix, 1),
+          displayOrder: nextOrder++,
+          notes: `Dedicated dormitory for ${lv}`
+        };
+        // eslint-disable-next-line no-await-in-loop
+        const rec = await dbService.insert('dormitories', payload);
+        if (rec?.id) {
+          this._levelMap[rec.id] = [lv];
+          createdCount++;
+        }
+      }
+      await this._saveLevelMap();
+      await auditService.log('DORMITORIES_CREATED_BY_LEVEL', 'DORMITORIES', { levels: selected, count: createdCount });
+      UIComponents.closeModal();
+      UIComponents.showToast(`Created ${createdCount} level-based dormitor${createdCount === 1 ? 'y' : 'ies'}!`, 'success');
+      await this.render(this._container);
+    });
+  }
+
   static openTransferModal(student, dormMap, occupantsByDorm) {
     if (!this._dorms.length) {
       UIComponents.showToast('Create at least one dormitory first.', 'warning');
       return;
     }
     const bodyHtml = `
-      <div style="font-size:0.86rem; color:var(--text-muted); margin-bottom:14px;">
-        Assign or transfer bed for <strong style="color:var(--text-main);">${esc(student.fullName)}</strong> (${esc(student.admissionNo)}).
+      <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-subtle, #f8fafc); margin-bottom:14px;">
+        ${renderDormStudentAvatar(student, 46, false)}
+        <div style="font-size:0.86rem; color:var(--text-muted);">
+          Assign or transfer bed for <strong style="color:var(--text-main); display:block; font-size:0.95rem;">${esc(student.fullName)}</strong>
+          <span class="font-mono" style="color:#1A659F; font-weight:700;">${esc(student.admissionNo || '—')}</span>${student.level ? ` · ${esc(student.level)}` : ''}
+        </div>
       </div>
       <div class="form-group" style="margin-bottom:12px;">
         <label class="form-label">Select Dormitory Room</label>
@@ -534,7 +770,7 @@ export class DormitoriesModule {
       bodyHtml,
       footerHtml: `
         ${student.dormitoryId ? `<button type="button" class="btn btn-secondary" id="btn-tr-unassign" style="color:#ef4444; margin-right:auto;">Unassign Bed</button>` : ''}
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-tr-save">Save Bed Seat</button>
       `,
       maxWidth: '500px'
@@ -594,39 +830,55 @@ export class DormitoriesModule {
   }
 
   static openEmptySeatPicker(dorm, seatIdx, seatLabel) {
+    const dormLevels = this._getDormLevels(dorm.id);
+    const hasLevelScope = dormLevels.length > 0;
     const unassigned = this._students.filter((s) => !s.dormitoryId);
     const bodyHtml = `
-      <div style="font-size:0.86rem; color:var(--text-muted); margin-bottom:12px;">
-        Assign a student to <strong>${esc(dorm.roomName)}</strong> — Seat <span class="badge badge-info font-mono">${esc(seatLabel)}</span>.
+      <div style="font-size:0.86rem; color:var(--text-muted); margin-bottom:10px;">
+        Assign a student to <strong>${esc(dorm.roomName)}</strong> — Seat <span class="badge badge-info font-mono">${esc(seatLabel)}</span>${hasLevelScope ? ` (${esc(dormLevels.join(', '))})` : ''}.
       </div>
+      ${hasLevelScope ? `
+        <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.8rem; font-weight:700; margin-bottom:10px; cursor:pointer;">
+          <input type="checkbox" id="slot-only-dorm-lv" checked style="width:14px; height:14px;">
+          Show only ${esc(dormLevels.join(', '))} students
+        </label>
+      ` : ''}
       <input type="text" class="form-input" id="slot-search-inp" placeholder="Search unassigned student name or ID..." style="margin-bottom:12px;">
       <div id="slot-candidates" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
     `;
     UIComponents.openModal({
       title: `Assign Seat ${seatLabel}`,
       bodyHtml,
-      footerHtml: `<button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>`,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`,
       maxWidth: '500px'
     });
 
-    const renderList = (q = '') => {
+    const renderList = () => {
       const box = document.getElementById('slot-candidates');
       if (!box) return;
+      const q = document.getElementById('slot-search-inp')?.value || '';
+      const onlyLv = hasLevelScope && Boolean(document.getElementById('slot-only-dorm-lv')?.checked);
       const needle = q.trim().toLowerCase();
-      const matches = unassigned.filter((s) => !needle || `${s.fullName} ${s.admissionNo} ${s.level || ''}`.toLowerCase().includes(needle));
+      const matches = unassigned.filter((s) => {
+        if (onlyLv && !dormLevels.includes(String(s.level || ''))) return false;
+        return !needle || `${s.fullName} ${s.admissionNo} ${s.level || ''}`.toLowerCase().includes(needle);
+      });
       if (!matches.length) {
-        box.innerHTML = `<div style="padding:20px; text-align:center; color:var(--text-muted); font-size:0.84rem;">No unassigned students matching "${esc(q)}".</div>`;
+        box.innerHTML = `<div style="padding:20px; text-align:center; color:var(--text-muted); font-size:0.84rem;">No unassigned students matching this filter.</div>`;
         return;
       }
-      box.innerHTML = matches.slice(0, 40).map((s) => `
+      box.innerHTML = matches.slice(0, 40).map((s) => {
+        const lvMatch = hasLevelScope && dormLevels.includes(String(s.level || ''));
+        return `
         <button type="button" class="ind-picker-row" data-pick-stu="${esc(s.id)}">
           <div>
-            <div style="font-weight:700; font-size:0.88rem;">${esc(s.fullName)}</div>
+            <div style="font-weight:700; font-size:0.88rem;">${esc(s.fullName)} ${lvMatch ? '<span class="badge badge-success" style="font-size:0.62rem;">Level Match</span>' : ''}</div>
             <div style="font-size:0.75rem; color:var(--text-muted);">${esc(s.admissionNo)} · ${esc(s.level || 'No Level')}</div>
           </div>
           <span class="badge badge-info">+ Place</span>
         </button>
-      `).join('');
+      `;
+      }).join('');
       box.querySelectorAll('[data-pick-stu]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const st = this._students.find((x) => x.id === btn.dataset.pickStu);
@@ -640,7 +892,8 @@ export class DormitoriesModule {
       });
     };
     renderList();
-    document.getElementById('slot-search-inp')?.addEventListener('input', (e) => renderList(e.target.value));
+    document.getElementById('slot-search-inp')?.addEventListener('input', renderList);
+    document.getElementById('slot-only-dorm-lv')?.addEventListener('change', renderList);
   }
 
   static async autoAssignPending() {
@@ -669,19 +922,39 @@ export class DormitoriesModule {
     });
 
     let placed = 0;
+    const findOpenSeatIn = (d) => {
+      const used = occupied.get(d.id) || new Set();
+      for (let i = 1; i <= Number(d.maxSeats || 1); i++) {
+        if (!used.has(i)) {
+          used.add(i);
+          occupied.set(d.id, used);
+          return { d, idx: i, lbl: getSeatLabel(d, i) };
+        }
+      }
+      return null;
+    };
+
     for (const s of pending) {
+      const sLv = String(s.level || '').trim();
       let target = null;
-      for (const d of this._dorms) {
-        const used = occupied.get(d.id) || new Set();
-        for (let i = 1; i <= Number(d.maxSeats || 1); i++) {
-          if (!used.has(i)) {
-            target = { d, idx: i, lbl: getSeatLabel(d, i) };
-            used.add(i);
-            occupied.set(d.id, used);
-            break;
+      // 1st priority: dormitory explicitly assigned to this student's level
+      if (sLv) {
+        for (const d of this._dorms) {
+          const dLvs = this._getDormLevels(d.id);
+          if (dLvs.length && dLvs.includes(sLv)) {
+            target = findOpenSeatIn(d);
+            if (target) break;
           }
         }
-        if (target) break;
+      }
+      // 2nd priority: open All-Level (unrestricted) dormitory
+      if (!target) {
+        for (const d of this._dorms) {
+          if (!this._getDormLevels(d.id).length) {
+            target = findOpenSeatIn(d);
+            if (target) break;
+          }
+        }
       }
       if (target) {
         // eslint-disable-next-line no-await-in-loop
