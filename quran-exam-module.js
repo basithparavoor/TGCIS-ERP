@@ -15,6 +15,11 @@ import { TMS_CONFIG, formatDateDDMMYYYY, formatTime12h } from './config.js';
 import { downloadCsv, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
+const controllerSignUrl = () => {
+  try { return new URL('./assets/exam-controller-sign.png', window.location.href).href; } catch (_) { return './assets/exam-controller-sign.png'; }
+};
+const renderControllerSignBox = (maxH = 40, width = 220) =>
+  `<div style="height:${maxH + 2}px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:${width}px; margin-left:auto; display:flex; align-items:flex-end; justify-content:center;"><img src="${esc(controllerSignUrl())}" alt="Controller Signature" style="max-height:${maxH}px; max-width:115px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>`;
 const esc = (v) => UIComponents.escapeHtml(v == null ? '' : String(v));
 
 function fmtTime12(hhmm) {
@@ -961,7 +966,7 @@ export class QuranExamModule {
               <div style="color:#475569;">${esc(invName)}</div>
             </td>
             <td style="width:45%; vertical-align:bottom; text-align:right;">
-              <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:230px; margin-left:auto;"></div>
+              ${renderControllerSignBox(40, 230)}
               <div><strong>Controller of Examinations</strong></div>
               <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
             </td>
@@ -1042,7 +1047,7 @@ export class QuranExamModule {
               <div style="color:#475569;">${esc(hall.invigilatorName || '_________________________')}</div>
             </td>
             <td style="width:45%; vertical-align:bottom; text-align:right;">
-              <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px; margin-left:auto;"></div>
+              ${renderControllerSignBox(40, 220)}
               <div><strong>Controller of Examinations</strong></div>
               <div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div>
             </td>
@@ -1185,7 +1190,7 @@ export class QuranExamModule {
                 <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
               </td>
               <td style="width:40%; vertical-align:bottom; text-align:right;">
-                <div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
+                <div style="height:40px; border-bottom:1.2px solid #0b2239; margin-bottom:3px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:38px; max-width:112px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>
                 <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
                 <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
               </td>
@@ -1247,7 +1252,7 @@ export class QuranExamModule {
             <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #334155; padding:7px 5px; width:42px;">#</th><th style="border:1px solid #334155; padding:7px 7px; width:100px; text-align:left;">Reg ID</th><th style="border:1px solid #334155; padding:7px 7px; text-align:left;">Student Name</th><th style="border:1px solid #334155; padding:7px 5px; width:70px;">Level</th><th style="border:1px solid #334155; padding:7px 7px; width:145px;">Signature</th></tr></thead>
             <tbody>${list.map((s, i) => `<tr><td style="border:1px solid #475569; padding:10px 5px; text-align:center; font-weight:800;">${i + 1}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #475569; padding:10px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #475569; padding:10px 7px;">&nbsp;</td></tr>`).join('')}</tbody>
           </table>
-          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10.5px;"><tr><td style="width:45%;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; text-align:right;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px; margin-left:auto;"></div><strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10.5px;"><tr><td style="width:45%; vertical-align:bottom;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; vertical-align:bottom; text-align:right;">${renderControllerSignBox(38, 220)}<strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
           ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Sign Sheet • ${hall.hallCode}` })}
         </div>`);
 
@@ -1260,7 +1265,7 @@ export class QuranExamModule {
             <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #64748b; padding:5px 4px; width:30px;">#</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left; width:82px;">Reg ID</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Student Name</th><th style="border:1px solid #64748b; padding:5px 5px; width:56px;">Level</th><th style="border:1px solid #64748b; padding:5px 5px; width:68px;">Recitation (/${recMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:62px;">Hifz (/${hifzMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:60px;">Total (/${totMax})</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Remarks</th></tr></thead>
             <tbody>${list.map((s, i) => { const ev = this._getEval(hall.id, s.id); return `<tr><td style="border:1px solid #94a3b8; padding:6px 4px; text-align:center;">${i + 1}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.recitationMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.hifzMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:800;">${ev?.totalMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-size:8.4px;">${esc(ev?.remarks || '')}</td></tr>`; }).join('')}</tbody>
           </table>
-          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10px;"><tr><td style="width:45%;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; text-align:right;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px; margin-left:auto;"></div><strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10px;"><tr><td style="width:45%; vertical-align:bottom;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; vertical-align:bottom; text-align:right;">${renderControllerSignBox(38, 220)}<strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
           ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Score Sheet • ${hall.hallCode}` })}
         </div>`);
 
@@ -1280,7 +1285,7 @@ export class QuranExamModule {
             <tr><td style="background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Exam Subject</td><td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">QURAN &amp; HIFZ ORAL EXAM</td></tr>
             <tr><td style="background:#f8fafc; font-weight:700; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td><td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${esc(invName)}</td></tr>
           </table>
-          <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-top:26px;"><tr><td style="width:40%;"><div style="height:36px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div><strong>Invigilator's Signature</strong><div style="font-size:7.8px; color:#475569;">${esc(invName)}</div></td><td style="width:20%; text-align:center;"><div style="display:inline-flex; width:54px; height:54px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800;">SEAL</div></td><td style="width:40%; text-align:right;"><div style="height:36px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div><strong>Controller of Examinations</strong><div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          <table style="width:100%; border-collapse:collapse; font-size:8.8px; margin-top:26px;"><tr><td style="width:40%; vertical-align:bottom;"><div style="height:38px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div><strong>Invigilator's Signature</strong><div style="font-size:7.8px; color:#475569;">${esc(invName)}</div></td><td style="width:20%; text-align:center;"><div style="display:inline-flex; width:54px; height:54px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800;">SEAL</div></td><td style="width:40%; vertical-align:bottom; text-align:right;"><div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:36px; max-width:110px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div><strong>Controller of Examinations</strong><div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
           ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'Envelope Sticker • Quran & Hifz Exam Packet', marginTop: '8px' })}
         </div>`);
     });

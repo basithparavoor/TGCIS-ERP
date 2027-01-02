@@ -17,6 +17,13 @@ import { WindowPermissionsService } from './window-permissions.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
+const controllerSignUrl = () => {
+  try { return new URL('./assets/exam-controller-sign.png', window.location.href).href; } catch (_) { return './assets/exam-controller-sign.png'; }
+};
+const renderControllerSignImg = (maxH = 42, align = 'center') => {
+  const jc = align === 'right' ? 'flex-end' : align === 'left' ? 'flex-start' : 'center';
+  return `<div style="display:flex; align-items:flex-end; justify-content:${jc}; height:${maxH + 2}px; margin-bottom:2px;"><img src="${esc(controllerSignUrl())}" alt="Controller Signature" style="max-height:${maxH}px; max-width:118px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>`;
+};
 const CIS_JAN_2027_TERM = 'CIS Final Examination, Jan - 2027';
 const CIS_JAN_2027_SEED_KEY = 'tgcis_seeded_cis_jan_2027_v1';
 const HALLS_H1_H4_SEED_KEY = 'tgcis_seeded_halls_h1_h4_v1';
@@ -2055,7 +2062,7 @@ export class ExamLogisticsModule {
                   <div style="display:inline-flex; width:54px; height:54px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800;">SEAL</div>
                 </td>
                 <td style="width:40%; vertical-align:bottom; text-align:right;">
-                  <div style="height:36px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
+                  <div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:36px; max-width:110px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>
                   <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
                   <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
                 </td>
@@ -2605,6 +2612,7 @@ export class ExamLogisticsModule {
               <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Mentor / Principal</strong></div>
             </div>
             <div style="text-align:center; min-width:175px;">
+              ${renderControllerSignImg(42, 'center')}
               <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Controller of Examinations</strong></div>
               <div style="color:#1A659F; font-weight:800; font-size:11px;">${EXAM_CONTROLLER_NAME}</div>
             </div>
@@ -2898,6 +2906,7 @@ export class ExamLogisticsModule {
             <div style="font-size:11px; color:#334155; margin-top:2px;">Name: <strong>${esc(invName)}</strong></div>
           </div>
           <div style="text-align:center; min-width:220px;">
+            ${renderControllerSignImg(42, 'center')}
             <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Controller of Examinations</strong></div>
             <div style="font-size:11.5px; color:#1A659F; font-weight:800; margin-top:2px;">${EXAM_CONTROLLER_NAME}</div>
           </div>
@@ -3075,7 +3084,7 @@ export class ExamLogisticsModule {
                 <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
               </td>
               <td style="width:40%; vertical-align:bottom; text-align:right;">
-                <div style="height:38px; border-bottom:1.2px solid #0b2239; margin-bottom:3px;"></div>
+                <div style="height:40px; border-bottom:1.2px solid #0b2239; margin-bottom:3px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:38px; max-width:112px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>
                 <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
                 <div style="font-size:8px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
               </td>
@@ -3182,10 +3191,13 @@ export class ExamLogisticsModule {
           3. <strong>Attendance &amp; Signature Sheets</strong> — ${activeHalls.length} page(s) (sitting order with signature boxes)<br>
           4. <strong>Envelope Stickers (Borderless)</strong> — ${activeHalls.length} page(s) (paste outside each hall's packet)
         </div>
-        <div style="margin-top:42px; text-align:right; font-size:11px;">
-          <div style="display:inline-block; min-width:220px; border-top:1.5px solid #0b2239; padding-top:4px; text-align:center;">
-            <strong>Controller of Examinations</strong><br>
-            <span style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</span>
+        <div style="margin-top:28px; text-align:right; font-size:11px;">
+          <div style="display:inline-block; min-width:220px; text-align:center;">
+            ${renderControllerSignImg(42, 'center')}
+            <div style="border-top:1.5px solid #0b2239; padding-top:4px;">
+              <strong>Controller of Examinations</strong><br>
+              <span style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</span>
+            </div>
           </div>
         </div>
         ${renderPdfMiniFooter({ refNo: examDate, note: 'Complete Exam Day Packet Cover Sheet' })}
@@ -3263,7 +3275,7 @@ export class ExamLogisticsModule {
           </table>
           <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:40px; font-size:11.5px;">
             <div style="text-align:center; min-width:190px;"><div style="border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Invigilator Signature</strong></div><div style="font-size:10.5px; color:#334155;">Name: <strong>${esc(invName)}</strong></div></div>
-            <div style="text-align:center; min-width:210px;"><div style="border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Controller of Examinations</strong></div><div style="font-size:11px; color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></div>
+            <div style="text-align:center; min-width:210px;">${renderControllerSignImg(40, 'center')}<div style="border-top:1.5px solid #0f172a; padding-top:4px;"><strong>Controller of Examinations</strong></div><div style="font-size:11px; color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></div>
           </div>
           ${renderPdfMiniFooter({ refNo: `${h.hallCode}-${examDate}`, note: 'Official Hall Attendance Sheet', marginTop: '16px' })}
         </div>`);
@@ -4198,6 +4210,7 @@ export class ExamLogisticsModule {
             </div>
             <div style="display:flex; gap:52px; align-items:flex-end;">
               <div style="text-align:center; min-width:170px;">
+                ${renderControllerSignImg(38, 'center')}
                 <div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div>
                 <div style="font-size:9.5px; color:#475569;">Controller of Examinations</div>
               </div>
@@ -4412,7 +4425,7 @@ export class ExamLogisticsModule {
             <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:22px; font-size:10px;">
               <div style="color:#64748b;">Notice Board Copy &bull; Effective Permanently</div>
               <div style="display:flex; gap:40px;">
-                <div style="text-align:center; min-width:155px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9px; color:#475569;">Controller of Examinations</div></div>
+                <div style="text-align:center; min-width:155px;">${renderControllerSignImg(36, 'center')}<div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9px; color:#475569;">Controller of Examinations</div></div>
                 <div style="text-align:center; min-width:160px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
               </div>
             </div>
@@ -4444,7 +4457,7 @@ export class ExamLogisticsModule {
                   Page ${idx + 1} of ${levelKeys.length} &bull; Retain permanently for reference
                 </div>
                 <div style="display:flex; gap:40px;">
-                  <div style="text-align:center; min-width:155px;"><div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9.2px; color:#475569;">Controller of Examinations</div></div>
+                  <div style="text-align:center; min-width:155px;">${renderControllerSignImg(36, 'center')}<div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9.2px; color:#475569;">Controller of Examinations</div></div>
                   <div style="text-align:center; min-width:165px;"><div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9.2px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
                 </div>
               </div>
