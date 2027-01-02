@@ -423,7 +423,7 @@ export class ExamLogisticsModule {
     if (this._subTab === 'quran') {
       const qMount = container.querySelector('#exlog-quran-mount');
       if (qMount) {
-        await QuranExamModule.render(qMount, { students: this._students, staff: this._staff, timetable: this._timetable });
+        await QuranExamModule.render(qMount, { students: this._students, staff: this._staff, timetable: this._timetable, invigilators: this._invigilators });
       }
     }
     if (this._subTab === 'qpaper') {
@@ -435,7 +435,7 @@ export class ExamLogisticsModule {
     if (this._subTab === 'seating' && this._isQuranExamDay(this._selectedDate)) {
       const sqMount = container.querySelector('#seating-quran-mount');
       if (sqMount) {
-        await QuranExamModule.render(sqMount, { students: this._students, staff: this._staff, timetable: this._timetable });
+        await QuranExamModule.render(sqMount, { students: this._students, staff: this._staff, timetable: this._timetable, invigilators: this._invigilators });
       }
     }
     UIComponents.refreshIcons();

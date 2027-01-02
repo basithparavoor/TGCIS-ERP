@@ -67,6 +67,7 @@ export class QuranExamModule {
   static _students = [];
   static _staff = [];
   static _timetable = [];
+  static _invigilators = [];
   static _selectedHallId = '';
   static _search = '';
   static _statusFilter = 'all';
@@ -76,14 +77,42 @@ export class QuranExamModule {
     return Boolean(u.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director', 'coordinator'].includes(String(u.role || '').toLowerCase()));
   }
 
+  static _resolveHallInvigilator(hall) {
+    if (!hall) return null;
+    if (hall.invigilatorName) {
+      return { id: hall.invigilatorId || '', name: hall.invigilatorName };
+    }
+    const hCode = String(hall.hallCode || '').trim().toUpperCase();
+    const hDate = String(hall.examDate || '').slice(0, 10);
+    const list = this._invigilators || [];
+    const matchByHall = (iv, checkDate) => {
+      const ivDate = String(iv.examDate || iv.exam_date || '').slice(0, 10);
+      if (checkDate && hDate && ivDate && ivDate !== hDate) return false;
+      const ivHallId = String(iv.hallId || iv.hall_id || '').trim();
+      if (hall.id && ivHallId === hall.id) return true;
+      if (hCode && ivHallId.toLowerCase() === `hall_${hCode.toLowerCase()}`) return true;
+      if (hCode) {
+        const m = String(iv.hallName || iv.hall_name || '').match(/\b(H\d+)\b/i);
+        if (m && m[1].toUpperCase() === hCode) return true;
+      }
+      return false;
+    };
+    const found = list.find((iv) => matchByHall(iv, true)) || list.find((iv) => matchByHall(iv, false));
+    if (found && (found.staffName || found.staff_name)) {
+      return { id: found.staffId || found.staff_id || '', name: found.staffName || found.staff_name };
+    }
+    return null;
+  }
+
   static _canEvaluateHall(hall) {
     if (this._isAdmin()) return true;
     const u = authService.getCurrentUser() || {};
     const role = String(u.role || '').toLowerCase();
     if (!hall) return false;
-    if (hall.invigilatorId && u.id && hall.invigilatorId === u.id) return true;
-    if (hall.invigilatorName && u.name && hall.invigilatorName.trim().toLowerCase() === u.name.trim().toLowerCase()) return true;
-    if (['teacher', 'mentor', 'boys_mentor'].includes(role) && !hall.invigilatorId) return true;
+    const inv = this._resolveHallInvigilator(hall);
+    if (inv?.id && u.id && inv.id === u.id) return true;
+    if (inv?.name && u.name && inv.name.trim().toLowerCase() === u.name.trim().toLowerCase()) return true;
+    if (['teacher', 'mentor', 'boys_mentor'].includes(role) && !inv?.id && !inv?.name) return true;
     return false;
   }
 
@@ -124,10 +153,14 @@ export class QuranExamModule {
 
     let rawHalls = [];
     let rawEvals = [];
+    let rawInv = [];
     try {
-      [rawHalls, rawEvals] = await Promise.all([
+      [rawHalls, rawEvals, rawInv] = await Promise.all([
         dbService.select('quran_exam_halls').catch(() => []),
-        dbService.select('quran_exam_evaluations').catch(() => [])
+        dbService.select('quran_exam_evaluations').catch(() => []),
+        Array.isArray(ctx.invigilators)
+          ? Promise.resolve(ctx.invigilators)
+          : dbService.select('exam_invigilators').catch(() => [])
       ]);
     } catch (err) {
       console.warn('Quran exam load error:', err);
@@ -145,6 +178,7 @@ export class QuranExamModule {
       String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true })
     );
     this._evals = (rawEvals || []).filter(matchSchool);
+    this._invigilators = (rawInv || []).filter(matchSchool);
 
     if (!this._selectedHallId || !this._halls.some((h) => h.id === this._selectedHallId)) {
       this._selectedHallId = this._halls[0]?.id || '';
@@ -237,7 +271,7 @@ export class QuranExamModule {
                   <div style="font-size:0.76rem; color:var(--text-muted); line-height:1.45;">
                     <div style="display:flex; align-items:center; gap:5px;">
                       <i data-lucide="user-check" style="width:12px;height:12px;flex-shrink:0;"></i>
-                      <strong style="color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(h.invigilatorName || 'Unassigned Invigilator')}</strong>
+                      <strong style="color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(this._resolveHallInvigilator(h)?.name || 'Unassigned Invigilator')}</strong>
                     </div>
                     ${h.examDate ? `<div style="display:flex; align-items:center; gap:5px; margin-top:2px;"><i data-lucide="calendar" style="width:12px;height:12px;flex-shrink:0;"></i><span>${esc(formatDateDDMMYYYY(h.examDate))} &bull; ${esc(fmtTime12(h.startTime))} – ${esc(fmtTime12(h.endTime))}</span></div>` : ''}
                   </div>
@@ -301,7 +335,7 @@ export class QuranExamModule {
                 <div class="ind-roster-heading">
                   <h3 class="card-title">${esc(activeHall.hallCode)} — ${esc(activeHall.hallName)}</h3>
                   <p class="card-desc" style="margin-top:2px;">
-                    Invigilator: <strong>${esc(activeHall.invigilatorName || 'Unassigned')}</strong> &bull;
+                    Invigilator: <strong>${esc(this._resolveHallInvigilator(activeHall)?.name || 'Unassigned')}</strong> &bull;
                     Recitation: <strong>/${Number(activeHall.recitationMax || 50)}</strong> &bull;
                     Hifz: <strong>/${Number(activeHall.hifzMax || 50)}</strong> &bull;
                     Total: <strong>/${Number(activeHall.recitationMax || 50) + Number(activeHall.hifzMax || 50)}</strong>
@@ -552,7 +586,7 @@ export class QuranExamModule {
         this._getHallStudents(h).forEach((s) => {
           const ev = this._getEval(h.id, s.id);
           rows.push([
-            h.hallCode, h.hallName, h.invigilatorName || '',
+            h.hallCode, h.hallName, this._resolveHallInvigilator(h)?.name || '',
             s.admissionNo || '', s.fullName || '', s.level || '',
             ev?.status || 'waiting',
             ev?.recitationMarks ?? '', Number(h.recitationMax || 50), ev?.recitationPortion || '',
@@ -954,7 +988,7 @@ export class QuranExamModule {
     const list = this._getHallStudents(hall);
     const lvs = this._getHallLevels(hall).join(', ');
     const dateStr = hall.examDate ? formatDateDDMMYYYY(hall.examDate) : '—';
-    const invName = hall.invigilatorName || '_______________________';
+    const invName = this._resolveHallInvigilator(hall)?.name || '_______________________';
     const html = `
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px; background:#ffffff;">
         ${renderPdfWatermarkImg(0.036, 280)}
@@ -1021,6 +1055,7 @@ export class QuranExamModule {
     const recMax = Number(hall.recitationMax || 50);
     const hifzMax = Number(hall.hifzMax || 50);
     const totMax = recMax + hifzMax;
+    const invScoreName = this._resolveHallInvigilator(hall)?.name || '';
     const html = `
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a;">
         ${renderPdfWatermarkImg(0.035, 290)}
@@ -1029,7 +1064,7 @@ export class QuranExamModule {
           badge: 'Quran & Hifz',
           refNo: hall.hallCode,
           docTitle: `Quran & Hifz Oral Exam Score Sheet — ${hall.hallName}`,
-          docSubtitle: `${hall.term || ''} • Levels: ${lvs} • Invigilator: ${hall.invigilatorName || 'Unassigned'}`
+          docSubtitle: `${hall.term || ''} • Levels: ${lvs} • Invigilator: ${invScoreName || 'Unassigned'}`
         })}
         <div style="display:flex; justify-content:space-between; gap:10px; background:#eef5fa; border:1px solid #bfdbfe; border-radius:6px; padding:6px 10px; margin-bottom:10px; font-size:9.8px;">
           <div><strong>Hall:</strong> ${esc(hall.hallCode)} (${esc(lvs)})</div>
@@ -1076,7 +1111,7 @@ export class QuranExamModule {
             <td style="width:45%; vertical-align:bottom;">
               <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div>
               <div><strong>Invigilator / Examiner Signature</strong></div>
-              <div style="color:#475569;">${esc(hall.invigilatorName || '_________________________')}</div>
+              <div style="color:#475569;">${esc(this._resolveHallInvigilator(hall)?.name || '_________________________')}</div>
             </td>
             <td style="width:45%; vertical-align:bottom; text-align:right;">
               ${renderControllerSignBox(40, 220)}
@@ -1236,7 +1271,7 @@ export class QuranExamModule {
           <div style="font-size:18px; font-weight:900; color:#0b2239;">${esc(hall.hallName)}</div>
           <div style="font-size:11px; color:#334155; margin-top:3px;">
             Levels: <strong>${esc(lvs)}</strong> &bull;
-            Invigilator: <strong>${esc(hall.invigilatorName || 'TBA')}</strong> &bull;
+            Invigilator: <strong>${esc(this._resolveHallInvigilator(hall)?.name || 'TBA')}</strong> &bull;
             Total Students: <strong>${list.length}</strong>
             ${hall.examDate ? ` &bull; Date: <strong>${esc(formatDateDDMMYYYY(hall.examDate))}</strong>` : ''}
           </div>
@@ -1320,7 +1355,7 @@ export class QuranExamModule {
             </tr>
             <tr>
               <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td>
-              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${hall.invigilatorName ? esc(hall.invigilatorName) : '________________________________'}</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${this._resolveHallInvigilator(hall)?.name ? esc(this._resolveHallInvigilator(hall).name) : '________________________________'}</td>
             </tr>
           </table>
           <div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; background:#f8fafc; font-size:8.9px; margin-bottom:8px;">
@@ -1339,7 +1374,7 @@ export class QuranExamModule {
               <td style="width:40%; vertical-align:bottom;">
                 <div style="height:38px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div>
                 <div style="font-weight:800; color:#0b2239;">Invigilator's Signature</div>
-                <div style="font-size:7.8px; color:#475569;">${hall.invigilatorName ? esc(hall.invigilatorName) : 'Name: _________________'}</div>
+                <div style="font-size:7.8px; color:#475569;">${this._resolveHallInvigilator(hall)?.name ? esc(this._resolveHallInvigilator(hall).name) : 'Name: _________________'}</div>
               </td>
               <td style="width:20%; text-align:center; vertical-align:middle;">
                 <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
@@ -1378,7 +1413,8 @@ export class QuranExamModule {
       const recMax = Number(hall.recitationMax || 50);
       const hifzMax = Number(hall.hifzMax || 50);
       const totMax = recMax + hifzMax;
-      const invName = hall.invigilatorName || '_______________________';
+      const invResolved = this._resolveHallInvigilator(hall)?.name || '';
+      const invName = invResolved || '_______________________';
       const levelCounts = new Map();
       list.forEach((s) => { const k = s.level || 'Unassigned'; levelCounts.set(k, (levelCounts.get(k) || 0) + 1); });
       const countBreakdown = Array.from(levelCounts.entries()).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([lv, cnt]) => `${esc(lv)}: <strong>${cnt}</strong>`).join(' &nbsp;&bull;&nbsp; ');
@@ -1390,7 +1426,7 @@ export class QuranExamModule {
           ${renderPdfBrandHeader({ logoSize: 52, badge: 'Notice Board', refNo: hall.hallCode, docTitle: `Quran & Hifz Oral Exam — Hall Notice (${hall.hallCode})`, docSubtitle: `${hall.term || ''} • ${lvsStr}` })}
           <div style="text-align:center; background:#eef5fa; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:12px;">
             <div style="font-size:18px; font-weight:900; color:#0b2239;">${esc(hall.hallName)}</div>
-            <div style="font-size:11px; color:#334155; margin-top:3px;">Levels: <strong>${esc(lvsStr)}</strong> &bull; Invigilator: <strong>${esc(hall.invigilatorName || 'TBA')}</strong> &bull; Students: <strong>${list.length}</strong> &bull; Date: <strong>${esc(dateStr)}</strong></div>
+            <div style="font-size:11px; color:#334155; margin-top:3px;">Levels: <strong>${esc(lvsStr)}</strong> &bull; Invigilator: <strong>${esc(invResolved || 'TBA')}</strong> &bull; Students: <strong>${list.length}</strong> &bull; Date: <strong>${esc(dateStr)}</strong></div>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
             ${list.map((s, i) => `<div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 8px; background:#f8fafc; font-size:9.8px;"><div style="display:flex; justify-content:space-between; font-weight:800; color:#1A659F;"><span>#${i + 1} ${esc(s.admissionNo || '—')}</span><span style="color:#475569; font-size:8.4px;">${esc(s.level || '')}</span></div><div style="font-weight:700; color:#0b2239;">${esc(String(s.fullName || '').toUpperCase())}</div></div>`).join('')}
@@ -1415,7 +1451,7 @@ export class QuranExamModule {
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px;">
           ${renderPdfWatermarkImg(0.035, 280)}
-          ${renderPdfBrandHeader({ logoSize: 50, badge: 'Quran & Hifz', refNo: hall.hallCode, docTitle: `Quran & Hifz Oral Exam Score Sheet — ${hall.hallName}`, docSubtitle: `${hall.term || ''} • ${lvsStr} • Invigilator: ${hall.invigilatorName || 'Unassigned'}` })}
+          ${renderPdfBrandHeader({ logoSize: 50, badge: 'Quran & Hifz', refNo: hall.hallCode, docTitle: `Quran & Hifz Oral Exam Score Sheet — ${hall.hallName}`, docSubtitle: `${hall.term || ''} • ${lvsStr} • Invigilator: ${invResolved || 'Unassigned'}` })}
           <table style="width:100%; border-collapse:collapse; font-size:9.5px;">
             <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #64748b; padding:5px 4px; width:30px;">#</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left; width:82px;">Reg ID</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Student Name</th><th style="border:1px solid #64748b; padding:5px 5px; width:56px;">Level</th><th style="border:1px solid #64748b; padding:5px 5px; width:68px;">Recitation (/${recMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:62px;">Hifz (/${hifzMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:60px;">Total (/${totMax})</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Remarks</th></tr></thead>
             <tbody>${list.map((s, i) => { const ev = this._getEval(hall.id, s.id); return `<tr><td style="border:1px solid #94a3b8; padding:6px 4px; text-align:center;">${i + 1}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.recitationMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.hifzMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:800;">${ev?.totalMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-size:8.4px;">${esc(ev?.remarks || '')}</td></tr>`; }).join('')}</tbody>
