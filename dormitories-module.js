@@ -518,7 +518,7 @@ export class DormitoriesModule {
             <input class="form-input" id="dm-notes" value="${esc(dorm?.notes || '')}" placeholder="Floor, wing, warden...">
           </div>
           <div class="form-group" style="grid-column:1/-1;">
-            <label class="form-label">Assigned Levels <span style="font-weight:500; color:var(--text-muted);">(leave unchecked for All Levels)</span></label>
+            <label class="form-label">Assigned Levels <span style="font-weight:500; color:var(--text-muted);">(select 1 or multiple levels for a shared room, or leave blank for All Levels)</span></label>
             <div style="display:flex; flex-wrap:wrap; gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
               ${(() => {
                 const curLvs = new Set(isEdit ? this._getDormLevels(dorm.id) : []);
@@ -530,6 +530,7 @@ export class DormitoriesModule {
                 `).join('');
               })()}
             </div>
+            <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">Supports both <strong>multiple levels in one room</strong> and <strong>multiple rooms for the same level</strong> (Auto-Assign fills them in order).</div>
           </div>
         </div>
         <div style="margin-top:12px; padding:12px; border:1px solid var(--border-color); border-radius:12px; background:var(--bg-subtle, #f8fafc);">
@@ -631,16 +632,30 @@ export class DormitoriesModule {
 
   static openCreateByLevelsModal() {
     const allLevels = this._getAllLevels();
-    const existingByLv = new Set();
-    this._dorms.forEach((d) => this._getDormLevels(d.id).forEach((lv) => existingByLv.add(lv)));
+    const roomCountByLv = new Map();
+    this._dorms.forEach((d) => {
+      this._getDormLevels(d.id).forEach((lv) => roomCountByLv.set(lv, (roomCountByLv.get(lv) || 0) + 1));
+    });
     const countForLv = (lv) => this._students.filter((s) => String(s.level || '') === lv).length;
 
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div style="font-size:0.84rem; color:var(--text-muted);">
-          Select the <strong>Levels</strong> you want to create dedicated dormitories for. Each room will be linked to its level automatically for filtering &amp; Auto-Assign.
+          Create <strong>multiple rooms for one level</strong> or combine <strong>multiple levels into one shared room</strong>. Existing rooms are never overwritten.
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+
+        <div style="display:flex; gap:12px; flex-wrap:wrap; padding:9px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc); font-size:0.82rem; font-weight:700;">
+          <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+            <input type="radio" name="cbl-mode" value="per_level" checked style="width:15px; height:15px;">
+            Separate Room(s) per Level
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+            <input type="radio" name="cbl-mode" value="combined" style="width:15px; height:15px;">
+            1 Shared Room for All Checked Levels
+          </label>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">
           <div class="form-group" style="margin:0;">
             <label class="form-label">Room Name Template</label>
             <input type="text" class="form-input" id="cbl-name-tpl" value="{LEVEL} Dormitory">
@@ -649,32 +664,38 @@ export class DormitoriesModule {
             <label class="form-label">Seat Prefix Template</label>
             <input type="text" class="form-input font-mono" id="cbl-pfx-tpl" value="L{N}-">
           </div>
+          <div class="form-group" style="margin:0;" id="cbl-rooms-per-wrap">
+            <label class="form-label">Rooms per Level</label>
+            <input type="number" class="form-input" id="cbl-rooms-per" min="1" max="10" value="1">
+          </div>
           <div class="form-group" style="margin:0;">
             <label class="form-label">Beds per Room (min)</label>
             <input type="number" class="form-input" id="cbl-seats" min="1" max="200" value="12">
           </div>
         </div>
+
         <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.82rem; font-weight:600; cursor:pointer;">
           <input type="checkbox" id="cbl-fit-count" checked style="width:15px; height:15px;">
-          Auto-size beds to match each level's student count (if higher than min)
+          Auto-size beds to match student count (split evenly if multiple rooms)
         </label>
-        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
           ${allLevels.map((lv) => {
             const cnt = countForLv(lv);
-            const hasDorm = existingByLv.has(lv);
+            const rCnt = roomCountByLv.get(lv) || 0;
             return `
               <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card, #ffffff); cursor:pointer;">
                 <span style="display:inline-flex; align-items:center; gap:7px; font-weight:700; font-size:0.82rem;">
-                  <input type="checkbox" class="cbl-lv-chk" value="${esc(lv)}" ${!hasDorm ? 'checked' : ''} style="width:15px; height:15px;">
+                  <input type="checkbox" class="cbl-lv-chk" value="${esc(lv)}" ${rCnt === 0 ? 'checked' : ''} style="width:15px; height:15px;">
                   <span>${esc(lv)}</span>
                 </span>
-                <span style="font-size:0.7rem; color:${hasDorm ? '#059669' : 'var(--text-muted)'}; font-weight:700;">${hasDorm ? 'Exists' : `${cnt} stu`}</span>
+                <span style="font-size:0.68rem; color:${rCnt > 0 ? '#059669' : 'var(--text-muted)'}; font-weight:700;">${rCnt > 0 ? `${rCnt} rm · ` : ''}${cnt} stu</span>
               </label>
             `;
           }).join('')}
         </div>
         <div style="font-size:0.74rem; color:var(--text-muted);">
-          Tip: Use <code>{LEVEL}</code> for full level name (e.g. <em>Level 1</em>) and <code>{N}</code> for number (e.g. <em>1</em>).
+          Tip: Placeholders <code>{LEVEL}</code> (e.g. <em>Level 1</em>), <code>{N}</code> (e.g. <em>1</em>). Multiple rooms get <em>Room A / B / C</em> automatically.
         </div>
       </div>
     `;
@@ -682,7 +703,7 @@ export class DormitoriesModule {
     UIComponents.openModal({
       title: 'Create Dormitories Based on Levels',
       bodyHtml,
-      maxWidth: '640px',
+      maxWidth: '680px',
       footerHtml: `
         <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-cbl-create"><i data-lucide="layers"></i> Create Selected Dorms</button>
@@ -690,14 +711,31 @@ export class DormitoriesModule {
     });
     UIComponents.refreshIcons();
 
+    const syncModeUi = () => {
+      const mode = document.querySelector('input[name="cbl-mode"]:checked')?.value || 'per_level';
+      const wrap = document.getElementById('cbl-rooms-per-wrap');
+      const nameInp = document.getElementById('cbl-name-tpl');
+      const pfxInp = document.getElementById('cbl-pfx-tpl');
+      if (wrap) wrap.style.display = mode === 'combined' ? 'none' : '';
+      if (nameInp && (nameInp.value === '{LEVEL} Dormitory' || nameInp.value === 'Shared Dorm ({LEVEL})')) {
+        nameInp.value = mode === 'combined' ? 'Shared Dorm ({LEVEL})' : '{LEVEL} Dormitory';
+      }
+      if (pfxInp && (pfxInp.value === 'L{N}-' || pfxInp.value === 'SH-')) {
+        pfxInp.value = mode === 'combined' ? 'SH-' : 'L{N}-';
+      }
+    };
+    document.querySelectorAll('input[name="cbl-mode"]').forEach((r) => r.addEventListener('change', syncModeUi));
+
     document.getElementById('btn-cbl-create')?.addEventListener('click', async () => {
       const selected = Array.from(document.querySelectorAll('.cbl-lv-chk:checked')).map((c) => c.value);
       if (!selected.length) {
         UIComponents.showToast('Select at least one level.', 'warning');
         return;
       }
+      const mode = document.querySelector('input[name="cbl-mode"]:checked')?.value || 'per_level';
       const nameTpl = document.getElementById('cbl-name-tpl')?.value.trim() || '{LEVEL} Dormitory';
       const pfxTpl = document.getElementById('cbl-pfx-tpl')?.value ?? 'L{N}-';
+      const roomsPer = Math.min(10, Math.max(1, Number(document.getElementById('cbl-rooms-per')?.value || 1)));
       const minSeats = Math.max(1, Number(document.getElementById('cbl-seats')?.value || 12));
       const fitCount = Boolean(document.getElementById('cbl-fit-count')?.checked);
       const schoolId = institutionService.getActiveSchoolId() === 'all' ? 'tgcis' : (institutionService.getActiveSchoolId() || 'tgcis');
@@ -707,13 +745,14 @@ export class DormitoriesModule {
 
       let nextOrder = this._dorms.length + 1;
       let createdCount = 0;
-      for (const lv of selected) {
-        const numMatch = String(lv).match(/\d+/);
-        const lvNum = numMatch ? numMatch[0] : String(nextOrder);
-        const roomName = nameTpl.replace(/\{LEVEL\}/gi, lv).replace(/\{N\}/gi, lvNum);
-        const seatPrefix = pfxTpl.replace(/\{LEVEL\}/gi, lv.replace(/\s+/g, '')).replace(/\{N\}/gi, lvNum);
-        const stuCnt = countForLv(lv);
-        const maxSeats = fitCount ? Math.max(minSeats, stuCnt) : minSeats;
+
+      if (mode === 'combined') {
+        const combinedLabel = selected.join(' & ');
+        const nums = selected.map((lv) => (String(lv).match(/\d+/) || [''])[0]).filter(Boolean).join('');
+        const roomName = nameTpl.replace(/\{LEVEL\}/gi, combinedLabel).replace(/\{N\}/gi, nums || String(nextOrder));
+        const seatPrefix = pfxTpl.replace(/\{LEVEL\}/gi, nums ? `L${nums}` : 'SH').replace(/\{N\}/gi, nums || String(nextOrder));
+        const totalStu = selected.reduce((sum, lv) => sum + countForLv(lv), 0);
+        const maxSeats = fitCount ? Math.max(minSeats, totalStu) : minSeats;
         const payload = {
           schoolId,
           roomName,
@@ -723,19 +762,56 @@ export class DormitoriesModule {
           seatStartNumber: 1,
           seatNumbers: buildSeatSequence(maxSeats, seatPrefix, 1),
           displayOrder: nextOrder++,
-          notes: `Dedicated dormitory for ${lv}`
+          notes: `Shared dormitory for ${combinedLabel}`
         };
-        // eslint-disable-next-line no-await-in-loop
         const rec = await dbService.insert('dormitories', payload);
         if (rec?.id) {
-          this._levelMap[rec.id] = [lv];
+          this._levelMap[rec.id] = [...selected];
           createdCount++;
         }
+      } else {
+        for (const lv of selected) {
+          const numMatch = String(lv).match(/\d+/);
+          const lvNum = numMatch ? numMatch[0] : String(nextOrder);
+          const existingCnt = roomCountByLv.get(lv) || 0;
+          const stuCnt = countForLv(lv);
+          const perRoomMin = fitCount ? Math.max(minSeats, Math.ceil(stuCnt / roomsPer)) : minSeats;
+
+          for (let r = 0; r < roomsPer; r++) {
+            const totalIdx = existingCnt + r;
+            const letter = String.fromCharCode(65 + (totalIdx % 26));
+            const addSuffix = roomsPer > 1 || existingCnt > 0;
+            const baseName = nameTpl.replace(/\{LEVEL\}/gi, lv).replace(/\{N\}/gi, lvNum);
+            const roomName = addSuffix ? `${baseName} — Room ${letter}` : baseName;
+            const basePfx = pfxTpl.replace(/\{LEVEL\}/gi, lv.replace(/\s+/g, '')).replace(/\{N\}/gi, lvNum);
+            const seatPrefix = addSuffix
+              ? (basePfx.endsWith('-') ? `${basePfx.slice(0, -1)}${letter}-` : `${basePfx}${letter}-`)
+              : basePfx;
+            const payload = {
+              schoolId,
+              roomName,
+              genderScope: 'MALE',
+              maxSeats: perRoomMin,
+              seatPrefix,
+              seatStartNumber: 1,
+              seatNumbers: buildSeatSequence(perRoomMin, seatPrefix, 1),
+              displayOrder: nextOrder++,
+              notes: `Dedicated dormitory for ${lv}`
+            };
+            // eslint-disable-next-line no-await-in-loop
+            const rec = await dbService.insert('dormitories', payload);
+            if (rec?.id) {
+              this._levelMap[rec.id] = [lv];
+              createdCount++;
+            }
+          }
+        }
       }
+
       await this._saveLevelMap();
-      await auditService.log('DORMITORIES_CREATED_BY_LEVEL', 'DORMITORIES', { levels: selected, count: createdCount });
+      await auditService.log('DORMITORIES_CREATED_BY_LEVEL', 'DORMITORIES', { mode, levels: selected, roomsPer, count: createdCount });
       UIComponents.closeModal();
-      UIComponents.showToast(`Created ${createdCount} level-based dormitor${createdCount === 1 ? 'y' : 'ies'}!`, 'success');
+      UIComponents.showToast(`Created ${createdCount} dormitor${createdCount === 1 ? 'y' : 'ies'}!`, 'success');
       await this.render(this._container);
     });
   }
