@@ -9,7 +9,7 @@ import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { WhatsAppService } from './whatsapp-service.js';
 import { TMS_LOGO } from './logo.js';
-import { exportPdf, formatPdfFilename } from './export-utils.js';
+import { exportPdf, formatPdfFilename, renderPrincipalSignImg } from './export-utils.js';
 
 export class HomeworkModule {
   static async render(container) {
@@ -365,7 +365,8 @@ export class HomeworkModule {
             <strong>Class Teacher In-Charge</strong>
           </div>
           <div style="width:40%;">
-            <div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px; padding-bottom:20px;"></div>
+            ${renderPrincipalSignImg(36, 'center')}
+            <div style="border-bottom:1.5px solid #0f172a; margin-bottom:4px;"></div>
             <strong>Principal (Official Seal)</strong>
           </div>
         </div>

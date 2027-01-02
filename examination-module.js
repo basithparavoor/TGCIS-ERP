@@ -4,6 +4,7 @@
  */
 
 import { TMS_CONFIG } from './config.js';
+import { renderPrincipalSignImg } from './export-utils.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -1342,9 +1343,8 @@ export class ExaminationModule {
             <strong>Academic Coordinator</strong>
           </div>
           <div style="width: 170px;">
-            <div style="border: 2px dashed #1A659F; border-radius: 50%; width: 56px; height: 56px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #134e7a; text-transform: uppercase; text-align: center; line-height: 1.1;">
-              OFFICIAL<br>TMS SEAL
-            </div>
+            ${renderPrincipalSignImg(40, 'center')}
+            <div style="border-top: 1.5px solid #0f172a; margin-bottom: 4px;"></div>
             <strong>Principal / Headmaster</strong>
           </div>
         </div>

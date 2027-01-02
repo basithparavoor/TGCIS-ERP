@@ -14,7 +14,7 @@ import { auditService } from './audit-service.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_CONFIG, generateNextStudentRegNo, formatDateDDMMYYYY, formatDateTime12h } from './config.js';
 import { PermissionEngine } from './permission-engine.js';
-import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, resolvePdfLogoUrl } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, resolvePdfLogoUrl, renderPrincipalSignImg } from './export-utils.js';
 import { mediaService } from './media-service.js';
 import { renderTablePagination, bindPaginationEvents } from './table-pagination.js';
 import { BLOOD_GROUPS, buildStateOptionsHtml, buildDistrictOptionsHtml, fetchPinDetails, fetchIfscDetails } from './india-location-data.js';
@@ -2626,7 +2626,7 @@ export class AdmissionsEntryModule {
                       </div>
                     </td>
                     <td style="width:38%; vertical-align:bottom; padding-left:10px; text-align:right;">
-                      <div style="height:66px; border-bottom:1px solid #0b2239; margin-bottom:6px;"></div>
+                      <div style="height:66px; border-bottom:1px solid #0b2239; margin-bottom:6px; display:flex; align-items:flex-end; justify-content:flex-end;">${!cm.isChoumini ? renderPrincipalSignImg(56, 'right') : ''}</div>
                       <div style="font-weight:800; color:#0b2239;">PRINCIPAL'S SIGNATURE &amp; SEAL</div>
                       <div class="bn-txt" style="font-size:9.8px; color:#475569;">অধ্যক্ষের স্বাক্ষর ও সিলমোহর</div>
                       <div style="font-weight:700; color:#134e7a; margin-top:2px;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
@@ -2889,7 +2889,7 @@ export class AdmissionsEntryModule {
                 </div>
               </td>
               <td style="width:38%; vertical-align:bottom; text-align:right;">
-                <div style="height:44px; border-bottom:1px solid #0b2239; margin-bottom:4px;"></div>
+                <div style="height:44px; border-bottom:1px solid #0b2239; margin-bottom:4px; display:flex; align-items:flex-end; justify-content:flex-end;">${!cm.isChoumini ? renderPrincipalSignImg(40, 'right') : ''}</div>
                 <div style="font-weight:800; color:#0b2239;">PRINCIPAL'S SIGNATURE &amp; SEAL</div>
                 <div style="font-size:8.8px; font-weight:700; color:#134e7a;">${esc(principalName)} &bull; ${esc(principalCampus)}</div>
               </td>

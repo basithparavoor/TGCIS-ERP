@@ -15,6 +15,21 @@ const attrEsc = (v) => String(v == null ? '' : v)
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;');
 
+/**
+ * Official TGCIS Principal (NASEEB NURANI) signature image helpers.
+ */
+export function principalSignUrl() {
+  try { return new URL('./assets/principal-sign.png', window.location.href).href; } catch (_) { return './assets/principal-sign.png'; }
+}
+
+export function renderPrincipalSignImg(maxH = 42, align = 'center', invert = false) {
+  const jc = align === 'right' ? 'flex-end' : align === 'left' ? 'flex-start' : 'center';
+  const style = invert
+    ? `max-height:${maxH}px; max-width:110px; width:auto; height:auto; object-fit:contain; display:block; filter:brightness(0) invert(1);`
+    : `max-height:${maxH}px; max-width:118px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;`;
+  return `<div style="display:flex; align-items:flex-end; justify-content:${jc}; height:${maxH + 2}px; margin-bottom:2px;"><img src="${attrEsc(principalSignUrl())}" alt="Principal Signature" style="${style}" /></div>`;
+}
+
 function csvCell(value) {
   const str = value === null || value === undefined ? '' : String(value);
   return `"${str.replace(/"/g, '""')}"`;

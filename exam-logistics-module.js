@@ -10,7 +10,7 @@ import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, renderPrincipalSignImg } from './export-utils.js';
 import { QuranExamModule } from './quran-exam-module.js';
 import { QuestionPaperModule } from './question-paper-module.js';
 import { WindowPermissionsService } from './window-permissions.js';
@@ -2609,6 +2609,7 @@ export class ExamLogisticsModule {
               <div style="font-size:10px; color:#64748b; margin-top:2px;">Date: ____ / ____ / ______</div>
             </div>
             <div style="text-align:center; min-width:155px;">
+              ${renderPrincipalSignImg(42, 'center')}
               <div style="border-top:1.5px solid #0f172a; padding-top:5px;"><strong>Mentor / Principal</strong></div>
             </div>
             <div style="text-align:center; min-width:175px;">
@@ -3470,7 +3471,7 @@ export class ExamLogisticsModule {
                   <div style="font-size:8.4px; color:#64748b;">${esc(studentName)}</div>
                 </td>
                 <td style="width:27%; vertical-align:bottom; text-align:center; padding:0 10px;">
-                  <div style="height:48px; border-bottom:1.2px solid #475569; margin-bottom:5px;"></div>
+                  <div style="height:48px; border-bottom:1.2px solid #475569; margin-bottom:5px; display:flex; align-items:flex-end; justify-content:center;">${renderPrincipalSignImg(44, 'center')}</div>
                   <div style="font-weight:800; color:#0b2239;">Principal / Coordinator</div>
                   <div style="font-size:8.4px; color:#64748b;">${esc(campusLabel)}</div>
                 </td>
@@ -4215,6 +4216,7 @@ export class ExamLogisticsModule {
                 <div style="font-size:9.5px; color:#475569;">Controller of Examinations</div>
               </div>
               <div style="text-align:center; min-width:180px;">
+                ${renderPrincipalSignImg(38, 'center')}
                 <div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div>
                 <div style="font-size:9.5px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div>
               </div>
@@ -4426,7 +4428,7 @@ export class ExamLogisticsModule {
               <div style="color:#64748b;">Notice Board Copy &bull; Effective Permanently</div>
               <div style="display:flex; gap:40px;">
                 <div style="text-align:center; min-width:155px;">${renderControllerSignImg(36, 'center')}<div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9px; color:#475569;">Controller of Examinations</div></div>
-                <div style="text-align:center; min-width:160px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+                <div style="text-align:center; min-width:160px;">${renderPrincipalSignImg(36, 'center')}<div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
               </div>
             </div>
             ${renderPdfMiniFooter({ refNo: 'REG-NO-MASTER', note: 'Permanent Register Number List — All Sessions', marginTop: '10px' })}
@@ -4458,7 +4460,7 @@ export class ExamLogisticsModule {
                 </div>
                 <div style="display:flex; gap:40px;">
                   <div style="text-align:center; min-width:155px;">${renderControllerSignImg(36, 'center')}<div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">${EXAM_CONTROLLER_NAME}</div><div style="font-size:9.2px; color:#475569;">Controller of Examinations</div></div>
-                  <div style="text-align:center; min-width:165px;"><div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9.2px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+                  <div style="text-align:center; min-width:165px;">${renderPrincipalSignImg(36, 'center')}<div style="border-top:1.3px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:9.2px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
                 </div>
               </div>
               ${renderPdfMiniFooter({ refNo: `REG-NO-${lv}`, note: `Permanent Register Numbers — ${lv}`, marginTop: '12px' })}

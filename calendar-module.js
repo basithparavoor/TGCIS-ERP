@@ -15,7 +15,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { TMS_LOGO } from './logo.js';
-import { downloadCsv, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { downloadCsv, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, renderPrincipalSignImg } from './export-utils.js';
 
 export const EVENT_CATEGORIES = [
   { id: 'all', name: 'All Categories', color: '#64748b', trackColor: '#f1f5f9', badgeClass: 'is-all', icon: 'layers' },
@@ -2740,7 +2740,8 @@ export class CalendarModule {
             </div>
             <div style="display:table-cell; width:20%;"></div>
             <div style="display:table-cell; width:40%; vertical-align:bottom; padding:0 16px;">
-              <div style="border-bottom:1.2px solid #0f172a; height:32px; margin-bottom:4px;"></div>
+              ${renderPrincipalSignImg(38, 'center')}
+              <div style="border-bottom:1.2px solid #0f172a; margin-bottom:4px;"></div>
               <strong>Principal (Official Seal)</strong>
             </div>
           </div>

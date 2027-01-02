@@ -11,7 +11,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { PermissionEngine, CAPABILITIES } from './permission-engine.js';
-import { downloadCsv, formatPdfFilename, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
+import { downloadCsv, formatPdfFilename, exportPdf, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, renderPrincipalSignImg } from './export-utils.js';
 import { BLOOD_GROUPS, buildStateOptionsHtml, buildDistrictOptionsHtml, fetchPinDetails, fetchIfscDetails } from './india-location-data.js';
 import { TMS_LOGO } from './logo.js';
 import { admissionService } from './admission-service.js';
@@ -2720,7 +2720,8 @@ export class StudentModule {
             <strong>Physical Education In-Charge</strong>
           </div>
           <div style="width:30%;">
-            <div style="border-bottom:1px solid #0f172a; padding-bottom:20px; margin-bottom:4px;"></div>
+            ${renderPrincipalSignImg(34, 'center')}
+            <div style="border-bottom:1px solid #0f172a; margin-bottom:4px;"></div>
             <strong>Principal (Official Seal)</strong>
           </div>
         </div>
@@ -4653,8 +4654,8 @@ export class StudentModule {
             <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; font-size:9.5px;">
               <div style="color:#64748b;">Official Computer-Generated Dossier &bull; TGCIS-MAJHIKHANDA</div>
               <div style="display:flex; gap:44px;">
-                <div style="text-align:center; min-width:155px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">BASITH ADANY</div><div style="font-size:8.5px; color:#475569;">Controller of Examinations</div></div>
-                <div style="text-align:center; min-width:165px;"><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:8.5px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
+                <div style="text-align:center; min-width:155px;"><div style="display:flex; align-items:flex-end; justify-content:center; height:38px; margin-bottom:2px;"><img src="${esc(new URL('./assets/exam-controller-sign.png', window.location.href).href)}" alt="Controller Signature" style="max-height:36px; max-width:110px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div><div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">BASITH ADANY</div><div style="font-size:8.5px; color:#475569;">Controller of Examinations</div></div>
+                <div style="text-align:center; min-width:165px;">${renderPrincipalSignImg(36, 'center')}<div style="border-top:1.2px solid #334155; padding-top:4px; font-weight:800; color:#0b2239;">NASEEB NURANI</div><div style="font-size:8.5px; color:#475569;">Principal &bull; TGCIS-MAJHIKHANDA</div></div>
               </div>
             </div>
             ${renderPdfMiniFooter({ refNo: s.admissionNo || 'STU-RPT', note: 'Comprehensive Student Report — Confidential', marginTop: '12px' })}

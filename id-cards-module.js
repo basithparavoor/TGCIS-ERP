@@ -15,7 +15,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { TMS_LOGO } from './logo.js';
 import { QRCodeGenerator } from './qr-generator.js';
-import { exportPdf, formatPdfFilename, nextDocumentSerial } from './export-utils.js';
+import { exportPdf, formatPdfFilename, nextDocumentSerial, renderPrincipalSignImg } from './export-utils.js';
 import { BiometricCredentialModal } from './biometric-credential-modal.js';
 import { NfcEnrollerModal } from './nfc-enroller-modal.js';
 
@@ -654,8 +654,11 @@ export class IdCardsModule {
           <div style="font-size:6.3px; color:#CBD5E1;">
             Helpline: <strong>${esc(TMS_CONFIG.institution.contact.phone)}</strong>
           </div>
-          <div style="text-align:center; border-top:1px dashed rgba(255,255,255,0.45); padding-top:2px; min-width:86px;">
-            <span style="font-size:6.3px; color:#FFFFFF; font-weight:700;">${esc(principalName)} · Principal</span>
+          <div style="text-align:center; padding-top:1px; min-width:86px;">
+            ${!isChoumini ? renderPrincipalSignImg(18, 'center', true) : ''}
+            <div style="border-top:1px dashed rgba(255,255,255,0.45); padding-top:1.5px;">
+              <span style="font-size:6.3px; color:#FFFFFF; font-weight:700;">${esc(principalName)} · Principal</span>
+            </div>
           </div>
         </div>
       </div>

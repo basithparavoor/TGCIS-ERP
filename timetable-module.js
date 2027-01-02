@@ -8,7 +8,7 @@ import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
 import { TMS_LOGO } from './logo.js';
-import { exportPdf, formatPdfFilename } from './export-utils.js';
+import { exportPdf, formatPdfFilename, renderPrincipalSignImg } from './export-utils.js';
 import { syncActiveAcademicSession } from './academic-module.js';
 
 export const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -838,7 +838,8 @@ export class TimetableModule {
             <strong>Academic Coordinator</strong>
           </div>
           <div style="width: 180px;">
-            <div style="border-bottom: 1px solid #0f172a; margin-bottom: 4px; padding-bottom: 20px;"></div>
+            ${renderPrincipalSignImg(36, 'center')}
+            <div style="border-bottom: 1px solid #0f172a; margin-bottom: 4px;"></div>
             <strong>Principal (Official Seal)</strong>
           </div>
         </div>

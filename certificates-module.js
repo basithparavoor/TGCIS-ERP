@@ -4,6 +4,7 @@
  */
 
 import { TMS_CONFIG } from './config.js';
+import { renderPrincipalSignImg } from './export-utils.js';
 import { dbService } from './supabase-client.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
@@ -505,7 +506,8 @@ export class CertificatesModule {
             <div>Ref No: <span class="font-mono">${esc(cert.certificateNo)}</span></div>
           </div>
           <div style="text-align: center;">
-            <div style="border: 2px dashed #166534; border-radius: 50%; width: 60px; height: 60px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #166534; text-transform: uppercase;">
+            ${renderPrincipalSignImg(40, 'center')}
+            <div style="border: 2px dashed #166534; border-radius: 50%; width: 54px; height: 54px; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800; color: #166534; text-transform: uppercase;">
               OFFICIAL<br>TMS SEAL
             </div>
             <strong>Headmaster / Principal</strong>
