@@ -197,7 +197,10 @@ export class DormitoriesModule {
             gridItems.push(`
               <div class="dorm-bed-slot ${isPortrait ? 'is-portrait' : 'is-landscape'}">
                 <button type="button" class="ind-seat-tile is-occupied dorm-bed-shape ${isPortrait ? 'is-portrait' : 'is-landscape'}" data-transfer-student="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo || '')}) • ${isPortrait ? 'Portrait' : 'Landscape'} — Click to transfer/unassign">
-                  <span class="ind-seat-no">${esc(lbl)} <span class="dorm-orient-tag">${orientIcon}</span></span>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; width:100%;">
+                    <span class="ind-seat-no">${esc(lbl)} <span class="dorm-orient-tag">${orientIcon}</span></span>
+                    ${renderDormStudentAvatar(st, 24, false)}
+                  </div>
                   <span class="ind-seat-name">${esc(st.fullName)}</span>
                   <span class="ind-seat-id">${esc(st.admissionNo || '')}</span>
                 </button>
@@ -363,7 +366,10 @@ export class DormitoriesModule {
               if (st) {
                 seatTiles.push(`
                   <button type="button" class="ind-seat-tile is-occupied" data-transfer-student="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo)}) — Click to transfer or unassign">
-                    <span class="ind-seat-no">${esc(lbl)}</span>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%;">
+                      <span class="ind-seat-no">${esc(lbl)}</span>
+                      ${renderDormStudentAvatar(st, 26, false)}
+                    </div>
                     <span class="ind-seat-name">${esc(st.fullName)}</span>
                     <span class="ind-seat-id">${esc(st.admissionNo || '')}</span>
                   </button>
