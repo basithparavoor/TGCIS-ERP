@@ -2886,7 +2886,8 @@ export class ExamLogisticsModule {
     })();
 
     return `
-      <div style="box-sizing:border-box; width:100%; padding:10mm 12mm 8mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div style="box-sizing:border-box; width:100%; min-height:277mm; padding:10mm 12mm 7mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} display:flex; flex-direction:column; justify-content:space-between; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div>
 
         <!-- Perfectly Centered Single-Color Royal Blue Brand Header -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; border-bottom:2px solid ${BLUE}; padding-bottom:10px; margin-bottom:12px;">
@@ -2951,8 +2952,11 @@ export class ExamLogisticsModule {
           </tr>
         </table>
 
-        <!-- Thin divider only — completely clean blank space below for answers (no lines) -->
-        <div style="border-top:1.2px solid ${BLUE}; margin-top:4px; padding-top:4px; display:flex; justify-content:flex-end; font-size:7.4px; font-weight:700; color:${BLUE}; letter-spacing:0.04em;">
+        </div>
+
+        <!-- Clean blank space above; pinned bottom footer -->
+        <div style="border-top:1.2px solid ${BLUE}; margin-top:auto; padding-top:5px; display:flex; justify-content:space-between; align-items:center; font-size:7.6px; font-weight:800; color:${BLUE}; letter-spacing:0.05em;">
+          <span>CONTROLLER OF EXAMINATIONS &bull; TGCIS</span>
           <span>${esc(seat.admissionNo || '')} &bull; ${esc(subjectLabel)} &bull; ${esc(dateDisp)}</span>
         </div>
 
