@@ -10,7 +10,7 @@ import { dbService } from './supabase-client.js';
 import { institutionService } from './institution-service.js';
 import { UIComponents } from './ui-components.js';
 import { auditService } from './audit-service.js';
-import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, renderPrincipalSignImg } from './export-utils.js';
+import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg, renderPrincipalSignImg, resolvePdfLogoUrl } from './export-utils.js';
 import { QuranExamModule } from './quran-exam-module.js';
 import { QuestionPaperModule } from './question-paper-module.js';
 import { WindowPermissionsService } from './window-permissions.js';
@@ -736,6 +736,7 @@ export class ExamLogisticsModule {
               </div>
               <div style="display:flex; flex-wrap:wrap; gap:8px;">
                 <button type="button" class="btn btn-primary btn-sm" id="btn-print-day-essentials" title="Print Cover Summary, Notice Board, Door Sheets, Sign Sheets & Envelope Stickers for all halls in one PDF"><i data-lucide="package-check"></i> Print All Day Essentials</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-answer-sheets" style="color:#1A659F; border-color:#93c5fd; font-weight:700;" title="Print A4 Single-Color Royal Blue Answer Sheets (excludes Quran Exam)"><i data-lucide="file-signature"></i> Answer Sheets (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-door-sheet"><i data-lucide="file-text"></i> Door Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-sign-sheet"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-one" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
@@ -1274,6 +1275,7 @@ export class ExamLogisticsModule {
       await this.render(container);
     });
     container.querySelector('#btn-print-day-essentials')?.addEventListener('click', () => this.printAllDayEssentials(this._selectedDate));
+    container.querySelector('#btn-print-answer-sheets')?.addEventListener('click', () => this.openAnswerSheetsPrintModal(this._selectedDate, this._selectedHallId));
     container.querySelector('#btn-print-door-sheet')?.addEventListener('click', () => this.printDoorSheet(this._selectedDate, this._selectedHallId));
     container.querySelector('#btn-print-sign-sheet')?.addEventListener('click', () => this.printSignSheet(this._selectedDate, this._selectedHallId));
     container.querySelector('#btn-print-envelope-one')?.addEventListener('click', () => this.printEnvelopeStickers(this._selectedDate, this._selectedHallId));
@@ -2854,6 +2856,300 @@ export class ExamLogisticsModule {
       </div>
     `;
     exportPdf(`Door Arrangement — ${hall.hallName}`, html, { filename: `DoorSheet-${hall.hallCode}-${examDate}`, showHeader: false, showFooter: false });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PRINTABLE A4: SINGLE-COLOR ROYAL BLUE ANSWER SHEETS (EXCL. QURAN)  */
+  /* ------------------------------------------------------------------ */
+  static _isQuranSubject(subj) {
+    return /quran|hifz|tajweed|qiraat|nazra|hifdh/i.test(String(subj || ''));
+  }
+
+  static _buildAnswerSheetPageHtml({ seat, hall, examDate, dayPaper, invName, isLast }) {
+    const BLUE = '#1A659F';
+    const TINT = '#EFF5FA';
+    const TINT_SOFT = '#F6F9FC';
+    const dObj = examDate ? new Date(`${examDate}T00:00:00`) : null;
+    const dayName = dObj && !isNaN(dObj.getTime())
+      ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dObj.getDay()]
+      : '—';
+    const dateDisp = examDate ? formatDateDDMMYYYY(examDate) : '—';
+    const startT = dayPaper?.startTime ? formatTime12h(dayPaper.startTime) : '';
+    const endT = dayPaper?.endTime ? formatTime12h(dayPaper.endTime) : '';
+    const timeDisp = startT && endT ? `${startT} – ${endT}` : (startT || '—');
+    const termLabel = dayPaper?.term || CIS_JAN_2027_TERM;
+    const subjectLabel = seat.subject || dayPaper?.subject || '—';
+    const logoUrl = (() => {
+      try { return resolvePdfLogoUrl(); } catch (_) { return './tps-logo.png'; }
+    })();
+    const ruledLines = Array.from({ length: 13 }).map(() =>
+      `<div style="height:7.6mm; border-bottom:0.75px solid rgba(26,101,159,0.38);"></div>`
+    ).join('');
+
+    return `
+      <div style="box-sizing:border-box; width:100%; height:278mm; padding:6mm 7mm 5mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div style="flex:1; border:2px solid ${BLUE}; border-radius:4px; padding:1.6px; display:flex; flex-direction:column;">
+          <div style="flex:1; border:0.8px solid ${BLUE}; border-radius:2px; padding:10px 13px 9px; display:flex; flex-direction:column; justify-content:space-between;">
+
+            <!-- Top Single-Color Royal Blue Brand Header -->
+            <div>
+              <table style="width:100%; border-collapse:collapse; border-bottom:1.8px solid ${BLUE}; padding-bottom:7px; margin-bottom:9px;">
+                <tr>
+                  <td style="width:54px; vertical-align:middle; padding-bottom:7px;">
+                    ${logoUrl ? `<img src="${esc(logoUrl)}" alt="TGCIS" style="width:44px; height:44px; object-fit:contain; display:block;" />` : ''}
+                  </td>
+                  <td style="vertical-align:middle; text-align:center; padding-bottom:7px;">
+                    <div style="font-size:15px; font-weight:900; letter-spacing:0.03em; color:${BLUE}; text-transform:uppercase; line-height:1.15;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+                    <div style="font-size:9px; font-weight:700; color:${BLUE}; letter-spacing:0.06em; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; ${esc(String(termLabel).toUpperCase())}</div>
+                    <div style="display:inline-block; margin-top:4px; background:${BLUE}; color:#FFFFFF; font-size:9.5px; font-weight:900; letter-spacing:0.12em; padding:2.5px 14px; border-radius:999px; text-transform:uppercase;">Official Examination Answer Sheet</div>
+                  </td>
+                  <td style="width:54px; vertical-align:middle; text-align:right; padding-bottom:7px;">
+                    <div style="display:inline-block; border:1.6px solid ${BLUE}; border-radius:6px; padding:3px 7px; text-align:center; background:${TINT};">
+                      <div style="font-size:6.6px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">HALL</div>
+                      <div style="font-size:13px; font-weight:900; line-height:1.1;">${esc(hall?.hallCode || '—')}</div>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Hero Register Number + Seat Number Strip -->
+              <table style="width:100%; border-collapse:collapse; margin-bottom:9px;">
+                <tr>
+                  <td style="width:70%; border:2px solid ${BLUE}; background:${TINT}; padding:7px 12px; vertical-align:middle;">
+                    <div style="font-size:7.6px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:${BLUE};">Register Number</div>
+                    <div style="font-size:25px; font-weight:900; letter-spacing:0.06em; line-height:1.08; font-family:var(--font-mono, monospace); color:${BLUE};">${esc(seat.admissionNo || '________________')}</div>
+                  </td>
+                  <td style="width:30%; border:2px solid ${BLUE}; border-left:none; background:#FFFFFF; padding:7px 10px; text-align:center; vertical-align:middle;">
+                    <div style="font-size:7.6px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:${BLUE};">Hall &amp; Seat No.</div>
+                    <div style="font-size:21px; font-weight:900; letter-spacing:0.03em; line-height:1.12; color:${BLUE};">${esc(hall?.hallCode || '')}${seat.seatNo ? ` &bull; ${esc(seat.seatNo)}` : ''}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Student & Paper Metadata Table -->
+              <table style="width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:9px;">
+                <tr>
+                  <td style="width:16%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Subject</td>
+                  <td colspan="3" style="border:1.1px solid ${BLUE}; padding:5.5px 10px; font-size:13px; font-weight:900; letter-spacing:0.02em; text-transform:uppercase;">${esc(subjectLabel)}</td>
+                </tr>
+                <tr>
+                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Name</td>
+                  <td style="width:44%; border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; font-size:11px; text-transform:uppercase;">${esc(seat.studentName || '—')}</td>
+                  <td style="width:14%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Level</td>
+                  <td style="width:26%; border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800;">${esc(seat.level || dayPaper?.levelOrClass || '—')}</td>
+                </tr>
+                <tr>
+                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Date</td>
+                  <td style="border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; font-variant-numeric:tabular-nums;">${esc(dateDisp)} <span style="font-weight:700; margin-left:10px;">&bull; Time: ${esc(timeDisp)}</span></td>
+                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Day</td>
+                  <td style="border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; text-transform:uppercase;">${esc(dayName)}</td>
+                </tr>
+              </table>
+
+              <!-- Total Answer Sheets (Sub) + Invigilator Signature Box -->
+              <table style="width:100%; border-collapse:collapse; margin-bottom:9px;">
+                <tr>
+                  <td style="width:52%; border:1.4px solid ${BLUE}; background:${TINT_SOFT}; padding:7px 10px; vertical-align:top;">
+                    <div style="font-size:8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:6px; border-bottom:0.8px solid rgba(26,101,159,0.45); padding-bottom:3px;">Total Number of Answer Sheets Used (Sub)</div>
+                    <table style="width:100%; border-collapse:collapse; text-align:center; font-size:8.2px; font-weight:800;">
+                      <tr>
+                        <td style="width:28%; padding:2px 3px;">
+                          <div style="border:1.2px solid ${BLUE}; background:#FFFFFF; height:24px; line-height:24px; font-size:12px; font-weight:900; border-radius:3px;">1</div>
+                          <div style="margin-top:2px;">MAIN</div>
+                        </td>
+                        <td style="width:8%; font-size:13px; font-weight:900; vertical-align:top; padding-top:4px;">+</td>
+                        <td style="width:28%; padding:2px 3px;">
+                          <div style="border:1.2px solid ${BLUE}; background:#FFFFFF; height:24px; border-radius:3px;"></div>
+                          <div style="margin-top:2px;">SUB SHEETS</div>
+                        </td>
+                        <td style="width:8%; font-size:13px; font-weight:900; vertical-align:top; padding-top:4px;">=</td>
+                        <td style="width:28%; padding:2px 3px;">
+                          <div style="border:1.8px solid ${BLUE}; background:#FFFFFF; height:24px; border-radius:3px;"></div>
+                          <div style="margin-top:2px;">TOTAL SHEETS</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td style="width:48%; border:1.4px solid ${BLUE}; border-left:none; background:#FFFFFF; padding:7px 11px; vertical-align:bottom; text-align:center;">
+                    <div style="font-size:8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; text-align:left; border-bottom:0.8px solid rgba(26,101,159,0.45); padding-bottom:3px; margin-bottom:28px;">Verification by Invigilator</div>
+                    <div style="border-top:1.1px solid ${BLUE}; padding-top:3px; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:0.04em;">Signature of Invigilator</div>
+                    <div style="font-size:7.6px; font-weight:700; margin-top:1px;">${invName && invName !== 'Unassigned' ? esc(invName) : 'Name: __________________________'}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Valuation / Marks Grid (For Examiner Use Only) -->
+              <table style="width:100%; border-collapse:collapse; font-size:7.8px; text-align:center; margin-bottom:8px;">
+                <tr style="background:${BLUE}; color:#FFFFFF; font-weight:800; letter-spacing:0.05em;">
+                  <td style="border:1px solid ${BLUE}; padding:3px 4px; width:12%; text-align:left;">FOR EXAMINER</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q1</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q2</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q3</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q4</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q5</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q6</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q7</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q8</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q9</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q10</td>
+                  <td style="border:1px solid ${BLUE}; padding:3px 4px; width:12%;">TOTAL</td>
+                </tr>
+                <tr style="height:21px; background:#FFFFFF;">
+                  <td style="border:1px solid ${BLUE}; padding:2px 4px; font-weight:800; background:${TINT_SOFT}; text-align:left;">MARKS</td>
+                  ${Array.from({ length: 10 }).map(() => `<td style="border:1px solid ${BLUE};">&nbsp;</td>`).join('')}
+                  <td style="border:1.5px solid ${BLUE}; font-weight:900;">&nbsp;</td>
+                </tr>
+              </table>
+
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:8px; font-weight:700; gap:14px; margin-bottom:8px;">
+                <div style="flex:1; border-bottom:0.9px dotted ${BLUE}; padding-bottom:2px;">Total Marks in Words:</div>
+                <div style="width:170px; border-bottom:0.9px dotted ${BLUE}; padding-bottom:2px; text-align:center;">Examiner's Sign</div>
+              </div>
+            </div>
+
+            <!-- Ruled First-Page Answer Writing Area -->
+            <div style="flex:1; display:flex; flex-direction:column; border-top:1.4px solid ${BLUE}; padding-top:3px; min-height:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:7.6px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:2px;">
+                <span>Start Writing Answers Below</span>
+                <span>Write Question Numbers Clearly in Left Margin</span>
+              </div>
+              <div style="flex:1; border-left:1.1px solid ${BLUE}; margin-left:11mm; padding-left:3mm; display:flex; flex-direction:column; justify-content:flex-start;">
+                ${ruledLines}
+              </div>
+            </div>
+
+            <!-- Subtle Single-Color Footer -->
+            <div style="margin-top:6px; padding-top:4px; border-top:0.8px solid ${BLUE}; display:flex; justify-content:space-between; font-size:7.3px; font-weight:700; color:${BLUE}; letter-spacing:0.03em;">
+              <span>TGCIS-MAJHIKHANDA &bull; Single-Color Official Answer Sheet</span>
+              <span>${esc(hall?.hallCode || '')}${seat.seatNo ? ` / ${esc(seat.seatNo)}` : ''} &bull; ${esc(seat.admissionNo || '')} &bull; ${esc(dateDisp)}</span>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  static openAnswerSheetsPrintModal(examDate, hallId) {
+    const hall = this._halls.find((h) => h.id === hallId);
+    const arr = this._getDayArrangement(examDate);
+    const dayCount = (arr?.seats || []).filter((s) => !this._isQuranSubject(s.subject)).length;
+    const hallCount = (arr?.seats || []).filter((s) => s.hallId === hallId && !this._isQuranSubject(s.subject)).length;
+    const allDates = this._getExamDates().filter((d) => !this._isQuranExamDay(d));
+    const allDaysTotal = allDates.reduce((sum, d) => {
+      const a = this._getDayArrangement(d);
+      return sum + (a?.seats || []).filter((s) => !this._isQuranSubject(s.subject)).length;
+    }, 0);
+
+    const isQuranDay = this._isQuranExamDay(examDate);
+
+    UIComponents.openModal({
+      title: 'Print Answer Sheets (A4 · Royal Blue)',
+      maxWidth: '480px',
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="padding:10px 12px; border-radius:10px; background:#EFF5FA; border:1px solid #BFDBFE; color:#1A659F; font-size:0.8rem; font-weight:600; line-height:1.45;">
+            Single-color <strong>Royal Blue (#1A659F)</strong> A4 Answer Sheet with pre-printed <strong>Register Number, Subject, Date, Day, Hall/Seat</strong>, <strong>Total Answer Sheets (Main + Sub)</strong>, <strong>Invigilator Signature</strong>, marks grid &amp; ruled lines. <strong>Quran / Hifz oral exams are automatically excluded.</strong>
+          </div>
+          ${isQuranDay ? `<div style="padding:9px 12px; border-radius:9px; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; font-size:0.78rem; font-weight:700;">Selected day (${esc(formatDateDDMMYYYY(examDate))}) is a Quran Exam day — no answer sheets apply for this day.</div>` : ''}
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button type="button" class="btn btn-secondary" id="btn-as-hall" ${isQuranDay || !hallCount ? 'disabled' : ''} style="justify-content:space-between; padding:11px 14px; font-weight:700;">
+              <span><i data-lucide="building-2"></i> Selected Hall Only (${esc(hall?.hallCode || '—')})</span>
+              <span class="badge badge-info">${hallCount} sheets</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="btn-as-day" ${isQuranDay || !dayCount ? 'disabled' : ''} style="justify-content:space-between; padding:11px 14px; font-weight:700;">
+              <span><i data-lucide="calendar-check"></i> All Halls — ${esc(formatDateDDMMYYYY(examDate))}</span>
+              <span class="badge" style="background:rgba(255,255,255,0.22); color:#fff;">${dayCount} sheets</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-as-all-days" ${!allDaysTotal ? 'disabled' : ''} style="justify-content:space-between; padding:11px 14px; font-weight:700; color:#1A659F; border-color:#93C5FD;">
+              <span><i data-lucide="layers"></i> All Exam Days (Excl. Quran)</span>
+              <span class="badge badge-info">${allDaysTotal} sheets</span>
+            </button>
+          </div>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`
+    });
+
+    document.getElementById('btn-as-hall')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      this.printAnswerSheets({ mode: 'hall', examDate, hallId });
+    });
+    document.getElementById('btn-as-day')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      this.printAnswerSheets({ mode: 'day', examDate });
+    });
+    document.getElementById('btn-as-all-days')?.addEventListener('click', () => {
+      UIComponents.closeModal();
+      this.printAnswerSheets({ mode: 'all_days' });
+    });
+    UIComponents.refreshIcons();
+  }
+
+  static printAnswerSheets({ mode = 'day', examDate = null, hallId = null } = {}) {
+    const targetDates = mode === 'all_days'
+      ? this._getExamDates().filter((d) => !this._isQuranExamDay(d))
+      : (examDate && !this._isQuranExamDay(examDate) ? [examDate] : []);
+
+    if (!targetDates.length) {
+      UIComponents.showToast('Quran / Hifz oral exams do not use printed answer sheets.', 'info');
+      return;
+    }
+
+    const entries = [];
+    for (const dt of targetDates) {
+      const arr = this._getDayArrangement(dt);
+      if (!arr || !(arr.seats || []).length) continue;
+      const dayPapers = this._timetable.filter((t) => t.examDate === dt && !this._isQuranSubject(t.subject));
+      const halls = mode === 'hall'
+        ? this._halls.filter((h) => h.id === hallId)
+        : this._halls;
+      for (const h of halls) {
+        const invName = arr.invigilators?.[h.id]?.name
+          || this._invigilators.find((iv) => iv.examDate === dt && iv.hallId === h.id)?.staffName
+          || h.invigilatorName
+          || '';
+        const hSeats = (arr.seats || [])
+          .filter((s) => s.hallId === h.id && !this._isQuranSubject(s.subject))
+          .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
+        for (const seat of hSeats) {
+          const dayPaper = dayPapers.find((p) => p.levelOrClass === seat.level && String(p.subject || '').toLowerCase() === String(seat.subject || '').toLowerCase())
+            || dayPapers.find((p) => p.levelOrClass === seat.level)
+            || dayPapers[0]
+            || null;
+          entries.push({ seat, hall: h, examDate: dt, dayPaper, invName });
+        }
+      }
+    }
+
+    if (!entries.length) {
+      UIComponents.showToast('No non-Quran seated students found. Generate the hall arrangement first.', 'warning');
+      return;
+    }
+
+    const pagesHtml = entries.map((e, idx) =>
+      this._buildAnswerSheetPageHtml({ ...e, isLast: idx === entries.length - 1 })
+    ).join('');
+
+    const title = mode === 'hall'
+      ? `Answer Sheets — ${entries[0].hall.hallCode} (${formatDateDDMMYYYY(examDate)})`
+      : mode === 'all_days'
+        ? 'Answer Sheets — All Exam Days (Excl. Quran)'
+        : `Answer Sheets — All Halls (${formatDateDDMMYYYY(examDate)})`;
+    const fileLabel = mode === 'hall'
+      ? `AnswerSheets-${entries[0].hall.hallCode}-${examDate}`
+      : mode === 'all_days'
+        ? 'AnswerSheets-All-Exam-Days'
+        : `AnswerSheets-AllHalls-${examDate}`;
+
+    exportPdf(title, pagesHtml, {
+      filename: fileLabel,
+      category: 'EXM',
+      pageSize: 'A4',
+      margin: '0mm',
+      showHeader: false,
+      showFooter: false
+    });
   }
 
   /* ------------------------------------------------------------------ */
