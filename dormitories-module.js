@@ -178,27 +178,39 @@ export class DormitoriesModule {
           const idx = Number(cell.seatIdx || 1);
           const lbl = getSeatLabel(d, idx);
           const st = occ.get(idx);
+          const isPortrait = cell.orient === 'portrait';
+          const orientIcon = isPortrait ? '↕' : '↔';
+          const wrapAlign = 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;';
+          const printBoxStyle = isPortrait
+            ? `width:74%; min-width:44px; min-height:68px; border-top:4px solid ${st ? '#1A659F' : '#64748b'}; border-left:1.5px solid ${st ? '#1A659F' : '#94a3b8'};`
+            : `width:100%; min-height:46px; border-left:4px solid ${st ? '#1A659F' : '#64748b'}; border-top:1.5px solid ${st ? '#1A659F' : '#94a3b8'};`;
           if (forPrint) {
             gridItems.push(`
-              <div style="min-height:${minH}; border-radius:8px; padding:5px 4px; border:1.8px solid ${st ? '#1A659F' : '#94a3b8'}; background:${st ? '#eef5fa' : '#ffffff'}; text-align:center; display:flex; flex-direction:column; justify-content:center; box-sizing:border-box;">
-                <div style="font-size:11px; font-weight:900; color:#1A659F; line-height:1.1;">${esc(lbl)}</div>
-                ${st ? `<div style="font-size:8.2px; font-weight:700; color:#0b2239; line-height:1.15; margin-top:2px; word-break:break-word;">${esc(String(st.fullName || '').split(/\s+/).slice(0, 2).join(' '))}</div>` : ''}
+              <div style="${wrapAlign}">
+                <div style="${printBoxStyle} border-right:1.5px solid ${st ? '#1A659F' : '#94a3b8'}; border-bottom:1.5px solid ${st ? '#1A659F' : '#94a3b8'}; border-radius:7px; padding:4px; background:${st ? '#eef5fa' : '#ffffff'}; text-align:center; display:flex; flex-direction:column; justify-content:center; box-sizing:border-box;">
+                  <div style="font-size:10.5px; font-weight:900; color:#1A659F; line-height:1.1;">${esc(lbl)} <span style="font-size:8px; color:#475569;">${orientIcon}</span></div>
+                  ${st ? `<div style="font-size:8px; font-weight:700; color:#0b2239; line-height:1.15; margin-top:2px; word-break:break-word;">${esc(String(st.fullName || '').split(/\s+/).slice(0, 2).join(' '))}</div>` : ''}
+                </div>
               </div>
             `);
           } else if (st) {
             gridItems.push(`
-              <button type="button" class="ind-seat-tile is-occupied" data-transfer-student="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo || '')}) — Click to transfer/unassign" style="min-height:${minH}; width:100%;">
-                <span class="ind-seat-no">${esc(lbl)}</span>
-                <span class="ind-seat-name">${esc(st.fullName)}</span>
-                <span class="ind-seat-id">${esc(st.admissionNo || '')}</span>
-              </button>
+              <div class="dorm-bed-slot ${isPortrait ? 'is-portrait' : 'is-landscape'}">
+                <button type="button" class="ind-seat-tile is-occupied dorm-bed-shape ${isPortrait ? 'is-portrait' : 'is-landscape'}" data-transfer-student="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo || '')}) • ${isPortrait ? 'Portrait' : 'Landscape'} — Click to transfer/unassign">
+                  <span class="ind-seat-no">${esc(lbl)} <span class="dorm-orient-tag">${orientIcon}</span></span>
+                  <span class="ind-seat-name">${esc(st.fullName)}</span>
+                  <span class="ind-seat-id">${esc(st.admissionNo || '')}</span>
+                </button>
+              </div>
             `);
           } else {
             gridItems.push(`
-              <button type="button" class="ind-seat-tile is-empty" data-assign-dorm="${esc(d.id)}" data-assign-idx="${idx}" data-assign-label="${esc(lbl)}" title="Empty bed ${esc(lbl)} — Click to assign" style="min-height:${minH}; width:100%;">
-                <span class="ind-seat-no">${esc(lbl)}</span>
-                <span class="ind-seat-add">+ Assign</span>
-              </button>
+              <div class="dorm-bed-slot ${isPortrait ? 'is-portrait' : 'is-landscape'}">
+                <button type="button" class="ind-seat-tile is-empty dorm-bed-shape ${isPortrait ? 'is-portrait' : 'is-landscape'}" data-assign-dorm="${esc(d.id)}" data-assign-idx="${idx}" data-assign-label="${esc(lbl)}" title="Empty bed ${esc(lbl)} • ${isPortrait ? 'Portrait' : 'Landscape'} — Click to assign">
+                  <span class="ind-seat-no">${esc(lbl)} <span class="dorm-orient-tag">${orientIcon}</span></span>
+                  <span class="ind-seat-add">+ Assign</span>
+                </button>
+              </div>
             `);
           }
         }
@@ -1607,6 +1619,7 @@ export class DormitoriesModule {
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
             <button type="button" class="btn btn-sm bm-tool" data-t="bed" style="font-weight:700;">Bed (Place / Swap)</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="rotate" style="font-weight:700;">Rotate (&#x2194; / &#x2195;)</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="door" style="font-weight:700;">Door</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="window" style="font-weight:700;">Window</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="locker" style="font-weight:700;">Locker</button>
@@ -1649,8 +1662,8 @@ export class DormitoriesModule {
       const statusEl = document.getElementById('bm-status');
       if (statusEl) {
         statusEl.innerHTML = `
-          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong class="bm-moving-note">Moving bed — click target cell to move or swap!</strong>` : ''}</span>
-          <span>Click a bed to pick up &amp; swap, or click empty cell to place next bed.</span>
+          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong class="bm-moving-note">Moving bed — click target cell to move or swap!</strong>` : (state.tool === 'rotate' ? ` · <strong class="bm-moving-note">Click any bed to toggle Landscape (↔) / Portrait (↕)</strong>` : '')}</span>
+          <span>Headboard bar shows direction: <strong>left = Landscape</strong>, <strong>top = Portrait</strong>.</span>
         `;
       }
       const wrap = document.getElementById('bm-canvas-wrap');
@@ -1663,9 +1676,12 @@ export class DormitoriesModule {
           const isSel = state.selectedSeatKey === key;
           let label = '+';
           let cls = 'bm-cell is-empty';
+          let sub = '';
           if (cell?.type === 'bed') {
+            const isPortrait = cell.orient === 'portrait';
             label = getSeatLabel(dorm, Number(cell.seatIdx || 1));
-            cls = isSel ? 'bm-cell is-bed is-selected' : 'bm-cell is-bed';
+            cls = `bm-cell is-bed ${isPortrait ? 'is-portrait' : 'is-landscape'}${isSel ? ' is-selected' : ''}`;
+            sub = `<span class="bm-orient-sub">${isPortrait ? '↕ Port' : '↔ Land'}</span>`;
           } else if (cell?.type === 'door') {
             label = 'DOOR';
             cls = 'bm-cell is-door';
@@ -1676,14 +1692,20 @@ export class DormitoriesModule {
             label = 'LOCKER';
             cls = 'bm-cell is-locker';
           }
-          items.push(`<button type="button" class="${cls}" data-k="${key}">${esc(label)}</button>`);
+          items.push(`<div class="bm-cell-slot"><button type="button" class="${cls}" data-k="${key}"><span>${esc(label)}</span>${sub}</button></div>`);
         }
       }
-      wrap.innerHTML = `<div style="display:grid; grid-template-columns:repeat(${state.cols}, minmax(66px, 1fr)); gap:6px; min-width:${state.cols * 72}px;">${items.join('')}</div>`;
+      wrap.innerHTML = `<div style="display:grid; grid-template-columns:repeat(${state.cols}, minmax(70px, 1fr)); gap:7px; min-width:${state.cols * 77}px;">${items.join('')}</div>`;
       wrap.querySelectorAll('.bm-cell').forEach((btn) => {
         btn.addEventListener('click', () => {
           const k = btn.dataset.k;
-          if (state.tool === 'clear') {
+          if (state.tool === 'rotate') {
+            if (state.cells[k]?.type === 'bed') {
+              state.cells[k].orient = state.cells[k].orient === 'portrait' ? 'landscape' : 'portrait';
+            } else {
+              UIComponents.showToast('Click a bed cell to rotate between Portrait and Landscape.', 'info');
+            }
+          } else if (state.tool === 'clear') {
             delete state.cells[k];
             state.selectedSeatKey = null;
           } else if (state.tool === 'door' || state.tool === 'window' || state.tool === 'locker') {
