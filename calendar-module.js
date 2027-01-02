@@ -385,10 +385,10 @@ export class CalendarModule {
             <div class="cal-today-card">
               <div class="cal-today-header">
                 <span class="cal-today-schedule-title">
-                  <span class="cal-radar-beacon"></span> TODAY'S INSTITUTIONAL SCHEDULE
+                  <span class="cal-radar-beacon"></span> TODAY'S SCHEDULE
                 </span>
                 <span class="cal-today-badge">
-                  ${todayInfo.isActive ? 'Active Academic Day' : 'Campus Recess / Off'}
+                  ${todayInfo.isActive ? 'Active Day' : 'Campus Off'}
                 </span>
               </div>
               <div class="cal-today-body">
@@ -478,7 +478,7 @@ export class CalendarModule {
           </div>
           ` : ''}
 
-          <!-- VIEW SWITCHER + SEARCH TOOLBAR -->
+          <!-- UNIFIED COMMAND BAR: VIEW SWITCHER + CATEGORY DROPDOWN + SEARCH -->
           <div class="cal-toolbar-row">
             <div class="cal-view-switch" role="tablist" aria-label="Calendar View Mode">
               <button type="button" class="cal-view-btn ${this._viewMode === 'month' ? 'active' : ''}" data-view="month">
@@ -492,6 +492,25 @@ export class CalendarModule {
               </button>
             </div>
 
+            <div class="cal-filter-rail-wrapper cal-toolbar-cat">
+              <div class="cal-filters-rail" id="cal-filters-rail">
+                ${EVENT_CATEGORIES.map(cat => {
+                  const isActive = this._selectedCategory === cat.id;
+                  const allEvs = this._calendarStore.events || [];
+                  const cCount = cat.id === 'all' ? allEvs.length : allEvs.filter(e => e.type === cat.id).length;
+                  const countBadge = cCount > 0 || cat.id === 'all' ? `<span class="cal-pill-count">${cCount}</span>` : '';
+
+                  return `
+                    <button type="button" class="cal-filter-pill ${isActive ? 'active' : ''}" data-cat="${cat.id}" style="--cat-color: ${cat.color};">
+                      ${cat.id !== 'all' ? `<span class="cal-pill-dot" style="background: ${isActive ? '#FFFFFF' : cat.color};"></span>` : `<i data-lucide="${cat.icon || 'layers'}"></i>`}
+                      <span>${cat.name}</span>
+                      ${countBadge}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
             <div class="cal-search-wrap">
               <i data-lucide="search" class="cal-search-ico"></i>
               <input type="text" id="cal-search-input" class="cal-search-input"
@@ -502,26 +521,6 @@ export class CalendarModule {
                   <i data-lucide="x"></i>
                 </button>
               ` : ''}
-            </div>
-          </div>
-
-          <!-- Category Filter Pills Rail -->
-          <div class="cal-filter-rail-wrapper">
-            <div class="cal-filters-rail" id="cal-filters-rail">
-              ${EVENT_CATEGORIES.map(cat => {
-                const isActive = this._selectedCategory === cat.id;
-                const allEvs = this._calendarStore.events || [];
-                const cCount = cat.id === 'all' ? allEvs.length : allEvs.filter(e => e.type === cat.id).length;
-                const countBadge = cCount > 0 || cat.id === 'all' ? `<span class="cal-pill-count">${cCount}</span>` : '';
-
-                return `
-                  <button type="button" class="cal-filter-pill ${isActive ? 'active' : ''}" data-cat="${cat.id}" style="--cat-color: ${cat.color};">
-                    ${cat.id !== 'all' ? `<span class="cal-pill-dot" style="background: ${isActive ? '#FFFFFF' : cat.color};"></span>` : `<i data-lucide="${cat.icon || 'layers'}"></i>`}
-                    <span>${cat.name}</span>
-                    ${countBadge}
-                  </button>
-                `;
-              }).join('')}
             </div>
           </div>
 
