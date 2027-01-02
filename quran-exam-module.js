@@ -189,6 +189,22 @@ export class QuranExamModule {
     if (!this._selectedHallId || !this._halls.some((h) => h.id === this._selectedHallId)) {
       this._selectedHallId = this._halls[0]?.id || '';
     }
+    // Deep-link support from Score Sheet QR: #/examinations/quran?hall=H1 (or hall ID)
+    try {
+      const hashStr = String(window.location.hash || '');
+      const qIdx = hashStr.indexOf('?');
+      if (qIdx !== -1) {
+        const hallParam = new URLSearchParams(hashStr.slice(qIdx + 1)).get('hall');
+        if (hallParam) {
+          const needle = hallParam.trim().toLowerCase();
+          const matched = this._halls.find((h) =>
+            String(h.id || '').toLowerCase() === needle ||
+            String(h.hallCode || '').trim().toLowerCase() === needle
+          );
+          if (matched) this._selectedHallId = matched.id;
+        }
+      }
+    } catch (_) {}
 
     const activeHall = this._halls.find((h) => h.id === this._selectedHallId) || null;
     const hallStudents = activeHall ? this._getHallStudents(activeHall) : [];
@@ -1059,6 +1075,34 @@ export class QuranExamModule {
     });
   }
 
+  static _getMarksUploadUrl(hall) {
+    let origin = 'https://tgcis.clubad.space';
+    try {
+      if (typeof window !== 'undefined' && window.location?.origin && /^https?:/i.test(window.location.origin)) {
+        origin = window.location.origin;
+      }
+    } catch (_) {}
+    const code = encodeURIComponent(hall?.hallCode || hall?.id || '');
+    return `${origin}/#/examinations/quran?hall=${code}`;
+  }
+
+  static _buildMarksUploadQrStripHtml(hall) {
+    const uploadUrl = this._getMarksUploadUrl(hall);
+    const shortUrl = uploadUrl.replace(/^https?:\/\//i, '');
+    return `
+      <div style="margin-top:16px; display:flex; align-items:center; gap:14px; border:1.5px dashed #1A659F; border-radius:9px; padding:9px 14px; background:#f4f8fc; page-break-inside:avoid; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div class="tgcis-qr-box" data-qr="${esc(uploadUrl)}" data-size="220" style="width:74px; height:74px; padding:3px; background:#ffffff; border:1px solid #bfdbfe; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0;"></div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:10.5px; font-weight:900; color:#0b2239; letter-spacing:0.04em; text-transform:uppercase;">Scan QR to Upload Marks After Valuation</div>
+          <div style="font-size:8.8px; color:#334155; line-height:1.45; margin-top:2px;">
+            After completing oral valuation for <strong>${esc(hall.hallCode)}${hall.hallName ? ` (${esc(hall.hallName)})` : ''}</strong>, scan this QR code to open the hall directly in TGCIS ERP and upload Recitation &amp; Hifz marks online.
+          </div>
+          <div class="font-mono" style="font-size:7.6px; color:#1A659F; font-weight:700; margin-top:3px; word-break:break-all;">${esc(shortUrl)}</div>
+        </div>
+      </div>
+    `;
+  }
+
   static printHallScoreSheet(hall) {
     const list = this._getHallStudents(hall);
     const lvs = this._getHallLevels(hall).join(', ');
@@ -1116,7 +1160,8 @@ export class QuranExamModule {
             }).join('') : '<tr><td colspan="9" style="border:1px solid #94a3b8; padding:16px; text-align:center; color:#64748b;">No students in this hall.</td></tr>'}
           </tbody>
         </table>
-        <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10px;">
+        ${this._buildMarksUploadQrStripHtml(hall)}
+        <table style="width:100%; border-collapse:collapse; margin-top:26px; font-size:10px;">
           <tr>
             <td style="width:45%; vertical-align:bottom;">
               <div style="height:40px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div>
@@ -1136,6 +1181,7 @@ export class QuranExamModule {
     exportPdf(`Quran & Hifz Score Sheet — ${hall.hallCode}`, html, {
       filename: `Quran_Hifz_ScoreSheet_${hall.hallCode}`,
       category: 'EXM',
+      loadQr: true,
       showHeader: false,
       showFooter: false
     });
@@ -1498,7 +1544,8 @@ export class QuranExamModule {
             <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #64748b; padding:5px 4px; width:30px;">#</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left; width:82px;">Reg ID</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Student Name</th><th style="border:1px solid #64748b; padding:5px 5px; width:56px;">Level</th><th style="border:1px solid #64748b; padding:5px 5px; width:68px;">Recitation (/${recMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:62px;">Hifz (/${hifzMax})</th><th style="border:1px solid #64748b; padding:5px 5px; width:60px;">Total (/${totMax})</th><th style="border:1px solid #64748b; padding:5px 6px; text-align:left;">Remarks</th></tr></thead>
             <tbody>${list.map((s, i) => { const ev = this._getEval(hall.id, s.id); return `<tr><td style="border:1px solid #94a3b8; padding:6px 4px; text-align:center;">${i + 1}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.recitationMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:700;">${ev?.hifzMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 5px; text-align:center; font-weight:800;">${ev?.totalMarks ?? ''}</td><td style="border:1px solid #94a3b8; padding:6px 6px; font-size:8.4px;">${esc(ev?.remarks || '')}</td></tr>`; }).join('')}</tbody>
           </table>
-          <table style="width:100%; border-collapse:collapse; margin-top:34px; font-size:10px;"><tr><td style="width:45%; vertical-align:bottom;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; vertical-align:bottom; text-align:right;">${renderControllerSignBox(38, 220)}<strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
+          ${this._buildMarksUploadQrStripHtml(hall)}
+          <table style="width:100%; border-collapse:collapse; margin-top:26px; font-size:10px;"><tr><td style="width:45%; vertical-align:bottom;"><div style="height:38px; border-bottom:1px solid #0f172a; margin-bottom:4px; max-width:220px;"></div><strong>Invigilator Signature</strong><div style="color:#475569;">${esc(invName)}</div></td><td style="width:45%; vertical-align:bottom; text-align:right;">${renderControllerSignBox(38, 220)}<strong>Controller of Examinations</strong><div style="color:#1A659F; font-weight:800;">${EXAM_CONTROLLER_NAME}</div></td></tr></table>
           ${renderPdfMiniFooter({ refNo: hall.hallCode, note: `Quran Score Sheet • ${hall.hallCode}` })}
         </div>`);
 
@@ -1527,6 +1574,7 @@ export class QuranExamModule {
       filename: `All_Quran_Exam_Essentials_${this._halls[0]?.examDate || 'Exam'}`,
       category: 'EXM',
       pageSize: 'A4',
+      loadQr: true,
       showHeader: false,
       showFooter: false
     });

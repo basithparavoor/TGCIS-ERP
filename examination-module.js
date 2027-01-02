@@ -117,7 +117,9 @@ export class ExaminationModule {
 
     const mount = container.querySelector('#exam-logistics-mount');
     if (mount) {
-      await ExamLogisticsModule.render(mount);
+      const hashPath = String(window.location.hash || '').split('?')[0].toLowerCase();
+      const initialSubTab = hashPath.includes('/examinations/quran') ? 'quran' : null;
+      await ExamLogisticsModule.render(mount, initialSubTab);
     }
 
     container.querySelector('#btn-exam-top-regno')?.addEventListener('click', () => {
