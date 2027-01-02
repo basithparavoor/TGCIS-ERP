@@ -61,12 +61,27 @@ BEGIN
 END;
 $$;
 
--- 4. Lock Hashim Sarkar Thaibi's profile to 'finance' with exam_fees-only defaults
---    (clears any accidental custom_modules overrides unless Admin re-enables them later)
+-- 4. Lock Hashim Sarkar Thaibi's profile & staff record to TGCIS-MAJHIKHANDA ('tgcis')
+--    as 'finance' with exam_fees-only defaults (clears accidental custom_modules overrides).
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS custom_modules JSONB;
+ALTER TABLE public.staff ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+
 UPDATE public.profiles
 SET
   role = 'finance',
   scope = 'finance_scope',
+  school_id = 'tgcis',
   custom_modules = NULL,
+  updated_at = NOW()
+WHERE lower(trim(email)) = 'hasimsarkar555@gmail.com';
+
+UPDATE public.staff
+SET
+  role = 'finance',
+  designation = COALESCE(NULLIF(trim(designation), ''), 'Finance'),
+  department = COALESCE(NULLIF(trim(department), ''), 'Finance & Accounts'),
+  school_id = 'tgcis',
+  status = 'Active',
   updated_at = NOW()
 WHERE lower(trim(email)) = 'hasimsarkar555@gmail.com';
