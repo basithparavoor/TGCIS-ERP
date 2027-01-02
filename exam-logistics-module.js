@@ -534,6 +534,8 @@ export class ExamLogisticsModule {
               <p class="card-desc" style="margin-top:2px;">Benches are labeled <strong>A–Z</strong> and seats <strong>A1, A2, B1, B2…</strong> — layout stays permanent across all exam days.</p>
             </div>
             <div class="ind-roster-controls">
+              ${this._halls.length ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-hall-door-stickers" title="Download A5 door stickers for all exam halls with hall name and seating capacity"><i data-lucide="door-open"></i> Hall Door Stickers (A5)</button>` : ''}
+              ${this._halls.length ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-hall-seat-stickers" title="Download printable A4 seat number cut-out stickers (A1, A2, B1...) for all halls"><i data-lucide="hash"></i> Seat Stickers (A4)</button>` : ''}
               <button type="button" class="btn btn-primary btn-sm" id="btn-hall-add"><i data-lucide="plus"></i> Add Exam Hall</button>
             </div>
           </div>
@@ -556,6 +558,8 @@ export class ExamLogisticsModule {
                       <div style="font-size:0.76rem; color:var(--text-muted);">${esc(h.roomLocation || 'Campus Room')} · Benches <strong>A–${lastBench}</strong> (${benches}) × ${spb} seats</div>
                     </div>
                     <div style="display:flex; gap:4px;">
+                      <button type="button" class="tms-table-action-btn btn-hall-door-one" data-id="${esc(h.id)}" title="Print A5 Hall Door Sticker"><i data-lucide="door-open" style="width:14px;height:14px;"></i></button>
+                      <button type="button" class="tms-table-action-btn btn-hall-seat-one" data-id="${esc(h.id)}" title="Print A4 Seat Number Stickers"><i data-lucide="hash" style="width:14px;height:14px;"></i></button>
                       <button type="button" class="tms-table-action-btn btn-hall-edit" data-id="${esc(h.id)}" title="Edit hall"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
                       <button type="button" class="tms-table-action-btn btn-hall-del" data-id="${esc(h.id)}" style="color:#ef4444;" title="Delete hall"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
                     </div>
@@ -1795,6 +1799,10 @@ export class ExamLogisticsModule {
 
     // Halls
     container.querySelector('#btn-hall-add')?.addEventListener('click', () => this.openHallModal(null));
+    container.querySelector('#btn-hall-door-stickers')?.addEventListener('click', () => this.printHallDoorStickers(null));
+    container.querySelector('#btn-hall-seat-stickers')?.addEventListener('click', () => this.printSeatNumberStickers(null));
+    container.querySelectorAll('.btn-hall-door-one').forEach((b) => b.addEventListener('click', () => this.printHallDoorStickers(b.dataset.id)));
+    container.querySelectorAll('.btn-hall-seat-one').forEach((b) => b.addEventListener('click', () => this.printSeatNumberStickers(b.dataset.id)));
     container.querySelector('#btn-hall-empty-add')?.addEventListener('click', () => this.openHallModal(null));
     container.querySelector('#btn-hall-seed-h1h4')?.addEventListener('click', async () => {
       await this._ensureHallsH1H4Seeded(true);
@@ -4038,6 +4046,122 @@ export class ExamLogisticsModule {
         </div>
       </div>
     `;
+  }
+
+  static printHallDoorStickers(onlyHallId = null) {
+    const halls = onlyHallId ? this._halls.filter((h) => h.id === onlyHallId) : this._halls;
+    if (!halls.length) {
+      UIComponents.showToast('No exam halls found.', 'warning');
+      return;
+    }
+    const pages = halls.map((h, idx) => {
+      const benches = Math.max(1, Number(h.benchCount || 5));
+      const spb = Math.max(1, Number(h.seatsPerBench || 2));
+      const cap = Number(h.capacity || benches * spb);
+      const lastBench = benchIndexToCode(benches);
+      const seatRange = `A1 – ${lastBench}${spb}`;
+      const isLast = idx === halls.length - 1;
+      return `
+        <div style="box-sizing:border-box; width:100%; height:131mm; max-height:131mm; overflow:hidden; display:flex; align-items:stretch; justify-content:center; ${isLast ? '' : 'page-break-after:always; break-after:page;'} page-break-inside:avoid; break-inside:avoid; padding:0; margin:0; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="box-sizing:border-box; width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; padding:9mm 12mm 8mm; border-radius:6mm; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F;">
+            <div>
+              <div style="font-size:10.5px; font-weight:800; color:#1A659F; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:6px;">Examination Hall</div>
+              <div style="display:inline-block; padding:6px 32px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:22px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase;">
+                ${esc(h.hallCode || 'HALL')}
+              </div>
+            </div>
+            <div style="margin:auto 0;">
+              <div style="font-size:10.5px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Hall Name</div>
+              <div style="font-size:44px; font-weight:900; color:#0b2239; line-height:1.08; word-break:break-word;">
+                ${esc(String(h.hallName || h.hallCode || 'Exam Hall').toUpperCase())}
+              </div>
+              <div style="display:inline-block; margin-top:8px; padding:4px 18px; border-radius:999px; background:#0b2239; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase;">
+                TGCIS &bull; ${esc(h.roomLocation || 'Examination Hall')}
+              </div>
+            </div>
+            <div style="width:100%; display:grid; grid-template-columns:1fr 1fr; gap:12px; border-top:1.5px dashed #93c5fd; padding-top:10px;">
+              <div style="background:#ffffff; border:2px solid #1A659F; border-radius:10px; padding:8px 12px;">
+                <div style="font-size:9.5px; font-weight:800; color:#1A659F; letter-spacing:0.1em; text-transform:uppercase;">Total Seating Capacity</div>
+                <div style="font-size:30px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${cap}</div>
+              </div>
+              <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px;">
+                <div style="font-size:9.5px; font-weight:800; color:#64748b; letter-spacing:0.1em; text-transform:uppercase;">Seat Numbers</div>
+                <div style="font-size:20px; font-weight:900; color:#1A659F; line-height:1.2; margin-top:6px;">${esc(seatRange)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    exportPdf(`Exam Hall Door Stickers (A5)`, pages, {
+      filename: `Exam_Hall_Door_Stickers_${onlyHallId ? (halls[0].hallCode || 'Hall') : 'All_Halls'}_A5`,
+      category: 'EXM',
+      pageSize: 'A5 landscape',
+      showHeader: false,
+      showFooter: false,
+      showSerialStrip: false
+    });
+  }
+
+  static printSeatNumberStickers(onlyHallId = null) {
+    const halls = onlyHallId ? this._halls.filter((h) => h.id === onlyHallId) : this._halls;
+    if (!halls.length) {
+      UIComponents.showToast('No exam halls found.', 'warning');
+      return;
+    }
+    const stickers = [];
+    halls.forEach((h) => {
+      const benches = Math.max(1, Number(h.benchCount || 5));
+      const spb = Math.max(1, Number(h.seatsPerBench || 2));
+      for (let b = 1; b <= benches; b++) {
+        const bCode = benchIndexToCode(b);
+        for (let p = 1; p <= spb; p++) {
+          stickers.push({
+            hallCode: h.hallCode || 'HALL',
+            hallName: h.hallName || '',
+            bench: `Bench ${bCode}`,
+            seatNo: formatSeatLabel(b, p)
+          });
+        }
+      }
+    });
+
+    const perPage = 12; // 3 cols x 4 rows on A4 Portrait
+    const pages = [];
+    for (let i = 0; i < stickers.length; i += perPage) {
+      pages.push(stickers.slice(i, i + perPage));
+    }
+    const html = pages.map((chunk, pIdx) => {
+      const isLast = pIdx === pages.length - 1;
+      return `
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5mm; box-sizing:border-box; ${isLast ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif; padding:2mm 0;">
+          ${chunk.map((st) => `
+            <div style="border:1.8px dashed #64748b; border-radius:8px; padding:6mm 4mm; text-align:center; background:#ffffff; page-break-inside:avoid; break-inside:avoid; display:flex; flex-direction:column; justify-content:space-between; min-height:58mm; box-sizing:border-box;">
+              <div style="display:flex; justify-content:center; align-items:center; gap:5px; flex-wrap:wrap;">
+                <span style="display:inline-block; padding:2px 9px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:9.5px; font-weight:800; letter-spacing:0.06em;">${esc(st.hallCode)}</span>
+                <span style="display:inline-block; padding:2px 8px; border-radius:999px; background:#eef5fa; border:1px solid #bfdbfe; color:#0b2239; font-size:8.8px; font-weight:700;">${esc(st.bench)}</span>
+              </div>
+              <div style="font-size:48px; font-weight:900; color:#0b2239; line-height:1; letter-spacing:0.02em; margin:8px 0;">
+                ${esc(st.seatNo)}
+              </div>
+              <div style="font-size:8px; font-weight:800; color:#64748b; letter-spacing:0.12em; text-transform:uppercase; border-top:1px dashed #cbd5e1; padding-top:4px;">
+                TGCIS &bull; Exam Seat
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }).join('');
+
+    exportPdf(`Exam Seat Number Stickers (A4)`, html, {
+      filename: `Exam_Seat_Stickers_${onlyHallId ? (halls[0].hallCode || 'Hall') : 'All_Halls'}_A4`,
+      category: 'EXM',
+      pageSize: 'A4',
+      showHeader: false,
+      showFooter: false,
+      showSerialStrip: false
+    });
   }
 
   static printEnvelopeStickers(examDate, onlyHallId = null) {

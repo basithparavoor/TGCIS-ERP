@@ -278,6 +278,7 @@ export class QuranExamModule {
               <div class="ind-roster-controls">
                 ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-add"><i data-lucide="plus"></i> Add Hall</button>` : ''}
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-syllabus" style="color:#1A659F; border-color:#93c5fd; font-weight:700;" title="Print A4 Notice Board Poster with Quran &amp; Hifz Syllabus for Levels 1–5"><i data-lucide="file-text"></i> Syllabus Notice (A4)</button>
+                ${this._halls.length ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-door-stickers" title="Download A5 Hall Name Door Stickers with Level and Student Count"><i data-lucide="door-open"></i> Hall Door Stickers (A5)</button>` : ''}
                 ${this._halls.length ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-print-all" title="Print Notice Sheets, Sign Sheets, Score Sheets & Envelope Stickers for all halls in one PDF"><i data-lucide="package-check"></i> Print All Essentials</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sheet"><i data-lucide="printer"></i> Score Sheet PDF</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sign"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>` : ''}
@@ -609,6 +610,9 @@ export class QuranExamModule {
 
     container.querySelector('#btn-qh-print-syllabus')?.addEventListener('click', () => {
       this.printSyllabusNotice();
+    });
+    container.querySelector('#btn-qh-print-door-stickers')?.addEventListener('click', () => {
+      this.printHallDoorStickers();
     });
     container.querySelector('#btn-qh-print-all')?.addEventListener('click', () => {
       this.printAllDayEssentials();
@@ -1464,6 +1468,62 @@ export class QuranExamModule {
       pageSize: 'A5',
       showHeader: false,
       showFooter: false
+    });
+  }
+
+  static printHallDoorStickers() {
+    if (!this._halls.length) {
+      UIComponents.showToast('No Quran exam halls configured.', 'warning');
+      return;
+    }
+    const pages = this._halls.map((h, idx) => {
+      const list = this._getHallStudents(h);
+      const lvs = this._getHallLevels(h);
+      const lvLabel = lvs.length ? lvs.join(' & ') : 'ALL LEVELS';
+      const isLast = idx === this._halls.length - 1;
+      return `
+        <div style="box-sizing:border-box; width:100%; height:131mm; max-height:131mm; overflow:hidden; display:flex; align-items:stretch; justify-content:center; ${isLast ? '' : 'page-break-after:always; break-after:page;'} page-break-inside:avoid; break-inside:avoid; padding:0; margin:0; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="box-sizing:border-box; width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; padding:9mm 12mm 8mm; border-radius:6mm; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F;">
+            <div>
+              <div style="font-size:10.5px; font-weight:800; color:#1A659F; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:6px;">Quran &amp; Hifz Oral Exam</div>
+              <div style="display:inline-block; padding:7px 34px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:23px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase;">
+                ${esc(lvLabel)}
+              </div>
+            </div>
+            <div style="margin:auto 0;">
+              <div style="font-size:10.5px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Exam Hall</div>
+              <div style="font-size:48px; font-weight:900; color:#0b2239; line-height:1.06; word-break:break-word;">
+                ${esc(String(h.hallCode || '').toUpperCase())}
+              </div>
+              <div style="font-size:20px; font-weight:800; color:#334155; margin-top:4px;">
+                ${esc(h.hallName || '')}
+              </div>
+              <div style="display:inline-block; margin-top:8px; padding:4px 20px; border-radius:999px; background:#0b2239; color:#ffffff; font-size:10.5px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase;">
+                TGCIS &bull; QURAN HALL ${esc(String(h.hallCode || '').toUpperCase())}
+              </div>
+            </div>
+            <div style="width:100%; display:grid; grid-template-columns:1fr 1fr; gap:12px; border-top:1.5px dashed #93c5fd; padding-top:10px;">
+              <div style="background:#ffffff; border:2px solid #1A659F; border-radius:10px; padding:8px 12px;">
+                <div style="font-size:9.5px; font-weight:800; color:#1A659F; letter-spacing:0.1em; text-transform:uppercase;">Total Students</div>
+                <div style="font-size:32px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${list.length}</div>
+              </div>
+              <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px;">
+                <div style="font-size:9.5px; font-weight:800; color:#64748b; letter-spacing:0.1em; text-transform:uppercase;">Assigned Level(s)</div>
+                <div style="font-size:19px; font-weight:900; color:#1A659F; line-height:1.25; margin-top:6px;">${esc(lvLabel)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    exportPdf('Quran Exam Hall Door Stickers (A5)', pages, {
+      filename: `Quran_Hall_Door_Stickers_All_Halls_A5`,
+      category: 'EXM',
+      pageSize: 'A5 landscape',
+      showHeader: false,
+      showFooter: false,
+      showSerialStrip: false
     });
   }
 
