@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS public.exam_invigilators (
     school_id TEXT DEFAULT 'tgcis',
     staff_id TEXT,
     staff_name TEXT,
+    staff_email TEXT,
+    staff_phone TEXT,
     role_label TEXT DEFAULT 'Invigilator',
     hall_id TEXT,
     hall_name TEXT,
@@ -93,6 +95,8 @@ CREATE TABLE IF NOT EXISTS public.exam_invigilators (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.exam_invigilators ADD COLUMN IF NOT EXISTS staff_email TEXT;
+ALTER TABLE public.exam_invigilators ADD COLUMN IF NOT EXISTS staff_phone TEXT;
 ALTER TABLE public.exam_invigilators ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "exam_invigilators_select" ON public.exam_invigilators;
 CREATE POLICY "exam_invigilators_select" ON public.exam_invigilators FOR SELECT TO authenticated, anon USING (true);

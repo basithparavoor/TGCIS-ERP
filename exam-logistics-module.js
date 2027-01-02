@@ -4897,12 +4897,12 @@ export class ExamLogisticsModule {
 
       const h = this._halls.find((x) => x.id === hallId);
       const activeSid = institutionService.getActiveSchoolId();
-      await dbService.insert('exam_invigilators', {
+      const invId = 'TMS-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+      const basePayload = {
+        id: invId,
         schoolId: (!activeSid || activeSid === 'all') ? 'tgcis' : activeSid,
         staffId,
         staffName,
-        staffEmail,
-        staffPhone,
         roleLabel: document.getElementById('iv-role')?.value || (isExt ? 'External Invigilator' : 'Invigilator'),
         hallId,
         hallName: h ? `${h.hallCode} — ${h.hallName}` : '',
@@ -4910,7 +4910,19 @@ export class ExamLogisticsModule {
         subject: document.getElementById('iv-subj')?.value.trim() || 'General Duty',
         startTime: document.getElementById('iv-start')?.value || '',
         endTime: document.getElementById('iv-end')?.value || ''
+      };
+      let res = await dbService.insert('exam_invigilators', {
+        ...basePayload,
+        staffEmail,
+        staffPhone
       });
+      if (res?._syncError && /(staff_email|staff_phone|PGRST204|42703|does not exist|schema cache)/i.test(String(res._syncError))) {
+        res = await dbService.upsert('exam_invigilators', basePayload);
+      }
+      if (res?._syncError) {
+        UIComponents.showToast(`Could not assign invigilator: ${res._syncError}`, 'danger');
+        return;
+      }
       UIComponents.closeModal();
       UIComponents.showToast(`${isExt ? 'External' : 'Staff'} invigilator duty assigned for ${formatDateDDMMYYYY(examDate)}.`, 'success');
       await this.render(this._container);

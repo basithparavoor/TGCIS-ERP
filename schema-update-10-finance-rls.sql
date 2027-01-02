@@ -53,6 +53,15 @@ BEGIN
   END IF;
 END $$;
 
+-- 2c. Ensure exam_invigilators has staff_email & staff_phone columns (prevents HTTP 400 on insert)
+DO $$
+BEGIN
+  IF to_regclass('public.exam_invigilators') IS NOT NULL THEN
+    ALTER TABLE public.exam_invigilators ADD COLUMN IF NOT EXISTS staff_email TEXT;
+    ALTER TABLE public.exam_invigilators ADD COLUMN IF NOT EXISTS staff_phone TEXT;
+  END IF;
+END $$;
+
 -- 3. Map "Finance & Accounts" to 'finance' (explicit Accountant/Cashier/Bursar still -> 'accountant')
 CREATE OR REPLACE FUNCTION public._map_staff_role(p_role TEXT, p_designation TEXT)
 RETURNS TEXT LANGUAGE plpgsql IMMUTABLE AS $$
