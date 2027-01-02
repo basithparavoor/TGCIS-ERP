@@ -163,15 +163,15 @@ export class DormitoriesModule {
           continue;
         }
         if (cell.type === 'door') {
-          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px solid #0b2239; background:#0b2239; color:#ffffff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.06em;">DOOR</div>`);
+          gridItems.push(`<div class="${forPrint ? '' : 'dorm-map-door'}" style="min-height:${minH}; border-radius:8px; ${forPrint ? 'border:1.5px solid #0b2239; background:#0b2239; color:#ffffff;' : ''} display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.06em;">DOOR</div>`);
           continue;
         }
         if (cell.type === 'window') {
-          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px dashed #0284c7; background:#e0f2fe; color:#0369a1; display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.05em;">WINDOW</div>`);
+          gridItems.push(`<div class="${forPrint ? '' : 'dorm-map-window'}" style="min-height:${minH}; border-radius:8px; ${forPrint ? 'border:1.5px dashed #0284c7; background:#e0f2fe; color:#0369a1;' : ''} display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.05em;">WINDOW</div>`);
           continue;
         }
         if (cell.type === 'locker') {
-          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px solid #64748b; background:#f1f5f9; color:#334155; display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '8.5px' : '9.5px'}; font-weight:800; letter-spacing:0.05em;">LOCKER</div>`);
+          gridItems.push(`<div class="${forPrint ? '' : 'dorm-map-locker'}" style="min-height:${minH}; border-radius:8px; ${forPrint ? 'border:1.5px solid #64748b; background:#f1f5f9; color:#334155;' : ''} display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '8.5px' : '9.5px'}; font-weight:800; letter-spacing:0.05em;">LOCKER</div>`);
           continue;
         }
         if (cell.type === 'bed') {
@@ -1649,7 +1649,7 @@ export class DormitoriesModule {
       const statusEl = document.getElementById('bm-status');
       if (statusEl) {
         statusEl.innerHTML = `
-          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong style="color:#1A659F;">Moving bed — click target cell to move or swap!</strong>` : ''}</span>
+          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong class="bm-moving-note">Moving bed — click target cell to move or swap!</strong>` : ''}</span>
           <span>Click a bed to pick up &amp; swap, or click empty cell to place next bed.</span>
         `;
       }
@@ -1662,23 +1662,21 @@ export class DormitoriesModule {
           const cell = state.cells[key];
           const isSel = state.selectedSeatKey === key;
           let label = '+';
-          let style = 'border:1.5px dashed #cbd5e1; background:var(--bg-subtle, #f8fafc); color:#94a3b8;';
+          let cls = 'bm-cell is-empty';
           if (cell?.type === 'bed') {
             label = getSeatLabel(dorm, Number(cell.seatIdx || 1));
-            style = isSel
-              ? 'border:2.5px solid #059669; background:#dcfce7; color:#065f46;'
-              : 'border:2px solid #1A659F; background:#eef5fa; color:#0b2239;';
+            cls = isSel ? 'bm-cell is-bed is-selected' : 'bm-cell is-bed';
           } else if (cell?.type === 'door') {
             label = 'DOOR';
-            style = 'border:2px solid #0b2239; background:#0b2239; color:#ffffff;';
+            cls = 'bm-cell is-door';
           } else if (cell?.type === 'window') {
             label = 'WINDOW';
-            style = 'border:1.5px dashed #0284c7; background:#e0f2fe; color:#0369a1;';
+            cls = 'bm-cell is-window';
           } else if (cell?.type === 'locker') {
             label = 'LOCKER';
-            style = 'border:1.5px solid #64748b; background:#f1f5f9; color:#334155;';
+            cls = 'bm-cell is-locker';
           }
-          items.push(`<button type="button" class="bm-cell" data-k="${key}" style="min-height:48px; border-radius:8px; font-weight:800; font-size:0.75rem; cursor:pointer; padding:4px; ${style}">${esc(label)}</button>`);
+          items.push(`<button type="button" class="${cls}" data-k="${key}">${esc(label)}</button>`);
         }
       }
       wrap.innerHTML = `<div style="display:grid; grid-template-columns:repeat(${state.cols}, minmax(66px, 1fr)); gap:6px; min-width:${state.cols * 72}px;">${items.join('')}</div>`;

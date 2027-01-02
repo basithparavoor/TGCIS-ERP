@@ -10816,3 +10816,122 @@ body.induccion-ui.dark-hall-mode .stu-ed-photo-btn.is-danger {
   color: #FCA5A5 !important;
   border-color: rgba(248, 113, 113, 0.4) !important;
 }
+
+/* ==========================================================================
+   Dormitory Bed Map Editor & Live Floor-Plan Tiles (Light + Dark Hall Mode)
+   ========================================================================== */
+.bm-cell {
+  min-height: 48px;
+  border-radius: 9px;
+  font-weight: 800;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  padding: 4px 6px;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.bm-cell:hover { transform: translateY(-1px); }
+.bm-cell.is-empty {
+  border: 1.5px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #94a3b8;
+}
+.bm-cell.is-bed {
+  border: 2px solid #1A659F;
+  background: #eef5fa;
+  color: #0b2239;
+}
+.bm-cell.is-bed.is-selected {
+  border: 2.5px solid #059669;
+  background: #dcfce7;
+  color: #065f46;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+.bm-cell.is-door,
+.dorm-map-door {
+  border: 2px solid #0b2239;
+  background: #0b2239;
+  color: #ffffff;
+}
+.bm-cell.is-window,
+.dorm-map-window {
+  border: 1.5px dashed #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.bm-cell.is-locker,
+.dorm-map-locker {
+  border: 1.5px solid #64748b;
+  background: #f1f5f9;
+  color: #334155;
+}
+.bm-moving-note { color: #1A659F; }
+
+body.dark-hall-mode .bm-cell.is-empty,
+body.induccion-ui.dark-hall-mode .bm-cell.is-empty {
+  border-color: #2f4258 !important;
+  background: #101824 !important;
+  color: #64748b !important;
+}
+body.dark-hall-mode .bm-cell.is-empty:hover,
+body.induccion-ui.dark-hall-mode .bm-cell.is-empty:hover {
+  border-color: #38bdf8 !important;
+  background: #162233 !important;
+  color: #bae6fd !important;
+}
+body.dark-hall-mode .bm-cell.is-bed,
+body.induccion-ui.dark-hall-mode .bm-cell.is-bed {
+  border: 2px solid #38bdf8 !important;
+  background: rgba(26, 101, 159, 0.38) !important;
+  color: #f0f9ff !important;
+}
+body.dark-hall-mode .bm-cell.is-bed:hover,
+body.induccion-ui.dark-hall-mode .bm-cell.is-bed:hover {
+  background: rgba(56, 189, 248, 0.28) !important;
+  color: #ffffff !important;
+}
+body.dark-hall-mode .bm-cell.is-bed.is-selected,
+body.induccion-ui.dark-hall-mode .bm-cell.is-bed.is-selected {
+  border: 2.5px solid #34d399 !important;
+  background: rgba(16, 185, 129, 0.3) !important;
+  color: #d1fae5 !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22) !important;
+}
+body.dark-hall-mode .bm-cell.is-door,
+body.induccion-ui.dark-hall-mode .bm-cell.is-door,
+body.dark-hall-mode .dorm-map-door,
+body.induccion-ui.dark-hall-mode .dorm-map-door {
+  border: 2px solid #f59e0b !important;
+  background: rgba(245, 158, 11, 0.22) !important;
+  color: #fde68a !important;
+}
+body.dark-hall-mode .bm-cell.is-window,
+body.induccion-ui.dark-hall-mode .bm-cell.is-window,
+body.dark-hall-mode .dorm-map-window,
+body.induccion-ui.dark-hall-mode .dorm-map-window {
+  border: 1.5px dashed #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.2) !important;
+  color: #bae6fd !important;
+}
+body.dark-hall-mode .bm-cell.is-locker,
+body.induccion-ui.dark-hall-mode .bm-cell.is-locker,
+body.dark-hall-mode .dorm-map-locker,
+body.induccion-ui.dark-hall-mode .dorm-map-locker {
+  border: 1.5px solid #94a3b8 !important;
+  background: rgba(148, 163, 184, 0.2) !important;
+  color: #f1f5f9 !important;
+}
+body.dark-hall-mode .bm-moving-note,
+body.induccion-ui.dark-hall-mode .bm-moving-note {
+  color: #7dd3fc !important;
+}
+body.dark-hall-mode #bm-canvas-wrap,
+body.induccion-ui.dark-hall-mode #bm-canvas-wrap {
+  background: #0b121c !important;
+  border-color: #243347 !important;
+}
+body.dark-hall-mode .bm-tool[data-t="clear"]:not(.btn-primary),
+body.induccion-ui.dark-hall-mode .bm-tool[data-t="clear"]:not(.btn-primary) {
+  color: #fca5a5 !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+}
