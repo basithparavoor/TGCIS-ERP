@@ -290,6 +290,14 @@ export class PermissionEngine {
     if (winPerm === 'full' || winPerm === 'view') {
       return true;
     }
+    // Allow Examinations access when user has granular Exam Fee Collection permission (opens Exam Fees tab only)
+    if (moduleId === 'examinations') {
+      const examFeePerm = WindowPermissionsService.getWindowPermission(user, 'exam_fees');
+      const roleLower = String(user.role || '').toLowerCase();
+      if (examFeePerm === 'full' || examFeePerm === 'view' || ['finance', 'accountant'].includes(roleLower)) {
+        return true;
+      }
+    }
 
     if (PRIVILEGED_MODULE_ROLES.includes(user.role)) {
       return true; // Principal
@@ -324,7 +332,7 @@ export class PermissionEngine {
         return [TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'examinations':
       case 'certificates':
-        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
+        return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'finance':
         return [TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.STUDENT, TMS_CONFIG.roles.PARENT].includes(role);
       case 'pocket-money':

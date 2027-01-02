@@ -231,6 +231,12 @@ export const WINDOW_CATEGORIES = [
         icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>'
       },
       {
+        key: "exam_fees",
+        label: "Exam Fee Collection",
+        desc: "Collect & track student exam fees only (locks other exam tabs)",
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>'
+      },
+      {
         key: "reports",
         label: "Reports Center",
         desc: "Generate monthly attendance and fine register reports",
@@ -339,7 +345,7 @@ export const DEFAULT_RBAC_MATRIX = {
     exams: "full", marks: "full", notices: "full", reports: "full"
   },
   finance: {
-    dashboard: "full", students: "view", fees: "full", reports: "full", notices: "view"
+    dashboard: "full", students: "view", exam_fees: "full", fees: "full", reports: "full", notices: "view"
   },
   hr: {
     dashboard: "full", attendance: "full", attendance_report: "full", faculty_leaves: "full",

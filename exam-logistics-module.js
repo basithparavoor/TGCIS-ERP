@@ -13,6 +13,7 @@ import { auditService } from './audit-service.js';
 import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, renderPdfMiniFooter, renderPdfWatermarkImg } from './export-utils.js';
 import { QuranExamModule } from './quran-exam-module.js';
 import { QuestionPaperModule } from './question-paper-module.js';
+import { WindowPermissionsService } from './window-permissions.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
@@ -278,6 +279,14 @@ export class ExamLogisticsModule {
     const activeArr = this._getDayArrangement(this._selectedDate);
     const daySeatedCount = activeArr?.seats?.length || 0;
 
+    // Granular tab visibility: Finance / Exam-Fee-Only users see Exam Fees (plus Invigilators if assigned)
+    const allowedTabs = this._getAllowedSubTabs();
+    const isFeeOnlyUser = allowedTabs.length <= 2 && allowedTabs.includes('fees');
+    if (!allowedTabs.includes(this._subTab)) {
+      this._subTab = allowedTabs[0] || 'fees';
+    }
+    const showTab = (id) => allowedTabs.includes(id);
+
     container.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:16px;">
         ${(activeSchoolId && activeSchoolId !== 'all' && activeSchoolId !== 'tgcis') ? `
@@ -286,6 +295,7 @@ export class ExamLogisticsModule {
             <span>Current exam timetable, halls, exam fees, and arrangements are configured for <strong>TGCIS-MAJHIKHANDA</strong> only. Switch campus to TGCIS-MAJHIKHANDA to manage them, or add new campus-specific records below later.</span>
           </div>
         ` : ''}
+        ${!isFeeOnlyUser ? `
         <!-- Mini KPI Bar -->
         <div class="kpi-grid">
           ${UIComponents.renderKpiCard({ title: 'Exam Halls', value: this._halls.length, icon: 'building-2', color: 'blue', subtitle: `${totalSeats} Persistent Seats` })}
@@ -293,36 +303,37 @@ export class ExamLogisticsModule {
           ${UIComponents.renderKpiCard({ title: 'Seated (Selected Day)', value: `${daySeatedCount} / ${this._students.length}`, icon: 'armchair', color: 'emerald', subtitle: this._selectedDate ? formatDateDDMMYYYY(this._selectedDate) : 'Pick Day' })}
           ${UIComponents.renderKpiCard({ title: 'Invigilator Duties', value: this._invigilators.length, icon: 'user-check', color: 'amber', subtitle: 'Assigned Faculty' })}
         </div>
+        ` : ''}
 
         <!-- Sub-navigation tabs (auto-dropdown via tab-dropdown.js) -->
         <div class="tms-segmented-tabs">
-          <button type="button" class="tms-tab-pill ${this._subTab === 'halls' ? 'active' : ''}" data-exlog-tab="halls">
+          ${showTab('halls') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'halls' ? 'active' : ''}" data-exlog-tab="halls">
             <i data-lucide="building-2"></i><span>Exam Halls</span><span class="tab-badge">${this._halls.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'timetable' ? 'active' : ''}" data-exlog-tab="timetable">
+          </button>` : ''}
+          ${showTab('timetable') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'timetable' ? 'active' : ''}" data-exlog-tab="timetable">
             <i data-lucide="calendar-clock"></i><span>Exam Days &amp; Timetable</span><span class="tab-badge">${this._timetable.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'seating' ? 'active' : ''}" data-exlog-tab="seating">
+          </button>` : ''}
+          ${showTab('seating') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'seating' ? 'active' : ''}" data-exlog-tab="seating">
             <i data-lucide="layout-grid"></i><span>Daily Hall Arrangement</span><span class="tab-badge">${daySeatedCount}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'fees' ? 'active' : ''}" data-exlog-tab="fees">
+          </button>` : ''}
+          ${showTab('fees') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'fees' ? 'active' : ''}" data-exlog-tab="fees">
             <i data-lucide="indian-rupee"></i><span>Exam Fees</span><span class="tab-badge">${this._feePayments.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'tickets' ? 'active' : ''}" data-exlog-tab="tickets">
+          </button>` : ''}
+          ${showTab('tickets') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'tickets' ? 'active' : ''}" data-exlog-tab="tickets">
             <i data-lucide="ticket"></i><span>Hall Tickets</span><span class="tab-badge">${this._students.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'marks' ? 'active' : ''}" data-exlog-tab="marks">
+          </button>` : ''}
+          ${showTab('marks') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'marks' ? 'active' : ''}" data-exlog-tab="marks">
             <i data-lucide="clipboard-check"></i><span>Marks &amp; Results</span><span class="tab-badge">${this._timetable.filter((t) => t.marksStatus === 'published').length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
+          </button>` : ''}
+          ${showTab('invigilators') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
             <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'quran' ? 'active' : ''}" data-exlog-tab="quran">
+          </button>` : ''}
+          ${showTab('quran') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'quran' ? 'active' : ''}" data-exlog-tab="quran">
             <i data-lucide="book-open"></i><span>Quran &amp; Hifz Exam</span>
-          </button>
-          <button type="button" class="tms-tab-pill ${this._subTab === 'qpaper' ? 'active' : ''}" data-exlog-tab="qpaper">
+          </button>` : ''}
+          ${showTab('qpaper') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'qpaper' ? 'active' : ''}" data-exlog-tab="qpaper">
             <i data-lucide="file-text"></i><span>Question Papers (A5)</span>
-          </button>
+          </button>` : ''}
         </div>
 
         <div id="exlog-body">
@@ -791,6 +802,38 @@ export class ExamLogisticsModule {
     return this._feePayments.find((p) => p.studentId === studentId && p.term === term && p.status === 'paid') || null;
   }
 
+  static _getAllowedSubTabs() {
+    const allTabs = ['halls', 'timetable', 'seating', 'fees', 'tickets', 'marks', 'invigilators', 'quran', 'qpaper'];
+    const user = authService.getCurrentUser() || {};
+    const role = String(user.role || '').toLowerCase();
+    if (this._isAdminUser() || ['coordinator', 'exam_controller', 'teacher'].includes(role)) {
+      return allTabs;
+    }
+    const examsPerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
+      ? WindowPermissionsService.getWindowPermission(user, 'exams')
+      : 'off';
+    if (examsPerm === 'full' || examsPerm === 'view') {
+      return allTabs;
+    }
+    // Finance / Accountant / Exam-Fee-Only staff: show Exam Fees (+ Invigilators automatically if assigned a duty)
+    const allowed = [];
+    const examFeePerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
+      ? WindowPermissionsService.getWindowPermission(user, 'exam_fees')
+      : 'off';
+    if (['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view') {
+      allowed.push('fees');
+    }
+    const uEmail = String(user.email || '').toLowerCase().trim();
+    const uName = String(user.name || '').toLowerCase().trim();
+    const hasDuty = (this._invigilators || []).some((inv) =>
+      (user.id && String(inv.staffId || inv.invigilatorId || '') === String(user.id)) ||
+      (uEmail && String(inv.email || inv.invigilatorEmail || '').toLowerCase().trim() === uEmail) ||
+      (uName && String(inv.staffName || inv.invigilatorName || '').toLowerCase().trim() === uName)
+    );
+    if (hasDuty) allowed.push('invigilators');
+    return allowed.length ? allowed : ['fees'];
+  }
+
   static _canCollectExamFee(student) {
     const user = authService.getCurrentUser() || {};
     const role = String(user.role || '').toLowerCase();
@@ -798,6 +841,10 @@ export class ExamLogisticsModule {
     if (user.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director', 'finance', 'accountant'].includes(role) || title.includes('accountant')) {
       return true;
     }
+    const examFeePerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
+      ? WindowPermissionsService.getWindowPermission(user, 'exam_fees')
+      : 'off';
+    if (examFeePerm === 'full') return true;
     const lv = String(student?.level || student?.grade || '');
     const cfg = this._feeConfigs.find((c) => c.levelOrClass === lv && c.assignedCollectorId) || this._feeConfigs.find((c) => c.levelOrClass === 'All' && c.assignedCollectorId);
     if (cfg && (cfg.assignedCollectorId === user.id || (user.name && cfg.assignedCollectorName?.toLowerCase() === user.name.toLowerCase()))) {
