@@ -101,6 +101,7 @@ export class StudentModule {
             <button class="btn btn-secondary" id="btn-bulk-print-id-cards"><i data-lucide="printer"></i> Bulk Print PVC ID</button>
             <a href="/admission" target="_blank" class="btn btn-secondary"><i data-lucide="file-text"></i> Admission Form (A4)</a>
             ${canManage ? `
+            <button class="btn btn-secondary" id="btn-students-regen-regno" title="Regenerate sequential Register IDs for current students"><i data-lucide="refresh-cw"></i> Regen Reg IDs</button>
             <button class="btn btn-secondary" id="btn-students-promote-levels" title="Promote existing students to the next Level after examinations"><i data-lucide="arrow-up-circle"></i> Promote Levels</button>
             <button class="btn btn-secondary" id="btn-bulk-import-students"><i data-lucide="file-up"></i> Bulk Import (CSV)</button>
             <button class="btn btn-primary" id="btn-new-admission"><i data-lucide="user-plus"></i> New Enrollment</button>` : ''}
@@ -1428,6 +1429,12 @@ export class StudentModule {
     const promoteBtn = container.querySelector('#btn-students-promote-levels');
     if (promoteBtn) {
       promoteBtn.addEventListener('click', () => StudentModule.openLevelPromotionModal(container));
+    }
+
+    // Regenerate Sequential Register IDs (Current Students Only)
+    const regenRegBtn = container.querySelector('#btn-students-regen-regno');
+    if (regenRegBtn) {
+      regenRegBtn.addEventListener('click', () => StudentModule.openRegenRegIdsModal(container));
     }
 
     // Individual ID Card generator
@@ -4898,6 +4905,436 @@ export class StudentModule {
 
       UIComponents.closeModal();
       UIComponents.showToast(`Successfully promoted ${updated} student(s) to the next level!`, 'success');
+      if (container) await StudentModule.render(container);
+    });
+  }
+
+  static async openRegenRegIdsModal(container) {
+    const esc = (v) => UIComponents.escapeHtml(v ?? '');
+    const INACTIVE_STATUSES = new Set([
+      'left', 'graduated', 'alumni', 'inactive', 'transferred',
+      'withdrawn', 'suspended', 'tc issued', 'tc', 'dropped'
+    ]);
+    const isCurrentStudent = (s) => {
+      const st = String(s.status || 'Active').trim().toLowerCase();
+      if (!st) return true;
+      return !INACTIVE_STATUSES.has(st);
+    };
+    const isNewIntake27 = (s) => /^CIS27/i.test(String(s.admissionNo || s.admission_no || '').trim());
+
+    const levels = TMS_CONFIG.academic.levels || ['Level 1','Level 2','Level 3','Level 4','Level 5','Level 6','Level 7','Level 8'];
+    const levelRank = (lv) => {
+      const idx = levels.indexOf(String(lv || '').trim());
+      return idx === -1 ? 999 : idx;
+    };
+
+    // Preserve the exact table order currently shown in Students tab
+    const currentOrderIndex = new Map();
+    (Array.isArray(this._students) ? this._students : []).forEach((s, idx) => {
+      if (s && s.id) currentOrderIndex.set(s.id, idx);
+    });
+
+    const raw = await dbService.select('students', null, true).catch(() => this._students || []);
+    const schoolStudents = institutionService.filterByActiveSchool(Array.isArray(raw) && raw.length ? raw : (this._students || []));
+
+    if (!schoolStudents.length) {
+      UIComponents.showToast('No students found in this campus.', 'warning');
+      return;
+    }
+
+    const state = {
+      prefix: 'CIS26',
+      startNum: 1,
+      digits: 4,
+      sortMode: 'current_order',
+      currentOnly: true,
+      skipNew27: true
+    };
+
+    const computePlan = () => {
+      const prefix = String(state.prefix || '').trim().toUpperCase() || 'CIS26';
+      const startNum = Math.max(1, parseInt(state.startNum, 10) || 1);
+      const digits = Math.min(6, Math.max(2, parseInt(state.digits, 10) || 4));
+
+      const included = [];
+      const skipped = [];
+      schoolStudents.forEach((s) => {
+        if (state.currentOnly && !isCurrentStudent(s)) {
+          skipped.push({ student: s, reason: s.status || 'Inactive' });
+        } else if (state.skipNew27 && isNewIntake27(s)) {
+          skipped.push({ student: s, reason: 'New Intake (CIS27)' });
+        } else {
+          included.push(s);
+        }
+      });
+
+      const cmpName = (a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), undefined, { sensitivity: 'base' });
+      const cmpReg = (a, b) => String(a.admissionNo || a.admission_no || '').localeCompare(String(b.admissionNo || b.admission_no || ''), undefined, { numeric: true, sensitivity: 'base' });
+
+      included.sort((a, b) => {
+        if (state.sortMode === 'current_order') {
+          const ia = currentOrderIndex.has(a.id) ? currentOrderIndex.get(a.id) : Number.MAX_SAFE_INTEGER;
+          const ib = currentOrderIndex.has(b.id) ? currentOrderIndex.get(b.id) : Number.MAX_SAFE_INTEGER;
+          if (ia !== ib) return ia - ib;
+          return cmpReg(a, b) || cmpName(a, b);
+        }
+        if (state.sortMode === 'reg_asc') return cmpReg(a, b) || cmpName(a, b);
+        if (state.sortMode === 'level_asc') return (levelRank(a.level) - levelRank(b.level)) || cmpName(a, b);
+        if (state.sortMode === 'level_desc') return (levelRank(b.level) - levelRank(a.level)) || cmpName(a, b);
+        if (state.sortMode === 'name_asc') return cmpName(a, b) || cmpReg(a, b);
+        return cmpReg(a, b);
+      });
+
+      const skippedIdMap = new Map();
+      skipped.forEach(({ student }) => {
+        const reg = String(student.admissionNo || student.admission_no || '').trim().toUpperCase();
+        if (reg) skippedIdMap.set(reg, student);
+      });
+
+      const rows = included.map((s, idx) => {
+        const oldNo = String(s.admissionNo || s.admission_no || '').trim();
+        const newNo = `${prefix}${String(startNum + idx).padStart(digits, '0')}`;
+        const conflictWithSkipped = skippedIdMap.get(newNo.toUpperCase()) || null;
+        return {
+          idx: idx + 1,
+          student: s,
+          oldNo,
+          newNo,
+          changed: oldNo.toUpperCase() !== newNo.toUpperCase(),
+          conflictWithSkipped
+        };
+      });
+
+      const changedCount = rows.filter((r) => r.changed).length;
+      const unchangedCount = rows.length - changedCount;
+      const conflicts = rows.filter((r) => r.conflictWithSkipped);
+
+      return { prefix, startNum, digits, rows, skipped, changedCount, unchangedCount, conflicts };
+    };
+
+    const renderPreview = () => {
+      const plan = computePlan();
+      const summaryEl = document.getElementById('regen-reg-summary');
+      const bodyEl = document.getElementById('regen-reg-preview-body');
+      const conflictEl = document.getElementById('regen-reg-conflict-bar');
+      const confirmBtn = document.getElementById('btn-regen-reg-confirm');
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <span class="badge badge-info">${plan.changedCount} Will Update</span>
+          <span class="badge badge-success">${plan.unchangedCount} Unchanged</span>
+          <span class="badge badge-warning">${plan.skipped.length} Skipped</span>
+          <span style="font-size:0.78rem; color:var(--text-muted); margin-left:auto;">
+            Range: <strong class="font-mono" style="color:var(--text-main);">${plan.rows.length ? esc(plan.rows[0].newNo) : '—'}</strong>
+            &rarr; <strong class="font-mono" style="color:var(--text-main);">${plan.rows.length ? esc(plan.rows[plan.rows.length - 1].newNo) : '—'}</strong>
+          </span>
+        `;
+      }
+
+      if (conflictEl) {
+        if (plan.conflicts.length > 0) {
+          conflictEl.style.display = 'block';
+          conflictEl.innerHTML = `<strong>Collision Detected:</strong> ${plan.conflicts.length} generated ID(s) already belong to a skipped student (${plan.conflicts.slice(0, 3).map((c) => `${esc(c.newNo)} — ${esc(c.conflictWithSkipped.fullName)}`).join(', ')}${plan.conflicts.length > 3 ? ', ...' : ''}). Change the prefix or start number before applying.`;
+        } else {
+          conflictEl.style.display = 'none';
+          conflictEl.innerHTML = '';
+        }
+      }
+
+      if (confirmBtn) {
+        confirmBtn.disabled = plan.changedCount === 0 || plan.conflicts.length > 0;
+        confirmBtn.innerHTML = `<i data-lucide="refresh-cw"></i> Regenerate ${plan.changedCount} Register ID${plan.changedCount === 1 ? '' : 's'}`;
+        UIComponents.refreshIcons();
+      }
+
+      if (bodyEl) {
+        if (!plan.rows.length) {
+          bodyEl.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">No matching students for current filters.</td></tr>`;
+          return;
+        }
+        bodyEl.innerHTML = plan.rows.map((r) => {
+          const rowBg = r.conflictWithSkipped
+            ? 'background:rgba(239,68,68,0.09);'
+            : (r.changed ? 'background:rgba(26,101,159,0.06);' : '');
+          return `
+            <tr style="border-bottom:1px solid var(--border-color); ${rowBg}">
+              <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${r.idx}</td>
+              <td style="padding:7px 10px; font-weight:700; font-size:0.82rem; color:var(--text-main);">${esc(r.student.fullName || '—')}</td>
+              <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${esc(r.student.level || '—')}</td>
+              <td style="padding:7px 10px;"><span class="badge ${isCurrentStudent(r.student) ? 'badge-success' : 'badge-warning'}" style="font-size:0.68rem;">${esc(r.student.status || 'Active')}</span></td>
+              <td class="font-mono" style="padding:7px 10px; font-size:0.8rem;">${esc(r.oldNo || '—')}</td>
+              <td style="padding:7px 10px; font-size:0.8rem; font-weight:800; color:${r.conflictWithSkipped ? '#dc2626' : (r.changed ? 'var(--ind-brand, #1A659F)' : 'var(--text-muted)')};" class="font-mono">
+                ${r.changed ? `${esc(r.oldNo || '—')} &rarr; ${esc(r.newNo)}` : `${esc(r.newNo)} (same)`}
+                ${r.conflictWithSkipped ? `<div style="font-size:0.68rem; color:#dc2626; font-weight:600;">Conflicts with ${esc(r.conflictWithSkipped.fullName)}</div>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    };
+
+    UIComponents.openModal({
+      title: 'Regenerate Student Register IDs',
+      bodyHtml: `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="regno-modal-banner">
+            Renumber Register IDs sequentially in the exact order shown now using a collision-safe <strong>two-pass update</strong>. Linked records in <strong>Exam Fees, Seating, Marks, Attendance, Leaves, Pocket Money, Certificates, Merits &amp; Sickbay</strong> are automatically synced.
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px; padding:12px; border:1px solid var(--border-color); border-radius:12px; background:var(--bg-subtle, #f8fafc);">
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Prefix</label>
+              <input type="text" id="regen-reg-prefix" class="form-control" value="${esc(state.prefix)}" placeholder="CIS26" style="font-family:var(--font-mono); font-weight:700; text-transform:uppercase;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Start Number</label>
+              <input type="number" id="regen-reg-start" class="form-control" value="${state.startNum}" min="1" step="1" style="font-family:var(--font-mono); font-weight:700;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Number Digits</label>
+              <select id="regen-reg-digits" class="form-control">
+                <option value="3">3 digits (001)</option>
+                <option value="4" selected>4 digits (0001)</option>
+                <option value="5">5 digits (00001)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label style="font-size:0.75rem; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">Sort Order</label>
+              <select id="regen-reg-sort" class="form-control">
+                <option value="current_order" selected>Current Order (Table Now)</option>
+                <option value="reg_asc">Existing Reg ID (Asc)</option>
+                <option value="level_asc">Level 1 &rarr; 8, Name A–Z</option>
+                <option value="level_desc">Level 8 &rarr; 1, Name A–Z</option>
+                <option value="name_asc">Name A–Z</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:16px; padding:8px 12px; border:1px solid var(--border-color); border-radius:10px; font-size:0.82rem; font-weight:600;">
+            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+              <input type="checkbox" id="regen-reg-current-only" checked style="width:15px; height:15px;">
+              Current (Active) students only
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+              <input type="checkbox" id="regen-reg-skip-cis27" checked style="width:15px; height:15px;">
+              Skip new intake (<strong>CIS27####</strong>)
+            </label>
+          </div>
+
+          <div id="regen-reg-summary" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-card, #ffffff);"></div>
+
+          <div id="regen-reg-conflict-bar" style="display:none; padding:9px 12px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#b91c1c; font-size:0.8rem;"></div>
+
+          <div style="max-height:42vh; overflow:auto; border:1px solid var(--border-color); border-radius:10px;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+              <thead style="position:sticky; top:0; background:var(--bg-subtle, #f8fafc); border-bottom:1.5px solid var(--border-color); z-index:1;">
+                <tr>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">#</th>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">STUDENT</th>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">LEVEL</th>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">STATUS</th>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">OLD REG ID</th>
+                  <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">NEW REG ID</th>
+                </tr>
+              </thead>
+              <tbody id="regen-reg-preview-body"></tbody>
+            </table>
+          </div>
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-regen-reg-confirm"><i data-lucide="refresh-cw"></i> Regenerate Register IDs</button>
+      `,
+      maxWidth: '860px'
+    });
+
+    renderPreview();
+
+    document.getElementById('regen-reg-prefix')?.addEventListener('input', (e) => {
+      state.prefix = e.target.value;
+      renderPreview();
+    });
+    document.getElementById('regen-reg-start')?.addEventListener('input', (e) => {
+      state.startNum = e.target.value;
+      renderPreview();
+    });
+    document.getElementById('regen-reg-digits')?.addEventListener('change', (e) => {
+      state.digits = e.target.value;
+      renderPreview();
+    });
+    document.getElementById('regen-reg-sort')?.addEventListener('change', (e) => {
+      state.sortMode = e.target.value;
+      renderPreview();
+    });
+    document.getElementById('regen-reg-current-only')?.addEventListener('change', (e) => {
+      state.currentOnly = e.target.checked;
+      renderPreview();
+    });
+    document.getElementById('regen-reg-skip-cis27')?.addEventListener('change', (e) => {
+      state.skipNew27 = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('btn-regen-reg-confirm')?.addEventListener('click', async () => {
+      const plan = computePlan();
+      if (plan.conflicts.length > 0) {
+        UIComponents.showToast('Resolve ID collisions with skipped students before applying.', 'error');
+        return;
+      }
+      const changed = plan.rows.filter((r) => r.changed);
+      if (!changed.length) {
+        UIComponents.showToast('All matching students already have these Register IDs.', 'info');
+        return;
+      }
+
+      const ok = await UIComponents.confirm({
+        title: `Regenerate ${changed.length} Register ID${changed.length === 1 ? '' : 's'}?`,
+        message: `Register IDs will be updated to ${plan.rows[0].newNo} → ${plan.rows[plan.rows.length - 1].newNo} (${plan.skipped.length} student(s) skipped). Linked records in exam fees, seating, marks, attendance, leaves, pocket money, certificates, merits, and sickbay will be automatically synced.`,
+        confirmText: `Update ${changed.length} Students`,
+        icon: 'refresh-cw'
+      });
+      if (!ok) return;
+
+      const btn = document.getElementById('btn-regen-reg-confirm');
+      const setBtn = (label) => {
+        if (!btn) return;
+        btn.disabled = true;
+        btn.textContent = label;
+      };
+
+      const newSet = new Set(changed.map((r) => r.newNo.toUpperCase()).filter(Boolean));
+      const needsTempPass = changed.filter((r) => r.oldNo && newSet.has(r.oldNo.toUpperCase()));
+      const tempFailedIds = new Set();
+      const blockedTargets = new Set();
+
+      // Pass 1: Vacate any old ID that is targeted by another student's new ID
+      // so UNIQUE(admission_no) constraints never fail on chains or swaps.
+      for (let i = 0; i < needsTempPass.length; i++) {
+        const r = needsTempPass[i];
+        setBtn(`Preparing (${i + 1}/${needsTempPass.length})...`);
+        const tempId = `TMPREG-${String(r.student.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 10)}-${Date.now().toString(36).slice(-4)}-${i}`;
+        try {
+          const res = await dbService.update('students', r.student.id, { admissionNo: tempId });
+          if (res && res._syncError) throw new Error(res._syncError);
+        } catch (err) {
+          console.error('Regen Reg ID temp pass failed for', r.student.id, err);
+          tempFailedIds.add(r.student.id);
+          blockedTargets.add(r.oldNo.toUpperCase());
+        }
+      }
+
+      // Pass 2: Apply final sequential Register IDs
+      const idMap = new Map();
+      const oldToNew = new Map();
+      const succeeded = [];
+      const failed = [];
+
+      for (let i = 0; i < changed.length; i++) {
+        const r = changed[i];
+        if (tempFailedIds.has(r.student.id) || blockedTargets.has(r.newNo.toUpperCase())) {
+          failed.push(r);
+          continue;
+        }
+        setBtn(`Updating students (${i + 1}/${changed.length})...`);
+        try {
+          const res = await dbService.update('students', r.student.id, { admissionNo: r.newNo });
+          if (res && res._syncError) throw new Error(res._syncError);
+          idMap.set(r.student.id, { oldNo: r.oldNo, newNo: r.newNo });
+          if (r.oldNo) oldToNew.set(r.oldNo.toLowerCase(), r.newNo);
+          succeeded.push(r);
+        } catch (err) {
+          console.error('Regen Reg ID failed for', r.student.id, err);
+          failed.push(r);
+        }
+      }
+
+      // Cross-table sync for linked records containing admissionNo
+      let syncedRecords = 0;
+      if (succeeded.length > 0) {
+        const resolveNewAdm = (sid, oldAdm) => {
+          if (sid && idMap.has(sid)) return idMap.get(sid).newNo;
+          const k = String(oldAdm || '').trim().toLowerCase();
+          if (k && oldToNew.has(k)) return oldToNew.get(k);
+          return null;
+        };
+
+        const simpleTables = [
+          'exam_fee_payments',
+          'exam_marks',
+          'exam_assessments',
+          'student_leaves',
+          'pocket_money_transactions',
+          'attendance_records',
+          'certificates',
+          'student_merits',
+          'student_sick_logs'
+        ];
+
+        for (const tbl of simpleTables) {
+          setBtn(`Syncing ${tbl.replace(/_/g, ' ')}...`);
+          try {
+            const rows = await dbService.select(tbl, null, true).catch(() => []);
+            for (const row of (rows || [])) {
+              const sid = row.studentId || row.student_id || '';
+              const curAdm = row.admissionNo || row.admission_no || '';
+              const targetAdm = resolveNewAdm(sid, curAdm);
+              if (targetAdm && String(curAdm).trim() !== targetAdm) {
+                const res = await dbService.update(tbl, row.id, { admissionNo: targetAdm }).catch(() => null);
+                if (res && !res._syncError) syncedRecords++;
+              }
+            }
+          } catch (err) {
+            console.warn(`Cross-sync skipped for ${tbl}:`, err);
+          }
+        }
+
+        // Sync seats[] JSON inside exam_day_arrangements
+        setBtn('Syncing exam hall seating...');
+        try {
+          const arrs = await dbService.select('exam_day_arrangements', null, true).catch(() => []);
+          for (const arr of (arrs || [])) {
+            if (!Array.isArray(arr.seats) || !arr.seats.length) continue;
+            let dirty = false;
+            const nextSeats = arr.seats.map((seat) => {
+              const sid = seat.studentId || seat.student_id || '';
+              const curAdm = seat.admissionNo || seat.admission_no || '';
+              const targetAdm = resolveNewAdm(sid, curAdm);
+              if (targetAdm && String(curAdm).trim() !== targetAdm) {
+                dirty = true;
+                return { ...seat, admissionNo: targetAdm };
+              }
+              return seat;
+            });
+            if (dirty) {
+              const res = await dbService.update('exam_day_arrangements', arr.id, { seats: nextSeats }).catch(() => null);
+              if (res && !res._syncError) syncedRecords++;
+            }
+          }
+        } catch (err) {
+          console.warn('Cross-sync skipped for exam_day_arrangements:', err);
+        }
+      }
+
+      await auditService.log('STUDENTS_REG_IDS_REGENERATED', 'STUDENTS', {
+        updatedCount: succeeded.length,
+        failedCount: failed.length,
+        skippedCount: plan.skipped.length,
+        syncedLinkedRecords: syncedRecords,
+        prefix: plan.prefix,
+        startNum: plan.startNum,
+        sortMode: state.sortMode,
+        currentOnly: state.currentOnly,
+        skipNewIntake27: state.skipNew27,
+        sample: succeeded.slice(0, 15).map((r) => ({ name: r.student.fullName, oldNo: r.oldNo, newNo: r.newNo }))
+      });
+
+      UIComponents.closeModal();
+      if (failed.length > 0) {
+        UIComponents.showToast(`Updated ${succeeded.length} Register ID(s), ${failed.length} failed (check console). Synced ${syncedRecords} linked record(s).`, 'warning');
+      } else {
+        UIComponents.showToast(`Regenerated ${succeeded.length} Register ID(s) and synced ${syncedRecords} linked record(s)!`, 'success');
+      }
       if (container) await StudentModule.render(container);
     });
   }
