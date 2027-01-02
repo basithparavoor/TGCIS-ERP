@@ -14,6 +14,7 @@ import { downloadCsv, exportPdf, formatPdfFilename, renderPdfBrandHeader, render
 import { QuranExamModule } from './quran-exam-module.js';
 import { QuestionPaperModule } from './question-paper-module.js';
 import { WindowPermissionsService } from './window-permissions.js';
+import { PermissionEngine } from './permission-engine.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
@@ -180,10 +181,12 @@ export class ExamLogisticsModule {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
 
-    await Promise.all([
-      this._ensureCisJan2027Seeded(false),
-      this._ensureHallsH1H4Seeded(false)
-    ]);
+    if (this._isAdminUser()) {
+      await Promise.all([
+        this._ensureCisJan2027Seeded(false),
+        this._ensureHallsH1H4Seeded(false)
+      ]);
+    }
 
     let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
     const forceCloud = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -822,6 +825,18 @@ export class ExamLogisticsModule {
     const role = String(user.role || '').toLowerCase();
     if (this._isAdminUser() || ['coordinator', 'exam_controller', 'teacher'].includes(role)) {
       return allTabs;
+    }
+    if (PermissionEngine.isExamFeeOnlyFinance(user)) {
+      const allowed = ['fees'];
+      const uEmail = String(user.email || '').toLowerCase().trim();
+      const uName = String(user.name || '').toLowerCase().trim();
+      const hasDuty = (this._invigilators || []).some((inv) =>
+        (user.id && String(inv.staffId || inv.invigilatorId || '') === String(user.id)) ||
+        (uEmail && String(inv.email || inv.invigilatorEmail || '').toLowerCase().trim() === uEmail) ||
+        (uName && String(inv.staffName || inv.invigilatorName || '').toLowerCase().trim() === uName)
+      );
+      if (hasDuty) allowed.push('invigilators');
+      return allowed;
     }
     const examsPerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exams')
@@ -1625,7 +1640,11 @@ export class ExamLogisticsModule {
         collectedBy: user.name || 'Staff', collectedById: user.id || '',
         paidAt: nowIso, paidAtDisplay: `${formatDateDDMMYYYY(nowIso.slice(0, 10))} ${formatTime12h(nowIso)}`
       };
-      await dbService.upsert('exam_fee_payments', record);
+      const saved = await dbService.upsert('exam_fee_payments', record);
+      if (saved && saved._syncError) {
+        UIComponents.showToast(`Could not save exam fee to cloud (${saved._syncError}). Ask Admin to run schema-update-10-finance-rls.sql in Supabase.`, 'error');
+        return;
+      }
       try { await auditService.log('EXAM_FEE_COLLECTED', `Collected ₹${amount} exam fee from ${student.fullName} (${activeTerm}) by ${record.collectedBy}.`, record); } catch (_) {}
       UIComponents.closeModal();
       UIComponents.showToast(`Exam fee collected (${receiptNo})! Hall Ticket unlocked.`, 'success');

@@ -347,6 +347,9 @@ export const DEFAULT_RBAC_MATRIX = {
   finance: {
     dashboard: "full", exam_fees: "full"
   },
+  accountant: {
+    dashboard: "full", exam_fees: "full"
+  },
   hr: {
     dashboard: "full", attendance: "full", attendance_report: "full", faculty_leaves: "full",
     reports: "view", notices: "full"
@@ -515,6 +518,18 @@ export class WindowPermissionsService {
   }
 
   /**
+   * Returns individual user custom module overrides from profile (server) or localStorage fallback.
+   */
+  static getEffectiveCustomPermissions(user) {
+    if (!user) return null;
+    const direct = user.custom_modules || user.customModules || user.window_permissions;
+    if (direct && (Array.isArray(direct) ? direct.length > 0 : Object.keys(direct).length > 0)) {
+      return direct;
+    }
+    return user.id ? this.getUserCustomPermissions(user.id) : null;
+  }
+
+  /**
    * Checks the exact permission for a user on a given window module:
    * Returns: 'off' | 'view' | 'full'
    */
@@ -557,10 +572,10 @@ export class WindowPermissionsService {
       }
     }
 
-    // Role-level defaults
+    // Role-level defaults (never fall back from accountant to teacher)
     const matrix = this.getRoleMatrix();
-    const role = user.role || 'teacher';
-    const rolePerms = matrix[role] || matrix.teacher || {};
+    const role = String(user.role || 'teacher').toLowerCase();
+    const rolePerms = matrix[role] || (role === 'accountant' ? matrix.finance : matrix.teacher) || {};
     let perm = rolePerms[windowKey] || 'off';
 
     // Super Admin explicitly configured Access Mode override (e.g. giving Editor access to Chairman/MD, or forcing View-Only)

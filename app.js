@@ -417,6 +417,51 @@ if (!window._tgcisPresenceTimer) {
     }
 
     nav.innerHTML = html;
+
+    // Also scope mobile bottom navigation strictly for Exam-Fee-Only Finance users
+    const mobileNav = document.getElementById('mobile-bottom-nav');
+    if (mobileNav) {
+      if (isExamFeeOnly) {
+        mobileNav.innerHTML = `
+          <a href="#/dashboard" class="mobile-nav-item" data-module="dashboard">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Overview</span>
+          </a>
+          <a href="#/examinations" class="mobile-nav-item" data-module="examinations">
+            <i data-lucide="indian-rupee"></i>
+            <span>Exam Fees</span>
+          </a>
+        `;
+      } else {
+        mobileNav.innerHTML = `
+          <a href="#/dashboard" class="mobile-nav-item" data-module="dashboard">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Overview</span>
+          </a>
+          <a href="#/students" class="mobile-nav-item" data-module="students">
+            <i data-lucide="graduation-cap"></i>
+            <span>Students</span>
+          </a>
+          <a href="#/attendance" class="mobile-nav-item" data-module="attendance">
+            <i data-lucide="user-check"></i>
+            <span>Radar</span>
+          </a>
+          <a href="#/finance" class="mobile-nav-item" data-module="finance">
+            <i data-lucide="credit-card"></i>
+            <span>Fees</span>
+          </a>
+          <a href="#/my-work" class="mobile-nav-item" data-module="my-work">
+            <i data-lucide="briefcase"></i>
+            <span>Workspace</span>
+          </a>
+        `;
+      }
+      const activeHashMod = (window.location.hash || '#/dashboard').replace(/^#\/?/, '').split(/[/?]/)[0] || 'dashboard';
+      mobileNav.querySelectorAll('.mobile-nav-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.module === activeHashMod);
+      });
+    }
+
     UIComponents.refreshIcons();
   }
 
@@ -1490,11 +1535,17 @@ if (!window._tgcisPresenceTimer) {
       'users': 'Access governance, roles & permissions',
       'administration': 'Global configuration & central controls'
     };
-    const currentLabel = moduleLabels[moduleName] || 'Overview Dashboard';
+    const isExamFeeOnlyNav = PermissionEngine.isExamFeeOnlyFinance();
+    const currentLabel = (isExamFeeOnlyNav && moduleName === 'examinations')
+      ? 'Exam Fee Collection'
+      : (moduleLabels[moduleName] || 'Overview Dashboard');
+    const currentSub = (isExamFeeOnlyNav && moduleName === 'examinations')
+      ? 'Collect, verify & print exam fee receipts'
+      : (moduleSubtitles[moduleName] || 'Thaiba College of Integrated Studies');
     const topbarTitleEl = document.getElementById('topbar-page-title');
     const topbarSubEl = document.getElementById('topbar-page-subtitle');
     if (topbarTitleEl) topbarTitleEl.textContent = currentLabel;
-    if (topbarSubEl) topbarSubEl.textContent = moduleSubtitles[moduleName] || 'Thaiba College of Integrated Studies';
+    if (topbarSubEl) topbarSubEl.textContent = currentSub;
 
 
     document.querySelectorAll('.nav-item').forEach(item => {

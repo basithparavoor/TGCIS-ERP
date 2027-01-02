@@ -103,11 +103,14 @@ class AuthService {
     if (/\b(vice principal|coordinator|headmaster|dean|hod)\b/.test(raw)) {
       return { role: R.COORDINATOR, scope: S.SCHOOL_WIDE };
     }
-    if (/\b(accountant|cashier|bursar|accounts)\b/.test(raw)) {
+    if (/\b(accountant|cashier|bursar)\b/.test(raw)) {
       return { role: R.ACCOUNTANT, scope: S.FINANCE_SCOPE || S.SCHOOL_WIDE };
     }
     if (/\bfinance\b/.test(raw)) {
       return { role: R.FINANCE, scope: S.FINANCE_SCOPE || S.SCHOOL_WIDE };
+    }
+    if (/\baccounts\b/.test(raw)) {
+      return { role: R.ACCOUNTANT, scope: S.FINANCE_SCOPE || S.SCHOOL_WIDE };
     }
     if (/\b(hr|human resource)\b/.test(raw)) {
       return { role: R.HR, scope: S.SCHOOL_WIDE };

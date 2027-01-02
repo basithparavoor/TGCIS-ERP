@@ -186,10 +186,10 @@ DROP POLICY IF EXISTS "exam_fee_configs_select" ON public.exam_fee_configs;
 CREATE POLICY "exam_fee_configs_select" ON public.exam_fee_configs FOR SELECT TO authenticated, anon USING (true);
 DROP POLICY IF EXISTS "exam_fee_configs_manage" ON public.exam_fee_configs;
 CREATE POLICY "exam_fee_configs_manage" ON public.exam_fee_configs FOR ALL TO authenticated USING (
-    public.has_role(ARRAY['admin','principal','accountant','coordinator','super_admin'])
+    public.has_role(ARRAY['admin','principal','finance','accountant','coordinator','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 ) WITH CHECK (
-    public.has_role(ARRAY['admin','principal','accountant','coordinator','super_admin'])
+    public.has_role(ARRAY['admin','principal','finance','accountant','coordinator','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 );
 GRANT ALL ON TABLE public.exam_fee_configs TO authenticated;
@@ -221,10 +221,10 @@ DROP POLICY IF EXISTS "exam_fee_payments_select" ON public.exam_fee_payments;
 CREATE POLICY "exam_fee_payments_select" ON public.exam_fee_payments FOR SELECT TO authenticated, anon USING (true);
 DROP POLICY IF EXISTS "exam_fee_payments_manage" ON public.exam_fee_payments;
 CREATE POLICY "exam_fee_payments_manage" ON public.exam_fee_payments FOR ALL TO authenticated USING (
-    public.has_role(ARRAY['admin','principal','accountant','coordinator','teacher','super_admin'])
+    public.has_role(ARRAY['admin','principal','finance','accountant','coordinator','teacher','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 ) WITH CHECK (
-    public.has_role(ARRAY['admin','principal','accountant','coordinator','teacher','super_admin'])
+    public.has_role(ARRAY['admin','principal','finance','accountant','coordinator','teacher','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 );
 GRANT ALL ON TABLE public.exam_fee_payments TO authenticated;

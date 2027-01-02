@@ -287,10 +287,25 @@ export class PermissionEngine {
     if (['super_admin', 'central_admin', 'admin', 'principal', 'coordinator', 'teacher', 'academic_director', 'deputy_director', 'chairman', 'md', 'dmd', 'student', 'parent'].includes(role)) {
       return false;
     }
+
+    // Check explicit per-user overrides ONLY (never let stale localStorage role defaults break finance lockdown)
+    const rawCustom = WindowPermissionsService.getEffectiveCustomPermissions(user);
+    const hasCustomExam = rawCustom && (
+      Array.isArray(rawCustom)
+        ? rawCustom.includes('exams')
+        : (rawCustom.exams === 'full' || rawCustom.exams === 'view')
+    );
+    if (hasCustomExam) return false;
+
+    const customExamFeeOff = rawCustom && !Array.isArray(rawCustom) && rawCustom.exam_fees === 'off';
+    if (['finance', 'accountant'].includes(role)) {
+      return !customExamFeeOff;
+    }
+
     const examsPerm = WindowPermissionsService.getWindowPermission(user, 'exams');
     if (examsPerm === 'full' || examsPerm === 'view') return false;
     const examFeePerm = WindowPermissionsService.getWindowPermission(user, 'exam_fees');
-    return ['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view';
+    return examFeePerm === 'full' || examFeePerm === 'view';
   }
 
   static canAccessModule(moduleId) {
@@ -304,12 +319,13 @@ export class PermissionEngine {
       return true;
     }
 
-    // Strict Exam-Fee-Only Finance view: ONLY Dashboard + Exam Fee Collection (+ any module explicitly granted by Admin custom override)
+    // Strict Exam-Fee-Only Finance view: ONLY Dashboard + Exam Fee Collection (+ any module explicitly granted on the user profile)
     if (this.isExamFeeOnlyFinance(user)) {
       if (moduleId === 'dashboard' || moduleId === 'examinations') return true;
-      const custom = WindowPermissionsService.getUserCustomPermissions(user.id);
-      if (custom && (custom[moduleId] === 'full' || custom[moduleId] === 'view')) {
-        return true;
+      const custom = WindowPermissionsService.getEffectiveCustomPermissions(user);
+      if (custom) {
+        if (Array.isArray(custom)) return custom.includes(moduleId);
+        if (custom[moduleId] === 'full' || custom[moduleId] === 'view') return true;
       }
       return false;
     }
