@@ -1151,53 +1151,33 @@ export class DormitoriesModule {
         || (d.seatPrefix ? String(d.seatPrefix).replace(/[-_\s]+$/, '').toUpperCase() : `RM-${String(d.displayOrder || 1).padStart(2, '0')}`);
 
       return `
-        <div style="position:relative; overflow:hidden; box-sizing:border-box; height:180mm; max-height:180mm; display:flex; flex-direction:column; justify-content:space-between; ${idx < dorms.length - 1 ? 'page-break-after:always; break-after:page;' : ''} padding:4px 6px 2px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-          ${renderPdfWatermarkImg(0.038, 220)}
-          <div style="position:relative; z-index:1;">
-            ${renderPdfBrandHeader({
-              compact: true,
-              logoSize: 44,
-              badge: 'Hostel & Dormitory',
-              refNo: hallCodeLbl,
-              docTitle: 'RESIDENTIAL DORMITORY',
-              docSubtitle: 'TGCIS • Hostel Block'
-            })}
-          </div>
-
-          <div style="position:relative; z-index:1; text-align:center; padding:18px 16px 14px; border-radius:16px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:2.5px solid #1A659F; margin:8px 0;">
-            <div style="font-size:9px; font-weight:800; color:#1A659F; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:6px;">Assigned Level</div>
-            <div style="display:inline-block; padding:6px 22px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:17px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:14px;">
+        <div style="box-sizing:border-box; height:120mm; max-height:120mm; display:flex; align-items:center; justify-content:center; ${idx < dorms.length - 1 ? 'page-break-after:always; break-after:page;' : ''} padding:4mm; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="width:100%; text-align:center; padding:26px 24px 20px; border-radius:20px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F;">
+            <div style="font-size:11px; font-weight:800; color:#1A659F; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:8px;">Assigned Level</div>
+            <div style="display:inline-block; padding:8px 30px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:22px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:18px;">
               ${esc(lvLabel)}
             </div>
 
-            <div style="height:1.2px; width:90px; background:#93c5fd; margin:0 auto 12px;"></div>
+            <div style="height:1.5px; width:110px; background:#93c5fd; margin:0 auto 16px;"></div>
 
-            <div style="font-size:9px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Hall / Room Number</div>
-            <div style="font-size:36px; font-weight:900; color:#0b2239; line-height:1.1; letter-spacing:0.01em; word-break:break-word;">
+            <div style="font-size:11px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Hall / Room Number</div>
+            <div style="font-size:48px; font-weight:900; color:#0b2239; line-height:1.08; letter-spacing:0.01em; word-break:break-word;">
               ${esc(roomUp)}
             </div>
-            <div style="display:inline-block; margin-top:10px; padding:4px 14px; border-radius:7px; background:#0b2239; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:0.1em;">
+            <div style="display:inline-block; margin-top:12px; padding:5px 18px; border-radius:8px; background:#0b2239; color:#ffffff; font-size:13px; font-weight:800; letter-spacing:0.1em;">
               HALL ${esc(hallCodeLbl)}
             </div>
-            ${d.notes ? `<div style="margin-top:8px; font-size:11px; font-weight:700; color:#334155;">${esc(d.notes)}</div>` : ''}
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; padding-top:12px; border-top:1.2px dashed #93c5fd;">
-              <div style="border:1.8px solid #1A659F; border-radius:10px; padding:8px 10px; text-align:center; background:#ffffff;">
-                <div style="font-size:8.5px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
-                <div style="font-size:26px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:22px; padding-top:16px; border-top:1.5px dashed #93c5fd;">
+              <div style="border:2px solid #1A659F; border-radius:12px; padding:12px 14px; text-align:center; background:#ffffff;">
+                <div style="font-size:10px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
+                <div style="font-size:34px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
               </div>
-              <div style="border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 10px; text-align:center; background:#ffffff;">
-                <div style="font-size:8.5px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Bed Numbers</div>
-                <div style="font-size:13.5px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:8px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
+              <div style="border:1.8px solid #cbd5e1; border-radius:12px; padding:12px 14px; text-align:center; background:#ffffff;">
+                <div style="font-size:10px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Bed Numbers</div>
+                <div style="font-size:17px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:10px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
               </div>
             </div>
-          </div>
-
-          <div style="position:relative; z-index:1;">
-            <div style="text-align:center; font-size:9.5px; font-weight:700; color:#475569; padding-top:6px; border-top:1px dashed #94a3b8;">
-              Keep this dormitory clean, quiet &amp; disciplined
-            </div>
-            ${renderPdfMiniFooter({ refNo: hallCodeLbl, note: 'Dormitory Front Door Sticker • A5', marginTop: '4px' })}
           </div>
         </div>
       `;
@@ -1210,9 +1190,10 @@ export class DormitoriesModule {
       filename: `Dorm-Door-Sticker-A5-${fileTag}`,
       category: 'DRM',
       pageSize: 'A5',
-      orientation: 'portrait',
+      orientation: 'landscape',
       showHeader: false,
-      showFooter: false
+      showFooter: false,
+      showSerialStrip: false
     });
   }
 
