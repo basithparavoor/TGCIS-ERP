@@ -1151,31 +1151,35 @@ export class DormitoriesModule {
         || (d.seatPrefix ? String(d.seatPrefix).replace(/[-_\s]+$/, '').toUpperCase() : `RM-${String(d.displayOrder || 1).padStart(2, '0')}`);
 
       return `
-        <div style="box-sizing:border-box; height:120mm; max-height:120mm; display:flex; align-items:center; justify-content:center; ${idx < dorms.length - 1 ? 'page-break-after:always; break-after:page;' : ''} padding:4mm; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-          <div style="width:100%; text-align:center; padding:26px 24px 20px; border-radius:20px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F;">
-            <div style="font-size:11px; font-weight:800; color:#1A659F; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:8px;">Assigned Level</div>
-            <div style="display:inline-block; padding:8px 30px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:22px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:18px;">
-              ${esc(lvLabel)}
-            </div>
-
-            <div style="height:1.5px; width:110px; background:#93c5fd; margin:0 auto 16px;"></div>
-
-            <div style="font-size:11px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Hall / Room Number</div>
-            <div style="font-size:48px; font-weight:900; color:#0b2239; line-height:1.08; letter-spacing:0.01em; word-break:break-word;">
-              ${esc(roomUp)}
-            </div>
-            <div style="display:inline-block; margin-top:12px; padding:5px 18px; border-radius:8px; background:#0b2239; color:#ffffff; font-size:13px; font-weight:800; letter-spacing:0.1em;">
-              HALL ${esc(hallCodeLbl)}
-            </div>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:22px; padding-top:16px; border-top:1.5px dashed #93c5fd;">
-              <div style="border:2px solid #1A659F; border-radius:12px; padding:12px 14px; text-align:center; background:#ffffff;">
-                <div style="font-size:10px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
-                <div style="font-size:34px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
+        <div style="box-sizing:border-box; width:100%; height:131mm; max-height:131mm; overflow:hidden; display:flex; align-items:stretch; justify-content:center; ${idx < dorms.length - 1 ? 'page-break-after:always; break-after:page;' : ''} page-break-inside:avoid; break-inside:avoid; padding:0; margin:0; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="box-sizing:border-box; width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; padding:10mm 12mm 8mm; border-radius:6mm; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F;">
+            <div>
+              <div style="font-size:11px; font-weight:800; color:#1A659F; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:6px;">Assigned Level</div>
+              <div style="display:inline-block; padding:8px 36px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:26px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase;">
+                ${esc(lvLabel)}
               </div>
-              <div style="border:1.8px solid #cbd5e1; border-radius:12px; padding:12px 14px; text-align:center; background:#ffffff;">
-                <div style="font-size:10px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Bed Numbers</div>
-                <div style="font-size:17px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:10px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
+            </div>
+
+            <div style="height:1.5px; width:110px; background:#93c5fd;"></div>
+
+            <div>
+              <div style="font-size:11px; font-weight:800; color:#475569; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:4px;">Hall / Room Number</div>
+              <div style="font-size:58px; font-weight:900; color:#0b2239; line-height:1.05; letter-spacing:0.01em; word-break:break-word;">
+                ${esc(roomUp)}
+              </div>
+              <div style="display:inline-block; margin-top:10px; padding:5px 20px; border-radius:8px; background:#0b2239; color:#ffffff; font-size:14px; font-weight:800; letter-spacing:0.12em;">
+                HALL ${esc(hallCodeLbl)}
+              </div>
+            </div>
+
+            <div style="width:100%; display:grid; grid-template-columns:1fr 1fr; gap:14px; padding-top:12px; border-top:1.5px dashed #93c5fd;">
+              <div style="border:2px solid #1A659F; border-radius:12px; padding:10px 14px; text-align:center; background:#ffffff;">
+                <div style="font-size:10.5px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
+                <div style="font-size:38px; font-weight:900; color:#0b2239; line-height:1.08; margin-top:2px;">${max}</div>
+              </div>
+              <div style="border:1.8px solid #cbd5e1; border-radius:12px; padding:10px 14px; text-align:center; background:#ffffff; display:flex; flex-direction:column; justify-content:center;">
+                <div style="font-size:10.5px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Bed Numbers</div>
+                <div style="font-size:20px; font-weight:900; color:#1A659F; line-height:1.2; margin-top:4px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
               </div>
             </div>
           </div>
