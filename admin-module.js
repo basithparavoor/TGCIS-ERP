@@ -4754,17 +4754,26 @@ export class AdminModule {
     try { students = await dbService.select('students'); } catch (e) { students = []; }
     this._allStudents = students;
 
-    // Collect External / Guest Examiners & Guest Invigilators from Exams
+    // Collect External / Guest Examiners & Guest Invigilators from Exams + pre-added staff awaiting first Google sign-in
     let examPapers = [];
     let examInvs = [];
+    let staffRows = [];
     try {
-      [examPapers, examInvs] = await Promise.all([
+      [examPapers, examInvs, staffRows] = await Promise.all([
         dbService.select('exam_timetable').catch(() => []),
-        dbService.select('exam_invigilators').catch(() => [])
+        dbService.select('exam_invigilators').catch(() => []),
+        dbService.select('staff_directory').catch(() => dbService.select('staff').catch(() => []))
       ]);
     } catch (_) {}
 
     const profileEmails = new Set((profiles || []).map((p) => String(p.email || '').trim().toLowerCase()).filter(Boolean));
+    const preAddedStaffList = (staffRows || [])
+      .filter((s) => {
+        const em = String(s.email || '').trim().toLowerCase();
+        const st = String(s.status || 'Active').toLowerCase();
+        return em && !profileEmails.has(em) && st !== 'inactive' && st !== 'terminated';
+      })
+      .sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || '')));
     const guestMap = new Map();
     const touchGuest = (emailRaw, nameRaw, phoneRaw = '') => {
       const em = String(emailRaw || '').trim().toLowerCase();
@@ -4918,6 +4927,50 @@ export class AdminModule {
       this.renderAccountListView(subContainer, suspendedList, isSuperAdmin, 'suspended');
     } else {
       this.renderAccountListView(subContainer, approvedList, isSuperAdmin, 'active');
+      if (preAddedStaffList.length > 0 && subContainer) {
+        const escLocal = (v) => UIComponents.escapeHtml(v == null ? '' : String(v));
+        subContainer.insertAdjacentHTML('beforeend', `
+          <div style="margin-top:18px; border:1.5px solid rgba(26,101,159,0.28); border-radius:14px; overflow:hidden; background:var(--bg-subtle, #f8fafc);">
+            <div style="padding:12px 16px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(26,101,159,0.06);">
+              <div>
+                <div style="font-weight:800; font-size:0.94rem; color:var(--text-main);">Pre-Added Staff — Awaiting First Google Sign-In (${preAddedStaffList.length})</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">These staff members are already added in <strong>Staff &amp; HR</strong>. They will appear in Active Accounts and bypass pending approval automatically once they sign in with Google.</div>
+              </div>
+              <span class="badge badge-info" style="font-size:0.72rem;">Auto-Verified on Google Sign-In</span>
+            </div>
+            <div class="table-responsive">
+              <table class="tms-table" style="width:100%; margin:0;">
+                <thead>
+                  <tr>
+                    <th>EMP ID</th>
+                    <th>STAFF MEMBER</th>
+                    <th>ROLE / DESIGNATION</th>
+                    <th>CAMPUS</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${preAddedStaffList.map((st) => {
+                    const sid = String(st.schoolId || st.school_id || 'tgcis').toUpperCase();
+                    return `
+                      <tr>
+                        <td class="font-mono" style="font-weight:700; font-size:0.8rem;">${escLocal(st.empId || st.emp_id || '—')}</td>
+                        <td>
+                          <div style="font-weight:700;">${escLocal(st.name || '—')}</div>
+                          <div style="font-size:0.76rem; color:var(--text-muted);">${escLocal(st.email || '')}</div>
+                        </td>
+                        <td><span class="badge badge-info" style="font-size:0.72rem;">${escLocal(st.designation || st.role || 'Staff')}</span></td>
+                        <td style="font-size:0.8rem; font-weight:600;">${escLocal(sid)}</td>
+                        <td><span class="badge badge-warning" style="font-size:0.72rem;">Awaiting First Sign-In</span></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `);
+      }
     }
 
     // Attach Tab Bar events
