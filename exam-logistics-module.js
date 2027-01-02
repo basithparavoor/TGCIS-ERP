@@ -17,6 +17,21 @@ import { WindowPermissionsService } from './window-permissions.js';
 import { PermissionEngine } from './permission-engine.js';
 
 const esc = (v) => UIComponents.escapeHtml(v ?? '');
+const _stuInitials = (name) => {
+  const parts = String(name || 'ST').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'ST';
+};
+const renderExamStudentAvatar = (student, size = 34, clickable = true) => {
+  const name = student?.fullName || student?.name || 'Student';
+  const safeName = esc(name);
+  const initials = esc(_stuInitials(name));
+  const photo = String(student?.photo || '').trim();
+  const base = `width:${size}px; height:${size}px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-size:${Math.round(size * 0.34)}px; font-weight:800; color:#1A659F; background:#e0f2fe; border:1.5px solid #bae6fd; overflow:hidden;`;
+  if (photo) {
+    return `<span class="${clickable ? 'exlog-stu-avatar' : ''}" ${clickable ? `data-photo="${esc(photo)}" data-name="${safeName}" title="Click to preview photo"` : ''} style="${base}${clickable ? ' cursor:pointer;' : ''}"><img src="${esc(photo)}" alt="${safeName}" style="width:100%; height:100%; object-fit:cover; object-position:top; display:block;" onerror="this.remove(); this.parentElement.textContent='${initials}'; this.parentElement.style.cursor='default';"></span>`;
+  }
+  return `<span style="${base}">${initials}</span>`;
+};
 const EXAM_CONTROLLER_NAME = 'BASITH ADANY';
 const controllerSignUrl = () => {
   try { return new URL('./assets/exam-controller-sign.png', window.location.href).href; } catch (_) { return './assets/exam-controller-sign.png'; }
@@ -106,6 +121,9 @@ export class ExamLogisticsModule {
   static _feeLevelFilter = 'all';
   static _feeStatusFilter = 'all';
   static _feeSearch = '';
+  static _examSeasons = []; // [{ id, name, academicYear, startDate, endDate, status }]
+  static _currentExamName = '';
+  static _examFilterInit = false;
   static _halls = [];
   static _timetable = [];
   static _arrangements = []; // exam_day_arrangements
@@ -188,10 +206,10 @@ export class ExamLogisticsModule {
       ]);
     }
 
-    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [];
+    let rawHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawFeeCfg = [], rawFeePay = [], rawInv = [], rawStudents = [], rawStaff = [], rawProfiles = [], rawAppSettings = [];
     const forceCloud = typeof navigator === 'undefined' || navigator.onLine !== false;
     try {
-      [rawHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles] = await Promise.all([
+      [rawHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawFeeCfg, rawFeePay, rawInv, rawStudents, rawStaff, rawProfiles, rawAppSettings] = await Promise.all([
         dbService.select('exam_halls').catch(() => []),
         dbService.select('exam_timetable').catch(() => []),
         dbService.select('exam_day_arrangements').catch(() => []),
@@ -202,7 +220,8 @@ export class ExamLogisticsModule {
         dbService.select('exam_invigilators').catch(() => []),
         dbService.select('students', null, forceCloud).catch(() => []),
         dbService.select('staff_directory').catch(() => []),
-        dbService.select('profiles').catch(() => [])
+        dbService.select('profiles').catch(() => []),
+        dbService.select('app_settings').catch(() => [])
       ]);
     } catch (e) {
       console.warn('Exam logistics load error:', e);
@@ -223,6 +242,7 @@ export class ExamLogisticsModule {
     this._examAttendance = (rawExamAtt || []).filter(matchSchool);
     this._feeConfigs = (rawFeeCfg || []).filter(matchSchool);
     this._feePayments = (rawFeePay || []).filter(matchSchool);
+    this._hydrateExamSeasons(rawAppSettings, activeSchoolId);
     this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
     const filteredBySchool = institutionService.filterByActiveSchool(rawStudents || []);
     // Ensure Exam Fee collectors always see all students even if their profile lacks a campus tag
@@ -318,6 +338,34 @@ export class ExamLogisticsModule {
           ${UIComponents.renderKpiCard({ title: 'Invigilator Duties', value: this._invigilators.length, icon: 'user-check', color: 'amber', subtitle: 'Assigned Faculty' })}
         </div>
         ` : ''}
+
+        ${(() => {
+          const allTerms = this._getAllExamTerms();
+          const curDefault = this._getCurrentExamName();
+          const isAdminBar = this._isAdminUser();
+          const activeSel = this._termFilter || curDefault;
+          if (isFeeOnlyUser && allTerms.length <= 1) return '';
+          return `
+            <div class="card" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-left:4px solid #1A659F;">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:800; color:var(--text-main); text-transform:uppercase; letter-spacing:0.04em;">
+                  <i data-lucide="calendar-range" style="width:15px; height:15px; color:#1A659F;"></i> Active Exam:
+                </span>
+                <select class="form-select" id="exlog-global-exam-filter" style="height:36px; min-width:220px; border-radius:10px; font-weight:700;">
+                  <option value="all" ${activeSel === 'all' ? 'selected' : ''}>All Exams (${allTerms.length})</option>
+                  ${allTerms.map((t) => `<option value="${esc(t)}" ${activeSel === t ? 'selected' : ''}>${esc(t)}${t === curDefault ? ' ★ (Current)' : ''}</option>`).join('')}
+                </select>
+                ${activeSel !== 'all' && activeSel === curDefault ? '<span class="badge badge-success" style="font-size:0.7rem;">Current Exam</span>' : ''}
+              </div>
+              ${isAdminBar ? `
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-exlog-manage-exams"><i data-lucide="settings-2"></i> Manage Exams</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-exlog-add-exam"><i data-lucide="plus"></i> Add Exam</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })()}
 
         ${allowedTabs.length > 1 ? `
         <!-- Sub-navigation tabs (auto-dropdown via tab-dropdown.js) -->
@@ -493,7 +541,8 @@ export class ExamLogisticsModule {
   /* TAB 2: Exam Days & Per-Level Subjects Timetable                    */
   /* ------------------------------------------------------------------ */
   static _renderTimetableView() {
-    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
+    const terms = this._getAllExamTerms();
+    const curDefault = this._getCurrentExamName();
     const sf = this._streamFilter || 'all';
     const list = this._timetable.filter((t) => {
       if (this._termFilter !== 'all' && t.term !== this._termFilter) return false;
@@ -525,8 +574,8 @@ export class ExamLogisticsModule {
                 <option value="Hostel / Madrassa Exam" ${sf === 'Hostel / Madrassa Exam' ? 'selected' : ''}>Hostel / Madrassa Exam</option>
               </select>
               <select class="form-select" id="tt-filter-term" style="height:38px; min-width:125px; border-radius:12px;">
-                <option value="all" ${this._termFilter === 'all' ? 'selected' : ''}>All Terms</option>
-                ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                <option value="all" ${this._termFilter === 'all' ? 'selected' : ''}>All Exams</option>
+                ${terms.map((t) => `<option value="${esc(t)}" ${this._termFilter === t ? 'selected' : ''}>${esc(t)}${t === curDefault ? ' ★' : ''}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-export"><i data-lucide="download"></i> CSV</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-tt-add"><i data-lucide="plus"></i> Single Paper</button>
@@ -797,14 +846,106 @@ export class ExamLogisticsModule {
   /* ------------------------------------------------------------------ */
   /* TAB 4: Student Hall Tickets (NO Hall / NO Seat — Timetable Only!)  */
   /* ------------------------------------------------------------------ */
-  static _getActiveFeeTerm() {
-    const terms = Array.from(new Set([
+  static _examSeasonsSettingId(schoolId = null) {
+    const sid = String(schoolId || institutionService.getActiveSchoolId() || 'tgcis').toLowerCase();
+    return `exam_seasons_config_${sid === 'all' ? 'tgcis' : sid}`;
+  }
+
+  static _hydrateExamSeasons(rawAppSettings = [], activeSchoolId = 'tgcis') {
+    const settingId = this._examSeasonsSettingId(activeSchoolId);
+    let saved = (rawAppSettings || []).find((r) => r && (r.id === settingId || r.key === settingId))?.value || null;
+    if (!saved && typeof localStorage !== 'undefined') {
+      try { saved = JSON.parse(localStorage.getItem(settingId) || 'null'); } catch (_) {}
+    }
+
+    const discovered = Array.from(new Set([
+      ...this._timetable.map((t) => String(t.term || '').trim()),
+      ...this._feeConfigs.map((c) => String(c.term || '').trim()),
+      ...this._feePayments.map((p) => String(p.term || '').trim())
+    ].filter(Boolean)));
+
+    const seasons = Array.isArray(saved?.exams) ? saved.exams.filter((e) => e && e.name).map((e) => ({ ...e })) : [];
+    const byName = new Set(seasons.map((e) => e.name));
+    discovered.forEach((name) => {
+      if (!byName.has(name)) {
+        byName.add(name);
+        seasons.push({
+          id: `ex_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32)}`,
+          name,
+          academicYear: TMS_CONFIG.academic?.currentYear || '2026-27',
+          startDate: '',
+          endDate: '',
+          status: name === CIS_JAN_2027_TERM ? 'current' : 'upcoming'
+        });
+      }
+    });
+
+    if (!seasons.length) {
+      seasons.push({
+        id: 'ex_cis_jan_2027',
+        name: CIS_JAN_2027_TERM,
+        academicYear: '2026-27',
+        startDate: '2027-01-05',
+        endDate: '',
+        status: 'current'
+      });
+    }
+
+    let current = String(saved?.currentExam || '').trim();
+    if (!current || !seasons.some((e) => e.name === current)) {
+      const marked = seasons.find((e) => e.status === 'current');
+      current = marked ? marked.name : (seasons.some((e) => e.name === CIS_JAN_2027_TERM) ? CIS_JAN_2027_TERM : seasons[0].name);
+    }
+
+    this._examSeasons = seasons;
+    this._currentExamName = current;
+
+    // Default all exam filters to Current Exam on first load
+    if (!this._examFilterInit) {
+      this._examFilterInit = true;
+      this._termFilter = current;
+      this._feeTermFilter = current;
+      this._marksTermFilter = current;
+    } else {
+      const validNames = new Set(seasons.map((e) => e.name));
+      if (this._termFilter !== 'all' && !validNames.has(this._termFilter)) this._termFilter = current;
+      if (this._feeTermFilter !== 'all' && !validNames.has(this._feeTermFilter)) this._feeTermFilter = current;
+      if (this._marksTermFilter !== 'all' && !validNames.has(this._marksTermFilter)) this._marksTermFilter = current;
+    }
+  }
+
+  static async _saveExamSeasons() {
+    const settingId = this._examSeasonsSettingId();
+    const payload = { currentExam: this._currentExamName, exams: this._examSeasons, updatedAt: new Date().toISOString() };
+    try { localStorage.setItem(settingId, JSON.stringify(payload)); } catch (_) {}
+    await dbService.upsert('app_settings', { id: settingId, value: payload }).catch(() => {});
+  }
+
+  static _getAllExamTerms() {
+    const set = new Set([
+      ...this._examSeasons.map((e) => e.name),
       ...this._timetable.map((t) => t.term),
-      ...this._feeConfigs.map((c) => c.term)
-    ].filter(Boolean))).sort();
-    if (this._feeTermFilter !== 'all' && terms.includes(this._feeTermFilter)) return this._feeTermFilter;
+      ...this._feeConfigs.map((c) => c.term),
+      ...this._feePayments.map((p) => p.term)
+    ].filter(Boolean));
+    return Array.from(set).sort((a, b) => {
+      if (a === this._currentExamName) return -1;
+      if (b === this._currentExamName) return 1;
+      return String(a).localeCompare(String(b));
+    });
+  }
+
+  static _getCurrentExamName() {
+    const terms = this._getAllExamTerms();
+    if (this._currentExamName && terms.includes(this._currentExamName)) return this._currentExamName;
     if (terms.includes(CIS_JAN_2027_TERM)) return CIS_JAN_2027_TERM;
-    return terms[0] || 'Term 1 Exam';
+    return terms[0] || CIS_JAN_2027_TERM;
+  }
+
+  static _getActiveFeeTerm() {
+    const terms = this._getAllExamTerms();
+    if (this._feeTermFilter !== 'all' && terms.includes(this._feeTermFilter)) return this._feeTermFilter;
+    return this._getCurrentExamName();
   }
 
   static _getExamFeeAmount(student, term) {
@@ -889,11 +1030,8 @@ export class ExamLogisticsModule {
 
   static _renderExamFeesView() {
     const isAdmin = this._isAdminUser();
-    const terms = Array.from(new Set([
-      ...this._timetable.map((t) => t.term),
-      ...this._feeConfigs.map((c) => c.term),
-      'Term 1 Exam'
-    ].filter(Boolean))).sort();
+    const terms = this._getAllExamTerms();
+    const curDefault = this._getCurrentExamName();
     const activeTerm = this._getActiveFeeTerm();
     const levels = this._getFilterLevelsForTerm(activeTerm);
 
@@ -934,7 +1072,7 @@ export class ExamLogisticsModule {
               <div class="ind-roster-controls">
                 <input type="text" class="form-input" id="ef-search" value="${esc(this._feeSearch)}" placeholder="Search name or Reg ID..." style="height:38px; max-width:190px; border-radius:10px;">
                 <select class="form-select" id="ef-term-filter" style="height:38px; min-width:130px; border-radius:10px;">
-                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}${t === curDefault ? ' ★' : ''}</option>`).join('')}
                 </select>
                 <select class="form-select" id="ef-level-filter" style="height:38px; min-width:120px; border-radius:10px;">
                   <option value="all">All Levels</option>
@@ -972,7 +1110,12 @@ export class ExamLogisticsModule {
                   return `
                     <tr>
                       <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                      <td style="font-weight:700;">${esc(s.fullName)}</td>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          ${renderExamStudentAvatar(s, 36, true)}
+                          <span style="font-weight:700;">${esc(s.fullName)}</span>
+                        </div>
+                      </td>
                       <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
                       <td style="font-weight:800;">₹${amt.toLocaleString('en-IN')}</td>
                       <td>${pay ? '<span class="badge badge-success">PAID</span>' : '<span class="badge badge-warning">PENDING</span>'}</td>
@@ -1048,12 +1191,17 @@ export class ExamLogisticsModule {
             </thead>
             <tbody>
               ${filtered.length ? filtered.map((s) => {
-                const papers = this._timetable.filter((t) => matchStudentToTarget(s, t.levelOrClass));
+                const papers = this._timetable.filter((t) => (!activeTerm || activeTerm === 'all' || t.term === activeTerm) && matchStudentToTarget(s, t.levelOrClass));
                 const isPaid = Boolean(this._isExamFeePaid(s.id, activeTerm));
                 return `
                   <tr>
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                    <td style="font-weight:700;">${esc(s.fullName)}</td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        ${renderExamStudentAvatar(s, 36, true)}
+                        <span style="font-weight:700;">${esc(s.fullName)}</span>
+                      </div>
+                    </td>
                     <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
                     <td>${isPaid ? '<span class="badge badge-success">Paid</span>' : '<span class="badge badge-warning">Pending</span>'}</td>
                     <td>${papers.length} exam(s)</td>
@@ -1184,9 +1332,41 @@ export class ExamLogisticsModule {
       this.render(container);
     }));
 
+    // Global Exam Selector & Manage/Add Exams
+    container.querySelector('#exlog-global-exam-filter')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      this._termFilter = val;
+      this._marksTermFilter = val;
+      if (val !== 'all') this._feeTermFilter = val;
+      this.render(container);
+    });
+    container.querySelector('#btn-exlog-manage-exams')?.addEventListener('click', () => this.openManageExamsModal());
+    container.querySelector('#btn-exlog-add-exam')?.addEventListener('click', () => this.openExamSeasonFormModal(null));
+
+    // Student Photo Click-to-Preview
+    container.querySelectorAll('.exlog-stu-avatar[data-photo]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = el.dataset.photo;
+        const name = el.dataset.name || 'Student Photo';
+        if (!url) return;
+        UIComponents.openModal({
+          title: name,
+          bodyHtml: `<div style="display:flex; justify-content:center; align-items:center; padding:6px;"><img src="${esc(url)}" alt="${esc(name)}" style="max-width:100%; max-height:68vh; border-radius:14px; object-fit:contain; box-shadow:0 12px 30px rgba(15,23,42,0.2);"></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`,
+          maxWidth: '460px'
+        });
+      });
+    });
+
     // Timetable
     container.querySelector('#tt-filter-stream')?.addEventListener('change', (e) => { this._streamFilter = e.target.value; this.render(container); });
-    container.querySelector('#tt-filter-term')?.addEventListener('change', (e) => { this._termFilter = e.target.value; this.render(container); });
+    container.querySelector('#tt-filter-term')?.addEventListener('change', (e) => {
+      this._termFilter = e.target.value;
+      this._marksTermFilter = e.target.value;
+      if (e.target.value !== 'all') this._feeTermFilter = e.target.value;
+      this.render(container);
+    });
     container.querySelector('#btn-tt-add')?.addEventListener('click', () => this.openTimetableModal(null));
     container.querySelector('#btn-tt-add-day')?.addEventListener('click', () => this.openAddExamDayModal());
     container.querySelector('#btn-tt-empty-day')?.addEventListener('click', () => this.openAddExamDayModal());
@@ -1596,9 +1776,12 @@ export class ExamLogisticsModule {
     const defaultAmt = this._getExamFeeAmount(student, activeTerm);
     const bodyHtml = `
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.86rem;">
-          <strong>${esc(student.fullName)}</strong> (${esc(student.admissionNo || '—')}) · ${esc(student.level || student.grade || '')}<br>
-          Season: <strong>${esc(activeTerm)}</strong>
+        <div style="display:flex; align-items:center; gap:12px; background:#eef5fa; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; font-size:0.86rem;">
+          ${renderExamStudentAvatar(student, 44, false)}
+          <div>
+            <strong>${esc(student.fullName)}</strong> (${esc(student.admissionNo || '—')}) · ${esc(student.level || student.grade || '')}<br>
+            Season: <strong>${esc(activeTerm)}</strong>
+          </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="form-group" style="margin:0;">
@@ -1749,10 +1932,11 @@ export class ExamLogisticsModule {
   static _renderMarksView() {
     const user = authService.getCurrentUser() || {};
     const isAdmin = Boolean(user.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director'].includes(user.role));
-    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
-    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
-      ? this._marksTermFilter
-      : (terms[0] || 'all');
+    const terms = this._getAllExamTerms();
+    const curDefault = this._getCurrentExamName();
+    const activeTerm = (this._marksTermFilter === 'all')
+      ? 'all'
+      : (terms.includes(this._marksTermFilter) ? this._marksTermFilter : curDefault);
     const levels = this._getFilterLevelsForTerm(activeTerm);
 
     const examDates = this._getExamDates();
@@ -1791,7 +1975,7 @@ export class ExamLogisticsModule {
                 </select>
                 <select class="form-select" id="mk-term-filter" style="height:38px; min-width:140px; border-radius:10px;">
                   <option value="all" ${activeTerm === 'all' ? 'selected' : ''}>All Seasons / Terms</option>
-                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                  ${terms.map((t) => `<option value="${esc(t)}" ${activeTerm === t ? 'selected' : ''}>${esc(t)}${t === curDefault ? ' ★' : ''}</option>`).join('')}
                 </select>
                 <select class="form-select" id="mk-level-filter" style="height:38px; min-width:130px; border-radius:10px;">
                   <option value="all">All Levels</option>
@@ -1903,7 +2087,12 @@ export class ExamLogisticsModule {
                     return `
                       <tr>
                         <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                        <td style="font-weight:700;">${esc(s.fullName)}</td>
+                        <td>
+                          <div style="display:flex; align-items:center; gap:10px;">
+                            ${renderExamStudentAvatar(s, 34, true)}
+                            <span style="font-weight:700;">${esc(s.fullName)}</span>
+                          </div>
+                        </td>
                         <td><span class="badge badge-info">${esc(s.level || s.grade || '—')}</span></td>
                         <td>${cnt} published</td>
                         <td style="text-align:right;">
@@ -2454,9 +2643,14 @@ export class ExamLogisticsModule {
                 return `
                   <tr class="mk-entry-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-ctrl-ab="${controllerAbsent ? '1' : '0'}" style="${controllerAbsent ? 'background:rgba(239,68,68,0.08);' : ''}">
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                    <td style="font-weight:600;">
-                      ${esc(s.fullName)}
-                      ${controllerAbsent ? '<div><span class="badge badge-danger" style="font-size:0.65rem; margin-top:2px;">ABSENT (Sign Sheet)</span></div>' : ''}
+                    <td>
+                      <div style="display:flex; align-items:center; gap:9px;">
+                        ${renderExamStudentAvatar(s, 32, false)}
+                        <div>
+                          <div style="font-weight:600;">${esc(s.fullName)}</div>
+                          ${controllerAbsent ? '<div><span class="badge badge-danger" style="font-size:0.65rem; margin-top:2px;">ABSENT (Sign Sheet)</span></div>' : ''}
+                        </div>
+                      </div>
                     </td>
                     <td><input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${isAb || rowLocked ? 'disabled' : ''} placeholder="${controllerAbsent ? 'AB' : ''}" style="height:34px; width:96px; ${controllerAbsent ? 'opacity:0.55; cursor:not-allowed;' : ''}"></td>
                     <td style="text-align:center;"><input type="checkbox" class="mk-ab" ${isAb ? 'checked' : ''} ${rowLocked ? 'disabled' : ''} style="width:16px; height:16px;"></td>
@@ -2556,10 +2750,11 @@ export class ExamLogisticsModule {
   /* PRINTABLE A4 5: SEPARATE STUDENT MARKLIST (WITH PARENT SIGN AREA!) */
   /* ------------------------------------------------------------------ */
   static printStudentMarklists(studentList) {
-    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
-    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
-      ? this._marksTermFilter
-      : (terms[0] || 'all');
+    const terms = this._getAllExamTerms();
+    const curDefault = this._getCurrentExamName();
+    const activeTerm = (this._marksTermFilter === 'all')
+      ? 'all'
+      : (terms.includes(this._marksTermFilter) ? this._marksTermFilter : curDefault);
 
     const targets = studentList || this._students.filter((s) => this._marksLevelFilter === 'all' || (s.level || s.grade) === this._marksLevelFilter);
     const pubPapers = this._timetable.filter((p) => p.marksStatus === 'published' && (activeTerm === 'all' || p.term === activeTerm));
@@ -2657,10 +2852,11 @@ export class ExamLogisticsModule {
   /* PRINTABLE A4 6: CAMPUS NOTICE BOARD OVERVIEW MARKLIST              */
   /* ------------------------------------------------------------------ */
   static printOverviewMarklist() {
-    const terms = Array.from(new Set(this._timetable.map((t) => t.term).filter(Boolean))).sort();
-    const activeTerm = (this._marksTermFilter !== 'all' && terms.includes(this._marksTermFilter))
-      ? this._marksTermFilter
-      : (terms[0] || 'all');
+    const terms = this._getAllExamTerms();
+    const curDefault = this._getCurrentExamName();
+    const activeTerm = (this._marksTermFilter === 'all')
+      ? 'all'
+      : (terms.includes(this._marksTermFilter) ? this._marksTermFilter : curDefault);
     const pubPapers = this._timetable.filter((p) => p.marksStatus === 'published' && (activeTerm === 'all' || p.term === activeTerm));
     const pubIds = new Set(pubPapers.map((p) => p.id));
 
@@ -4732,6 +4928,264 @@ export class ExamLogisticsModule {
       pageSize: 'A4',
       showHeader: false,
       showFooter: false
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* EXAM SEASONS MANAGER (ADD / EDIT / DELETE / SET CURRENT EXAM)      */
+  /* ------------------------------------------------------------------ */
+  static openManageExamsModal() {
+    const curDefault = this._getCurrentExamName();
+    const seasons = this._examSeasons || [];
+    const countPapers = (name) => this._timetable.filter((t) => t.term === name).length;
+    const countPays = (name) => this._feePayments.filter((p) => p.term === name).length;
+
+    const statusBadge = (s, isCurrent) => {
+      if (isCurrent) return '<span class="badge badge-success">Current Exam</span>';
+      if (s.status === 'completed') return '<span class="badge badge-secondary">Completed</span>';
+      return '<span class="badge badge-info">Upcoming</span>';
+    };
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.84rem; color:var(--text-muted);">
+          <span>Manage examination seasons (e.g. <strong>CIS Final Examination</strong>, Term 1, Mid-Term). The <strong>Current Exam</strong> loads by default across Timetable, Exam Fees, Hall Tickets &amp; Marks.</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-me-add"><i data-lucide="plus"></i> Add New Exam</button>
+        </div>
+        <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:10px;">
+          <table class="tms-table" style="width:100%; margin:0;">
+            <thead>
+              <tr>
+                <th>EXAM NAME</th>
+                <th>YEAR / DATES</th>
+                <th>PAPERS / FEES</th>
+                <th>STATUS</th>
+                <th style="text-align:right;">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${seasons.length ? seasons.map((s) => {
+                const isCur = s.name === curDefault;
+                const pc = countPapers(s.name);
+                const fc = countPays(s.name);
+                const dateRange = [s.startDate ? formatDateDDMMYYYY(s.startDate) : '', s.endDate ? formatDateDDMMYYYY(s.endDate) : ''].filter(Boolean).join(' – ') || '—';
+                return `
+                  <tr style="${isCur ? 'background:rgba(16,185,129,0.06);' : ''}">
+                    <td style="font-weight:800;">${esc(s.name)}</td>
+                    <td style="font-size:0.78rem; color:var(--text-muted);">
+                      <div>${esc(s.academicYear || '—')}</div>
+                      <div>${esc(dateRange)}</div>
+                    </td>
+                    <td style="font-size:0.78rem;">${pc} paper(s) · ${fc} fee(s)</td>
+                    <td>${statusBadge(s, isCur)}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <div style="display:inline-flex; gap:6px; align-items:center;">
+                        ${!isCur ? `<button type="button" class="btn btn-secondary btn-sm btn-me-set-current" data-id="${esc(s.id)}" title="Set as Current Default Exam" style="color:#059669; border-color:#86efac;"><i data-lucide="star"></i> Set Current</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm btn-me-edit" data-id="${esc(s.id)}" title="Edit exam"><i data-lucide="pencil"></i></button>
+                        <button type="button" class="btn btn-secondary btn-sm btn-me-del" data-id="${esc(s.id)}" title="Delete exam" style="color:#dc2626; border-color:#fca5a5;"><i data-lucide="trash-2"></i></button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">No exams added yet. Click Add New Exam.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: 'Manage Exams & Seasons',
+      bodyHtml,
+      maxWidth: '820px',
+      footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`
+    });
+    UIComponents.refreshIcons();
+
+    document.getElementById('btn-me-add')?.addEventListener('click', () => this.openExamSeasonFormModal(null));
+    document.querySelectorAll('.btn-me-edit').forEach((b) => {
+      b.addEventListener('click', () => {
+        const s = this._examSeasons.find((x) => x.id === b.dataset.id);
+        if (s) this.openExamSeasonFormModal(s);
+      });
+    });
+    document.querySelectorAll('.btn-me-set-current').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const s = this._examSeasons.find((x) => x.id === b.dataset.id);
+        if (!s) return;
+        this._examSeasons = this._examSeasons.map((x) => ({
+          ...x,
+          status: x.id === s.id ? 'current' : (x.status === 'current' ? 'upcoming' : x.status)
+        }));
+        this._currentExamName = s.name;
+        this._termFilter = s.name;
+        this._feeTermFilter = s.name;
+        this._marksTermFilter = s.name;
+        await this._saveExamSeasons();
+        await auditService.log('EXAM_SET_CURRENT', 'EXAMINATIONS', { exam: s.name });
+        UIComponents.closeModal();
+        UIComponents.showToast(`"${s.name}" is now the Current Default Exam.`, 'success');
+        await this.render(this._container);
+      });
+    });
+    document.querySelectorAll('.btn-me-del').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const s = this._examSeasons.find((x) => x.id === b.dataset.id);
+        if (!s) return;
+        const pc = countPapers(s.name);
+        const fc = countPays(s.name);
+        if (this._examSeasons.length <= 1) {
+          UIComponents.showToast('Keep at least one exam season configured.', 'warning');
+          return;
+        }
+        const ok = await UIComponents.confirm({
+          title: `Delete "${s.name}"?`,
+          message: (pc || fc)
+            ? `This exam currently has ${pc} paper(s) and ${fc} fee payment(s). Deleting removes it from the Exams list (existing papers/receipts stay preserved in database).`
+            : `Remove "${s.name}" from the Exams list?`,
+          confirmText: 'Delete Exam',
+          icon: 'trash-2'
+        });
+        if (!ok) return;
+        this._examSeasons = this._examSeasons.filter((x) => x.id !== s.id);
+        if (this._currentExamName === s.name) {
+          this._currentExamName = this._examSeasons[0]?.name || '';
+          this._termFilter = this._currentExamName;
+          this._feeTermFilter = this._currentExamName;
+          this._marksTermFilter = this._currentExamName;
+        }
+        await this._saveExamSeasons();
+        await auditService.log('EXAM_SEASON_DELETED', 'EXAMINATIONS', { exam: s.name, papers: pc, feePayments: fc });
+        UIComponents.showToast(`Deleted "${s.name}".`, 'success');
+        await this.render(this._container);
+        this.openManageExamsModal();
+      });
+    });
+  }
+
+  static openExamSeasonFormModal(existing = null) {
+    const isEdit = Boolean(existing);
+    const isCur = isEdit && existing.name === this._getCurrentExamName();
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700;">Exam Name / Title *</label>
+          <input type="text" class="form-input" id="exf-name" value="${esc(existing?.name || '')}" placeholder="e.g. CIS Final Examination, Jan - 2027">
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Academic Year</label>
+            <input type="text" class="form-input" id="exf-year" value="${esc(existing?.academicYear || TMS_CONFIG.academic?.currentYear || '2026-27')}" placeholder="2026-27">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Status</label>
+            <select class="form-select" id="exf-status">
+              <option value="current" ${(existing?.status === 'current' || isCur) ? 'selected' : ''}>Current</option>
+              <option value="upcoming" ${(!existing || existing.status === 'upcoming') && !isCur ? 'selected' : ''}>Upcoming</option>
+              <option value="completed" ${existing?.status === 'completed' && !isCur ? 'selected' : ''}>Completed</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Start Date</label>
+            <input type="date" class="form-input" id="exf-start" value="${esc(existing?.startDate || '')}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">End Date</label>
+            <input type="date" class="form-input" id="exf-end" value="${esc(existing?.endDate || '')}">
+          </div>
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="exf-set-current" ${(isCur || !this._examSeasons.length) ? 'checked' : ''} style="width:16px; height:16px;">
+          Set as Current Default Exam across Examinations module
+        </label>
+        ${isEdit ? `<div style="font-size:0.76rem; color:var(--text-muted); background:var(--bg-subtle, #f8fafc); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px;">If you rename this exam, all linked timetable papers, fee configs, and fee receipts using <strong>${esc(existing.name)}</strong> will update automatically.</div>` : ''}
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: isEdit ? `Edit Exam — ${existing.name}` : 'Add New Exam / Season',
+      bodyHtml,
+      maxWidth: '560px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-exf-save"><i data-lucide="save"></i> ${isEdit ? 'Save Changes' : 'Add Exam'}</button>
+      `
+    });
+    UIComponents.refreshIcons();
+
+    document.getElementById('btn-exf-save')?.addEventListener('click', async () => {
+      const name = document.getElementById('exf-name')?.value.trim();
+      const academicYear = document.getElementById('exf-year')?.value.trim() || '2026-27';
+      const status = document.getElementById('exf-status')?.value || 'upcoming';
+      const startDate = document.getElementById('exf-start')?.value || '';
+      const endDate = document.getElementById('exf-end')?.value || '';
+      const setCurrent = Boolean(document.getElementById('exf-set-current')?.checked) || status === 'current';
+
+      if (!name) {
+        UIComponents.showToast('Please enter an exam name.', 'warning');
+        return;
+      }
+      const dup = this._examSeasons.find((x) => x.name.toLowerCase() === name.toLowerCase() && (!isEdit || x.id !== existing.id));
+      if (dup) {
+        UIComponents.showToast(`An exam named "${name}" already exists.`, 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-exf-save');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+      if (isEdit) {
+        const oldName = existing.name;
+        this._examSeasons = this._examSeasons.map((x) => {
+          if (x.id === existing.id) {
+            return { ...x, name, academicYear, startDate, endDate, status: setCurrent ? 'current' : status };
+          }
+          return setCurrent && x.status === 'current' ? { ...x, status: 'upcoming' } : x;
+        });
+
+        // Propagate rename across linked exam records
+        if (oldName !== name) {
+          for (const t of this._timetable.filter((r) => r.term === oldName)) {
+            await dbService.update('exam_timetable', t.id, { term: name }).catch(() => {});
+          }
+          for (const c of this._feeConfigs.filter((r) => r.term === oldName)) {
+            await dbService.update('exam_fee_configs', c.id, { term: name }).catch(() => {});
+          }
+          for (const p of this._feePayments.filter((r) => r.term === oldName)) {
+            await dbService.update('exam_fee_payments', p.id, { term: name }).catch(() => {});
+          }
+          if (this._currentExamName === oldName) this._currentExamName = name;
+          if (this._termFilter === oldName) this._termFilter = name;
+          if (this._feeTermFilter === oldName) this._feeTermFilter = name;
+          if (this._marksTermFilter === oldName) this._marksTermFilter = name;
+        }
+        if (setCurrent) {
+          this._currentExamName = name;
+          this._termFilter = name;
+          this._feeTermFilter = name;
+          this._marksTermFilter = name;
+        }
+        await auditService.log('EXAM_SEASON_UPDATED', 'EXAMINATIONS', { oldName, newName: name, setCurrent });
+      } else {
+        const newItem = {
+          id: `ex_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          name, academicYear, startDate, endDate, status: setCurrent ? 'current' : status
+        };
+        if (setCurrent) {
+          this._examSeasons = this._examSeasons.map((x) => x.status === 'current' ? { ...x, status: 'upcoming' } : x);
+          this._currentExamName = name;
+        }
+        this._examSeasons.push(newItem);
+        this._termFilter = name;
+        this._feeTermFilter = name;
+        this._marksTermFilter = name;
+        await auditService.log('EXAM_SEASON_ADDED', 'EXAMINATIONS', { name, academicYear, setCurrent });
+      }
+
+      await this._saveExamSeasons();
+      UIComponents.closeModal();
+      UIComponents.showToast(isEdit ? `Updated "${name}".` : `Added exam "${name}".`, 'success');
+      await this.render(this._container);
     });
   }
 }
