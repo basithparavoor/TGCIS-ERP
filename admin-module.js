@@ -4930,7 +4930,7 @@ export class AdminModule {
       if (preAddedStaffList.length > 0 && subContainer) {
         const escLocal = (v) => UIComponents.escapeHtml(v == null ? '' : String(v));
         subContainer.insertAdjacentHTML('beforeend', `
-          <div style="margin-top:18px; border:1.5px solid rgba(26,101,159,0.28); border-radius:14px; overflow:hidden; background:var(--bg-subtle, #f8fafc);">
+          <div id="pre-added-staff-section" style="margin-top:18px; border:1.5px solid rgba(26,101,159,0.28); border-radius:14px; overflow:hidden; background:var(--bg-subtle, #f8fafc);">
             <div style="padding:12px 16px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(26,101,159,0.06);">
               <div>
                 <div style="font-weight:800; font-size:0.94rem; color:var(--text-main);">Pre-Added Staff — Awaiting First Google Sign-In (${preAddedStaffList.length})</div>
@@ -5518,16 +5518,35 @@ export class AdminModule {
     const searchInput = container.querySelector('#input-user-search');
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
+        const caretStart = e.target.selectionStart;
+        const caretEnd = e.target.selectionEnd;
+        const prevPreAdded = container.querySelector('#pre-added-staff-section')?.outerHTML || '';
         this._userFilterQuery = e.target.value;
         this.renderAccountListView(container, list, isSuperAdmin, type);
+        if (prevPreAdded && type === 'active') {
+          container.insertAdjacentHTML('beforeend', prevPreAdded);
+        }
+        const nextInp = container.querySelector('#input-user-search');
+        if (nextInp) {
+          nextInp.focus({ preventScroll: true });
+          try {
+            if (typeof caretStart === 'number' && typeof caretEnd === 'number') {
+              nextInp.setSelectionRange(caretStart, caretEnd);
+            }
+          } catch (_) {}
+        }
       });
     }
 
     const roleSelect = container.querySelector('#select-user-role-filter');
     if (roleSelect) {
       roleSelect.addEventListener('change', (e) => {
+        const prevPreAdded = container.querySelector('#pre-added-staff-section')?.outerHTML || '';
         this._userFilterRole = e.target.value;
         this.renderAccountListView(container, list, isSuperAdmin, type);
+        if (prevPreAdded && type === 'active') {
+          container.insertAdjacentHTML('beforeend', prevPreAdded);
+        }
       });
     }
 
