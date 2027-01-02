@@ -2879,153 +2879,90 @@ export class ExamLogisticsModule {
     const timeDisp = startT && endT ? `${startT} – ${endT}` : (startT || '—');
     const termLabel = dayPaper?.term || CIS_JAN_2027_TERM;
     const subjectLabel = seat.subject || dayPaper?.subject || '—';
+    const maxMarks = Number(dayPaper?.maxMarks || dayPaper?.totalMarks || dayPaper?.fullMarks || 100) || 100;
+    const invDisplay = (invName && invName !== 'Unassigned') ? invName : '_________________________';
     const logoUrl = (() => {
       try { return resolvePdfLogoUrl(); } catch (_) { return './tps-logo.png'; }
     })();
-    const ruledLines = Array.from({ length: 13 }).map(() =>
-      `<div style="height:7.6mm; border-bottom:0.75px solid rgba(26,101,159,0.38);"></div>`
-    ).join('');
 
     return `
-      <div style="box-sizing:border-box; width:100%; height:278mm; padding:6mm 7mm 5mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-        <div style="flex:1; border:2px solid ${BLUE}; border-radius:4px; padding:1.6px; display:flex; flex-direction:column;">
-          <div style="flex:1; border:0.8px solid ${BLUE}; border-radius:2px; padding:10px 13px 9px; display:flex; flex-direction:column; justify-content:space-between;">
+      <div style="box-sizing:border-box; width:100%; padding:10mm 12mm 8mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} -webkit-print-color-adjust:exact; print-color-adjust:exact;">
 
-            <!-- Top Single-Color Royal Blue Brand Header -->
-            <div>
-              <table style="width:100%; border-collapse:collapse; border-bottom:1.8px solid ${BLUE}; padding-bottom:7px; margin-bottom:9px;">
-                <tr>
-                  <td style="width:54px; vertical-align:middle; padding-bottom:7px;">
-                    ${logoUrl ? `<img src="${esc(logoUrl)}" alt="TGCIS" style="width:44px; height:44px; object-fit:contain; display:block;" />` : ''}
-                  </td>
-                  <td style="vertical-align:middle; text-align:center; padding-bottom:7px;">
-                    <div style="font-size:15px; font-weight:900; letter-spacing:0.03em; color:${BLUE}; text-transform:uppercase; line-height:1.15;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-                    <div style="font-size:9px; font-weight:700; color:${BLUE}; letter-spacing:0.06em; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; ${esc(String(termLabel).toUpperCase())}</div>
-                    <div style="display:inline-block; margin-top:4px; background:${BLUE}; color:#FFFFFF; font-size:9.5px; font-weight:900; letter-spacing:0.12em; padding:2.5px 14px; border-radius:999px; text-transform:uppercase;">Official Examination Answer Sheet</div>
-                  </td>
-                  <td style="width:54px; vertical-align:middle; text-align:right; padding-bottom:7px;">
-                    <div style="display:inline-block; border:1.6px solid ${BLUE}; border-radius:6px; padding:3px 7px; text-align:center; background:${TINT};">
-                      <div style="font-size:6.6px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">HALL</div>
-                      <div style="font-size:13px; font-weight:900; line-height:1.1;">${esc(hall?.hallCode || '—')}</div>
-                    </div>
-                  </td>
-                </tr>
-              </table>
+        <!-- Clean Single-Color Royal Blue Brand Header (No Outer Border, No Hall Badge) -->
+        <table style="width:100%; border-collapse:collapse; border-bottom:2px solid ${BLUE}; margin-bottom:11px;">
+          <tr>
+            <td style="width:58px; vertical-align:middle; padding-bottom:8px;">
+              ${logoUrl ? `<img src="${esc(logoUrl)}" alt="TGCIS" style="width:46px; height:46px; object-fit:contain; display:block;" />` : ''}
+            </td>
+            <td style="vertical-align:middle; text-align:center; padding-bottom:8px;">
+              <div style="font-size:16px; font-weight:900; letter-spacing:0.03em; color:${BLUE}; text-transform:uppercase; line-height:1.15;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+              <div style="font-size:9.2px; font-weight:700; color:${BLUE}; letter-spacing:0.06em; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; ${esc(String(termLabel).toUpperCase())}</div>
+              <div style="display:inline-block; margin-top:5px; background:${BLUE}; color:#FFFFFF; font-size:9.5px; font-weight:900; letter-spacing:0.12em; padding:2.5px 15px; border-radius:999px; text-transform:uppercase;">Official Examination Answer Sheet</div>
+            </td>
+            <td style="width:58px; padding-bottom:8px;"></td>
+          </tr>
+        </table>
 
-              <!-- Hero Register Number + Seat Number Strip -->
-              <table style="width:100%; border-collapse:collapse; margin-bottom:9px;">
-                <tr>
-                  <td style="width:70%; border:2px solid ${BLUE}; background:${TINT}; padding:7px 12px; vertical-align:middle;">
-                    <div style="font-size:7.6px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:${BLUE};">Register Number</div>
-                    <div style="font-size:25px; font-weight:900; letter-spacing:0.06em; line-height:1.08; font-family:var(--font-mono, monospace); color:${BLUE};">${esc(seat.admissionNo || '________________')}</div>
-                  </td>
-                  <td style="width:30%; border:2px solid ${BLUE}; border-left:none; background:#FFFFFF; padding:7px 10px; text-align:center; vertical-align:middle;">
-                    <div style="font-size:7.6px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:${BLUE};">Hall &amp; Seat No.</div>
-                    <div style="font-size:21px; font-weight:900; letter-spacing:0.03em; line-height:1.12; color:${BLUE};">${esc(hall?.hallCode || '')}${seat.seatNo ? ` &bull; ${esc(seat.seatNo)}` : ''}</div>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Student & Paper Metadata Table -->
-              <table style="width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:9px;">
-                <tr>
-                  <td style="width:16%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Subject</td>
-                  <td colspan="3" style="border:1.1px solid ${BLUE}; padding:5.5px 10px; font-size:13px; font-weight:900; letter-spacing:0.02em; text-transform:uppercase;">${esc(subjectLabel)}</td>
-                </tr>
-                <tr>
-                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Name</td>
-                  <td style="width:44%; border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; font-size:11px; text-transform:uppercase;">${esc(seat.studentName || '—')}</td>
-                  <td style="width:14%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Level</td>
-                  <td style="width:26%; border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800;">${esc(seat.level || dayPaper?.levelOrClass || '—')}</td>
-                </tr>
-                <tr>
-                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Date</td>
-                  <td style="border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; font-variant-numeric:tabular-nums;">${esc(dateDisp)} <span style="font-weight:700; margin-left:10px;">&bull; Time: ${esc(timeDisp)}</span></td>
-                  <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5px 8px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Day</td>
-                  <td style="border:1.1px solid ${BLUE}; padding:5px 9px; font-weight:800; text-transform:uppercase;">${esc(dayName)}</td>
-                </tr>
-              </table>
-
-              <!-- Total Answer Sheets (Sub) + Invigilator Signature Box -->
-              <table style="width:100%; border-collapse:collapse; margin-bottom:9px;">
-                <tr>
-                  <td style="width:52%; border:1.4px solid ${BLUE}; background:${TINT_SOFT}; padding:7px 10px; vertical-align:top;">
-                    <div style="font-size:8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:6px; border-bottom:0.8px solid rgba(26,101,159,0.45); padding-bottom:3px;">Total Number of Answer Sheets Used (Sub)</div>
-                    <table style="width:100%; border-collapse:collapse; text-align:center; font-size:8.2px; font-weight:800;">
-                      <tr>
-                        <td style="width:28%; padding:2px 3px;">
-                          <div style="border:1.2px solid ${BLUE}; background:#FFFFFF; height:24px; line-height:24px; font-size:12px; font-weight:900; border-radius:3px;">1</div>
-                          <div style="margin-top:2px;">MAIN</div>
-                        </td>
-                        <td style="width:8%; font-size:13px; font-weight:900; vertical-align:top; padding-top:4px;">+</td>
-                        <td style="width:28%; padding:2px 3px;">
-                          <div style="border:1.2px solid ${BLUE}; background:#FFFFFF; height:24px; border-radius:3px;"></div>
-                          <div style="margin-top:2px;">SUB SHEETS</div>
-                        </td>
-                        <td style="width:8%; font-size:13px; font-weight:900; vertical-align:top; padding-top:4px;">=</td>
-                        <td style="width:28%; padding:2px 3px;">
-                          <div style="border:1.8px solid ${BLUE}; background:#FFFFFF; height:24px; border-radius:3px;"></div>
-                          <div style="margin-top:2px;">TOTAL SHEETS</div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                  <td style="width:48%; border:1.4px solid ${BLUE}; border-left:none; background:#FFFFFF; padding:7px 11px; vertical-align:bottom; text-align:center;">
-                    <div style="font-size:8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; text-align:left; border-bottom:0.8px solid rgba(26,101,159,0.45); padding-bottom:3px; margin-bottom:28px;">Verification by Invigilator</div>
-                    <div style="border-top:1.1px solid ${BLUE}; padding-top:3px; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:0.04em;">Signature of Invigilator</div>
-                    <div style="font-size:7.6px; font-weight:700; margin-top:1px;">${invName && invName !== 'Unassigned' ? esc(invName) : 'Name: __________________________'}</div>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Valuation / Marks Grid (For Examiner Use Only) -->
-              <table style="width:100%; border-collapse:collapse; font-size:7.8px; text-align:center; margin-bottom:8px;">
-                <tr style="background:${BLUE}; color:#FFFFFF; font-weight:800; letter-spacing:0.05em;">
-                  <td style="border:1px solid ${BLUE}; padding:3px 4px; width:12%; text-align:left;">FOR EXAMINER</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q1</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q2</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q3</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q4</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q5</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q6</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q7</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q8</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q9</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 2px;">Q10</td>
-                  <td style="border:1px solid ${BLUE}; padding:3px 4px; width:12%;">TOTAL</td>
-                </tr>
-                <tr style="height:21px; background:#FFFFFF;">
-                  <td style="border:1px solid ${BLUE}; padding:2px 4px; font-weight:800; background:${TINT_SOFT}; text-align:left;">MARKS</td>
-                  ${Array.from({ length: 10 }).map(() => `<td style="border:1px solid ${BLUE};">&nbsp;</td>`).join('')}
-                  <td style="border:1.5px solid ${BLUE}; font-weight:900;">&nbsp;</td>
-                </tr>
-              </table>
-
-              <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:8px; font-weight:700; gap:14px; margin-bottom:8px;">
-                <div style="flex:1; border-bottom:0.9px dotted ${BLUE}; padding-bottom:2px;">Total Marks in Words:</div>
-                <div style="width:170px; border-bottom:0.9px dotted ${BLUE}; padding-bottom:2px; text-align:center;">Examiner's Sign</div>
-              </div>
-            </div>
-
-            <!-- Ruled First-Page Answer Writing Area -->
-            <div style="flex:1; display:flex; flex-direction:column; border-top:1.4px solid ${BLUE}; padding-top:3px; min-height:0;">
-              <div style="display:flex; justify-content:space-between; align-items:center; font-size:7.6px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:2px;">
-                <span>Start Writing Answers Below</span>
-                <span>Write Question Numbers Clearly in Left Margin</span>
-              </div>
-              <div style="flex:1; border-left:1.1px solid ${BLUE}; margin-left:11mm; padding-left:3mm; display:flex; flex-direction:column; justify-content:flex-start;">
-                ${ruledLines}
-              </div>
-            </div>
-
-            <!-- Subtle Single-Color Footer -->
-            <div style="margin-top:6px; padding-top:4px; border-top:0.8px solid ${BLUE}; display:flex; justify-content:space-between; font-size:7.3px; font-weight:700; color:${BLUE}; letter-spacing:0.03em;">
-              <span>TGCIS-MAJHIKHANDA &bull; Single-Color Official Answer Sheet</span>
-              <span>${esc(hall?.hallCode || '')}${seat.seatNo ? ` / ${esc(seat.seatNo)}` : ''} &bull; ${esc(seat.admissionNo || '')} &bull; ${esc(dateDisp)}</span>
-            </div>
-
+        <!-- Hero Register Number Box (Full Width, No Hall Number) -->
+        <div style="border:2px solid ${BLUE}; background:${TINT}; border-radius:6px; padding:9px 14px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="font-size:7.8px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:${BLUE};">Register Number</div>
+            <div style="font-size:27px; font-weight:900; letter-spacing:0.06em; line-height:1.08; font-family:var(--font-mono, monospace); color:${BLUE};">${esc(seat.admissionNo || '________________')}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:7.8px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:${BLUE};">Total Mark</div>
+            <div style="font-size:22px; font-weight:900; line-height:1.08; color:${BLUE};">${maxMarks}</div>
           </div>
         </div>
+
+        <!-- Student, Subject, Date, Day & Invigilator Name Table -->
+        <table style="width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:10px;">
+          <tr>
+            <td style="width:17%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:6px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Subject</td>
+            <td colspan="3" style="border:1.1px solid ${BLUE}; padding:6px 10px; font-size:13.5px; font-weight:900; letter-spacing:0.02em; text-transform:uppercase;">${esc(subjectLabel)}</td>
+          </tr>
+          <tr>
+            <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Student Name</td>
+            <td style="width:43%; border:1.1px solid ${BLUE}; padding:5.5px 9px; font-weight:800; font-size:11px; text-transform:uppercase;">${esc(seat.studentName || '—')}</td>
+            <td style="width:14%; border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Level</td>
+            <td style="width:26%; border:1.1px solid ${BLUE}; padding:5.5px 9px; font-weight:800;">${esc(seat.level || dayPaper?.levelOrClass || '—')}</td>
+          </tr>
+          <tr>
+            <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Date</td>
+            <td style="border:1.1px solid ${BLUE}; padding:5.5px 9px; font-weight:800; font-variant-numeric:tabular-nums;">${esc(dateDisp)} <span style="font-weight:700; margin-left:8px;">&bull; Time: ${esc(timeDisp)}</span></td>
+            <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Day</td>
+            <td style="border:1.1px solid ${BLUE}; padding:5.5px 9px; font-weight:800; text-transform:uppercase;">${esc(dayName)}</td>
+          </tr>
+          <tr>
+            <td style="border:1.1px solid ${BLUE}; background:${TINT_SOFT}; padding:5.5px 9px; font-weight:800; text-transform:uppercase; font-size:8.4px; letter-spacing:0.04em;">Invigilator</td>
+            <td colspan="3" style="border:1.1px solid ${BLUE}; padding:5.5px 9px; font-weight:800; font-size:10.5px;">${esc(invDisplay)}</td>
+          </tr>
+        </table>
+
+        <!-- Sub Sheet Count + Single Total Marks Box + Invigilator Signature -->
+        <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
+          <tr>
+            <td style="width:28%; border:1.5px solid ${BLUE}; background:${TINT_SOFT}; padding:8px 10px; text-align:center; vertical-align:top;">
+              <div style="font-size:7.8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:6px;">No. of Sub Sheets</div>
+              <div style="border:1.5px solid ${BLUE}; background:#FFFFFF; height:32px; border-radius:4px;"></div>
+            </td>
+            <td style="width:32%; border:1.5px solid ${BLUE}; border-left:none; background:${TINT}; padding:8px 10px; text-align:center; vertical-align:top;">
+              <div style="font-size:7.8px; font-weight:900; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:6px;">Total Marks Obtained</div>
+              <div style="border:1.8px solid ${BLUE}; background:#FFFFFF; height:32px; border-radius:4px; display:flex; align-items:center; justify-content:flex-end; padding:0 10px; font-size:13px; font-weight:900; color:${BLUE};">/ ${maxMarks}</div>
+            </td>
+            <td style="width:40%; border:1.5px solid ${BLUE}; border-left:none; background:#FFFFFF; padding:8px 11px; vertical-align:bottom; text-align:center;">
+              <div style="height:30px;"></div>
+              <div style="border-top:1.1px solid ${BLUE}; padding-top:3px; font-size:8.6px; font-weight:900; text-transform:uppercase; letter-spacing:0.04em;">Signature of Invigilator</div>
+              <div style="font-size:7.6px; font-weight:700; margin-top:1px;">${esc(invDisplay)}</div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Thin divider only — completely clean blank space below for answers (no lines) -->
+        <div style="border-top:1.2px solid ${BLUE}; margin-top:4px; padding-top:4px; display:flex; justify-content:flex-end; font-size:7.4px; font-weight:700; color:${BLUE}; letter-spacing:0.04em;">
+          <span>${esc(seat.admissionNo || '')} &bull; ${esc(subjectLabel)} &bull; ${esc(dateDisp)}</span>
+        </div>
+
       </div>
     `;
   }
@@ -3049,7 +2986,7 @@ export class ExamLogisticsModule {
       bodyHtml: `
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div style="padding:10px 12px; border-radius:10px; background:#EFF5FA; border:1px solid #BFDBFE; color:#1A659F; font-size:0.8rem; font-weight:600; line-height:1.45;">
-            Single-color <strong>Royal Blue (#1A659F)</strong> A4 Answer Sheet with pre-printed <strong>Register Number, Subject, Date, Day, Hall/Seat</strong>, <strong>Total Answer Sheets (Main + Sub)</strong>, <strong>Invigilator Signature</strong>, marks grid &amp; ruled lines. <strong>Quran / Hifz oral exams are automatically excluded.</strong>
+            Clean borderless single-color <strong>Royal Blue (#1A659F)</strong> A4 Answer Sheet with pre-printed <strong>Register Number, Subject, Student Name, Level, Date, Day, Invigilator Name</strong>, <strong>No. of Sub Sheets</strong>, <strong>Total Marks Obtained / Max</strong> &amp; <strong>Invigilator Signature</strong>. <strong>Quran / Hifz oral exams are automatically excluded.</strong>
           </div>
           ${isQuranDay ? `<div style="padding:9px 12px; border-radius:9px; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; font-size:0.78rem; font-weight:700;">Selected day (${esc(formatDateDDMMYYYY(examDate))}) is a Quran Exam day — no answer sheets apply for this day.</div>` : ''}
           <div style="display:flex; flex-direction:column; gap:8px;">
@@ -3148,7 +3085,8 @@ export class ExamLogisticsModule {
       pageSize: 'A4',
       margin: '0mm',
       showHeader: false,
-      showFooter: false
+      showFooter: false,
+      showSerialStrip: false
     });
   }
 
