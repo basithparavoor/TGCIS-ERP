@@ -2888,14 +2888,12 @@ export class ExamLogisticsModule {
     return `
       <div style="box-sizing:border-box; width:100%; padding:10mm 12mm 8mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} -webkit-print-color-adjust:exact; print-color-adjust:exact;">
 
-        <!-- Clean Single-Color Royal Blue Brand Header (No Outer Border, No Table Gridlines, No Empty Right Box) -->
-        <div style="display:flex; align-items:center; justify-content:center; gap:14px; border-bottom:2px solid ${BLUE}; padding-bottom:9px; margin-bottom:11px;">
-          ${logoUrl ? `<img src="${esc(logoUrl)}" alt="TGCIS" style="width:46px; height:46px; object-fit:contain; display:block; flex-shrink:0;" />` : ''}
-          <div style="text-align:center;">
-            <div style="font-size:16px; font-weight:900; letter-spacing:0.03em; color:${BLUE}; text-transform:uppercase; line-height:1.15;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
-            <div style="font-size:9.2px; font-weight:700; color:${BLUE}; letter-spacing:0.06em; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; ${esc(String(termLabel).toUpperCase())}</div>
-            <div style="display:inline-block; margin-top:5px; background:${BLUE}; color:#FFFFFF; font-size:9.5px; font-weight:900; letter-spacing:0.12em; padding:2.5px 15px; border-radius:999px; text-transform:uppercase;">Official Examination Answer Sheet</div>
-          </div>
+        <!-- Perfectly Centered Single-Color Royal Blue Brand Header -->
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; border-bottom:2px solid ${BLUE}; padding-bottom:10px; margin-bottom:12px;">
+          ${logoUrl ? `<img src="${esc(logoUrl)}" alt="TGCIS" style="width:46px; height:46px; object-fit:contain; display:block; margin:0 auto 5px;" />` : ''}
+          <div style="font-size:16.5px; font-weight:900; letter-spacing:0.03em; color:${BLUE}; text-transform:uppercase; line-height:1.15;">THAIBA GARDEN COLLEGE OF INTEGRATED STUDIES</div>
+          <div style="font-size:9.2px; font-weight:700; color:${BLUE}; letter-spacing:0.07em; margin-top:2px;">TGCIS-MAJHIKHANDA &bull; ${esc(String(termLabel).toUpperCase())}</div>
+          <div style="display:inline-block; margin-top:6px; background:${BLUE}; color:#FFFFFF; font-size:9.4px; font-weight:900; letter-spacing:0.12em; padding:3px 16px; border-radius:999px; text-transform:uppercase;">Official Examination Answer Sheet</div>
         </div>
 
         <!-- Hero Register Number Box (Full Width, No Hall Number) -->
