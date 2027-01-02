@@ -1323,65 +1323,67 @@ export class QuranExamModule {
     const invResolved = this._resolveHallInvigilator(hall)?.name || '';
 
     return `
-      <div style="position:relative; overflow:hidden; box-sizing:border-box; padding:${compact2Up ? '3px 4px 2px' : '8px 6px 6px'}; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-        ${renderPdfWatermarkImg(0.032, compact2Up ? 140 : 180)}
+      <div style="position:relative; overflow:hidden; box-sizing:border-box; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:${compact2Up ? '2px 4px 1px' : '8px 10px 6px'}; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        ${renderPdfWatermarkImg(0.035, compact2Up ? 220 : 210)}
         <div style="position:relative; z-index:1;">
           ${renderPdfBrandHeader({
             compact: true,
-            logoSize: compact2Up ? 32 : 38,
+            logoSize: 44,
             badge: 'Envelope Sticker',
             refNo: `${hall.hallCode}-${hall.examDate || 'QURAN'}`,
             docTitle: 'Quran & Hifz Exam Envelope Label'
           })}
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:${compact2Up ? '5px 9px' : '7px 10px'}; margin-bottom:${compact2Up ? '5px' : '8px'};">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; background:#eef5fa; border:1.5px solid #93c5fd; border-left:5px solid #1A659F; border-radius:8px; padding:11px 16px; margin-top:6px; margin-bottom:14px;">
             <div>
-              <div style="font-size:${compact2Up ? '7px' : '7.6px'}; font-weight:800; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">${esc(hall.term || 'Official Examination')}</div>
-              <div style="font-size:${compact2Up ? '14.5px' : '17px'}; font-weight:900; color:#0b2239; line-height:1.15;">HALL ${esc(hall.hallCode)} &mdash; ${esc(hall.hallName)}</div>
+              <div style="font-size:8.8px; font-weight:800; color:#1A659F; letter-spacing:0.06em; text-transform:uppercase;">${esc(hall.term || 'Official Examination')}</div>
+              <div style="font-size:22px; font-weight:900; color:#0b2239; line-height:1.18; margin-top:2px;">HALL ${esc(hall.hallCode)} &mdash; ${esc(hall.hallName)}</div>
             </div>
-            <div style="text-align:right; flex-shrink:0; font-size:${compact2Up ? '8px' : '8.6px'}; line-height:1.3; border-left:1px solid #bfdbfe; padding-left:9px;">
-              <div style="font-weight:800; color:#0b2239;">${esc(hall.examDate ? formatDateDDMMYYYY(hall.examDate) : '—')}</div>
-              <div style="color:#334155;">${esc(fmtTime12(hall.startTime))} – ${esc(fmtTime12(hall.endTime))}</div>
+            <div style="text-align:right; flex-shrink:0; font-size:10.5px; line-height:1.45; border-left:1.5px solid #93c5fd; padding-left:14px;">
+              <div style="font-weight:900; color:#0b2239; font-size:11.5px;">${esc(hall.examDate ? formatDateDDMMYYYY(hall.examDate) : '—')}</div>
+              <div style="color:#334155; font-weight:700;">${esc(fmtTime12(hall.startTime))} – ${esc(fmtTime12(hall.endTime))}</div>
             </div>
           </div>
-          <table style="width:100%; border-collapse:collapse; font-size:${compact2Up ? '8.5px' : '9.3px'}; margin-bottom:${compact2Up ? '5px' : '8px'};">
+          <table style="width:100%; border-collapse:collapse; font-size:11.8px; margin-bottom:10px;">
             <tr>
-              <td style="width:28%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'};">Total Students</td>
-              <td style="border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'};">
-                <strong style="font-size:${compact2Up ? '11.5px' : '13px'}; color:#1A659F;">${list.length}</strong>
-                ${countBreakdown ? `<span style="font-size:${compact2Up ? '7.5px' : '8px'}; color:#475569; margin-left:6px;">(${countBreakdown})</span>` : ''}
+              <td style="width:28%; background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:10px 13px;">Total Students</td>
+              <td style="border:1px solid #cbd5e1; padding:10px 13px;">
+                <strong style="font-size:17px; color:#1A659F;">${list.length}</strong>
+                ${countBreakdown ? `<span style="font-size:9.8px; color:#475569; margin-left:8px;">(${countBreakdown})</span>` : ''}
               </td>
             </tr>
             <tr>
-              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'};">Level(s) in Hall</td>
-              <td style="border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'}; font-weight:700;">${esc(lvs.join(', ') || '—')}</td>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:10px 13px;">Level(s) in Hall</td>
+              <td style="border:1px solid #cbd5e1; padding:10px 13px; font-weight:800; color:#0b2239;">${esc(lvs.join(', ') || '—')}</td>
             </tr>
             <tr>
-              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'};">Exam Subject</td>
-              <td style="border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'}; font-weight:800; color:#0b2239;">QURAN &amp; HIFZ ORAL EXAM (Recitation &amp; Hifz)</td>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:10px 13px;">Exam Subject</td>
+              <td style="border:1px solid #cbd5e1; padding:10px 13px; font-weight:800; color:#0b2239;">QURAN &amp; HIFZ ORAL EXAM (Recitation &amp; Hifz)</td>
             </tr>
             <tr>
-              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'};">Invigilator Name</td>
-              <td style="border:1px solid #cbd5e1; padding:${compact2Up ? '3.5px 6px' : '5px 7px'}; font-weight:800;">${invResolved ? esc(invResolved) : '________________________________'}</td>
+              <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:10px 13px;">Invigilator Name</td>
+              <td style="border:1px solid #cbd5e1; padding:10px 13px; font-weight:900; font-size:13px; color:#0b2239;">${invResolved ? esc(invResolved) : '________________________________'}</td>
             </tr>
           </table>
-          <table style="width:100%; border-collapse:collapse; border:none; font-size:${compact2Up ? '8.2px' : '8.8px'}; margin-top:${compact2Up ? '16px' : '24px'};">
+        </div>
+        <div style="position:relative; z-index:1; margin-top:auto;">
+          <table style="width:100%; border-collapse:collapse; border:none; font-size:9.8px; margin-top:10px;">
             <tr>
               <td style="width:40%; border:none; background:transparent; padding:0; vertical-align:bottom;">
-                <div style="height:${compact2Up ? '28px' : '38px'}; border-bottom:1.2px solid #0f172a; margin-bottom:2px;"></div>
+                <div style="height:40px; border-bottom:1.3px solid #0f172a; margin-bottom:4px;"></div>
                 <div style="font-weight:800; color:#0b2239;">Invigilator's Signature</div>
-                <div style="font-size:7.5px; color:#475569;">${invResolved ? esc(invResolved) : 'Name: _________________'}</div>
+                <div style="font-size:8.6px; color:#475569; margin-top:1px;">${invResolved ? esc(invResolved) : 'Name: _________________'}</div>
               </td>
               <td style="width:20%; border:none; background:transparent; padding:0; text-align:center; vertical-align:middle;">
-                <div style="display:inline-flex; width:${compact2Up ? '44px' : '56px'}; height:${compact2Up ? '44px' : '56px'}; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6px; font-weight:800; text-align:center; line-height:1.2;">SEAL</div>
+                <div style="display:inline-flex; width:58px; height:58px; border:1.3px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:7px; font-weight:800; text-align:center; line-height:1.2;">SEAL</div>
               </td>
               <td style="width:40%; border:none; background:transparent; padding:0; vertical-align:bottom; text-align:right;">
-                <div style="height:${compact2Up ? '30px' : '40px'}; border-bottom:1.2px solid #0b2239; margin-bottom:2px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:${compact2Up ? '28px' : '38px'}; max-width:110px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>
+                <div style="height:42px; border-bottom:1.3px solid #0b2239; margin-bottom:4px; display:flex; align-items:flex-end; justify-content:flex-end;"><img src="${esc(controllerSignUrl())}" alt="Signature" style="max-height:40px; max-width:128px; width:auto; height:auto; object-fit:contain; display:block; mix-blend-mode:multiply;" /></div>
                 <div style="font-weight:800; color:#0b2239;">Controller of Examinations</div>
-                <div style="font-size:7.6px; font-weight:800; color:#1A659F;">${EXAM_CONTROLLER_NAME}</div>
+                <div style="font-size:8.6px; font-weight:800; color:#1A659F; margin-top:1px;">${EXAM_CONTROLLER_NAME}</div>
               </td>
             </tr>
           </table>
-          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'Envelope Sticker • Quran & Hifz Exam Packet', marginTop: compact2Up ? '5px' : '8px' })}
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'Envelope Sticker • Quran & Hifz Exam Packet', marginTop: '10px' })}
         </div>
       </div>
     `;
@@ -1411,19 +1413,19 @@ export class QuranExamModule {
       const topHtml = this._buildHallEnvelopeStickerHtml(pair[0], true);
       const botHtml = pair[1] ? this._buildHallEnvelopeStickerHtml(pair[1], true) : '';
       return `
-        <div style="display:flex; flex-direction:column; justify-content:flex-start; gap:0; box-sizing:border-box; ${isLastPage ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif;">
-          <div style="box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm; background:#ffffff; page-break-inside:avoid; break-inside:avoid;">
+        <div style="display:flex; flex-direction:column; justify-content:space-between; height:270mm; box-sizing:border-box; ${isLastPage ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif;">
+          <div style="height:130mm; box-sizing:border-box; border:1.5px solid #94a3b8; border-radius:10px; padding:4mm 5mm 3mm; background:#ffffff; page-break-inside:avoid; break-inside:avoid; overflow:hidden;">
             ${topHtml}
           </div>
           <div style="position:relative; height:10mm; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
             <div style="width:100%; border-top:1.5px dashed #94a3b8;"></div>
-            <span style="position:absolute; background:#ffffff; padding:0 10px; font-size:7px; font-weight:800; letter-spacing:0.12em; color:#64748b; text-transform:uppercase;">Cut Here</span>
+            <span style="position:absolute; background:#ffffff; padding:0 12px; font-size:7.5px; font-weight:800; letter-spacing:0.14em; color:#64748b; text-transform:uppercase;">Cut Here</span>
           </div>
           ${botHtml ? `
-            <div style="box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm; background:#ffffff; page-break-inside:avoid; break-inside:avoid;">
+            <div style="height:130mm; box-sizing:border-box; border:1.5px solid #94a3b8; border-radius:10px; padding:4mm 5mm 3mm; background:#ffffff; page-break-inside:avoid; break-inside:avoid; overflow:hidden;">
               ${botHtml}
             </div>
-          ` : ''}
+          ` : '<div style="height:130mm;"></div>'}
         </div>
       `;
     }).join('');
