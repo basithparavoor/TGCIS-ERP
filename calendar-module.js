@@ -347,7 +347,7 @@ export class CalendarModule {
                 <span class="cal-badge-session">Session ${esc(this._calendarStore.academic_year || TMS_CONFIG.academic?.currentYear || String(new Date().getFullYear()))}</span>
               </div>
               <p class="cal-header-subtitle">
-                Institutional schedule, Islamic &amp; scholarly commemorations, Hijri months, official holidays &amp; hostel breaks
+                Schedule, Islamic dates, Hijri months, holidays &amp; hostel breaks
               </p>
             </div>
           </div>

@@ -10508,11 +10508,18 @@ body.induccion-ui.dark-hall-mode .cal-pv-card-meta { color: #94A3B8 !important; 
 .cal-page-wrapper .cal-header-left {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+.cal-page-wrapper .cal-header-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 .cal-page-wrapper .cal-header-subtitle {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
 }
 .cal-page-wrapper .cal-header-actions {
   flex-wrap: nowrap !important;
@@ -10648,12 +10655,18 @@ body.induccion-ui.dark-hall-mode .cal-pv-card-meta { color: #94A3B8 !important; 
   display: flex !important;
   align-items: center !important;
 }
+.cal-toolbar-row > .tms-tab-dd-host,
 .cal-toolbar-cat .tms-tab-dd-host {
   margin: 0 !important;
   padding: 0 !important;
   width: auto !important;
   max-width: none !important;
+  flex: 0 0 auto !important;
+  height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
 }
+.cal-toolbar-row > .tms-tab-dd-host .tms-tab-dd-trigger,
 .cal-toolbar-cat .tms-tab-dd-trigger {
   height: 44px !important;
   min-height: 44px !important;
@@ -10667,6 +10680,7 @@ body.induccion-ui.dark-hall-mode .cal-pv-card-meta { color: #94A3B8 !important; 
   align-items: center !important;
   gap: 12px !important;
 }
+.cal-toolbar-row > .tms-tab-dd-host .tms-tab-dd-icon,
 .cal-toolbar-cat .tms-tab-dd-icon {
   width: 28px !important;
   height: 28px !important;
@@ -10693,9 +10707,11 @@ body.induccion-ui.dark-hall-mode .cal-pv-card-meta { color: #94A3B8 !important; 
 }
 @media (max-width: 768px) {
   .cal-toolbar-row .cal-view-switch { width: 100% !important; height: 42px !important; }
+  .cal-toolbar-row > .tms-tab-dd-host,
+  .cal-toolbar-row > .tms-tab-dd-host .tms-tab-dd-trigger,
   .cal-toolbar-cat,
   .cal-toolbar-cat .tms-tab-dd-host,
-  .cal-toolbar-cat .tms-tab-dd-trigger { width: 100% !important; }
+  .cal-toolbar-cat .tms-tab-dd-trigger { width: 100% !important; max-width: none !important; }
   .cal-toolbar-cat { flex: 0 0 auto !important; }
   .cal-toolbar-row .cal-search-wrap { width: 100% !important; flex: 0 0 auto !important; height: 44px !important; }
   .cal-page-wrapper .cal-top-grid { grid-template-columns: 1fr !important; }
