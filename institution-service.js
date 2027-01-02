@@ -67,6 +67,12 @@ class InstitutionService {
   /* Local Storage & Cache Handlers                                             */
   /* -------------------------------------------------------------------------- */
 
+  _normalizeBasithName(val) {
+    if (typeof val !== 'string') return val;
+    if (/^\s*c\.?\s*m\.?\s*basith\s*$/i.test(val)) return 'BASITH ADANY';
+    return val;
+  }
+
   readCache() {
     try {
       const stored = localStorage.getItem(CACHE_KEY);
@@ -75,7 +81,11 @@ class InstitutionService {
           localStorage.removeItem(CACHE_KEY);
           return { ...DEFAULT_PROFILE };
         }
-        return { ...DEFAULT_PROFILE, ...JSON.parse(stored) };
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          parsed.headOfInstitutionName = this._normalizeBasithName(parsed.headOfInstitutionName);
+        }
+        return { ...DEFAULT_PROFILE, ...parsed };
       }
     } catch (e) { /* ignore */ }
     return { ...DEFAULT_PROFILE };
@@ -98,7 +108,8 @@ class InstitutionService {
         principal: isChoumini ? 'Murshid Alimi' : 'Naseeb Nurani'
       };
     }
-    return { ...sch, founder: sch.founder || 'SUHAIRUDHEEN NURANI' };
+    const cleanPrin = this._normalizeBasithName(sch.principal || sch.principal_name);
+    return { ...sch, principal: cleanPrin || sch.principal, founder: sch.founder || 'SUHAIRUDHEEN NURANI' };
   }
 
   readGroupCache() {
@@ -108,6 +119,7 @@ class InstitutionService {
         const parsed = JSON.parse(stored);
         if (/thaiba heritage group/i.test(parsed.name || '')) parsed.name = DEFAULT_GROUP_PROFILE.name;
         if (/thaiba heritage group|thaiba garden college/i.test(parsed.shortName || '')) parsed.shortName = DEFAULT_GROUP_PROFILE.shortName;
+        parsed.executiveDirector = this._normalizeBasithName(parsed.executiveDirector);
         return { ...DEFAULT_GROUP_PROFILE, ...parsed };
       }
     } catch (e) { /* ignore */ }
@@ -740,14 +752,16 @@ class InstitutionService {
 
       const groupRow = rows.find(r => r.id === GROUP_SETTINGS_ID);
       if (groupRow && groupRow.value && typeof groupRow.value === 'object') {
-        this.groupProfile = { ...DEFAULT_GROUP_PROFILE, ...groupRow.value };
+        const nextGrp = { ...DEFAULT_GROUP_PROFILE, ...groupRow.value };
+        nextGrp.executiveDirector = this._normalizeBasithName(nextGrp.executiveDirector);
+        this.groupProfile = nextGrp;
         this.writeGroupCache(this.groupProfile);
       }
 
       if (this.schools.length === 0) {
         const schoolsRow = rows.find(r => r.id === SCHOOLS_REGISTRY_ID);
         if (schoolsRow && Array.isArray(schoolsRow.value) && schoolsRow.value.length > 0) {
-          this.schools = schoolsRow.value;
+          this.schools = schoolsRow.value.map((sch) => this._sanitizeSchoolFounder(sch));
           this.writeSchoolsCache(this.schools);
         }
       }

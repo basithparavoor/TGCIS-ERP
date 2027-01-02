@@ -412,7 +412,9 @@ class AuthService {
     return {
       id: profile.id,
       email: email,
-      name: profile.name || (email ? email.split('@')[0] : 'TMS User'),
+      name: (/^\s*c\.?\s*m\.?\s*basith\s*$/i.test(String(profile.name || ''))
+        ? 'BASITH ADANY'
+        : (profile.name || (email ? email.split('@')[0] : 'TMS User'))),
       role: isSuperAdmin ? TMS_CONFIG.roles.SUPER_ADMIN : (isRejected ? 'rejected' : (profile.role || 'pending')),
       isSuperAdmin,
       isPending,

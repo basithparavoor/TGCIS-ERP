@@ -37,4 +37,11 @@ BEGIN
        SET principal_name = 'BASITH ADANY'
      WHERE lower(trim(COALESCE(principal_name, ''))) IN ('c. m. basith', 'cm basith', 'c.m. basith');
   END IF;
+
+  IF to_regclass('public.app_settings') IS NOT NULL THEN
+    UPDATE public.app_settings
+       SET value = replace(replace(replace(value::text, 'C. M. Basith', 'BASITH ADANY'), 'CM Basith', 'BASITH ADANY'), 'C.M. Basith', 'BASITH ADANY')::jsonb
+     WHERE id IN ('institution_profile', 'group_profile', 'group_schools_registry')
+       AND value::text ~* 'c\.?\s*m\.?\s*basith';
+  END IF;
 END $$;
