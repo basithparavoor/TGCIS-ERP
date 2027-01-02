@@ -932,7 +932,7 @@ export class QuranExamModule {
           refNo: hall.hallCode,
           date: dateStr,
           docTitle: 'Quran & Hifz Examination Attendance & Signature Sheet',
-          docSubtitle: `${hall.hallName} (${hall.hallCode}) • Levels: ${lvs} • Date: ${dateStr} • Time: ${fmtTime12(hall.startTime)} – ${fmtTime12(hall.endTime)} • Total: ${list.length}`
+          docSubtitle: `${hall.term ? `${hall.term} • ` : ''}${hall.hallName} (${hall.hallCode}) • Levels: ${lvs} • Date: ${dateStr} • Time: ${fmtTime12(hall.startTime)} – ${fmtTime12(hall.endTime)} • Total: ${list.length}`
         })}
         <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11px;">
           <thead>
@@ -1247,7 +1247,7 @@ export class QuranExamModule {
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:10px;">
           ${renderPdfWatermarkImg(0.036, 280)}
-          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: hall.hallCode, date: dateStr, docTitle: 'Quran & Hifz Examination Attendance & Signature Sheet', docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${lvsStr} • ${dateStr} • Total: ${list.length}` })}
+          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: hall.hallCode, date: dateStr, docTitle: 'Quran & Hifz Examination Attendance & Signature Sheet', docSubtitle: `${hall.term ? `${hall.term} • ` : ''}${hall.hallName} (${hall.hallCode}) • ${lvsStr} • ${dateStr} • Total: ${list.length}` })}
           <table style="width:100%; border-collapse:collapse; font-size:11px;">
             <thead><tr style="background:#eef5fa; color:#0b2239;"><th style="border:1px solid #334155; padding:7px 5px; width:42px;">#</th><th style="border:1px solid #334155; padding:7px 7px; width:100px; text-align:left;">Reg ID</th><th style="border:1px solid #334155; padding:7px 7px; text-align:left;">Student Name</th><th style="border:1px solid #334155; padding:7px 5px; width:70px;">Level</th><th style="border:1px solid #334155; padding:7px 7px; width:145px;">Signature</th></tr></thead>
             <tbody>${list.map((s, i) => `<tr><td style="border:1px solid #475569; padding:10px 5px; text-align:center; font-weight:800;">${i + 1}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700; color:#1A659F;">${esc(s.admissionNo || '—')}</td><td style="border:1px solid #475569; padding:10px 7px; font-weight:700;">${esc(String(s.fullName || '').toUpperCase())}</td><td style="border:1px solid #475569; padding:10px 5px; text-align:center;">${esc(s.level || '—')}</td><td style="border:1px solid #475569; padding:10px 7px;">&nbsp;</td></tr>`).join('')}</tbody>

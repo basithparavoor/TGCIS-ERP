@@ -3054,6 +3054,8 @@ export class ExamLogisticsModule {
     const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
     const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || 'Unassigned';
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    const examName = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean))).join(' / ') || this._getCurrentExamName();
     const html = `
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:18px; background:#ffffff;">
         ${renderPdfWatermarkImg(0.04, 280)}
@@ -3062,7 +3064,7 @@ export class ExamLogisticsModule {
           refNo: hall.hallCode,
           date: formatDateDDMMYYYY(examDate),
           docTitle: 'Hall Door Seating Arrangement — Outside Display',
-          docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)}`
+          docSubtitle: `${examName} • ${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)}`
         })}
         <div style="position:relative; z-index:1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:13.5px;">
           <div><strong>Hall:</strong> <span style="font-size:16px; color:#1A659F; font-weight:800;">${esc(hall.hallName)} (${esc(hall.hallCode)})</span></div>
@@ -3106,7 +3108,7 @@ export class ExamLogisticsModule {
     const startT = dayPaper?.startTime ? formatTime12h(dayPaper.startTime) : '';
     const endT = dayPaper?.endTime ? formatTime12h(dayPaper.endTime) : '';
     const timeDisp = startT && endT ? `${startT} – ${endT}` : (startT || '—');
-    const termLabel = dayPaper?.term || CIS_JAN_2027_TERM;
+    const termLabel = dayPaper?.term || this._getCurrentExamName();
     const subjectLabel = seat.subject || dayPaper?.subject || '—';
     const maxMarks = Number(dayPaper?.maxMarks || dayPaper?.totalMarks || dayPaper?.fullMarks || 100) || 100;
     const invDisplay = (invName && invName !== 'Unassigned') ? invName : '_________________________';
@@ -3326,6 +3328,8 @@ export class ExamLogisticsModule {
     const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
     const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || '_______________________';
+    const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
+    const examName = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean))).join(' / ') || this._getCurrentExamName();
     const html = `
       <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:14px; background:#ffffff;">
         ${renderPdfWatermarkImg(0.038, 280)}
@@ -3335,7 +3339,7 @@ export class ExamLogisticsModule {
           refNo: hall.hallCode,
           date: formatDateDDMMYYYY(examDate),
           docTitle: 'Examination Attendance & Signature Sheet',
-          docSubtitle: `${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}`
+          docSubtitle: `${examName} • ${hall.hallName} (${hall.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}`
         })}
         <table style="position:relative; z-index:1; width:100%; border-collapse:collapse; font-size:11.5px;">
           <thead>
@@ -3396,7 +3400,7 @@ export class ExamLogisticsModule {
             refNo: h.hallCode,
             date: formatDateDDMMYYYY(examDate),
             docTitle: `Main Notice Board — ${h.hallName} (${h.hallCode})`,
-            docSubtitle: `${fmtDateFull(examDate)} • Total Students: ${hSeats.length}`
+            docSubtitle: `${Array.from(new Set(this._timetable.filter((t) => t.examDate === examDate).map((p) => p.term).filter(Boolean))).join(' / ') || this._getCurrentExamName()} • ${fmtDateFull(examDate)} • Total Students: ${hSeats.length}`
           })}
           <div style="position:relative; z-index:1; text-align:center; background:#eef5fa; border:1.5px solid #93c5fd; border-radius:10px; padding:10px 16px; margin-bottom:16px;">
             <div style="font-size:26px; color:#1A659F; font-weight:900; line-height:1.15;">${esc(h.hallName)} (${esc(h.hallCode)})</div>
@@ -3671,7 +3675,7 @@ export class ExamLogisticsModule {
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:18px; background:#ffffff;">
           ${renderPdfWatermarkImg(0.04, 290)}
-          ${renderPdfBrandHeader({ badge: 'Notice Board', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: `Main Notice Board — ${h.hallName} (${h.hallCode})`, docSubtitle: `${fmtDateFull(examDate)} • Total Students: ${hSeats.length}` })}
+          ${renderPdfBrandHeader({ badge: 'Notice Board', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: `Main Notice Board — ${h.hallName} (${h.hallCode})`, docSubtitle: `${examName} • ${fmtDateFull(examDate)} • Total Students: ${hSeats.length}` })}
           <div style="text-align:center; background:#eef5fa; border:1px solid #93c5fd; border-radius:10px; padding:10px 16px; margin-bottom:14px;">
             <div style="font-size:24px; color:#1A659F; font-weight:900;">${esc(h.hallName)} (${esc(h.hallCode)})</div>
             <div style="font-size:12.5px; font-weight:700; color:#0b2239;">${esc(fmtDateFull(examDate))} &bull; Total Students: <span style="color:#1A659F;">${hSeats.length}</span></div>
@@ -3690,7 +3694,7 @@ export class ExamLogisticsModule {
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px; background:#ffffff;">
           ${renderPdfWatermarkImg(0.04, 280)}
-          ${renderPdfBrandHeader({ badge: 'Door Display', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Hall Door Seating Arrangement — Outside Display', docSubtitle: `${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)}` })}
+          ${renderPdfBrandHeader({ badge: 'Door Display', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Hall Door Seating Arrangement — Outside Display', docSubtitle: `${examName} • ${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)}` })}
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:12.5px;">
             <div><strong>Hall:</strong> <span style="color:#1A659F; font-weight:800;">${esc(h.hallName)} (${esc(h.hallCode)})</span></div>
             <div><strong>Total:</strong> ${seats.length}</div>
@@ -3710,7 +3714,7 @@ export class ExamLogisticsModule {
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:12px; background:#ffffff;">
           ${renderPdfWatermarkImg(0.036, 280)}
-          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Examination Attendance & Signature Sheet', docSubtitle: `${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}` })}
+          ${renderPdfBrandHeader({ compact: true, badge: 'Sign Sheet', refNo: h.hallCode, date: formatDateDDMMYYYY(examDate), docTitle: 'Examination Attendance & Signature Sheet', docSubtitle: `${examName} • ${h.hallName} (${h.hallCode}) • ${fmtDateFull(examDate)} • Total Seated: ${seats.length}` })}
           <table style="width:100%; border-collapse:collapse; font-size:11px;">
             <thead>
               <tr style="background:#eef5fa;">
@@ -3810,7 +3814,7 @@ export class ExamLogisticsModule {
               badge: 'Hall Ticket',
               refNo: verifyCode,
               docTitle: 'Official Examination Hall Ticket / Admit Card',
-              docSubtitle: `Campus: ${campusLabel} • Present this card at the examination centre`
+              docSubtitle: `${examName} • Campus: ${campusLabel}`
             })}
 
             <!-- Light Exam Name & Verification Banner -->
