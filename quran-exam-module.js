@@ -32,6 +32,34 @@ function fmtTime12(hhmm) {
   return `${String(hr).padStart(2, '0')}:${String(mStr).padStart(2, '0')} ${ampm}`;
 }
 
+const QURAN_SYLLABUS_DEFAULT = [
+  {
+    level: 'Level 1',
+    nazira: 'سورة الملك',
+    hifz: 'سورة الهُمزة إلى سورة القدر'
+  },
+  {
+    level: 'Level 2',
+    nazira: 'سورة الأنعام',
+    hifz: 'من سورة الهُمَزة إلى سورة البلد'
+  },
+  {
+    level: 'Level 3',
+    nazira: 'سورة الجمعة، المنافقون ، الدخان ( تجوید کے سوالات کے ساتھ)',
+    hifz: 'من سورة الواقعة، الملك، الفيل سے الضحٰی تک'
+  },
+  {
+    level: 'Level 4',
+    nazira: 'سورة الكهف',
+    hifz: 'سورة النبأ ، النازعات، عبس'
+  },
+  {
+    level: 'Level 5',
+    nazira: 'سورة الكهف',
+    hifz: 'سورة يس، الواقعة، الملك'
+  }
+];
+
 export class QuranExamModule {
   static _container = null;
   static _halls = [];
@@ -171,6 +199,7 @@ export class QuranExamModule {
               </div>
               <div class="ind-roster-controls">
                 ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-add"><i data-lucide="plus"></i> Add Hall</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-syllabus" style="color:#1A659F; border-color:#93c5fd; font-weight:700;" title="Print A4 Notice Board Poster with Quran &amp; Hifz Syllabus for Levels 1–5"><i data-lucide="file-text"></i> Syllabus Notice (A4)</button>
                 ${this._halls.length ? `<button type="button" class="btn btn-primary btn-sm" id="btn-qh-print-all" title="Print Notice Sheets, Sign Sheets, Score Sheets & Envelope Stickers for all halls in one PDF"><i data-lucide="package-check"></i> Print All Essentials</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sheet"><i data-lucide="printer"></i> Score Sheet PDF</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sign"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>` : ''}
@@ -499,6 +528,9 @@ export class QuranExamModule {
       await this._markAbsent(activeHall, stu);
     }));
 
+    container.querySelector('#btn-qh-print-syllabus')?.addEventListener('click', () => {
+      this.printSyllabusNotice();
+    });
     container.querySelector('#btn-qh-print-all')?.addEventListener('click', () => {
       this.printAllDayEssentials();
     });
@@ -1059,6 +1091,129 @@ export class QuranExamModule {
     exportPdf(`Quran & Hifz Score Sheet — ${hall.hallCode}`, html, {
       filename: `Quran_Hifz_ScoreSheet_${hall.hallCode}`,
       category: 'EXM',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
+  static printSyllabusNotice() {
+    const firstHall = this._halls[0] || null;
+    const ttQuran = (this._timetable || []).find((p) => /(quran|qur'an|hifz)/i.test(String(p.subject || '')));
+    const termName = firstHall?.term || ttQuran?.term || 'CIS FINAL EXAMINATION, JAN - 2027';
+    const examDate = firstHall?.examDate || ttQuran?.examDate || '';
+    const startTime = firstHall?.startTime || ttQuran?.startTime || '';
+    const endTime = firstHall?.endTime || ttQuran?.endTime || '';
+    const timeStr = startTime ? `${fmtTime12(startTime)}${endTime ? ` – ${fmtTime12(endTime)}` : ''}` : '';
+
+    // Map each level to its assigned Quran hall code (if configured)
+    const hallByLevel = new Map();
+    this._halls.forEach((h) => {
+      this._getHallLevels(h).forEach((lv) => {
+        hallByLevel.set(String(lv).trim().toLowerCase(), h);
+      });
+    });
+
+    const rowsHtml = QURAN_SYLLABUS_DEFAULT.map((row, idx) => {
+      const h = hallByLevel.get(row.level.toLowerCase()) || null;
+      const hallBadge = h?.hallCode ? `<div style="margin-top:4px; display:inline-block; font-size:9px; font-weight:800; color:#1A659F; background:#e0f2fe; border:1px solid #bae6fd; border-radius:999px; padding:1px 8px;">Hall ${esc(h.hallCode)}</div>` : '';
+      const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+      return `
+        <tr style="background:${rowBg}; page-break-inside:avoid;">
+          <td style="padding:14px 12px; border:1px solid #cbd5e1; text-align:center; vertical-align:middle; width:16%;">
+            <div style="font-size:13.5px; font-weight:900; color:#0b2239; white-space:nowrap;">${esc(row.level)}</div>
+            ${hallBadge}
+          </td>
+          <td style="padding:14px 16px; border:1px solid #cbd5e1; vertical-align:middle; width:42%; text-align:right;" dir="rtl">
+            <div class="ar-txt" style="font-size:15.5px; font-weight:700; color:#0b2239; line-height:1.9;">${esc(row.nazira)}</div>
+          </td>
+          <td style="padding:14px 16px; border:1px solid #cbd5e1; vertical-align:middle; width:42%; text-align:right;" dir="rtl">
+            <div class="ar-txt" style="font-size:15.5px; font-weight:700; color:#0b2239; line-height:1.9;">${esc(row.hifz)}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const html = `
+      <div style="position:relative; overflow:hidden; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:2px 4px;">
+        ${renderPdfWatermarkImg(0.035, 300)}
+        ${renderPdfBrandHeader({
+          logoSize: 58,
+          badge: 'Notice Board',
+          refNo: 'QURAN-SYL',
+          docTitle: 'Quran & Hifz Oral Examination — Syllabus Notice',
+          docSubtitle: termName
+        })}
+
+        <div style="text-align:center; background:#eef5fa; border:1.5px solid #1A659F; border-radius:10px; padding:11px 16px; margin:6px 0 16px;">
+          <div style="font-size:15px; font-weight:900; color:#0b2239; letter-spacing:0.03em; text-transform:uppercase;">
+            Level-Wise Syllabus &amp; Instructions
+          </div>
+          <div class="ar-txt" style="font-size:14.5px; font-weight:700; color:#1A659F; margin-top:2px;" dir="rtl">
+            نصاب برائے امتحانِ قرآنِ مجید (ناظرة وحفظ)
+          </div>
+          ${(examDate || timeStr) ? `
+            <div style="font-size:11px; color:#334155; font-weight:700; margin-top:5px;">
+              ${examDate ? `Date: <strong style="color:#0b2239;">${esc(formatDateDDMMYYYY(examDate))}</strong>` : ''}
+              ${(examDate && timeStr) ? ' &nbsp;&bull;&nbsp; ' : ''}
+              ${timeStr ? `Time: <strong style="color:#0b2239;">${esc(timeStr)}</strong>` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; margin-bottom:16px;">
+          <thead>
+            <tr style="background:#0b2239; color:#ffffff;">
+              <th style="padding:11px 10px; border:1px solid #0b2239; text-align:center; font-size:11.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase;">
+                Level
+              </th>
+              <th style="padding:11px 14px; border:1px solid #0b2239; text-align:right; font-size:12px; font-weight:800;" dir="rtl">
+                <span class="ar-txt" style="font-size:14px;">ناظرة</span>
+                <span style="font-size:10px; font-weight:600; color:#bae6fd; margin-right:6px;" dir="ltr">(Recitation / Nazira)</span>
+              </th>
+              <th style="padding:11px 14px; border:1px solid #0b2239; text-align:right; font-size:12px; font-weight:800;" dir="rtl">
+                <span class="ar-txt" style="font-size:14px;">حفظ</span>
+                <span style="font-size:10px; font-weight:600; color:#bae6fd; margin-right:6px;" dir="ltr">(Memorization / Hifz)</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div style="border:1px solid #cbd5e1; border-left:4px solid #1A659F; border-radius:8px; padding:11px 14px; background:#f8fafc; margin-bottom:22px;">
+          <div style="font-size:11px; font-weight:900; color:#0b2239; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;">
+            Important Instructions for Candidates
+          </div>
+          <ol style="margin:0; padding-left:18px; font-size:10.5px; color:#334155; line-height:1.75;">
+            <li>All students must be seated in their assigned Quran Exam Hall at least <strong>10 minutes before</strong> the exam begins.</li>
+            <li>Students will be called <strong>one by one</strong> by the hall invigilator for <strong>Nazira (Recitation)</strong> and <strong>Hifz (Memorization)</strong> oral evaluation.</li>
+            <li><strong>Level 3</strong> candidates must prepare for <strong>Tajweed questions</strong> (<span class="ar-txt" style="font-weight:700;" dir="rtl">تجوید کے سوالات کے ساتھ</span>) during Nazira recitation.</li>
+            <li>Maintain strict silence inside the exam hall while waiting for your turn.</li>
+            <li>Ensure you bring your own copy of the Holy Quran (Mushaf) if required by the hall examiner.</li>
+          </ol>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; page-break-inside:avoid;">
+          <div style="font-size:10px; color:#475569; line-height:1.5;">
+            <div><strong>Issued For:</strong> Campus Notice Board</div>
+            <div><strong>Date Printed:</strong> ${esc(formatDateDDMMYYYY(new Date()))}</div>
+          </div>
+          <div style="text-align:center; width:220px;">
+            ${renderControllerSignBox(40, 200)}
+            <div style="font-size:10.5px; font-weight:900; color:#0b2239; letter-spacing:0.03em;">${esc(EXAM_CONTROLLER_NAME)}</div>
+            <div style="font-size:9px; font-weight:700; color:#1A659F; text-transform:uppercase; letter-spacing:0.04em;">Controller of Examinations &bull; TGCIS</div>
+          </div>
+        </div>
+
+        ${renderPdfMiniFooter({ refNo: 'QURAN-SYL', note: 'Quran & Hifz Oral Exam Syllabus Notice • Campus Notice Board Posting', marginTop: '20px' })}
+      </div>
+    `;
+
+    exportPdf('Quran & Hifz Exam Syllabus Notice', html, {
+      filename: 'Quran_Hifz_Syllabus_Notice_Levels_1_to_5',
+      category: 'EXM',
+      loadArabic: true,
       showHeader: false,
       showFooter: false
     });

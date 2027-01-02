@@ -589,8 +589,12 @@ export function exportPdf(title, bodyHtml, options = {}) {
       : '');
 
   const hasBengali = /[\u0980-\u09FF]/.test(String(bodyHtml || '')) || options.loadBengali === true;
-  const bengaliFontLinks = hasBengali
-    ? `  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap">\n`
+  const hasArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(bodyHtml || '')) || options.loadArabic === true;
+  const fontFamilies = [];
+  if (hasBengali) fontFamilies.push('family=Noto+Sans+Bengali:wght@400;500;600;700;800');
+  if (hasArabic) fontFamilies.push('family=Noto+Naskh+Arabic:wght@400;500;600;700');
+  const extraFontLinks = fontFamilies.length
+    ? `  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontFamilies.join('&')}&display=swap">\n`
     : '';
 
   const hasQr = options.loadQr === true || /tgcis-qr-box/.test(String(bodyHtml || ''));
@@ -605,7 +609,7 @@ export function exportPdf(title, bodyHtml, options = {}) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${attrEsc(defaultFilename)}</title>
   <link rel="preload" href="${anekFontHref}" as="font" type="font/ttf" crossorigin>
-${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
+${extraFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
   <style>
     @font-face {
       font-family: 'Anek Malayalam';
@@ -617,11 +621,17 @@ ${bengaliFontLinks}${qrScriptTag}  <link rel="stylesheet" href="${cssHref}">
 
     *, *::before, *::after {
       box-sizing: border-box;
-      font-family: 'Anek Malayalam', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+      font-family: 'Anek Malayalam', 'Noto Sans Bengali', 'Noto Naskh Arabic', system-ui, -apple-system, sans-serif;
     }
 
     .bn-txt, .bn-txt * {
       font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', 'Lohit Bengali', sans-serif !important;
+    }
+
+    .ar-txt, .ar-txt * {
+      font-family: 'Noto Naskh Arabic', 'Traditional Arabic', 'Segoe UI', serif !important;
+      direction: rtl;
+      unicode-bidi: isolate;
     }
 
     .tgcis-qr-box img, .tgcis-qr-box canvas {
