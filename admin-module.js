@@ -382,6 +382,13 @@ export class AdminModule {
           : isActive
             ? '<span class="badge badge-success">Active</span>'
             : '<span class="badge badge-danger">Inactive</span>';
+        const rawCampus = String(p.campus || p.schoolId || p.school_id || '').trim();
+        const campusObj = (typeof institutionService !== 'undefined' && institutionService.getSchool && rawCampus && rawCampus !== 'all')
+          ? institutionService.getSchool(rawCampus)
+          : null;
+        const campusLabel = rawCampus === 'all'
+          ? 'Central HQ (All)'
+          : (campusObj ? (campusObj.code || campusObj.shortName || campusObj.name) : (rawCampus.toLowerCase() === 'tps' ? 'TGCIS-MAJHIKHANDA (legacy: tps)' : (rawCampus || 'TGCIS-MAJHIKHANDA')));
         return `
           <tr>
             <td>
@@ -389,7 +396,7 @@ export class AdminModule {
               <div style="font-size:0.75rem; color:var(--text-muted);">${esc(p.email || '—')}</div>
             </td>
             <td><span class="badge badge-secondary" style="text-transform:capitalize;">${esc(role.replace(/_/g, ' '))}</span></td>
-            <td style="font-size:0.82rem;">${esc(p.campus || p.schoolId || p.school_id || 'TGCIS')}</td>
+            <td style="font-size:0.82rem;">${esc(campusLabel)}</td>
             <td>${statusBadge}</td>
             <td style="text-align:right; white-space:nowrap;">
               ${isCurrentPreview
@@ -4424,7 +4431,7 @@ export class AdminModule {
                           <select class="form-select form-select-sm approval-school-select">
                             <option value="all" ${(p.school_id === 'all') ? 'selected' : ''}>Central HQ (All Schools)</option>
                             ${institutionService.getSchools().map((s) => `
-                              <option value="${esc(s.id)}" ${(p.school_id || 'tps') === s.id ? 'selected' : ''}>
+                              <option value="${esc(s.id)}" ${(p.school_id || 'tgcis') === s.id ? 'selected' : ''}>
                                 ${esc(s.shortName || s.name)}
                               </option>
                             `).join('')}
@@ -4562,7 +4569,7 @@ export class AdminModule {
         const selectedRole = row.querySelector('.approval-role-select')?.value || 'teacher';
         const selectedAccessMode = row.querySelector('.approval-access-mode-select')?.value || 'default';
         const selectedScope = row.querySelector('.approval-scope-select')?.value || 'own_records';
-        const selectedSchool = row.querySelector('.approval-school-select')?.value || 'tps';
+        const selectedSchool = row.querySelector('.approval-school-select')?.value || 'tgcis';
         const title = row.querySelector('.approval-title-input')?.value.trim() || ROLE_LABELS[selectedRole] || 'Staff Member';
         const dept = row.querySelector('.approval-dept-input')?.value.trim() || 'General';
 
@@ -7304,9 +7311,9 @@ export class AdminModule {
           <!-- ============================================================== -->
           ${(() => {
             const sch = selectedSchool || schools[0];
-            const schStudents = students.filter(s => (s.school_id || s.schoolId || 'tps').toLowerCase() === sch.id.toLowerCase());
-            const schStaff = staff.filter(s => (s.school_id || s.schoolId || 'tps').toLowerCase() === sch.id.toLowerCase());
-            const schClasses = classes.filter(c => (c.school_id || c.schoolId || 'tps').toLowerCase() === sch.id.toLowerCase());
+            const schStudents = students.filter(s => (s.school_id || s.schoolId || 'tgcis').toLowerCase() === sch.id.toLowerCase());
+            const schStaff = staff.filter(s => (s.school_id || s.schoolId || 'tgcis').toLowerCase() === sch.id.toLowerCase());
+            const schClasses = classes.filter(c => (c.school_id || c.schoolId || 'tgcis').toLowerCase() === sch.id.toLowerCase());
             const facilitiesList = sch.facilitiesList || sch.facilities_list || ['Smart Classrooms', 'Science Lab', 'Library', 'Sports Arena'];
 
             return `
