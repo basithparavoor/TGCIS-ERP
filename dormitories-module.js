@@ -218,8 +218,9 @@ export class DormitoriesModule {
     }
 
     return `
-      <div style="padding:${forPrint ? '10px' : '12px'}; border-radius:12px; border:${forPrint ? '2px solid #1A659F' : '1.5px solid var(--border-color)'}; background:${forPrint ? '#ffffff' : 'var(--bg-subtle, #f8fafc)'}; overflow-x:auto;">
-        <div style="display:grid; grid-template-columns:repeat(${cols}, minmax(${forPrint ? '0' : '92px'}, 1fr)); gap:${gap}; min-width:${forPrint ? '0' : `${cols * 96}px`};">
+      <div class="dorm-map-wrap ${forPrint ? 'is-print' : ''}" style="padding:${forPrint ? '10px' : '12px'}; border-radius:12px; border:${forPrint ? '2px solid #1A659F' : '1.5px solid var(--border-color)'}; background:${forPrint ? '#ffffff' : 'var(--bg-subtle, #f8fafc)'}; overflow-x:auto; -webkit-overflow-scrolling:touch;">
+        ${!forPrint && cols >= 5 ? '<div class="dorm-map-swipe-hint">Swipe &harr; to view full room layout</div>' : ''}
+        <div class="dorm-map-grid ${forPrint ? 'is-print' : ''}" style="--dm-cols:${cols}; --dm-gap:${gap}; display:grid; grid-template-columns:repeat(${cols}, minmax(${forPrint ? '0' : '92px'}, 1fr)); gap:${gap}; min-width:${forPrint ? '0' : `${cols * 96}px`};">
           ${gridItems.join('')}
         </div>
       </div>
@@ -1606,34 +1607,36 @@ export class DormitoriesModule {
     };
 
     const bodyHtml = `
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <span style="font-size:0.74rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; margin-right:4px;">Layout Preset:</span>
-          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="two_rows">Two Rows + Aisle</button>
-          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="u_shape">U-Shape</button>
-          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="l_shape">L-Shape</button>
-          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="bunk_pairs">Bunk Pairs</button>
-          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="grid">Grid</button>
-        </div>
-
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
-          <div style="display:flex; flex-wrap:wrap; gap:6px;">
-            <button type="button" class="btn btn-sm bm-tool" data-t="bed" style="font-weight:700;">Bed (Place / Swap)</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="rotate" style="font-weight:700;">Rotate (&#x2194; / &#x2195;)</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="door" style="font-weight:700;">Door</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="window" style="font-weight:700;">Window</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="locker" style="font-weight:700;">Locker</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="clear" style="font-weight:700; color:#dc2626;">Aisle / Clear</button>
-          </div>
-          <div style="display:flex; gap:8px; align-items:center; font-size:0.8rem; font-weight:700;">
-            <label style="display:inline-flex; align-items:center; gap:4px;">Rows <input type="number" id="bm-rows" min="3" max="12" value="${state.rows}" class="form-input" style="width:54px; height:30px; padding:2px 6px;"></label>
-            <label style="display:inline-flex; align-items:center; gap:4px;">Cols <input type="number" id="bm-cols" min="3" max="12" value="${state.cols}" class="form-input" style="width:54px; height:30px; padding:2px 6px;"></label>
+      <div class="bm-editor-body">
+        <div class="bm-preset-row">
+          <span class="bm-preset-label">Layout Preset:</span>
+          <div class="bm-preset-chips">
+            <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="two_rows">Two Rows + Aisle</button>
+            <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="u_shape">U-Shape</button>
+            <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="l_shape">L-Shape</button>
+            <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="bunk_pairs">Bunk Pairs</button>
+            <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="grid">Grid</button>
           </div>
         </div>
 
-        <div id="bm-status" style="font-size:0.78rem; color:var(--text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"></div>
+        <div class="bm-toolbar">
+          <div class="bm-tools-grid">
+            <button type="button" class="btn btn-sm bm-tool" data-t="bed">Bed (Place / Swap)</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="rotate">Rotate (&#x2194; / &#x2195;)</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="door">Door</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="window">Window</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="locker">Locker</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="clear">Aisle / Clear</button>
+          </div>
+          <div class="bm-dims-row">
+            <label class="bm-dim-field">Rows <input type="number" id="bm-rows" min="3" max="12" value="${state.rows}" class="form-input"></label>
+            <label class="bm-dim-field">Cols <input type="number" id="bm-cols" min="3" max="12" value="${state.cols}" class="form-input"></label>
+          </div>
+        </div>
 
-        <div id="bm-canvas-wrap" style="overflow:auto; max-height:50vh; padding:12px; border:1.5px solid var(--border-color); border-radius:12px; background:var(--bg-card, #ffffff);"></div>
+        <div id="bm-status" class="bm-status-bar"></div>
+
+        <div id="bm-canvas-wrap" class="bm-canvas-wrap"></div>
       </div>
     `;
 
@@ -1642,9 +1645,13 @@ export class DormitoriesModule {
       bodyHtml,
       maxWidth: '860px',
       footerHtml: `
-        <button type="button" class="btn btn-secondary" id="btn-bm-reset" style="color:#dc2626; margin-right:auto;">Remove Custom Map</button>
-        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-bm-save"><i data-lucide="save"></i> Save Bed Map</button>
+        <div class="bm-modal-footer">
+          <button type="button" class="btn btn-secondary bm-foot-reset" id="btn-bm-reset">Remove Custom Map</button>
+          <div class="bm-foot-actions">
+            <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-bm-save"><i data-lucide="save"></i> Save Bed Map</button>
+          </div>
+        </div>
       `
     });
     UIComponents.refreshIcons();
@@ -1695,7 +1702,7 @@ export class DormitoriesModule {
           items.push(`<div class="bm-cell-slot"><button type="button" class="${cls}" data-k="${key}"><span>${esc(label)}</span>${sub}</button></div>`);
         }
       }
-      wrap.innerHTML = `<div style="display:grid; grid-template-columns:repeat(${state.cols}, minmax(70px, 1fr)); gap:7px; min-width:${state.cols * 77}px;">${items.join('')}</div>`;
+      wrap.innerHTML = `<div class="bm-editor-grid" style="--bm-cols:${state.cols};">${items.join('')}</div>`;
       wrap.querySelectorAll('.bm-cell').forEach((btn) => {
         btn.addEventListener('click', () => {
           const k = btn.dataset.k;

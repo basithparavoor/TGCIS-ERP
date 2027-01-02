@@ -3,7 +3,7 @@
  * Robust Network-First Offline Caching
  */
 
-const CACHE_NAME = 'tgcis-erp-cache-v262';
+const CACHE_NAME = 'tgcis-erp-cache-v263';
 const PRECACHE_URLS = [
   './',
   './index.html',
