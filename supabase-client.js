@@ -446,21 +446,57 @@ class SupabaseDataService {
       this._memCache.set(collection, localData);
       this._memCacheTime.set(collection, now);
 
-      // Background silent revalidation (non-blocking)
+      // Background silent revalidation (non-blocking, deduplicated per collection)
       if (this.client && this.isOnline && !this._missingTables.has(collection)) {
-        this.client.from(collection).select('*').then(({ data, error }) => {
-          if (error) {
-            if (this._isMissingTableError(error)) {
-              this._markMissingTable(collection);
-            } else if (this._isAuthError(error)) {
-              if (!this._unauthorizedCollections) this._unauthorizedCollections = new Set();
-              this._unauthorizedCollections.add(collection);
-              console.info(`[TGCIS DB] Auth session required for "${collection}" — using local cache until signed in.`);
+        if (!this._inflightSelects) this._inflightSelects = new Map();
+        if (!this._inflightSelects.has(collection)) {
+          const req = this.client.from(collection).select('*').then(({ data, error }) => {
+            if (error) {
+              if (this._isMissingTableError(error)) {
+                this._markMissingTable(collection);
+              } else if (this._isAuthError(error)) {
+                if (!this._unauthorizedCollections) this._unauthorizedCollections = new Set();
+                this._unauthorizedCollections.add(collection);
+                console.info(`[TGCIS DB] Auth session required for "${collection}" — using local cache until signed in.`);
+              }
+              return;
             }
-            return;
-          }
-          if (!error && Array.isArray(data)) {
-            const currentLocal = this.getLocal(collection);
+            if (!error && Array.isArray(data)) {
+              const currentLocal = this.getLocal(collection);
+              const pendingIds = new Set(
+                this.getQueue()
+                  .filter((q) => q && q.collection === collection && q.action !== 'delete')
+                  .map((q) => q.payload?.id)
+                  .filter(Boolean)
+              );
+              let mapped = data.map(rowFromDb);
+              if (pendingIds.size > 0 && Array.isArray(currentLocal)) {
+                const mappedIds = new Set(mapped.map((m) => m.id));
+                const queuedLocal = currentLocal.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
+                if (queuedLocal.length > 0) mapped = [...mapped, ...queuedLocal];
+              }
+              this._memCache.set(collection, mapped);
+              this._memCacheTime.set(collection, Date.now());
+              this.setLocal(collection, mapped);
+            }
+          }).catch(() => {}).finally(() => {
+            this._inflightSelects.delete(collection);
+          });
+          this._inflightSelects.set(collection, req);
+        }
+      }
+
+      return filterFn ? localData.filter(filterFn) : [...localData];
+    }
+
+    // 3. Fetch from Supabase if online (with 1 automatic retry on transient connection resets)
+    if (this.client && this.isOnline) {
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const { data, error } = await this.client.from(collection).select('*');
+          if (error) throw error;
+          if (Array.isArray(data)) {
             const pendingIds = new Set(
               this.getQueue()
                 .filter((q) => q && q.collection === collection && q.action !== 'delete')
@@ -468,55 +504,38 @@ class SupabaseDataService {
                 .filter(Boolean)
             );
             let mapped = data.map(rowFromDb);
-            if (pendingIds.size > 0 && Array.isArray(currentLocal)) {
+            // Only preserve local rows that are genuinely queued in offline queue;
+            // deleted or stale ghost rows must never override Supabase source of truth.
+            if (pendingIds.size > 0 && Array.isArray(localData) && localData.length > 0) {
               const mappedIds = new Set(mapped.map((m) => m.id));
-              const queuedLocal = currentLocal.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
+              const queuedLocal = localData.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
               if (queuedLocal.length > 0) mapped = [...mapped, ...queuedLocal];
             }
             this._memCache.set(collection, mapped);
-            this._memCacheTime.set(collection, Date.now());
+            this._memCacheTime.set(collection, now);
             this.setLocal(collection, mapped);
+            return filterFn ? mapped.filter(filterFn) : [...mapped];
           }
-        }).catch(() => {});
-      }
-
-      return filterFn ? localData.filter(filterFn) : [...localData];
-    }
-
-    // 3. Fetch from Supabase if online (when forced or first time on empty cache)
-    if (this.client && this.isOnline) {
-      try {
-        const { data, error } = await this.client.from(collection).select('*');
-        if (error) throw error;
-        if (Array.isArray(data)) {
-          const pendingIds = new Set(
-            this.getQueue()
-              .filter((q) => q && q.collection === collection && q.action !== 'delete')
-              .map((q) => q.payload?.id)
-              .filter(Boolean)
-          );
-          let mapped = data.map(rowFromDb);
-          // Only preserve local rows that are genuinely queued in offline queue;
-          // deleted or stale ghost rows must never override Supabase source of truth.
-          if (pendingIds.size > 0 && Array.isArray(localData) && localData.length > 0) {
-            const mappedIds = new Set(mapped.map((m) => m.id));
-            const queuedLocal = localData.filter((loc) => loc && loc.id && pendingIds.has(loc.id) && !mappedIds.has(loc.id));
-            if (queuedLocal.length > 0) mapped = [...mapped, ...queuedLocal];
+          break;
+        } catch (err) {
+          lastErr = err;
+          const isTransientNet = !err?.code && /failed to fetch|network|connection|reset|timeout|load failed/i.test(String(err?.message || err || ''));
+          if (isTransientNet && attempt === 0) {
+            await new Promise((res) => setTimeout(res, 400 + Math.floor(Math.random() * 250)));
+            continue;
           }
-          this._memCache.set(collection, mapped);
-          this._memCacheTime.set(collection, now);
-          this.setLocal(collection, mapped);
-          return filterFn ? mapped.filter(filterFn) : [...mapped];
+          break;
         }
-      } catch (err) {
-        if (this._isMissingTableError(err)) {
+      }
+      if (lastErr) {
+        if (this._isMissingTableError(lastErr)) {
           this._markMissingTable(collection);
-        } else if (this._isAuthError(err)) {
+        } else if (this._isAuthError(lastErr)) {
           if (!this._unauthorizedCollections) this._unauthorizedCollections = new Set();
           this._unauthorizedCollections.add(collection);
           console.info(`[TGCIS DB] Auth session required for "${collection}" — using local cache until signed in.`);
         } else {
-          console.warn(`Supabase select failed for ${collection}, using local cache:`, err.message);
+          console.warn(`Supabase select failed for ${collection}, using local cache:`, lastErr.message);
         }
       }
     }
