@@ -2489,7 +2489,12 @@ export class ExamLogisticsModule {
                 return `
                   <tr class="ea-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-hall="${esc(seat?.hallId || '')}">
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
-                    <td style="font-weight:700;">${esc(s.fullName)}</td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        ${renderExamStudentAvatar(s, 36, false)}
+                        <span style="font-weight:700;">${esc(s.fullName)}</span>
+                      </div>
+                    </td>
                     <td style="font-size:0.76rem; color:var(--text-muted);">${seat ? `${esc(seat.hallCode)} · <strong>${esc(seat.seatNo)}</strong>` : '—'}</td>
                     <td style="text-align:right; white-space:nowrap;">
                       <div style="display:inline-flex; gap:5px;">
@@ -2511,7 +2516,7 @@ export class ExamLogisticsModule {
       bodyHtml,
       maxWidth: '720px',
       footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-ea-save"><i data-lucide="check-circle-2"></i> Save Exam Attendance</button>
       `
     });
@@ -2634,8 +2639,7 @@ export class ExamLogisticsModule {
               <tr style="background:#f8fafc;">
                 <th>Reg ID</th>
                 <th>Student Name</th>
-                <th style="width:110px;">Marks (/${maxMarks})</th>
-                <th style="width:70px; text-align:center;">AB</th>
+                <th style="width:130px;">Marks (/${maxMarks})</th>
                 <th style="width:90px; text-align:center;">Grade</th>
               </tr>
             </thead>
@@ -2643,10 +2647,8 @@ export class ExamLogisticsModule {
               ${students.map((s) => {
                 const ex = existingMap.get(s.id) || {};
                 const controllerAbsent = this._getExamAttendanceStatus(paper.id, s.id) === 'absent';
-                const isAb = controllerAbsent || Boolean(ex.isAbsent);
-                const val = isAb ? '' : (ex.marksObtained ?? '');
-                const gr = (isAb || val !== '') ? this._calcGrade(val, maxMarks, isAb) : { grade: '—' };
-                const rowLocked = isReadOnly || controllerAbsent;
+                const val = controllerAbsent ? '' : (ex.isAbsent ? '' : (ex.marksObtained ?? ''));
+                const gr = (controllerAbsent || val !== '') ? this._calcGrade(val, maxMarks, controllerAbsent) : { grade: '—' };
                 return `
                   <tr class="mk-entry-row" data-sid="${esc(s.id)}" data-adm="${esc(s.admissionNo || '')}" data-name="${esc(s.fullName || '')}" data-ctrl-ab="${controllerAbsent ? '1' : '0'}" style="${controllerAbsent ? 'background:rgba(239,68,68,0.08);' : ''}">
                     <td class="font-mono" style="font-weight:700;">${esc(s.admissionNo || '—')}</td>
@@ -2659,9 +2661,12 @@ export class ExamLogisticsModule {
                         </div>
                       </div>
                     </td>
-                    <td><input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${isAb || rowLocked ? 'disabled' : ''} placeholder="${controllerAbsent ? 'AB' : ''}" style="height:34px; width:96px; ${controllerAbsent ? 'opacity:0.55; cursor:not-allowed;' : ''}"></td>
-                    <td style="text-align:center;"><input type="checkbox" class="mk-ab" ${isAb ? 'checked' : ''} ${rowLocked ? 'disabled' : ''} style="width:16px; height:16px;"></td>
-                    <td style="text-align:center; font-weight:800; color:${isAb ? '#dc2626' : ''};" class="mk-grade">${esc(gr.grade)}</td>
+                    <td>
+                      ${controllerAbsent
+                        ? '<span class="badge badge-danger" style="font-size:0.74rem; padding:4px 10px;">ABSENT</span>'
+                        : `<input type="number" class="form-input mk-inp" min="0" max="${maxMarks}" step="0.5" value="${esc(val)}" ${isReadOnly ? 'disabled' : ''} style="height:34px; width:100px;">`}
+                    </td>
+                    <td style="text-align:center; font-weight:800; color:${controllerAbsent ? '#dc2626' : ''};" class="mk-grade">${esc(gr.grade)}</td>
                   </tr>
                 `;
               }).join('')}
@@ -2676,9 +2681,9 @@ export class ExamLogisticsModule {
       bodyHtml,
       maxWidth: '720px',
       footerHtml: isReadOnly ? `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Close</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Close</button>
       ` : `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-secondary" id="btn-mk-save-draft">Save Draft</button>
         <button type="button" class="btn btn-primary" id="btn-mk-submit-admin"><i data-lucide="send"></i> Submit for Admin Verification</button>
       `
@@ -2687,10 +2692,8 @@ export class ExamLogisticsModule {
     const recalcRow = (row) => {
       if (row.dataset.ctrlAb === '1') return;
       const inp = row.querySelector('.mk-inp');
-      const ab = row.querySelector('.mk-ab');
       const grEl = row.querySelector('.mk-grade');
-      inp.disabled = ab.checked;
-      if (ab.checked) { inp.value = ''; grEl.textContent = 'AB'; grEl.style.color = '#dc2626'; return; }
+      if (!inp || !grEl) return;
       if (inp.value === '') { grEl.textContent = '—'; grEl.style.color = ''; return; }
       const g = this._calcGrade(Number(inp.value), maxMarks, false);
       grEl.textContent = g.grade;
@@ -2698,7 +2701,6 @@ export class ExamLogisticsModule {
     };
     document.querySelectorAll('.mk-entry-row').forEach((row) => {
       row.querySelector('.mk-inp')?.addEventListener('input', () => recalcRow(row));
-      row.querySelector('.mk-ab')?.addEventListener('change', () => recalcRow(row));
     });
 
     const saveMarks = async (newStatus) => {
@@ -2707,11 +2709,10 @@ export class ExamLogisticsModule {
       let saved = 0;
       for (const row of rows) {
         const ctrlAb = row.dataset.ctrlAb === '1';
-        const ab = ctrlAb || (row.querySelector('.mk-ab')?.checked || false);
-        const raw = row.querySelector('.mk-inp')?.value;
-        if (!ab && raw === '') continue;
-        const val = ab ? 0 : Math.min(maxMarks, Math.max(0, Number(raw)));
-        const { grade, result } = this._calcGrade(val, maxMarks, ab);
+        const raw = ctrlAb ? '' : (row.querySelector('.mk-inp')?.value ?? '');
+        if (!ctrlAb && raw === '') continue;
+        const val = ctrlAb ? 0 : Math.min(maxMarks, Math.max(0, Number(raw)));
+        const { grade, result } = this._calcGrade(val, maxMarks, ctrlAb);
         await dbService.upsert('exam_marks', {
           id: `mk_${paper.id}_${row.dataset.sid}`,
           schoolId,
@@ -2727,7 +2728,7 @@ export class ExamLogisticsModule {
           admissionNo: row.dataset.adm,
           studentName: row.dataset.name,
           marksObtained: val,
-          isAbsent: ab,
+          isAbsent: ctrlAb,
           grade,
           result: ctrlAb ? 'ABSENT' : result,
           enteredBy: ctrlAb ? 'Controller Attendance' : (user.name || 'Teacher'),
