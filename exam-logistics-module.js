@@ -4097,7 +4097,8 @@ export class ExamLogisticsModule {
     exportPdf(`Exam Hall Door Stickers (A5)`, pages, {
       filename: `Exam_Hall_Door_Stickers_${onlyHallId ? (halls[0].hallCode || 'Hall') : 'All_Halls'}_A5`,
       category: 'EXM',
-      pageSize: 'A5 landscape',
+      pageSize: 'A5',
+      orientation: 'landscape',
       showHeader: false,
       showFooter: false,
       showSerialStrip: false

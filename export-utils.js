@@ -516,8 +516,9 @@ export function exportPdf(title, bodyHtml, options = {}) {
     return;
   }
 
-  const orientation = options.orientation === 'landscape' ? 'landscape' : 'portrait';
-  const pageSize = String(options.pageSize || 'A4').toUpperCase() === 'A5' ? 'A5' : 'A4';
+  const rawSize = String(options.pageSize || 'A4').toUpperCase();
+  const orientation = (options.orientation === 'landscape' || rawSize.includes('LANDSCAPE')) ? 'landscape' : 'portrait';
+  const pageSize = rawSize.includes('A5') ? 'A5' : 'A4';
   const sheetWidthMm = pageSize === 'A5'
     ? (orientation === 'landscape' ? '200mm' : '148mm')
     : (orientation === 'landscape' ? '287mm' : '210mm');

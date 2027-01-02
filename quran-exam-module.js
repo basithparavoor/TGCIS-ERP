@@ -1520,7 +1520,8 @@ export class QuranExamModule {
     exportPdf('Quran Exam Hall Door Stickers (A5)', pages, {
       filename: `Quran_Hall_Door_Stickers_All_Halls_A5`,
       category: 'EXM',
-      pageSize: 'A5 landscape',
+      pageSize: 'A5',
+      orientation: 'landscape',
       showHeader: false,
       showFooter: false,
       showSerialStrip: false
