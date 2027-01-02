@@ -1621,16 +1621,19 @@ export class DormitoriesModule {
 
         <div class="bm-toolbar">
           <div class="bm-tools-grid">
-            <button type="button" class="btn btn-sm bm-tool" data-t="bed">Bed (Place / Swap)</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="rotate">Rotate (&#x2194; / &#x2195;)</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="bed">Bed / Swap</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="rotate">Rotate &#x2194;&#x2195;</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="door">Door</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="window">Window</button>
             <button type="button" class="btn btn-sm bm-tool" data-t="locker">Locker</button>
-            <button type="button" class="btn btn-sm bm-tool" data-t="clear">Aisle / Clear</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="clear">Clear</button>
           </div>
           <div class="bm-dims-row">
-            <label class="bm-dim-field">Rows <input type="number" id="bm-rows" min="3" max="12" value="${state.rows}" class="form-input"></label>
-            <label class="bm-dim-field">Cols <input type="number" id="bm-cols" min="3" max="12" value="${state.cols}" class="form-input"></label>
+            <div class="bm-dims-inputs">
+              <label class="bm-dim-field"><span>Rows</span><input type="number" id="bm-rows" min="3" max="12" value="${state.rows}" class="form-input"></label>
+              <label class="bm-dim-field"><span>Cols</span><input type="number" id="bm-cols" min="3" max="12" value="${state.cols}" class="form-input"></label>
+            </div>
+            <div id="bm-placed-pill" class="bm-placed-pill"></div>
           </div>
         </div>
 
@@ -1667,11 +1670,18 @@ export class DormitoriesModule {
       paintTools();
       const placed = getPlacedSeatSet();
       const statusEl = document.getElementById('bm-status');
+      const pillEl = document.getElementById('bm-placed-pill');
+      if (pillEl) {
+        pillEl.textContent = `${placed.size} / ${max} Beds`;
+      }
       if (statusEl) {
-        statusEl.innerHTML = `
-          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong class="bm-moving-note">Moving bed — click target cell to move or swap!</strong>` : (state.tool === 'rotate' ? ` · <strong class="bm-moving-note">Click any bed to toggle Landscape (↔) / Portrait (↕)</strong>` : '')}</span>
-          <span>Headboard bar shows direction: <strong>left = Landscape</strong>, <strong>top = Portrait</strong>.</span>
-        `;
+        if (state.selectedSeatKey) {
+          statusEl.innerHTML = `<strong class="bm-moving-note">Bed selected — tap target cell to move or swap!</strong>`;
+        } else if (state.tool === 'rotate') {
+          statusEl.innerHTML = `<strong class="bm-moving-note">Tap any bed to flip Landscape (&harr;) / Portrait (&varr;)</strong>`;
+        } else {
+          statusEl.innerHTML = `<span class="bm-hint-desk">Headboard bar: <strong>left = Landscape</strong>, <strong>top = Portrait</strong>. Tap a bed to move/swap.</span><span class="bm-hint-mob">Tap bed to swap &bull; Swipe grid &harr;</span>`;
+        }
       }
       const wrap = document.getElementById('bm-canvas-wrap');
       if (!wrap) return;
@@ -1688,7 +1698,7 @@ export class DormitoriesModule {
             const isPortrait = cell.orient === 'portrait';
             label = getSeatLabel(dorm, Number(cell.seatIdx || 1));
             cls = `bm-cell is-bed ${isPortrait ? 'is-portrait' : 'is-landscape'}${isSel ? ' is-selected' : ''}`;
-            sub = `<span class="bm-orient-sub">${isPortrait ? '↕ Port' : '↔ Land'}</span>`;
+            sub = `<span class="bm-orient-sub">${isPortrait ? '↕' : '↔'}</span>`;
           } else if (cell?.type === 'door') {
             label = 'DOOR';
             cls = 'bm-cell is-door';
