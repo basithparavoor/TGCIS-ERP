@@ -47,6 +47,8 @@ export class DormitoriesModule {
   static _dorms = [];
   static _students = [];
   static _levelMap = {}; // { [dormId]: ['Level 1', ...] }
+  static _bedMaps = {}; // { [dormId]: { preset, rows, cols, cells: { 'r,c': { type, seatIdx? } } } }
+  static _cardViewMode = {}; // { [dormId]: 'map' | 'grid' }
   static _filters = { search: '', dorm: 'all', level: 'all', state: 'all', gender: 'all' };
   static _page = 1;
   static _pageSize = 10;
@@ -54,6 +56,162 @@ export class DormitoriesModule {
   static _levelMapSettingId(schoolId = null) {
     const sid = String(schoolId || institutionService.getActiveSchoolId() || 'tgcis').toLowerCase();
     return `dorm_level_map_${sid === 'all' ? 'tgcis' : sid}`;
+  }
+
+  static _bedMapSettingId(schoolId = null) {
+    const sid = String(schoolId || institutionService.getActiveSchoolId() || 'tgcis').toLowerCase();
+    return `dorm_bed_maps_${sid === 'all' ? 'tgcis' : sid}`;
+  }
+
+  static async _saveBedMaps() {
+    const sid = this._bedMapSettingId();
+    try { localStorage.setItem(sid, JSON.stringify(this._bedMaps || {})); } catch (_) {}
+    await dbService.upsert('app_settings', { id: sid, value: this._bedMaps || {} }).catch(() => {});
+  }
+
+  static _buildPresetBedMap(dorm, preset = 'two_rows') {
+    const max = Math.max(1, Number(dorm.maxSeats || 1));
+    const cells = {};
+    let rows = 4;
+    let cols = 5;
+
+    if (preset === 'two_rows') {
+      const perSide = Math.ceil(max / 2);
+      cols = Math.max(3, Math.min(12, perSide));
+      rows = 4; // row 0: beds, row 1-2: aisle, row 3: beds
+      let idx = 1;
+      for (let c = 0; c < cols && idx <= max; c++) cells[`0,${c}`] = { type: 'bed', seatIdx: idx++ };
+      for (let c = 0; c < cols && idx <= max; c++) cells[`3,${c}`] = { type: 'bed', seatIdx: idx++ };
+      while (idx <= max) {
+        for (let r = 1; r <= 2 && idx <= max; r++) {
+          for (let c = 0; c < cols && idx <= max; c++) {
+            if (!cells[`${r},${c}`]) cells[`${r},${c}`] = { type: 'bed', seatIdx: idx++ };
+          }
+        }
+        break;
+      }
+      cells[`2,${cols - 1}`] = cells[`2,${cols - 1}`] || { type: 'door' };
+      if (!cells[`1,0`]) cells[`1,0`] = { type: 'window' };
+    } else if (preset === 'u_shape') {
+      cols = Math.max(4, Math.min(10, Math.ceil((max + 2) / 3)));
+      const sideRows = Math.max(3, Math.ceil((max - cols) / 2) + 1);
+      rows = Math.min(12, Math.max(4, sideRows));
+      let idx = 1;
+      for (let r = rows - 2; r >= 0 && idx <= max; r--) cells[`${r},0`] = { type: 'bed', seatIdx: idx++ };
+      for (let c = 1; c < cols - 1 && idx <= max; c++) cells[`0,${c}`] = { type: 'bed', seatIdx: idx++ };
+      for (let r = 0; r <= rows - 2 && idx <= max; r++) cells[`${r},${cols - 1}`] = { type: 'bed', seatIdx: idx++ };
+      // overflow into middle if room is very large
+      for (let r = 2; r < rows - 1 && idx <= max; r++) {
+        for (let c = 2; c < cols - 2 && idx <= max; c++) {
+          if (!cells[`${r},${c}`]) cells[`${r},${c}`] = { type: 'bed', seatIdx: idx++ };
+        }
+      }
+      cells[`${rows - 1},${Math.floor(cols / 2)}`] = { type: 'door' };
+    } else if (preset === 'l_shape') {
+      cols = Math.max(4, Math.min(10, Math.ceil(max / 2) + 1));
+      rows = Math.max(4, Math.min(12, Math.ceil(max / 2) + 1));
+      let idx = 1;
+      for (let c = 0; c < cols && idx <= max; c++) cells[`0,${c}`] = { type: 'bed', seatIdx: idx++ };
+      for (let r = 1; r < rows && idx <= max; r++) cells[`${r},0`] = { type: 'bed', seatIdx: idx++ };
+      for (let r = 1; r < rows - 1 && idx <= max; r++) {
+        for (let c = 1; c < cols && idx <= max; c++) {
+          if (!cells[`${r},${c}`]) cells[`${r},${c}`] = { type: 'bed', seatIdx: idx++ };
+        }
+      }
+      cells[`${rows - 1},${cols - 1}`] = { type: 'door' };
+    } else if (preset === 'bunk_pairs') {
+      cols = 5; // [bed, bed, aisle, bed, bed]
+      rows = Math.max(3, Math.min(12, Math.ceil(max / 4) + 1));
+      const bedCols = [0, 1, 3, 4];
+      let idx = 1;
+      for (let r = 0; r < rows - 1 && idx <= max; r++) {
+        for (const c of bedCols) {
+          if (idx <= max) cells[`${r},${c}`] = { type: 'bed', seatIdx: idx++ };
+        }
+      }
+      while (idx <= max) {
+        cells[`${rows - 1},${bedCols[(idx - 1) % 4]}`] = { type: 'bed', seatIdx: idx++ };
+      }
+      cells[`${rows - 1},2`] = { type: 'door' };
+    } else {
+      cols = Math.max(3, Math.min(6, Math.ceil(Math.sqrt(max))));
+      rows = Math.max(3, Math.min(12, Math.ceil(max / cols) + 1));
+      let idx = 1;
+      for (let r = 0; r < rows && idx <= max; r++) {
+        for (let c = 0; c < cols && idx <= max; c++) {
+          cells[`${r},${c}`] = { type: 'bed', seatIdx: idx++ };
+        }
+      }
+      cells[`${rows - 1},${Math.floor(cols / 2)}`] = cells[`${rows - 1},${Math.floor(cols / 2)}`] || { type: 'door' };
+    }
+    return { preset, rows, cols, cells };
+  }
+
+  static _renderBedMapHtml(d, mapObj, occ, forPrint = false) {
+    const rows = Math.max(2, Math.min(12, Number(mapObj.rows || 4)));
+    const cols = Math.max(2, Math.min(12, Number(mapObj.cols || 5)));
+    const cells = mapObj.cells || {};
+    const gap = forPrint ? '6px' : '7px';
+    const minH = forPrint ? '52px' : '58px';
+
+    const gridItems = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = cells[`${r},${c}`];
+        if (!cell) {
+          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; ${forPrint ? 'border:1px dashed #e2e8f0; background:#f8fafc;' : 'background:transparent;'}"></div>`);
+          continue;
+        }
+        if (cell.type === 'door') {
+          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px solid #0b2239; background:#0b2239; color:#ffffff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.06em;">DOOR</div>`);
+          continue;
+        }
+        if (cell.type === 'window') {
+          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px dashed #0284c7; background:#e0f2fe; color:#0369a1; display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '9px' : '10px'}; font-weight:800; letter-spacing:0.05em;">WINDOW</div>`);
+          continue;
+        }
+        if (cell.type === 'locker') {
+          gridItems.push(`<div style="min-height:${minH}; border-radius:8px; border:1.5px solid #64748b; background:#f1f5f9; color:#334155; display:flex; align-items:center; justify-content:center; font-size:${forPrint ? '8.5px' : '9.5px'}; font-weight:800; letter-spacing:0.05em;">LOCKER</div>`);
+          continue;
+        }
+        if (cell.type === 'bed') {
+          const idx = Number(cell.seatIdx || 1);
+          const lbl = getSeatLabel(d, idx);
+          const st = occ.get(idx);
+          if (forPrint) {
+            gridItems.push(`
+              <div style="min-height:${minH}; border-radius:8px; padding:5px 4px; border:1.8px solid ${st ? '#1A659F' : '#94a3b8'}; background:${st ? '#eef5fa' : '#ffffff'}; text-align:center; display:flex; flex-direction:column; justify-content:center; box-sizing:border-box;">
+                <div style="font-size:11px; font-weight:900; color:#1A659F; line-height:1.1;">${esc(lbl)}</div>
+                ${st ? `<div style="font-size:8.2px; font-weight:700; color:#0b2239; line-height:1.15; margin-top:2px; word-break:break-word;">${esc(String(st.fullName || '').split(/\s+/).slice(0, 2).join(' '))}</div>` : ''}
+              </div>
+            `);
+          } else if (st) {
+            gridItems.push(`
+              <button type="button" class="ind-seat-tile is-occupied" data-transfer-student="${esc(st.id)}" title="${esc(st.fullName)} (${esc(st.admissionNo || '')}) — Click to transfer/unassign" style="min-height:${minH}; width:100%;">
+                <span class="ind-seat-no">${esc(lbl)}</span>
+                <span class="ind-seat-name">${esc(st.fullName)}</span>
+                <span class="ind-seat-id">${esc(st.admissionNo || '')}</span>
+              </button>
+            `);
+          } else {
+            gridItems.push(`
+              <button type="button" class="ind-seat-tile is-empty" data-assign-dorm="${esc(d.id)}" data-assign-idx="${idx}" data-assign-label="${esc(lbl)}" title="Empty bed ${esc(lbl)} — Click to assign" style="min-height:${minH}; width:100%;">
+                <span class="ind-seat-no">${esc(lbl)}</span>
+                <span class="ind-seat-add">+ Assign</span>
+              </button>
+            `);
+          }
+        }
+      }
+    }
+
+    return `
+      <div style="padding:${forPrint ? '10px' : '12px'}; border-radius:12px; border:${forPrint ? '2px solid #1A659F' : '1.5px solid var(--border-color)'}; background:${forPrint ? '#ffffff' : 'var(--bg-subtle, #f8fafc)'}; overflow-x:auto;">
+        <div style="display:grid; grid-template-columns:repeat(${cols}, minmax(${forPrint ? '0' : '92px'}, 1fr)); gap:${gap}; min-width:${forPrint ? '0' : `${cols * 96}px`};">
+          ${gridItems.join('')}
+        </div>
+      </div>
+    `;
   }
 
   static _getAllLevels() {
@@ -97,6 +255,13 @@ export class DormitoriesModule {
       try { savedMap = JSON.parse(localStorage.getItem(settingId) || 'null'); } catch (_) {}
     }
     this._levelMap = (savedMap && typeof savedMap === 'object' && !Array.isArray(savedMap)) ? { ...savedMap } : {};
+
+    const bedMapKey = this._bedMapSettingId(activeSchoolId);
+    let savedBedMaps = (rawSettings || []).find((r) => r && (r.id === bedMapKey || r.key === bedMapKey))?.value || null;
+    if (!savedBedMaps && typeof localStorage !== 'undefined') {
+      try { savedBedMaps = JSON.parse(localStorage.getItem(bedMapKey) || 'null'); } catch (_) {}
+    }
+    this._bedMaps = (savedBedMaps && typeof savedBedMaps === 'object' && !Array.isArray(savedBedMaps)) ? { ...savedBedMaps } : {};
 
     this._dorms = (rawDorms || [])
       .filter((d) => !activeSchoolId || activeSchoolId === 'all' || !d.schoolId || d.schoolId === activeSchoolId)
@@ -216,13 +381,21 @@ export class DormitoriesModule {
                     </div>
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-sm btn-print-dorm" data-id="${esc(d.id)}" title="Download Door Name Sticker, Student List & Bed Number Stickers"><i data-lucide="printer"></i> Print</button>
+                    ${this._bedMaps[d.id] ? `
+                      <button type="button" class="btn btn-secondary btn-sm btn-toggle-dorm-view" data-id="${esc(d.id)}" title="Switch between Bed Map and Grid view">
+                        <i data-lucide="${(this._cardViewMode[d.id] || 'map') === 'map' ? 'layout-grid' : 'map'}"></i> ${(this._cardViewMode[d.id] || 'map') === 'map' ? 'Grid' : 'Map'}
+                      </button>
+                    ` : ''}
+                    <button type="button" class="btn btn-secondary btn-sm btn-edit-bedmap" data-id="${esc(d.id)}" title="Configure exact room bed map (Two Rows, U-Shape, L-Shape, Bunk Pairs or Custom)" style="color:#1A659F; border-color:#bae6fd;"><i data-lucide="map"></i> Bed Map</button>
+                    <button type="button" class="btn btn-secondary btn-sm btn-print-dorm" data-id="${esc(d.id)}" title="Download Door Name Sticker, Student List, Bed Map & Bed Number Stickers"><i data-lucide="printer"></i> Print</button>
                     <button type="button" class="btn btn-secondary btn-sm btn-edit-dorm" data-id="${esc(d.id)}" title="Edit dormitory & custom seat labels"><i data-lucide="pencil"></i> Edit</button>
                     <button type="button" class="btn btn-secondary btn-sm btn-del-dorm" data-id="${esc(d.id)}" style="color:#ef4444;" title="Delete dormitory"><i data-lucide="trash-2"></i></button>
                   </div>
                 </div>
                 <div class="ind-dorm-progress"><div class="ind-dorm-progress-bar" style="width:${pct}%;"></div></div>
-                <div class="ind-seat-grid">${seatTiles.join('')}</div>
+                ${this._bedMaps[d.id] && (this._cardViewMode[d.id] || 'map') === 'map'
+                  ? this._renderBedMapHtml(d, this._bedMaps[d.id], occ, false)
+                  : `<div class="ind-seat-grid">${seatTiles.join('')}</div>`}
               </div>
             `;
           }).join('') : `
@@ -360,6 +533,19 @@ export class DormitoriesModule {
     container.querySelectorAll('.btn-print-dorm').forEach((btn) => {
       btn.addEventListener('click', () => this.openPrintModal(btn.dataset.id, occupantsByDorm));
     });
+    container.querySelectorAll('.btn-edit-bedmap').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = this._dorms.find((x) => x.id === btn.dataset.id);
+        if (d) this.openBedMapEditorModal(d);
+      });
+    });
+    container.querySelectorAll('.btn-toggle-dorm-view').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        this._cardViewMode[id] = (this._cardViewMode[id] || 'map') === 'map' ? 'grid' : 'map';
+        this.render(container);
+      });
+    });
     container.querySelector('#btn-dorm-export')?.addEventListener('click', () => {
       const header = ['Admission No', 'Student Name', 'Level', 'School Class', 'Dormitory', 'Seat / Bed', 'Guardian Phone'];
       const rows = filteredStudents.map((s) => [
@@ -404,6 +590,10 @@ export class DormitoriesModule {
         if (this._levelMap && this._levelMap[d.id]) {
           delete this._levelMap[d.id];
           await this._saveLevelMap();
+        }
+        if (this._bedMaps && this._bedMaps[d.id]) {
+          delete this._bedMaps[d.id];
+          await this._saveBedMaps();
         }
         await auditService.log('DORMITORY_DELETED', 'DORMITORIES', { roomName: d.roomName }, d.id);
         UIComponents.showToast(`Deleted "${d.roomName}".`, 'success');
@@ -1089,7 +1279,11 @@ export class DormitoriesModule {
           </label>
           <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.86rem;">
             <input type="checkbox" id="dp-opt-list" checked style="width:16px; height:16px; margin-top:2px;">
-            <span><strong>Dorm Student List &amp; Bed Allocation Sheet (A4)</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">Complete numbered roster with Bed No., Reg ID, Student Name, Level, Class &amp; Guardian Phone.</span></span>
+            <span><strong>Dorm Student List &amp; Bed Allocation Sheet (A4)</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">Numbered roster with Bed No., Reg ID, Student Photo &amp; Name, Level &amp; Class.</span></span>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.86rem;">
+            <input type="checkbox" id="dp-opt-map" checked style="width:16px; height:16px; margin-top:2px;">
+            <span><strong>Dormitory Bed Map / Floor Plan (A4)</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">Visual room layout showing exact bed positions, student names, Door, Windows &amp; Lockers.</span></span>
           </label>
           <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.86rem;">
             <input type="checkbox" id="dp-opt-beds" checked style="width:16px; height:16px; margin-top:2px;">
@@ -1129,15 +1323,16 @@ export class DormitoriesModule {
 
     document.getElementById('btn-dp-generate-a4')?.addEventListener('click', () => {
       const wantList = Boolean(document.getElementById('dp-opt-list')?.checked);
+      const wantMap = Boolean(document.getElementById('dp-opt-map')?.checked);
       const wantBeds = Boolean(document.getElementById('dp-opt-beds')?.checked);
       const showNamesOnBeds = Boolean(document.getElementById('dp-opt-vacant-names')?.checked);
-      if (!wantList && !wantBeds) {
-        UIComponents.showToast('Check Student List and/or Bed Stickers for A4, or click Door Sticker (A5).', 'warning');
+      if (!wantList && !wantMap && !wantBeds) {
+        UIComponents.showToast('Check Student List, Bed Map, and/or Bed Stickers for A4, or click Door Sticker (A5).', 'warning');
         return;
       }
       const targets = getTargets();
       UIComponents.closeModal();
-      this.printDormPacket(targets, occMap, { wantDoor: false, wantList, wantBeds, showNamesOnBeds });
+      this.printDormPacket(targets, occMap, { wantDoor: false, wantList, wantMap, wantBeds, showNamesOnBeds });
     });
   }
 
@@ -1202,8 +1397,8 @@ export class DormitoriesModule {
   }
 
   static printDormPacket(dorms, occMap, opts = {}) {
-    const { wantDoor = false, wantList = true, wantBeds = true, showNamesOnBeds = true } = opts;
-    if (wantDoor && !wantList && !wantBeds) {
+    const { wantDoor = false, wantList = true, wantMap = false, wantBeds = true, showNamesOnBeds = true } = opts;
+    if (wantDoor && !wantList && !wantMap && !wantBeds) {
       return this.printDoorStickersA5(dorms, occMap);
     }
     const pages = [];
@@ -1214,6 +1409,34 @@ export class DormitoriesModule {
       const lvs = this._getDormLevels(d.id);
       const lvLabel = lvs.length ? lvs.join(' • ') : 'ALL LEVELS';
       const roomUp = String(d.roomName || 'DORMITORY').toUpperCase();
+
+      // 1b. Dormitory Visual Bed Map / Floor Plan (A4)
+      if (wantMap) {
+        const mapObj = this._bedMaps[d.id] || this._buildPresetBedMap(d, 'two_rows');
+        pages.push(`
+          <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; padding:12px 14px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff;">
+            ${renderPdfWatermarkImg(0.032, 280)}
+            <div style="position:relative; z-index:1;">
+              ${renderPdfBrandHeader({
+                compact: true,
+                badge: 'Floor Map',
+                refNo: d.seatPrefix ? d.seatPrefix.replace(/-$/, '') : 'DORM',
+                docTitle: `Dormitory Bed Map — ${d.roomName}`,
+                docSubtitle: `Levels: ${lvLabel} • Total Beds: ${max}`
+              })}
+              ${this._renderBedMapHtml(d, mapObj, occ, true)}
+              <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; justify-content:center; margin-top:14px; font-size:9.5px; font-weight:700; color:#334155;">
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px; height:14px; border-radius:4px; border:1.5px solid #1A659F; background:#eef5fa; display:inline-block;"></span> Bed / Assigned</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px; height:14px; border-radius:4px; border:1.5px solid #94a3b8; background:#ffffff; display:inline-block;"></span> Bed / Open</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px; height:14px; border-radius:4px; background:#0b2239; display:inline-block;"></span> Door</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px; height:14px; border-radius:4px; border:1.5px dashed #0284c7; background:#e0f2fe; display:inline-block;"></span> Window</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px; height:14px; border-radius:4px; border:1.5px solid #64748b; background:#f1f5f9; display:inline-block;"></span> Locker</span>
+              </div>
+              ${renderPdfMiniFooter({ refNo: roomUp.slice(0, 18), note: 'Dormitory Physical Bed Map / Floor Plan', marginTop: '14px' })}
+            </div>
+          </div>
+        `);
+      }
 
       // 2. Dorm Student List & Bed Allocation Sheet (A4 — with small Student Photo, NO Guardian Phone)
       if (wantList) {
@@ -1336,6 +1559,225 @@ export class DormitoriesModule {
       showHeader: false,
       showFooter: false
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* INTERACTIVE VISUAL BED MAP / FLOOR-PLAN EDITOR                     */
+  /* ------------------------------------------------------------------ */
+  static openBedMapEditorModal(dorm) {
+    const max = Math.max(1, Number(dorm.maxSeats || 1));
+    const existing = this._bedMaps[dorm.id]
+      ? JSON.parse(JSON.stringify(this._bedMaps[dorm.id]))
+      : this._buildPresetBedMap(dorm, 'two_rows');
+    const state = {
+      preset: existing.preset || 'custom',
+      rows: Math.max(3, Math.min(12, Number(existing.rows || 4))),
+      cols: Math.max(3, Math.min(12, Number(existing.cols || 5))),
+      cells: existing.cells || {},
+      tool: 'bed', // 'bed' | 'door' | 'window' | 'locker' | 'clear'
+      selectedSeatKey: null
+    };
+
+    const getPlacedSeatSet = () => {
+      const s = new Set();
+      Object.values(state.cells).forEach((c) => {
+        if (c?.type === 'bed' && c.seatIdx) s.add(Number(c.seatIdx));
+      });
+      return s;
+    };
+    const nextUnplacedSeat = () => {
+      const used = getPlacedSeatSet();
+      for (let i = 1; i <= max; i++) {
+        if (!used.has(i)) return i;
+      }
+      return null;
+    };
+
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <span style="font-size:0.74rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; margin-right:4px;">Layout Preset:</span>
+          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="two_rows">Two Rows + Aisle</button>
+          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="u_shape">U-Shape</button>
+          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="l_shape">L-Shape</button>
+          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="bunk_pairs">Bunk Pairs</button>
+          <button type="button" class="btn btn-secondary btn-sm bm-preset" data-p="grid">Grid</button>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-subtle, #f8fafc);">
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" class="btn btn-sm bm-tool" data-t="bed" style="font-weight:700;">Bed (Place / Swap)</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="door" style="font-weight:700;">Door</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="window" style="font-weight:700;">Window</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="locker" style="font-weight:700;">Locker</button>
+            <button type="button" class="btn btn-sm bm-tool" data-t="clear" style="font-weight:700; color:#dc2626;">Aisle / Clear</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; font-size:0.8rem; font-weight:700;">
+            <label style="display:inline-flex; align-items:center; gap:4px;">Rows <input type="number" id="bm-rows" min="3" max="12" value="${state.rows}" class="form-input" style="width:54px; height:30px; padding:2px 6px;"></label>
+            <label style="display:inline-flex; align-items:center; gap:4px;">Cols <input type="number" id="bm-cols" min="3" max="12" value="${state.cols}" class="form-input" style="width:54px; height:30px; padding:2px 6px;"></label>
+          </div>
+        </div>
+
+        <div id="bm-status" style="font-size:0.78rem; color:var(--text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"></div>
+
+        <div id="bm-canvas-wrap" style="overflow:auto; max-height:50vh; padding:12px; border:1.5px solid var(--border-color); border-radius:12px; background:var(--bg-card, #ffffff);"></div>
+      </div>
+    `;
+
+    UIComponents.openModal({
+      title: `Bed Map Editor — ${dorm.roomName}`,
+      bodyHtml,
+      maxWidth: '860px',
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" id="btn-bm-reset" style="color:#dc2626; margin-right:auto;">Remove Custom Map</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-bm-save"><i data-lucide="save"></i> Save Bed Map</button>
+      `
+    });
+    UIComponents.refreshIcons();
+
+    const paintTools = () => {
+      document.querySelectorAll('.bm-tool').forEach((b) => {
+        const active = b.dataset.t === state.tool;
+        b.className = `btn btn-sm bm-tool ${active ? 'btn-primary' : 'btn-secondary'}`;
+      });
+    };
+
+    const renderGrid = () => {
+      paintTools();
+      const placed = getPlacedSeatSet();
+      const statusEl = document.getElementById('bm-status');
+      if (statusEl) {
+        statusEl.innerHTML = `
+          <span>Placed: <strong>${placed.size} / ${max}</strong> beds${state.selectedSeatKey ? ` · <strong style="color:#1A659F;">Moving bed — click target cell to move or swap!</strong>` : ''}</span>
+          <span>Click a bed to pick up &amp; swap, or click empty cell to place next bed.</span>
+        `;
+      }
+      const wrap = document.getElementById('bm-canvas-wrap');
+      if (!wrap) return;
+      const items = [];
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const key = `${r},${c}`;
+          const cell = state.cells[key];
+          const isSel = state.selectedSeatKey === key;
+          let label = '+';
+          let style = 'border:1.5px dashed #cbd5e1; background:var(--bg-subtle, #f8fafc); color:#94a3b8;';
+          if (cell?.type === 'bed') {
+            label = getSeatLabel(dorm, Number(cell.seatIdx || 1));
+            style = isSel
+              ? 'border:2.5px solid #059669; background:#dcfce7; color:#065f46;'
+              : 'border:2px solid #1A659F; background:#eef5fa; color:#0b2239;';
+          } else if (cell?.type === 'door') {
+            label = 'DOOR';
+            style = 'border:2px solid #0b2239; background:#0b2239; color:#ffffff;';
+          } else if (cell?.type === 'window') {
+            label = 'WINDOW';
+            style = 'border:1.5px dashed #0284c7; background:#e0f2fe; color:#0369a1;';
+          } else if (cell?.type === 'locker') {
+            label = 'LOCKER';
+            style = 'border:1.5px solid #64748b; background:#f1f5f9; color:#334155;';
+          }
+          items.push(`<button type="button" class="bm-cell" data-k="${key}" style="min-height:48px; border-radius:8px; font-weight:800; font-size:0.75rem; cursor:pointer; padding:4px; ${style}">${esc(label)}</button>`);
+        }
+      }
+      wrap.innerHTML = `<div style="display:grid; grid-template-columns:repeat(${state.cols}, minmax(66px, 1fr)); gap:6px; min-width:${state.cols * 72}px;">${items.join('')}</div>`;
+      wrap.querySelectorAll('.bm-cell').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.k;
+          if (state.tool === 'clear') {
+            delete state.cells[k];
+            state.selectedSeatKey = null;
+          } else if (state.tool === 'door' || state.tool === 'window' || state.tool === 'locker') {
+            state.cells[k] = { type: state.tool };
+            state.selectedSeatKey = null;
+          } else {
+            // Bed Place / Swap mode
+            if (state.selectedSeatKey) {
+              if (state.selectedSeatKey === k) {
+                state.selectedSeatKey = null;
+              } else {
+                const tmp = state.cells[k];
+                state.cells[k] = state.cells[state.selectedSeatKey];
+                if (tmp) state.cells[state.selectedSeatKey] = tmp;
+                else delete state.cells[state.selectedSeatKey];
+                state.selectedSeatKey = null;
+              }
+            } else if (state.cells[k]?.type === 'bed') {
+              state.selectedSeatKey = k;
+            } else {
+              const nextIdx = nextUnplacedSeat();
+              if (!nextIdx) {
+                UIComponents.showToast(`All ${max} beds are already placed! Click any bed to move or swap it.`, 'info');
+                return;
+              }
+              state.cells[k] = { type: 'bed', seatIdx: nextIdx };
+            }
+          }
+          state.preset = 'custom';
+          renderGrid();
+        });
+      });
+    };
+
+    document.querySelectorAll('.bm-preset').forEach((b) => {
+      b.addEventListener('click', () => {
+        const built = this._buildPresetBedMap(dorm, b.dataset.p);
+        state.preset = built.preset;
+        state.rows = built.rows;
+        state.cols = built.cols;
+        state.cells = built.cells;
+        state.selectedSeatKey = null;
+        const rEl = document.getElementById('bm-rows');
+        const cEl = document.getElementById('bm-cols');
+        if (rEl) rEl.value = state.rows;
+        if (cEl) cEl.value = state.cols;
+        renderGrid();
+      });
+    });
+
+    document.querySelectorAll('.bm-tool').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.tool = b.dataset.t;
+        state.selectedSeatKey = null;
+        renderGrid();
+      });
+    });
+
+    document.getElementById('bm-rows')?.addEventListener('change', (e) => {
+      state.rows = Math.max(3, Math.min(12, Number(e.target.value || 4)));
+      renderGrid();
+    });
+    document.getElementById('bm-cols')?.addEventListener('change', (e) => {
+      state.cols = Math.max(3, Math.min(12, Number(e.target.value || 5)));
+      renderGrid();
+    });
+
+    document.getElementById('btn-bm-reset')?.addEventListener('click', async () => {
+      delete this._bedMaps[dorm.id];
+      await this._saveBedMaps();
+      UIComponents.closeModal();
+      UIComponents.showToast(`Switched "${dorm.roomName}" back to default grid view.`, 'info');
+      await this.render(this._container);
+    });
+
+    document.getElementById('btn-bm-save')?.addEventListener('click', async () => {
+      // Drop any cells outside the current rows/cols bounds
+      const cleanCells = {};
+      Object.entries(state.cells).forEach(([k, val]) => {
+        const [rr, cc] = k.split(',').map(Number);
+        if (rr >= 0 && rr < state.rows && cc >= 0 && cc < state.cols) cleanCells[k] = val;
+      });
+      this._bedMaps[dorm.id] = { preset: state.preset, rows: state.rows, cols: state.cols, cells: cleanCells };
+      this._cardViewMode[dorm.id] = 'map';
+      await this._saveBedMaps();
+      await auditService.log('DORMITORY_BED_MAP_SAVED', 'DORMITORIES', { roomName: dorm.roomName, rows: state.rows, cols: state.cols }, dorm.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Saved bed map for "${dorm.roomName}"!`, 'success');
+      await this.render(this._container);
+    });
+
+    renderGrid();
   }
 }
 
