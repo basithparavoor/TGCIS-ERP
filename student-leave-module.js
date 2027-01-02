@@ -592,7 +592,15 @@ export class StudentLeaveModule {
       btn.addEventListener('click', async () => {
         const leave = this._leaves.find((l) => l.id === btn.dataset.id);
         if (!leave) return;
-        if (!confirm(`Delete leave record ${leave.gatePassNo || leave.id} for ${leave.studentName}?`)) return;
+        const ok = await UIComponents.confirm({
+          title: 'Delete Leave Record?',
+          message: `Delete gate pass ${leave.gatePassNo || leave.id} for ${leave.studentName || 'this student'}? This action cannot be undone.`,
+          confirmText: 'Delete Record',
+          cancelText: 'Cancel',
+          type: 'danger',
+          icon: 'trash-2'
+        });
+        if (!ok) return;
         await dbService.delete('student_leaves', leave.id);
         if (leave.status === 'APPROVED_ON_LEAVE' && !leave.actualReturn) {
           try { await dbService.update('students', leave.studentId, { leaveStatus: null, activeLeaveId: null }); } catch (_) {}
