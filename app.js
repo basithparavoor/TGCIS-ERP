@@ -1613,12 +1613,16 @@ if (!window._tgcisPresenceTimer) {
 
   async renderDashboard(container) {
     const esc = (v) => UIComponents.escapeHtml(v);
-    const [rawStudents, rawStaff, rawInvoices, rawAttendance, rawApplications] = await Promise.all([
+    const [rawStudents, rawStaff, rawInvoices, rawAttendance, rawApplications, rawGeneralSessions, rawLeaves, rawExamFees, rawExamTimetable] = await Promise.all([
       dbService.select('students'),
       dbService.select('staff_directory'),
       dbService.select('invoices'),
       dbService.select('attendance_records'),
-      dbService.select('admissions_applications').catch(() => [])
+      dbService.select('admissions_applications').catch(() => []),
+      dbService.select('general_attendance_sessions').catch(() => []),
+      dbService.select('student_leaves').catch(() => []),
+      dbService.select('exam_fee_payments').catch(() => []),
+      dbService.select('exam_timetable').catch(() => [])
     ]);
     const user = authService.getCurrentUser() || {};
     const isCentral = institutionService.isCentralManagementMode();
@@ -1632,15 +1636,98 @@ if (!window._tgcisPresenceTimer) {
     const invoices = isCentral ? rawInvoices : institutionService.filterByActiveSchool(rawInvoices);
     const attendance = isCentral ? rawAttendance : institutionService.filterByActiveSchool(rawAttendance);
     const applications = isCentral ? rawApplications : institutionService.filterByActiveSchool(rawApplications);
+    const generalSessions = isCentral ? rawGeneralSessions : (rawGeneralSessions || []).filter(s => !s.schoolId || s.schoolId === (activeSchool?.id || 'tgcis'));
+    const leaves = isCentral ? rawLeaves : institutionService.filterByActiveSchool(rawLeaves);
+    const examFees = isCentral ? rawExamFees : (rawExamFees || []).filter(p => !p.schoolId || p.schoolId === (activeSchool?.id || 'tgcis'));
+    const examTimetable = isCentral ? rawExamTimetable : (rawExamTimetable || []).filter(t => !t.schoolId || t.schoolId === (activeSchool?.id || 'tgcis'));
 
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const toLocalYmd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    const todayAttendance = (attendance || []).filter(a => a.date === todayStr);
-    const presentStudents = todayAttendance.filter(a => a.status === 'present' || a.status === 'late').length;
-    const attPercent = students.length ? Math.round((presentStudents / students.length) * 100) : 0;
-    const absentees = Math.max(0, students.length - presentStudents);
+    const todayStr = toLocalYmd(today);
+    const studentById = new Map();
+    const studentByAdm = new Map();
+    (students || []).forEach(s => {
+      if (s.id) studentById.set(String(s.id), s);
+      if (s.admissionNo) studentByAdm.set(String(s.admissionNo).toLowerCase(), s);
+    });
+    const isOfficialLv = (lv) => {
+      if (!lv) return false;
+      if (lv.isOfficial === true || lv.is_official === true) return true;
+      return /official\s*leave|on\s*duty/i.test(String(lv.leaveType || lv.leave_type || ''));
+    };
+    const getLeaveForDate = (stu, dtStr) => {
+      if (!stu) return null;
+      const matches = (leaves || []).filter(l => {
+        const hit = (l.studentId && String(l.studentId) === String(stu.id))
+          || (stu.admissionNo && l.admissionNo && String(l.admissionNo).toLowerCase() === String(stu.admissionNo).toLowerCase());
+        if (!hit) return false;
+        const st = String(l.status || '').toUpperCase();
+        if (st !== 'APPROVED_ON_LEAVE' && st !== 'RETURNED') return false;
+        const fromD = String(l.fromDate || '').slice(0, 10);
+        if (fromD && dtStr < fromD) return false;
+        if (!l.actualReturn && !l.returnedAt) return true;
+        const toD = String(l.toDate || l.fromDate || '').slice(0, 10);
+        return dtStr <= toD;
+      });
+      return matches.find(isOfficialLv) || matches[0] || null;
+    };
 
-    const totalCollected = (invoices || []).reduce((acc, i) => acc + (parseFloat(i.paid) || 0), 0);
+    // Build per-date status map combining BOTH general_attendance_sessions & attendance_records
+    const buildDayStatusMap = (dtStr) => {
+      const map = new Map();
+      const applyMark = (sid, adm, rawSt) => {
+        const stu = (sid && studentById.get(String(sid))) || (adm && studentByAdm.get(String(adm).toLowerCase())) || null;
+        if (!stu) return;
+        let st = String(rawSt || '').toLowerCase();
+        if (st === 'official_leave' || st === 'official' || st === 'excused') st = 'present';
+        else if (st === 'leave') st = isOfficialLv(getLeaveForDate(stu, dtStr)) ? 'present' : 'leave';
+        else if (st === 'sick') st = 'leave';
+        if (['present', 'late', 'leave', 'absent'].includes(st)) map.set(stu.id, st);
+      };
+      (attendance || []).forEach(r => {
+        if (String(r.date || '').slice(0, 10) !== dtStr) return;
+        applyMark(r.studentId || r.student_id, r.admissionNo || r.admission_no, r.status);
+      });
+      (generalSessions || []).filter(s => String(s.date || '').slice(0, 10) === dtStr)
+        .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+        .forEach(sess => {
+          let entries = sess.entries;
+          if (typeof entries === 'string') { try { entries = JSON.parse(entries); } catch (_) { entries = []; } }
+          (Array.isArray(entries) ? entries : []).forEach(e => {
+            applyMark(e.studentId || e.student_id, e.admissionNo || e.admission_no, e.status);
+          });
+        });
+      // Include active leaves on todayStr if student wasn't marked in a session yet
+      if (dtStr === todayStr) {
+        (students || []).forEach(stu => {
+          if (map.has(stu.id)) return;
+          const lv = getLeaveForDate(stu, dtStr);
+          if (lv && !lv.actualReturn && !lv.returnedAt) {
+            map.set(stu.id, isOfficialLv(lv) ? 'present' : 'leave');
+          }
+        });
+      }
+      return map;
+    };
+
+    const todayStatusMap = buildDayStatusMap(todayStr);
+    let presentCountCalc = 0, lateStudents = 0, leaveStudents = 0, absentCountCalc = 0;
+    todayStatusMap.forEach((st) => {
+      if (st === 'present') presentCountCalc++;
+      else if (st === 'late') lateStudents++;
+      else if (st === 'leave') leaveStudents++;
+      else if (st === 'absent') absentCountCalc++;
+    });
+    const presentStudents = presentCountCalc + lateStudents;
+    const markedTodayCount = presentCountCalc + lateStudents + leaveStudents + absentCountCalc;
+    const hasTodaySession = markedTodayCount > 0;
+    const attPercent = hasTodaySession ? Math.round((presentStudents / markedTodayCount) * 100) : 0;
+    const absentees = absentCountCalc;
+
+    const invoiceCollected = (invoices || []).reduce((acc, i) => acc + (parseFloat(i.paid) || 0), 0);
+    const examFeeCollected = (examFees || []).filter(p => !p.status || p.status === 'paid').reduce((acc, p) => acc + (parseFloat(p.amount) || 0), 0);
+    const totalCollected = invoiceCollected + examFeeCollected;
     const totalDue = (invoices || []).reduce((acc, i) => acc + (parseFloat(i.balance) || 0), 0);
     const feeRatio = (totalCollected + totalDue > 0) ? Math.round((totalCollected / (totalCollected + totalDue)) * 100) : 0;
 
@@ -1648,44 +1735,87 @@ if (!window._tgcisPresenceTimer) {
     const hour = today.getHours();
     const timeGreeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
 
-    // 7-day Attendance Trend Data (simulated from attendance records or realistic trend)
-    const trendLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
-    // 7-day Attendance Trend Data (computed from live records or 0)
-    const trendData = (attendance && attendance.length > 0)
-      ? [0, 0, 0, 0, 0, 0, attPercent]
-      : [0, 0, 0, 0, 0, 0, attPercent];
+    // REAL 7-day Attendance Trend Data (from general_attendance_sessions + attendance_records)
+    const dayNamesShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const trendLabels = [];
+    const trendData = [];
+    let trendSum = 0, trendActiveDays = 0;
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const ymd = toLocalYmd(d);
+      trendLabels.push(i === 0 ? 'Today' : dayNamesShort[d.getDay()]);
+      const dMap = buildDayStatusMap(ymd);
+      let dp = 0, dDen = 0;
+      dMap.forEach((st) => {
+        if (st === 'present' || st === 'late') { dp++; dDen++; }
+        else if (st === 'absent' || st === 'leave') { dDen++; }
+      });
+      const pct = dDen > 0 ? Math.round((dp / dDen) * 100) : 0;
+      trendData.push(pct);
+      if (dDen > 0) { trendSum += pct; trendActiveDays++; }
+    }
+    const trendAvgLabel = trendActiveDays > 0 ? `Average ${Math.round(trendSum / trendActiveDays)}%` : 'No Sessions Yet';
 
-    // Monthly Fee Collection Data (in Thousands)
-    const monthLabels = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'];
-    // Monthly Fee Collection Data (in Thousands from real invoices)
-    const monthData = [0, 0, 0, 0, 0, Math.round(totalCollected / 1000)];
+    // REAL Monthly Fee + Exam Fee Collections (last 6 months dynamically!)
+    const monNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthKeys = [];
+    const monthLabels = [];
+    const monthTotals = new Map();
+    for (let i = 5; i >= 0; i--) {
+      const md = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const key = `${md.getFullYear()}-${pad2(md.getMonth() + 1)}`;
+      monthKeys.push(key);
+      monthLabels.push(monNames[md.getMonth()]);
+      monthTotals.set(key, 0);
+    }
+    const extractYm = (raw) => {
+      if (!raw) return '';
+      const s = String(raw).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}`;
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    };
+    (invoices || []).forEach(inv => {
+      const paid = parseFloat(inv.paid) || 0;
+      if (paid <= 0) return;
+      const ym = extractYm(inv.paidAt || inv.paid_at || inv.paymentDate || inv.date || inv.updatedAt || inv.createdAt);
+      if (monthTotals.has(ym)) monthTotals.set(ym, monthTotals.get(ym) + paid);
+    });
+    (examFees || []).forEach(p => {
+      if (p.status && p.status !== 'paid') return;
+      const amt = parseFloat(p.amount) || 0;
+      if (amt <= 0) return;
+      const ym = extractYm(p.paidAt || p.paid_at || p.date || p.createdAt);
+      if (monthTotals.has(ym)) monthTotals.set(ym, monthTotals.get(ym) + amt);
+    });
+    const monthData = monthKeys.map(k => Math.round(monthTotals.get(k) || 0));
 
-    // Class Distribution Data (Strictly from real database)
+    // REAL Level-wise Student Distribution (TGCIS Levels 1–8!)
     const totalStudentCount = students.length || 0;
-    const primaryCount = students.filter(s => ['Nursery','LKG','UKG','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5'].includes(s.grade)).length;
-    const middleCount = students.filter(s => ['Grade 6','Grade 7','Grade 8'].includes(s.grade)).length;
-    const secCount = students.filter(s => ['Grade 9','Grade 10'].includes(s.grade)).length;
-    const seniorCount = students.filter(s => (s.grade || '').includes('11') || (s.grade || '').includes('12')).length;
-
-    const classDistribution = [
-      { name: 'Primary (Nursery-G5)', count: primaryCount, pct: totalStudentCount ? Math.round((primaryCount / totalStudentCount) * 100) : 0 },
-      { name: 'Middle (G6-G8)', count: middleCount, pct: totalStudentCount ? Math.round((middleCount / totalStudentCount) * 100) : 0 },
-      { name: 'Secondary (G9-G10)', count: secCount, pct: totalStudentCount ? Math.round((secCount / totalStudentCount) * 100) : 0 },
-      { name: 'Senior (G11-G12)', count: seniorCount, pct: totalStudentCount ? Math.round((seniorCount / totalStudentCount) * 100) : 0 }
-    ];
+    const levelCounts = new Map();
+    for (let lv = 1; lv <= 8; lv++) levelCounts.set(`Level ${lv}`, 0);
+    students.forEach(s => {
+      const rawLv = String(s.level || s.grade || '').trim();
+      const m = rawLv.match(/level\s*(\d+)/i);
+      const key = m ? `Level ${m[1]}` : (rawLv || 'Unassigned');
+      levelCounts.set(key, (levelCounts.get(key) || 0) + 1);
+    });
+    const classDistribution = Array.from(levelCounts.entries())
+      .filter(([name, cnt]) => /^Level [1-8]$/.test(name) || cnt > 0)
+      .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+      .map(([name, count]) => ({
+        name,
+        count,
+        pct: totalStudentCount ? Math.round((count / totalStudentCount) * 100) : 0
+      }));
 
     // Live Campus Metrics (Strict Real Data — Boys-Only Institution)
     const boysCount = students.length;
     const pendingAdmissions = (applications || []).filter(a => (a.status || '').toLowerCase() === 'pending').length;
 
-    // Attendance breakdown for Arc Radar Gauge
-    const lateStudents = todayAttendance.filter(a => a.status === 'late').length;
-    const leaveStudents = todayAttendance.filter(a => a.status === 'leave').length;
-    const absentCountCalc = todayAttendance.filter(a => a.status === 'absent').length;
-    const presentCountCalc = presentStudents;
-
     // SVG Half-Donut Arc Geometry (Semi-circle radius = 80, circumference length = 251.3)
-    const arcTotal = totalStudentCount;
+    const arcTotal = markedTodayCount;
     const lenPresent = arcTotal > 0 ? Math.min(251.3, (presentCountCalc / arcTotal) * 251.3) : 0;
     const lenLate = arcTotal > 0 ? Math.min(251.3 - lenPresent, (lateStudents / arcTotal) * 251.3) : 0;
     const lenLeave = arcTotal > 0 ? Math.min(251.3 - (lenPresent + lenLate), (leaveStudents / arcTotal) * 251.3) : 0;
@@ -1695,19 +1825,27 @@ if (!window._tgcisPresenceTimer) {
     const offsetLeave = -(lenPresent + lenLate);
     const offsetAbsent = -(lenPresent + lenLate + lenLeave);
 
+    // Live Exam Snapshot for Academic Performance Card
+    const totalPapersCount = (examTimetable || []).length;
+    const publishedPapersCount = (examTimetable || []).filter(t => String(t.marksStatus || '').toLowerCase() === 'published').length;
+    const upcomingPaper = [...(examTimetable || [])]
+      .filter(t => String(t.examDate || '').slice(0, 10) >= todayStr)
+      .sort((a, b) => String(a.examDate || '').localeCompare(String(b.examDate || '')))[0] || null;
+    const examPaidCount = (examFees || []).filter(p => !p.status || p.status === 'paid').length;
+
     // Students with special attendance or leave status today
-    const activeStatusStudents = (todayAttendance.length > 0)
-      ? todayAttendance.filter(a => a.status === 'absent' || a.status === 'leave' || a.status === 'late')
-          .map(a => {
-            const st = students.find(s => s.id === a.student_id) || {};
-            return {
-              id: a.student_id,
-              name: st.name || a.student_name || 'Student',
-              avatar: st.photo || st.avatar || null,
-              status: a.status || 'absent'
-            };
-          })
-      : [];
+    const activeStatusStudents = [];
+    todayStatusMap.forEach((st, sid) => {
+      if (st === 'absent' || st === 'leave' || st === 'late') {
+        const stu = studentById.get(String(sid)) || {};
+        activeStatusStudents.push({
+          id: sid,
+          name: stu.fullName || stu.name || 'Student',
+          avatar: stu.photo || stu.avatar || null,
+          status: st
+        });
+      }
+    });
 
     const isPrivacyInitial = localStorage.getItem('tms_privacy_mode') === 'true';
     const totalGroupStudents = rawStudents.length;
@@ -2027,7 +2165,7 @@ if (!window._tgcisPresenceTimer) {
                 <h4 class="m-gauge-title">Campus Presence Radar</h4>
                 <span class="m-gauge-sub">Live student occupancy breakdown</span>
               </div>
-              <span class="m-gauge-badge">${attPercent}% Present</span>
+              <span class="m-gauge-badge">${hasTodaySession ? `${attPercent}% Present` : 'Awaiting Roll Call'}</span>
             </div>
 
             <div class="m-gauge-visual-wrap">
@@ -2044,7 +2182,7 @@ if (!window._tgcisPresenceTimer) {
                 ` : ''}
                 <!-- 3. Leave / Pass segment (Blue) -->
                 ${lenLeave > 0 ? `
-                  <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#2563EB" stroke-width="18" stroke-linecap="round" stroke-dasharray="${lenLeave.toFixed(1)} 251.3" stroke-dashoffset="${offsetLeave.toFixed(1)}"/>
+                  <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1A659F" stroke-width="18" stroke-linecap="round" stroke-dasharray="${lenLeave.toFixed(1)} 251.3" stroke-dashoffset="${offsetLeave.toFixed(1)}"/>
                 ` : ''}
                 <!-- 4. Absent segment (Red) -->
                 ${lenAbsent > 0 ? `
@@ -2052,8 +2190,8 @@ if (!window._tgcisPresenceTimer) {
                 ` : ''}
               </svg>
               <div class="m-gauge-center-content">
-                <span class="m-gauge-center-val">${attPercent}%</span>
-                <span class="m-gauge-center-lbl">On Campus</span>
+                <span class="m-gauge-center-val">${hasTodaySession ? `${attPercent}%` : '—'}</span>
+                <span class="m-gauge-center-lbl">${hasTodaySession ? `${markedTodayCount} Marked` : 'No Roll Call Yet'}</span>
               </div>
             </div>
 
@@ -2221,15 +2359,17 @@ if (!window._tgcisPresenceTimer) {
                 </h3>
                 <p class="card-desc">7-Day Campus-wide Student Turnout Percentage</p>
               </div>
-              <span class="badge badge-success">Average 93.8%</span>
+              <span class="badge ${trendActiveDays > 0 ? 'badge-success' : 'badge-secondary'}">${trendAvgLabel}</span>
             </div>
             ${UIComponents.renderAreaChart({
               id: 'dash-att-trend',
               data: trendData,
               labels: trendLabels,
-              height: 200,
+              height: 205,
               strokeColor: '#1A659F',
-              fillColor: 'rgba(26, 101, 159, 0.15)'
+              fillColor: 'rgba(26, 101, 159, 0.15)',
+              maxOverride: 100,
+              valueSuffix: '%'
             })}
           </div>
 
@@ -2238,19 +2378,19 @@ if (!window._tgcisPresenceTimer) {
             <div class="card-header">
               <div>
                 <h3 class="card-title" style="display:flex; align-items:center; gap:8px;">
-                  <i data-lucide="bar-chart-3" style="width:18px; height:18px; color:#3B82F6;"></i>
+                  <i data-lucide="bar-chart-3" style="width:18px; height:18px; color:#1A659F;"></i>
                   Monthly Fee Collections
                 </h3>
-                <p class="card-desc">Inflow Trend Across Academic Semesters (in ₹ '000)</p>
+                <p class="card-desc">Live Tuition + Exam Fee Inflow (Last 6 Months)</p>
               </div>
-              <span class="badge badge-info">Term Inflow</span>
+              <span class="badge badge-info">₹${totalCollected.toLocaleString('en-IN')} Total</span>
             </div>
             ${UIComponents.renderBarChart({
               id: 'dash-fee-chart',
               data: monthData,
               labels: monthLabels,
-              height: 200,
-              color: '#3B82F6',
+              height: 205,
+              color: '#1A659F',
               valuePrefix: '₹'
             })}
           </div>
@@ -2258,50 +2398,77 @@ if (!window._tgcisPresenceTimer) {
 
         <!-- Second Row of Analytics: Distribution & Performance -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; margin-bottom: 24px;">
-          <!-- Class-wise Distribution -->
+          <!-- Level-wise Distribution -->
           <div class="card">
             <div class="card-header">
               <div>
                 <h3 class="card-title" style="display:flex; align-items:center; gap:8px;">
-                  <i data-lucide="pie-chart" style="width:18px; height:18px; color:#8B5CF6;"></i>
-                  Class-wise Student Distribution
+                  <i data-lucide="pie-chart" style="width:18px; height:18px; color:#1A659F;"></i>
+                  Level-wise Student Distribution
                 </h3>
-                <p class="card-desc">Student Count Ratio across School Wings</p>
+                <p class="card-desc">Live Enrollment Across Academic Levels (Levels 1–8)</p>
               </div>
               <span class="badge badge-secondary">${students.length} Total</span>
             </div>
-            <div style="display:flex; flex-direction:column; gap:12px; padding: 6px 0;">
+            <div style="display:flex; flex-direction:column; gap:10px; padding: 6px 0;">
               ${classDistribution.map(cd => `
                 <div>
-                  <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:600; color:var(--text-primary); margin-bottom:4px;">
+                  <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700; color:var(--text-primary); margin-bottom:4px;">
                     <span>${esc(cd.name)}</span>
-                    <span>${cd.count} (${cd.pct}%)</span>
+                    <span style="font-variant-numeric:tabular-nums;">${cd.count} <span style="color:var(--text-muted); font-weight:600;">(${cd.pct}%)</span></span>
                   </div>
-                  <div style="height:8px; background:var(--bg-canvas-subtle); border-radius:9999px; overflow:hidden;">
-                    <div style="width:${cd.pct}%; height:100%; background:linear-gradient(90deg, #1A659F 0%, #3B82F6 100%); border-radius:9999px;"></div>
+                  <div style="height:8px; background:var(--bg-canvas-subtle, #EEF2F6); border-radius:9999px; overflow:hidden;">
+                    <div style="width:${cd.count > 0 ? Math.max(4, cd.pct) : 0}%; height:100%; background:linear-gradient(90deg, #1A659F 0%, #38BDF8 100%); border-radius:9999px; transition:width 0.3s ease;"></div>
                   </div>
                 </div>
               `).join('')}
             </div>
           </div>
 
-          <!-- Academic Performance Overview -->
+          <!-- Examinations & Assessment Snapshot -->
           <div class="card">
             <div class="card-header">
               <div>
                 <h3 class="card-title" style="display:flex; align-items:center; gap:8px;">
-                  <i data-lucide="award" style="width:18px; height:18px; color:#F59E0B;"></i>
-                  Academic Performance Overview
+                  <i data-lucide="award" style="width:18px; height:18px; color:#1A659F;"></i>
+                  Examinations &amp; Assessment Overview
                 </h3>
-                <p class="card-desc">CBSE Standard Grading Distribution across Exams</p>
+                <p class="card-desc">Live Papers, Exam Fee Collection &amp; Published Results</p>
               </div>
               <span class="badge badge-secondary">Session ${TMS_CONFIG.academic.currentYear}</span>
             </div>
-            <div style="padding: 24px 16px; text-align: center; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; margin: 8px 0;">
-              <i data-lucide="file-spreadsheet" style="width: 32px; height: 32px; color: #94A3B8; margin: 0 auto 8px; display: block;"></i>
-              <div style="font-weight: 700; font-size: 0.92rem; color: #0F172A;">No Term Examinations Published Yet</div>
-              <div style="font-size: 0.78rem; color: #64748B; margin-top: 4px;">CBSE grade cards and distinction ratings will populate automatically once examination results are published.</div>
+            <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:8px 0 12px;">
+              <div style="padding:12px 14px; border-radius:12px; border:1px solid var(--border-color, #E2E8F0); background:var(--bg-subtle, #F8FAFC);">
+                <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:var(--text-muted, #64748B); letter-spacing:0.04em;">Scheduled Papers</div>
+                <div style="font-size:1.35rem; font-weight:900; color:var(--text-primary, #0F172A); margin-top:2px;">${totalPapersCount}</div>
+              </div>
+              <div style="padding:12px 14px; border-radius:12px; border:1px solid var(--border-color, #E2E8F0); background:var(--bg-subtle, #F8FAFC);">
+                <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:var(--text-muted, #64748B); letter-spacing:0.04em;">Results Published</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#1A659F; margin-top:2px;">${publishedPapersCount} <span style="font-size:0.78rem; color:var(--text-muted, #64748B); font-weight:600;">/ ${totalPapersCount}</span></div>
+              </div>
+              <div style="padding:12px 14px; border-radius:12px; border:1px solid var(--border-color, #E2E8F0); background:var(--bg-subtle, #F8FAFC);">
+                <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:var(--text-muted, #64748B); letter-spacing:0.04em;">Exam Fee Paid</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#059669; margin-top:2px;">${examPaidCount} <span style="font-size:0.78rem; color:var(--text-muted, #64748B); font-weight:600;">/ ${students.length}</span></div>
+              </div>
+              <div style="padding:12px 14px; border-radius:12px; border:1px solid var(--border-color, #E2E8F0); background:var(--bg-subtle, #F8FAFC);">
+                <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:var(--text-muted, #64748B); letter-spacing:0.04em;">Exam Fee Collected</div>
+                <div style="font-size:1.35rem; font-weight:900; color:#1A659F; margin-top:2px;">₹${examFeeCollected.toLocaleString('en-IN')}</div>
+              </div>
             </div>
+            ${upcomingPaper ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-radius:11px; background:rgba(26,101,159,0.08); border:1px solid rgba(26,101,159,0.22); font-size:0.8rem;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.68rem; font-weight:800; text-transform:uppercase; color:#1A659F;">Next Scheduled Paper</div>
+                  <div style="font-weight:800; color:var(--text-primary, #0F172A);">${esc(upcomingPaper.subject || 'Exam Paper')} <span style="font-weight:600; color:var(--text-muted, #64748B);">• ${esc(upcomingPaper.levelOrClass || '')}</span></div>
+                </div>
+                <a href="#/examinations" class="btn btn-primary btn-xs" style="white-space:nowrap;">Open Exams →</a>
+              </div>
+            ` : `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-radius:11px; background:var(--bg-subtle, #F8FAFC); border:1px dashed var(--border-color, #CBD5E1); font-size:0.8rem; color:var(--text-muted, #64748B);">
+                <span>No upcoming papers scheduled yet.</span>
+                <a href="#/examinations" class="btn btn-secondary btn-xs" style="white-space:nowrap;">Open Exams →</a>
+              </div>
+            `}
           </div>
         </div>
 

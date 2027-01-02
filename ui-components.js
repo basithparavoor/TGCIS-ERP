@@ -528,53 +528,59 @@ export class UIComponents {
   /**
    * Render high-precision responsive SVG Area Chart.
    */
-  static renderAreaChart({ id = 'chart-' + Math.random().toString(36).substr(2, 6), data = [], labels = [], height = 180, strokeColor = '#1A659F', fillColor = 'rgba(26, 101, 159, 0.12)', title = '' }) {
+  static renderAreaChart({ id = 'chart-' + Math.random().toString(36).substr(2, 6), data = [], labels = [], height = 180, strokeColor = '#1A659F', fillColor = 'rgba(26, 101, 159, 0.12)', title = '', maxOverride = null, valueSuffix = '' }) {
     if (!data || !data.length) return '';
-    const maxVal = Math.max(...data, 1);
-    const minVal = Math.min(...data, 0);
+    const maxVal = maxOverride !== null ? maxOverride : Math.max(...data, 1);
+    const minVal = 0;
     const range = (maxVal - minVal) || 1;
     const width = 600;
-    const chartHeight = height - 40;
-    const padding = 30;
+    const topPad = 24;
+    const chartHeight = height - 32;
+    const usableH = Math.max(40, chartHeight - topPad);
+    const padding = 36;
 
     const points = data.map((val, idx) => {
+      const num = Number(val) || 0;
       const x = padding + (idx / (data.length - 1 || 1)) * (width - 2 * padding);
-      const y = chartHeight - ((val - minVal) / range) * (chartHeight - 30) + 15;
-      return { x, y, val, label: labels[idx] || `Point ${idx + 1}` };
+      const y = chartHeight - ((Math.min(num, maxVal) - minVal) / range) * usableH;
+      return { x, y, val: num, label: labels[idx] || `Point ${idx + 1}` };
     });
 
     const pathD = points.reduce((acc, p, i) => i === 0 ? `M ${p.x} ${p.y}` : `${acc} L ${p.x} ${p.y}`, '');
     const areaD = `${pathD} L ${points[points.length - 1].x} ${chartHeight} L ${points[0].x} ${chartHeight} Z`;
-
     const gradId = `grad-${id}`;
 
     return `
       <div class="tms-svg-chart-wrap" id="${id}" style="width:100%; overflow:hidden;">
         ${title ? `<div style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin-bottom:10px;">${this.escapeHtml(title)}</div>` : ''}
-        <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:auto; overflow:visible;" preserveAspectRatio="none">
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:auto; display:block;" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32" />
-              <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0" />
+              <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
             </linearGradient>
           </defs>
           <!-- Grid lines -->
-          <line x1="${padding}" y1="15" x2="${width - padding}" y2="15" stroke="#E8EDF3" stroke-dasharray="4 4" stroke-width="1" />
-          <line x1="${padding}" y1="${chartHeight / 2}" x2="${width - padding}" y2="${chartHeight / 2}" stroke="#E8EDF3" stroke-dasharray="4 4" stroke-width="1" />
-          <line x1="${padding}" y1="${chartHeight}" x2="${width - padding}" y2="${chartHeight}" stroke="#E8EDF3" stroke-width="1.5" />
+          <line x1="${padding}" y1="${topPad}" x2="${width - padding}" y2="${topPad}" stroke="#CBD5E1" stroke-opacity="0.55" stroke-dasharray="4 4" stroke-width="1" />
+          <line x1="${padding}" y1="${topPad + usableH / 2}" x2="${width - padding}" y2="${topPad + usableH / 2}" stroke="#CBD5E1" stroke-opacity="0.55" stroke-dasharray="4 4" stroke-width="1" />
+          <line x1="${padding}" y1="${chartHeight}" x2="${width - padding}" y2="${chartHeight}" stroke="#94A3B8" stroke-opacity="0.6" stroke-width="1.4" />
 
-          <!-- Filled area -->
+          <!-- Y-axis hints -->
+          <text x="${padding - 6}" y="${topPad + 4}" text-anchor="end" font-size="10" font-weight="600" fill="#94A3B8">${maxVal}${valueSuffix}</text>
+          <text x="${padding - 6}" y="${topPad + usableH / 2 + 4}" text-anchor="end" font-size="10" font-weight="600" fill="#94A3B8">${Math.round(maxVal / 2)}${valueSuffix}</text>
+          <text x="${padding - 6}" y="${chartHeight + 3}" text-anchor="end" font-size="10" font-weight="600" fill="#94A3B8">0</text>
+
+          <!-- Filled area & line -->
           <path d="${areaD}" fill="url(#${gradId})" />
-
-          <!-- Line -->
-          <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
 
           <!-- Dots & Labels -->
           ${points.map(p => `
             <g class="chart-point-group" tabindex="0">
-              <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="2.5" style="transition:transform 0.15s ease; cursor:pointer;" />
-              <text x="${p.x}" y="${chartHeight + 20}" text-anchor="middle" font-size="11" font-weight="600" fill="#64748B">${this.escapeHtml(p.label)}</text>
-              <title>${p.label}: ${p.val}</title>
+              <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="2.5" style="cursor:pointer;" />
+              ${p.val > 0 ? `<text x="${p.x}" y="${Math.max(12, p.y - 9)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${strokeColor}">${p.val}${valueSuffix}</text>` : ''}
+              <text x="${p.x}" y="${chartHeight + 19}" text-anchor="middle" font-size="11" font-weight="700" fill="#64748B">${this.escapeHtml(p.label)}</text>
+              <title>${this.escapeHtml(p.label)}: ${p.val}${valueSuffix}</title>
             </g>
           `).join('')}
         </svg>
@@ -589,28 +595,39 @@ export class UIComponents {
     if (!data || !data.length) return '';
     const maxVal = Math.max(...data, 1);
     const width = 600;
-    const chartHeight = height - 40;
-    const padding = 20;
-    const barWidth = Math.max(16, Math.min(44, ((width - 2 * padding) / data.length) * 0.6));
+    const topPad = 26;
+    const chartHeight = height - 32;
+    const usableH = Math.max(40, chartHeight - topPad);
+    const padding = 24;
+    const barWidth = Math.max(20, Math.min(48, ((width - 2 * padding) / data.length) * 0.56));
     const gap = (width - 2 * padding) / data.length;
+    const fmtCompact = (v) => {
+      const n = Number(v) || 0;
+      if (n >= 100000) return `${(n / 100000).toFixed(1).replace(/\.0$/, '')}L`;
+      if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+      return n.toLocaleString('en-IN');
+    };
 
     return `
       <div class="tms-svg-chart-wrap" id="${id}" style="width:100%; overflow:hidden;">
         ${title ? `<div style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin-bottom:10px;">${this.escapeHtml(title)}</div>` : ''}
-        <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:auto;" preserveAspectRatio="none">
-          <!-- Baseline -->
-          <line x1="${padding}" y1="${chartHeight}" x2="${width - padding}" y2="${chartHeight}" stroke="#E8EDF3" stroke-width="1.5" />
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:auto; display:block;" preserveAspectRatio="xMidYMid meet">
+          <!-- Subtle gridlines & baseline -->
+          <line x1="${padding}" y1="${topPad}" x2="${width - padding}" y2="${topPad}" stroke="#CBD5E1" stroke-opacity="0.45" stroke-dasharray="4 4" stroke-width="1" />
+          <line x1="${padding}" y1="${topPad + usableH / 2}" x2="${width - padding}" y2="${topPad + usableH / 2}" stroke="#CBD5E1" stroke-opacity="0.45" stroke-dasharray="4 4" stroke-width="1" />
+          <line x1="${padding}" y1="${chartHeight}" x2="${width - padding}" y2="${chartHeight}" stroke="#94A3B8" stroke-opacity="0.6" stroke-width="1.4" />
           
           ${data.map((val, idx) => {
-            const barH = (val / maxVal) * (chartHeight - 30);
+            const num = Number(val) || 0;
+            const barH = num > 0 ? Math.max(4, (num / maxVal) * usableH) : 0;
             const x = padding + idx * gap + (gap - barWidth) / 2;
             const y = chartHeight - barH;
             return `
               <g class="chart-bar-group" tabindex="0">
-                <rect x="${x}" y="${y}" width="${barWidth}" height="${barH}" rx="4" fill="${color}" style="transition:all 0.2s ease; cursor:pointer; opacity:0.9;" />
-                <text x="${x + barWidth / 2}" y="${y - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#111827">${valuePrefix}${val.toLocaleString()}${valueSuffix}</text>
-                <text x="${x + barWidth / 2}" y="${chartHeight + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="#64748B">${this.escapeHtml(labels[idx] || '')}</text>
-                <title>${labels[idx]}: ${valuePrefix}${val.toLocaleString()}${valueSuffix}</title>
+                ${barH > 0 ? `<rect x="${x}" y="${y}" width="${barWidth}" height="${barH}" rx="6" fill="${color}" style="cursor:pointer; opacity:0.92;" />` : `<rect x="${x}" y="${chartHeight - 2}" width="${barWidth}" height="2" rx="1" fill="#CBD5E1" />`}
+                <text x="${x + barWidth / 2}" y="${(barH > 0 ? y : chartHeight) - 7}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${num > 0 ? color : '#94A3B8'}">${valuePrefix}${fmtCompact(num)}${valueSuffix}</text>
+                <text x="${x + barWidth / 2}" y="${chartHeight + 19}" text-anchor="middle" font-size="11" font-weight="700" fill="#64748B">${this.escapeHtml(labels[idx] || '')}</text>
+                <title>${this.escapeHtml(labels[idx] || '')}: ${valuePrefix}${num.toLocaleString('en-IN')}${valueSuffix}</title>
               </g>
             `;
           }).join('')}
