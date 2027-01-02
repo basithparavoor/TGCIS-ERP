@@ -191,6 +191,7 @@ export class SickbayModule {
                     <th>STATUS</th>
                     <th>MARKED BY / AT</th>
                     <th>RECOVERED AT</th>
+                    <th style="text-align:right;">ACTION</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,9 +213,15 @@ export class SickbayModule {
                       <td><span class="badge ${l.status === 'recovered' ? 'badge-success' : 'badge-danger'}">${l.status === 'recovered' ? 'Recovered' : 'Sick'}</span></td>
                       <td style="font-size:0.8rem;"><div>${esc(l.markedBy || 'Staff')}</div><div style="color:var(--text-muted);">${fmtTs(l.markedAt || l.createdAt)}</div></td>
                       <td style="font-size:0.8rem;">${l.recoveredAt ? fmtTs(l.recoveredAt) : '—'}</td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        <div style="display:inline-flex; align-items:center; gap:6px;">
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-sick-log="${esc(l.id)}" title="Edit sick bay entry" style="padding:6px 9px;"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-del-sick-log="${esc(l.id)}" title="Delete sick bay entry" style="color:#dc2626; border-color:#fca5a5; padding:6px 9px;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                        </div>
+                      </td>
                     </tr>
                   `;
-                  }).join('') : `<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No medical cases logged yet.</td></tr>`}
+                  }).join('') : `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">No medical cases logged yet.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -235,7 +242,10 @@ export class SickbayModule {
                   </div>
                   <div class="ind-mobile-row-meta">
                     <span>Marked: ${fmtTs(l.markedAt || l.createdAt)}</span>
-                    <span>${l.recoveredAt ? 'Recovered: ' + fmtTs(l.recoveredAt) : esc(l.markedBy || '')}</span>
+                    <div style="display:inline-flex; align-items:center; gap:6px;">
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-sick-log="${esc(l.id)}" style="padding:4px 9px;"><i data-lucide="pencil" style="width:13px;height:13px;"></i> Edit</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-del-sick-log="${esc(l.id)}" style="color:#dc2626; border-color:#fca5a5; padding:4px 9px;"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+                    </div>
                   </div>
                 </div>
               `;
@@ -279,9 +289,13 @@ export class SickbayModule {
                         <td class="font-mono" style="font-size:0.82rem;">
                           ${s.guardianPhone ? `<a href="tel:${esc(s.guardianPhone)}" style="color:#1A659F; text-decoration:none; font-weight:600;">${esc(s.guardianPhone)}</a>` : '—'}
                         </td>
-                        <td style="text-align:right;">
+                        <td style="text-align:right; white-space:nowrap;">
                           ${s.isSick ? `
-                            <button type="button" class="btn btn-primary btn-sm" data-recover-stu="${esc(s.id)}"><i data-lucide="check-circle-2"></i> Mark Recovered</button>
+                            <div style="display:inline-flex; align-items:center; gap:6px; justify-content:flex-end;">
+                              <button type="button" class="btn btn-primary btn-sm" data-recover-stu="${esc(s.id)}"><i data-lucide="check-circle-2"></i> Mark Recovered</button>
+                              <button type="button" class="btn btn-secondary btn-sm" data-edit-sick-stu="${esc(s.id)}" title="Edit sick reason / notes" style="padding:6px 9px;"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
+                              <button type="button" class="btn btn-secondary btn-sm" data-del-sick-stu="${esc(s.id)}" title="Delete sick entry" style="color:#dc2626; border-color:#fca5a5; padding:6px 9px;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                            </div>
                           ` : `
                             <button type="button" class="btn btn-secondary btn-sm" data-mark-sick="${esc(s.id)}" style="color:#dc2626;"><i data-lucide="heart-pulse"></i> Mark Sick</button>
                           `}
@@ -305,10 +319,14 @@ export class SickbayModule {
                     </div>
                     <span class="badge ${s.isSick ? 'badge-danger' : 'badge-success'}">${s.isSick ? esc(s.sickReason || 'Sick') : 'Fit'}</span>
                   </div>
-                  <div class="ind-mobile-row-meta">
+                  <div class="ind-mobile-row-meta" style="flex-wrap:wrap; gap:8px;">
                     ${s.guardianPhone ? `<a href="tel:${esc(s.guardianPhone)}" class="ind-meta-phone">${esc(s.guardianPhone)}</a>` : '<span>No phone</span>'}
                     ${s.isSick
-                      ? `<button type="button" class="btn btn-primary btn-sm" data-recover-stu="${esc(s.id)}">Recovered</button>`
+                      ? `<div style="display:inline-flex; align-items:center; gap:6px;">
+                           <button type="button" class="btn btn-primary btn-sm" data-recover-stu="${esc(s.id)}">Recovered</button>
+                           <button type="button" class="btn btn-secondary btn-sm" data-edit-sick-stu="${esc(s.id)}" title="Edit sick entry" style="padding:5px 9px;"><i data-lucide="pencil" style="width:13px;height:13px;"></i></button>
+                           <button type="button" class="btn btn-secondary btn-sm" data-del-sick-stu="${esc(s.id)}" title="Delete sick entry" style="color:#dc2626; border-color:#fca5a5; padding:5px 9px;"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+                         </div>`
                       : `<button type="button" class="btn btn-secondary btn-sm" data-mark-sick="${esc(s.id)}" style="color:#dc2626;">Mark Sick</button>`}
                   </div>
                 </div>
@@ -401,6 +419,38 @@ export class SickbayModule {
       btn.addEventListener('click', async () => {
         const s = this._students.find((x) => x.id === btn.dataset.recoverStu);
         if (s) await this.markRecovered(s);
+      });
+    });
+
+    container.querySelectorAll('[data-edit-sick-stu]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = this._students.find((x) => x.id === btn.dataset.editSickStu);
+        if (!s) return;
+        const openLog = this._logs.find((l) => l.studentId === s.id && l.status === 'sick') || null;
+        this.openEditSickModal(s, openLog);
+      });
+    });
+
+    container.querySelectorAll('[data-del-sick-stu]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const s = this._students.find((x) => x.id === btn.dataset.delSickStu);
+        if (s) await this.deleteSickCase(s);
+      });
+    });
+
+    container.querySelectorAll('[data-edit-sick-log]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const log = this._logs.find((l) => String(l.id) === String(btn.dataset.editSickLog));
+        if (!log) return;
+        const s = this._students.find((x) => x.id === log.studentId) || null;
+        this.openEditSickModal(s, log);
+      });
+    });
+
+    container.querySelectorAll('[data-del-sick-log]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const log = this._logs.find((l) => String(l.id) === String(btn.dataset.delSickLog));
+        if (log) await this.deleteSickLog(log);
       });
     });
 
@@ -505,6 +555,188 @@ export class SickbayModule {
     }
     await auditService.log('STUDENT_RECOVERED', 'SICKBAY', { student: student.fullName }, student.id);
     UIComponents.showToast(`${student.fullName} marked as recovered.`, 'success');
+    await this.render(this._container);
+  }
+
+  static openEditSickModal(student, log = null) {
+    const displayName = student?.fullName || log?.studentName || 'Student';
+    const admNo = student?.admissionNo || log?.admissionNo || '—';
+    const photo = student?.photo || '';
+    const levelLabel = student?.level || 'No Level';
+    const curReason = log?.reason ?? student?.sickReason ?? '';
+    const curNotes = log?.notes ?? student?.sickNotes ?? '';
+    const curStatus = log?.status || (student?.isSick ? 'sick' : 'recovered');
+
+    const bodyHtml = `
+      <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-subtle, #f8fafc); margin-bottom:14px;">
+        ${renderStudentAvatar(displayName, photo, 52)}
+        <div style="min-width:0;">
+          <div style="font-weight:800; font-size:0.98rem; color:var(--text-main);">${esc(displayName)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+            <span class="font-mono" style="font-weight:700; color:#1A659F;">${esc(admNo)}</span>
+            · ${esc(levelLabel)}
+          </div>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">Edit symptom reason, care notes, or case status.</div>
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div class="form-label" style="margin-bottom:6px;">Quick Symptom Presets</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${SICK_REASON_PRESETS.map((p) => `<button type="button" class="btn btn-secondary btn-sm sick-edit-preset" data-preset="${esc(p)}" style="font-size:0.75rem; padding:5px 10px;">${esc(p)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label class="form-label">Reason / Condition *</label>
+        <input class="form-input" id="sick-edit-reason" placeholder="e.g. Fever / High Temp" value="${esc(curReason)}">
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label class="form-label">Care Notes / Medication Given</label>
+        <textarea class="form-textarea" id="sick-edit-notes" rows="2" placeholder="Temperature, rest instruction, parent called...">${esc(curNotes)}</textarea>
+      </div>
+      ${log ? `
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="sick-edit-status">
+            <option value="sick" ${curStatus === 'sick' ? 'selected' : ''}>Currently Sick</option>
+            <option value="recovered" ${curStatus === 'recovered' ? 'selected' : ''}>Recovered</option>
+          </select>
+        </div>
+      ` : ''}
+    `;
+
+    UIComponents.openModal({
+      title: `Edit Sickbay Entry — ${displayName}`,
+      bodyHtml,
+      footerHtml: `
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-sick-edit-save"><i data-lucide="save"></i> Save Changes</button>
+      `,
+      maxWidth: '520px'
+    });
+    UIComponents.refreshIcons();
+
+    document.querySelectorAll('.sick-edit-preset').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const inp = document.getElementById('sick-edit-reason');
+        if (inp) inp.value = chip.dataset.preset;
+      });
+    });
+
+    document.getElementById('btn-sick-edit-save')?.addEventListener('click', async () => {
+      const reason = document.getElementById('sick-edit-reason')?.value.trim();
+      const notes = document.getElementById('sick-edit-notes')?.value.trim() || null;
+      const statusSel = document.getElementById('sick-edit-status');
+      const nextStatus = statusSel ? statusSel.value : curStatus;
+      if (!reason) {
+        UIComponents.showToast('Please enter a reason.', 'warning');
+        return;
+      }
+
+      const user = authService.getCurrentUser() || {};
+      const nowIso = new Date().toISOString();
+
+      if (log && log.id) {
+        const logPatch = { reason, notes, status: nextStatus };
+        if (nextStatus === 'recovered' && log.status !== 'recovered') {
+          logPatch.recoveredBy = user.name || user.email || 'Staff';
+          logPatch.recoveredAt = nowIso;
+        } else if (nextStatus === 'sick') {
+          logPatch.recoveredBy = null;
+          logPatch.recoveredAt = null;
+        }
+        await dbService.update('student_sick_logs', log.id, logPatch);
+      }
+
+      // Sync student's current active sick status when editing active case
+      if (student && student.id) {
+        const isLatestOpen = !log || log.status === 'sick' || (this._logs.find((l) => l.studentId === student.id && l.status === 'sick')?.id === log.id);
+        if (nextStatus === 'sick' && (isLatestOpen || student.isSick)) {
+          await dbService.update('students', student.id, {
+            isSick: true,
+            sickReason: reason,
+            sickNotes: notes,
+            sickSince: student.sickSince || log?.markedAt || nowIso
+          });
+        } else if (nextStatus === 'recovered' && isLatestOpen && student.isSick) {
+          await dbService.update('students', student.id, {
+            isSick: false,
+            sickReason: null,
+            sickNotes: null,
+            sickRecoveredAt: nowIso
+          });
+        }
+      }
+
+      await auditService.log('SICKBAY_ENTRY_UPDATED', 'SICKBAY', { student: displayName, reason, status: nextStatus }, student?.id || log?.id);
+      UIComponents.closeModal();
+      UIComponents.showToast(`Updated sickbay entry for ${displayName}.`, 'success');
+      await this.render(this._container);
+    });
+  }
+
+  static async deleteSickCase(student) {
+    const ok = await UIComponents.confirm({
+      title: `Delete Sick Entry — ${student.fullName}?`,
+      message: `This removes the current sick status and deletes the open Sickbay log for ${student.fullName} (does not record a recovery).`,
+      confirmText: 'Delete Entry',
+      icon: 'trash-2'
+    });
+    if (!ok) return;
+
+    await dbService.update('students', student.id, {
+      isSick: false,
+      sickReason: null,
+      sickNotes: null,
+      sickSince: null,
+      sickMarkedBy: null
+    });
+
+    const openLogs = this._logs.filter((l) => l.studentId === student.id && l.status === 'sick' && l.id);
+    for (const ol of openLogs) {
+      await dbService.delete('student_sick_logs', ol.id);
+    }
+
+    await auditService.log('SICKBAY_CASE_DELETED', 'SICKBAY', { student: student.fullName, deletedLogs: openLogs.length }, student.id);
+    UIComponents.showToast(`Removed sick entry for ${student.fullName}.`, 'success');
+    await this.render(this._container);
+  }
+
+  static async deleteSickLog(log) {
+    const name = log.studentName || 'this student';
+    const ok = await UIComponents.confirm({
+      title: `Delete Sickbay Log — ${name}?`,
+      message: `Permanently delete the sickbay record "${log.reason || 'Sick'}" for ${name}?${log.status === 'sick' ? ' The student will also be cleared back to Fit / Active.' : ''}`,
+      confirmText: 'Delete Log',
+      icon: 'trash-2'
+    });
+    if (!ok) return;
+
+    if (log.id) {
+      await dbService.delete('student_sick_logs', log.id);
+    }
+
+    if (log.status === 'sick' && log.studentId) {
+      const otherOpen = this._logs.find((l) => l.studentId === log.studentId && l.id !== log.id && l.status === 'sick');
+      if (otherOpen) {
+        await dbService.update('students', log.studentId, {
+          isSick: true,
+          sickReason: otherOpen.reason || null,
+          sickNotes: otherOpen.notes || null,
+          sickSince: otherOpen.markedAt || otherOpen.createdAt || null
+        });
+      } else {
+        await dbService.update('students', log.studentId, {
+          isSick: false,
+          sickReason: null,
+          sickNotes: null,
+          sickSince: null,
+          sickMarkedBy: null
+        });
+      }
+    }
+
+    await auditService.log('SICKBAY_LOG_DELETED', 'SICKBAY', { student: name, reason: log.reason }, log.id);
+    UIComponents.showToast(`Deleted sickbay log for ${name}.`, 'success');
     await this.render(this._container);
   }
 }
