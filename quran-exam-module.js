@@ -77,10 +77,16 @@ export class QuranExamModule {
     return Boolean(u.isSuperAdmin || ['super_admin', 'admin', 'principal', 'academic_director', 'deputy_director', 'coordinator'].includes(String(u.role || '').toLowerCase()));
   }
 
+  static _normalizeName(name) {
+    if (typeof name !== 'string') return name;
+    if (/^\s*c\.?\s*m\.?\s*basith\s*$/i.test(name)) return 'BASITH ADANY';
+    return name;
+  }
+
   static _resolveHallInvigilator(hall) {
     if (!hall) return null;
     if (hall.invigilatorName) {
-      return { id: hall.invigilatorId || '', name: hall.invigilatorName };
+      return { id: hall.invigilatorId || '', name: this._normalizeName(hall.invigilatorName) };
     }
     const hCode = String(hall.hallCode || '').trim().toUpperCase();
     const hDate = String(hall.examDate || '').slice(0, 10);
@@ -99,7 +105,7 @@ export class QuranExamModule {
     };
     const found = list.find((iv) => matchByHall(iv, true)) || list.find((iv) => matchByHall(iv, false));
     if (found && (found.staffName || found.staff_name)) {
-      return { id: found.staffId || found.staff_id || '', name: found.staffName || found.staff_name };
+      return { id: found.staffId || found.staff_id || '', name: this._normalizeName(found.staffName || found.staff_name) };
     }
     return null;
   }

@@ -475,10 +475,12 @@ export class ExamLogisticsModule {
     const hCode = String(hall?.hallCode || '').trim().toUpperCase();
     const arr = arrangement || (dt ? this._getDayArrangement(dt) : null);
 
+    const normBasith = (v) => (typeof v === 'string' && /^\s*c\.?\s*m\.?\s*basith\s*$/i.test(v)) ? 'BASITH ADANY' : v;
+
     // 1. Day-specific arrangement invigilator (if explicitly assigned)
     const arrEntry = hId ? arr?.invigilators?.[hId] : null;
     if (arrEntry && (arrEntry.name || arrEntry.staffName)) {
-      return { id: arrEntry.id || arrEntry.staffId || '', name: arrEntry.name || arrEntry.staffName, source: 'arrangement' };
+      return { id: arrEntry.id || arrEntry.staffId || '', name: normBasith(arrEntry.name || arrEntry.staffName), source: 'arrangement' };
     }
 
     // 2. Invigilators tab allocation matching this date + hallId (or hallCode)
@@ -494,21 +496,21 @@ export class ExamLogisticsModule {
         return false;
       });
       if (byDay && (byDay.staffName || byDay.staff_name)) {
-        return { id: byDay.staffId || byDay.staff_id || '', name: byDay.staffName || byDay.staff_name, source: 'invigilators' };
+        return { id: byDay.staffId || byDay.staff_id || '', name: normBasith(byDay.staffName || byDay.staff_name), source: 'invigilators' };
       }
 
       // 3. Quran exam hall invigilator on Quran exam days
       if (this._isQuranExamDay(dt) && hCode) {
         const qh = (this._quranHalls || []).find((q) => String(q.hallCode || '').trim().toUpperCase() === hCode);
         if (qh && qh.invigilatorName) {
-          return { id: qh.invigilatorId || '', name: qh.invigilatorName, source: 'quran' };
+          return { id: qh.invigilatorId || '', name: normBasith(qh.invigilatorName), source: 'quran' };
         }
       }
     }
 
     // 4. Hall default invigilator
     if (hall?.invigilatorName) {
-      return { id: hall.invigilatorId || '', name: hall.invigilatorName, source: 'default' };
+      return { id: hall.invigilatorId || '', name: normBasith(hall.invigilatorName), source: 'default' };
     }
     return null;
   }
