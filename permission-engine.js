@@ -319,9 +319,9 @@ export class PermissionEngine {
       return true;
     }
 
-    // Strict Exam-Fee-Only Finance view: ONLY Dashboard + Exam Fee Collection (+ any module explicitly granted on the user profile)
+    // Strict Exam-Fee-Only Finance view: Dashboard + Exam Fee Collection + My Duties & Tasks (+ any explicitly granted module)
     if (this.isExamFeeOnlyFinance(user)) {
-      if (moduleId === 'dashboard' || moduleId === 'examinations') return true;
+      if (moduleId === 'dashboard' || moduleId === 'examinations' || moduleId === 'duties') return true;
       const custom = WindowPermissionsService.getEffectiveCustomPermissions(user);
       if (custom) {
         if (Array.isArray(custom)) return custom.includes(moduleId);
@@ -357,6 +357,8 @@ export class PermissionEngine {
         return [TMS_CONFIG.roles.OFFICE_BOY, TMS_CONFIG.roles.COORDINATOR].includes(role);
       case 'my-work':
         return [TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.HR, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.LIBRARIAN].includes(role);
+      case 'duties':
+        return role !== TMS_CONFIG.roles.STUDENT && role !== TMS_CONFIG.roles.PARENT;
       case 'students':
         return [TMS_CONFIG.roles.COORDINATOR, TMS_CONFIG.roles.TEACHER, TMS_CONFIG.roles.FINANCE, TMS_CONFIG.roles.ACCOUNTANT, TMS_CONFIG.roles.LIBRARIAN].includes(role);
       case 'dormitories':

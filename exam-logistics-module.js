@@ -107,6 +107,7 @@ function getStudentExamKey(student) {
 }
 
 export class ExamLogisticsModule {
+  static _onDutiesChanged = null;
   static _subTab = 'halls'; // 'halls' | 'timetable' | 'seating' | 'tickets' | 'marks' | 'invigilators'
   static _selectedHallId = '';
   static _selectedDate = '';
@@ -199,6 +200,7 @@ export class ExamLogisticsModule {
   static async render(container, initialSubTab = null) {
     if (initialSubTab) this._subTab = initialSubTab;
     this._container = container;
+    this._onDutiesChanged = null;
 
     if (this._isAdminUser()) {
       await Promise.all([
@@ -1254,6 +1256,144 @@ export class ExamLogisticsModule {
     return scoped;
   }
 
+  static async loadContextForDuties() {
+    const forceCloud = typeof navigator === 'undefined' || navigator.onLine !== false;
+    let rawHalls = [], rawQuranHalls = [], rawTT = [], rawArr = [], rawMarks = [], rawExamAtt = [], rawInv = [], rawStudents = [];
+    try {
+      [rawHalls, rawQuranHalls, rawTT, rawArr, rawMarks, rawExamAtt, rawInv, rawStudents] = await Promise.all([
+        dbService.select('exam_halls').catch(() => []),
+        dbService.select('quran_exam_halls').catch(() => []),
+        dbService.select('exam_timetable').catch(() => []),
+        dbService.select('exam_day_arrangements').catch(() => []),
+        dbService.select('exam_marks').catch(() => []),
+        dbService.select('exam_attendance').catch(() => []),
+        dbService.select('exam_invigilators', null, forceCloud).catch(() => []),
+        dbService.select('students', null, forceCloud).catch(() => [])
+      ]);
+    } catch (e) {
+      console.warn('Exam invigilation context load error:', e);
+    }
+
+    const activeSchoolId = institutionService.getActiveSchoolId();
+    const matchSchool = (r) => {
+      const rowSid = String(r?.schoolId || r?.school_id || 'tgcis').toLowerCase();
+      if (!activeSchoolId || activeSchoolId === 'all') return true;
+      return rowSid === String(activeSchoolId).toLowerCase();
+    };
+
+    this._halls = (rawHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
+    this._quranHalls = (rawQuranHalls || []).filter(matchSchool).sort((a, b) => String(a.hallCode || '').localeCompare(String(b.hallCode || ''), undefined, { numeric: true }));
+    this._timetable = (rawTT || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+    this._arrangements = (rawArr || []).filter(matchSchool);
+    this._marks = (rawMarks || []).filter(matchSchool);
+    this._examAttendance = (rawExamAtt || []).filter(matchSchool);
+    this._invigilators = (rawInv || []).filter(matchSchool).sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+    const filteredBySchool = institutionService.filterByActiveSchool(rawStudents || []);
+    const stuSource = (filteredBySchool.length > 0 || !(rawStudents || []).length) ? filteredBySchool : (rawStudents || []);
+    this._students = [...stuSource].sort((a, b) => String(a.admissionNo || a.fullName || '').localeCompare(String(b.admissionNo || b.fullName || ''), undefined, { numeric: true }));
+  }
+
+  static renderMyInvigilatorDutiesMarkup(user = null) {
+    const u = user || authService.getCurrentUser() || {};
+    const myDuties = this._getMyInvigilatorDuties(u, false);
+    const activeCount = myDuties.filter((d) => this._getDutyWindowStatus(d).state !== 'ended').length;
+    return `
+      <div class="card">
+        <div class="card-header ind-roster-header">
+          <div class="ind-roster-header-inner">
+            <div class="ind-roster-heading">
+              <h3 class="card-title">My Invigilation Duties</h3>
+              <p class="card-desc" style="margin-top:2px;">Exam Attendance &amp; Marks Entry unlock <strong>only during your scheduled exam window</strong> (15 min before start until 30 min after end).</p>
+            </div>
+            <span class="badge badge-info">${activeCount} Active / Upcoming</span>
+          </div>
+        </div>
+        ${myDuties.length ? `
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            ${myDuties.map((duty) => {
+              const ws = this._getDutyWindowStatus(duty);
+              const isLive = ws.state === 'live';
+              const scopeLevels = this._getDutyLevelScope(duty);
+              const papers = this._getDutyPapers(duty);
+              const badgeCls = ws.state === 'live' ? 'badge-success' : (ws.state === 'upcoming' ? 'badge-info' : 'badge-secondary');
+              return `
+                <div style="border:1.5px solid ${isLive ? '#10b981' : 'var(--border-color)'}; border-radius:14px; padding:14px 16px; background:${isLive ? 'rgba(16,185,129,0.06)' : 'var(--bg-subtle, #f8fafc)'};">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                    <div>
+                      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-weight:800; font-size:1rem; color:var(--text-main);">${esc(duty.hallName || 'Assigned Hall')}</span>
+                        <span class="badge ${badgeCls}">${esc(ws.label)}</span>
+                        <span class="badge badge-secondary" style="font-size:0.7rem;">${esc(duty.roleLabel || 'Invigilator')}</span>
+                        ${scopeLevels.length ? `<span class="badge badge-info" style="font-size:0.7rem;">${esc(scopeLevels.join(' & '))}</span>` : ''}
+                      </div>
+                      <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;">
+                        <strong>${esc(duty.examDate ? formatDateDDMMYYYY(duty.examDate) : '—')}</strong>${duty.startTime ? ` &bull; ${esc(fmtTimeRange(duty.startTime, duty.endTime))}` : ''} &bull; ${esc(duty.subject || 'General Duty')}${scopeLevels.length ? ` &bull; <strong>${esc(scopeLevels.join(', '))}</strong>` : ''}
+                      </div>
+                    </div>
+                    <span style="font-size:0.74rem; font-weight:700; color:${isLive ? '#059669' : 'var(--text-muted)'};">${esc(ws.note)}</span>
+                  </div>
+                  ${papers.length ? `
+                    <div style="display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:1px dashed var(--border-color);">
+                      ${papers.map((p) => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 10px; border-radius:10px; background:var(--bg-card, #ffffff); border:1px solid var(--border-color);">
+                          <div>
+                            <div style="font-weight:700; font-size:0.86rem;">${esc(p.subject)} <span class="badge badge-info" style="font-size:0.66rem; margin-left:4px;">${esc(p.levelOrClass || 'All')}</span></div>
+                            <div style="font-size:0.72rem; color:var(--text-muted);">Max ${esc(p.maxMarks ?? 100)} &bull; Pass ${esc(p.passMarks ?? 33)}</div>
+                          </div>
+                          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            ${isLive ? `
+                              <button type="button" class="btn btn-secondary btn-sm btn-my-duty-att" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="user-check"></i> Attendance</button>
+                              <button type="button" class="btn btn-primary btn-sm btn-my-duty-marks" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="pen-line"></i> Enter Marks</button>
+                            ` : `
+                              <button type="button" class="btn btn-secondary btn-sm" disabled><i data-lucide="lock"></i> ${ws.state === 'upcoming' ? 'Not Started Yet' : 'Window Closed'}</button>
+                            `}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : '<div style="font-size:0.8rem; color:var(--text-muted);">No matching exam papers linked for this date yet.</div>'}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div style="text-align:center; padding:30px; color:var(--text-muted);">No invigilation duties currently assigned to you.</div>'}
+      </div>
+    `;
+  }
+
+  static bindMyInvigilatorDutiesEvents(container, user = null, onSaved = null) {
+    const checkLiveDutyPaper = (dutyId, paperId) => {
+      const myDuties = this._getMyInvigilatorDuties(user || authService.getCurrentUser() || {}, false);
+      const duty = myDuties.find((d) => String(d.id) === String(dutyId));
+      if (!duty) {
+        UIComponents.showToast('You are not assigned to this duty.', 'error');
+        return null;
+      }
+      const ws = this._getDutyWindowStatus(duty);
+      if (ws.state !== 'live') {
+        UIComponents.showToast(`Action locked — ${ws.note}.`, 'warning');
+        return null;
+      }
+      const paper = this._getDutyPapers(duty).find((x) => String(x.id) === String(paperId));
+      if (!paper) {
+        UIComponents.showToast('This paper is outside your assigned hall.', 'error');
+        return null;
+      }
+      return paper;
+    };
+    const setRefresh = () => {
+      this._onDutiesChanged = typeof onSaved === 'function' ? onSaved : () => this.loadContextForDuties();
+    };
+    container.querySelectorAll('.btn-my-duty-att').forEach((b) => b.addEventListener('click', () => {
+      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
+      if (p) { setRefresh(); this.openExamAttendanceModal(p); }
+    }));
+    container.querySelectorAll('.btn-my-duty-marks').forEach((b) => b.addEventListener('click', () => {
+      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
+      if (p) { setRefresh(); this.openMarksEntryModal(p); }
+    }));
+  }
+
   static _getAllowedSubTabs() {
     const allTabs = ['halls', 'timetable', 'seating', 'fees', 'tickets', 'marks', 'invigilators', 'quran', 'qpaper'];
     const user = authService.getCurrentUser() || {};
@@ -1262,11 +1402,8 @@ export class ExamLogisticsModule {
       return allTabs;
     }
     if (PermissionEngine.isExamFeeOnlyFinance(user)) {
-      const allowed = ['fees'];
-      // Show Invigilators tab strictly when this user has an active (live or upcoming) duty assigned
-      const activeDuties = this._getMyInvigilatorDuties(user, true);
-      if (activeDuties.length > 0) allowed.push('invigilators');
-      return allowed;
+      // Invigilation duties moved to the dedicated "My Duties & Tasks" tab (#/duties)
+      return ['fees'];
     }
     const examsPerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exams')
@@ -1274,7 +1411,7 @@ export class ExamLogisticsModule {
     if (examsPerm === 'full' || examsPerm === 'view') {
       return allTabs;
     }
-    // Finance / Accountant / Exam-Fee-Only staff: show Exam Fees (+ Invigilators only if assigned an active duty)
+    // Finance / Accountant / Exam-Fee-Only staff: Exam Fees only (invigilation is in My Duties & Tasks)
     const allowed = [];
     const examFeePerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exam_fees')
@@ -1282,8 +1419,6 @@ export class ExamLogisticsModule {
     if (['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view') {
       allowed.push('fees');
     }
-    const activeDuties = this._getMyInvigilatorDuties(user, true);
-    if (activeDuties.length > 0) allowed.push('invigilators');
     return allowed.length ? allowed : ['fees'];
   }
 
@@ -1514,72 +1649,10 @@ export class ExamLogisticsModule {
     const user = authService.getCurrentUser() || {};
     const isAdmin = this._isAdminUser();
 
-    // Non-admin assigned invigilator (e.g., Hashim during assigned duty):
+    // Non-admin assigned invigilator (e.g., teacher during assigned duty):
     // Show ONLY their own duties with live time-window gated Conduct Exam (Attendance + Marks).
     if (!isAdmin) {
-      const myDuties = this._getMyInvigilatorDuties(user, false);
-      return `
-        <div class="card">
-          <div class="card-header ind-roster-header">
-            <div class="ind-roster-header-inner">
-              <div class="ind-roster-heading">
-                <h3 class="card-title">My Invigilation Duties</h3>
-                <p class="card-desc" style="margin-top:2px;">Exam Attendance &amp; Marks Entry unlock <strong>only during your scheduled exam window</strong> (15 min before start until 30 min after end).</p>
-              </div>
-              <span class="badge badge-info">${myDuties.filter((d) => this._getDutyWindowStatus(d).state !== 'ended').length} Active / Upcoming</span>
-            </div>
-          </div>
-          ${myDuties.length ? `
-            <div style="display:flex; flex-direction:column; gap:12px;">
-              ${myDuties.map((duty) => {
-                const ws = this._getDutyWindowStatus(duty);
-                const isLive = ws.state === 'live';
-                const scopeLevels = this._getDutyLevelScope(duty);
-                const papers = this._getDutyPapers(duty);
-                const badgeCls = ws.state === 'live' ? 'badge-success' : (ws.state === 'upcoming' ? 'badge-info' : 'badge-secondary');
-                return `
-                  <div style="border:1.5px solid ${isLive ? '#10b981' : 'var(--border-color)'}; border-radius:14px; padding:14px 16px; background:${isLive ? 'rgba(16,185,129,0.06)' : 'var(--bg-subtle, #f8fafc)'};">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-                      <div>
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                          <span style="font-weight:800; font-size:1rem; color:var(--text-main);">${esc(duty.hallName || 'Assigned Hall')}</span>
-                          <span class="badge ${badgeCls}">${esc(ws.label)}</span>
-                          <span class="badge badge-secondary" style="font-size:0.7rem;">${esc(duty.roleLabel || 'Invigilator')}</span>
-                          ${scopeLevels.length ? `<span class="badge badge-info" style="font-size:0.7rem;">${esc(scopeLevels.join(' & '))}</span>` : ''}
-                        </div>
-                        <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;">
-                          <strong>${esc(duty.examDate ? formatDateDDMMYYYY(duty.examDate) : '—')}</strong>${duty.startTime ? ` &bull; ${esc(fmtTimeRange(duty.startTime, duty.endTime))}` : ''} &bull; ${esc(duty.subject || 'General Duty')}${scopeLevels.length ? ` &bull; <strong>${esc(scopeLevels.join(', '))}</strong>` : ''}
-                        </div>
-                      </div>
-                      <span style="font-size:0.74rem; font-weight:700; color:${isLive ? '#059669' : 'var(--text-muted)'};">${esc(ws.note)}</span>
-                    </div>
-                    ${papers.length ? `
-                      <div style="display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:1px dashed var(--border-color);">
-                        ${papers.map((p) => `
-                          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 10px; border-radius:10px; background:var(--bg-card, #ffffff); border:1px solid var(--border-color);">
-                            <div>
-                              <div style="font-weight:700; font-size:0.86rem;">${esc(p.subject)} <span class="badge badge-info" style="font-size:0.66rem; margin-left:4px;">${esc(p.levelOrClass || 'All')}</span></div>
-                              <div style="font-size:0.72rem; color:var(--text-muted);">Max ${esc(p.maxMarks ?? 100)} &bull; Pass ${esc(p.passMarks ?? 33)}</div>
-                            </div>
-                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                              ${isLive ? `
-                                <button type="button" class="btn btn-secondary btn-sm btn-my-duty-att" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="user-check"></i> Attendance</button>
-                                <button type="button" class="btn btn-primary btn-sm btn-my-duty-marks" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="pen-line"></i> Enter Marks</button>
-                              ` : `
-                                <button type="button" class="btn btn-secondary btn-sm" disabled><i data-lucide="lock"></i> ${ws.state === 'upcoming' ? 'Not Started Yet' : 'Window Closed'}</button>
-                              `}
-                            </div>
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : '<div style="font-size:0.8rem; color:var(--text-muted);">No matching exam papers linked for this date yet.</div>'}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : '<div style="text-align:center; padding:30px; color:var(--text-muted);">No invigilation duties currently assigned to you.</div>'}
-        </div>
-      `;
+      return this.renderMyInvigilatorDutiesMarkup(user);
     }
 
     const clashIds = new Set();
@@ -2052,33 +2125,7 @@ export class ExamLogisticsModule {
     });
 
     // Assigned Invigilator Live-Window Conduct & Marking Actions
-    const checkLiveDutyPaper = (dutyId, paperId) => {
-      const myDuties = this._getMyInvigilatorDuties(authService.getCurrentUser() || {}, false);
-      const duty = myDuties.find((d) => String(d.id) === String(dutyId));
-      if (!duty) {
-        UIComponents.showToast('You are not assigned to this duty.', 'error');
-        return null;
-      }
-      const ws = this._getDutyWindowStatus(duty);
-      if (ws.state !== 'live') {
-        UIComponents.showToast(`Action locked — ${ws.note}.`, 'warning');
-        return null;
-      }
-      const paper = this._getDutyPapers(duty).find((x) => String(x.id) === String(paperId));
-      if (!paper) {
-        UIComponents.showToast('This paper is outside your assigned hall.', 'error');
-        return null;
-      }
-      return paper;
-    };
-    container.querySelectorAll('.btn-my-duty-att').forEach((b) => b.addEventListener('click', () => {
-      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
-      if (p) this.openExamAttendanceModal(p);
-    }));
-    container.querySelectorAll('.btn-my-duty-marks').forEach((b) => b.addEventListener('click', () => {
-      const p = checkLiveDutyPaper(b.dataset.did, b.dataset.pid);
-      if (p) this.openMarksEntryModal(p);
-    }));
+    this.bindMyInvigilatorDutiesEvents(container, authService.getCurrentUser() || {}, () => this.render(this._container));
   }
 
   static openExamFeeConfigModal() {
@@ -2990,7 +3037,8 @@ export class ExamLogisticsModule {
 
       UIComponents.closeModal();
       UIComponents.showToast(`Exam attendance saved: ${students.length - abCount} Present, ${abCount} Absent (locked in marks entry).`, 'success');
-      await this.render(this._container);
+      if (this._onDutiesChanged) await this._onDutiesChanged();
+      else await this.render(this._container);
     });
     UIComponents.refreshIcons();
   }
@@ -3123,7 +3171,8 @@ export class ExamLogisticsModule {
           : `Saved draft for ${saved} student(s).`,
         'success'
       );
-      await this.render(this._container);
+      if (this._onDutiesChanged) await this._onDutiesChanged();
+      else await this.render(this._container);
     };
 
     document.getElementById('btn-mk-save-draft')?.addEventListener('click', () => saveMarks('marks_draft'));

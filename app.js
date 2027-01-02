@@ -21,6 +21,7 @@ import { UsersModule } from './users-module.js';
 import { AdminModule } from './admin-module.js';
 import { InstitutionModule } from './institution-module.js';
 import { MyWorkModule } from './my-work-module.js';
+import { DutiesModule } from './duties-module.js';
 import { AttendanceModule } from './attendance-module.js?v=7';
 import { StudentModule } from './student-module.js';
 import { DormitoriesModule } from './dormitories-module.js';
@@ -344,6 +345,7 @@ if (!window._tgcisPresenceTimer) {
         title: 'Campus Core',
         items: [
           { id: 'dashboard', label: 'Overview Dashboard', icon: 'layout-dashboard', module: 'dashboard' },
+          { id: 'duties', label: (user.isSuperAdmin || ['super_admin', 'central_admin', 'admin', 'principal', 'academic_director', 'deputy_director', 'coordinator'].includes(String(user.role || '').toLowerCase())) ? 'Staff Duties & Tasks' : 'My Duties & Tasks', icon: 'clipboard-list', module: 'duties' },
           { id: 'my-work', label: 'Staff Workspace', icon: 'briefcase', module: 'my-work' },
           { id: 'admissions-entry', label: 'Admission Entry', icon: 'clipboard-pen', module: 'admissions-entry' }
         ]
@@ -430,6 +432,10 @@ if (!window._tgcisPresenceTimer) {
           <a href="#/examinations" class="mobile-nav-item" data-module="examinations">
             <i data-lucide="indian-rupee"></i>
             <span>Exam Fees</span>
+          </a>
+          <a href="#/duties" class="mobile-nav-item" data-module="duties">
+            <i data-lucide="clipboard-list"></i>
+            <span>My Duties</span>
           </a>
         `;
       } else {
@@ -1510,6 +1516,7 @@ if (!window._tgcisPresenceTimer) {
 
     const moduleLabels = {
       'dashboard': 'Overview Dashboard',
+      'duties': 'My Duties & Tasks',
       'my-work': 'Staff Workspace',
       'admissions-entry': 'Admission Entry',
       'students': 'Student Directory',
@@ -1534,6 +1541,7 @@ if (!window._tgcisPresenceTimer) {
 
     const moduleSubtitles = {
       'dashboard': 'Live institutional operational overview',
+      'duties': 'Assigned tasks, duties & exam invigilation',
       'my-work': 'Assigned periods, duties, attendance & tasks',
       'admissions-entry': 'Applications, entrance scoring & intake desk',
       'students': 'Registrations, profiles, edits & exports',
@@ -1609,6 +1617,9 @@ if (!window._tgcisPresenceTimer) {
     switch (moduleName) {
       case 'dashboard':
         await this.renderDashboard(viewport);
+        break;
+      case 'duties':
+        await DutiesModule.render(viewport);
         break;
       case 'my-work':
         await MyWorkModule.render(viewport);
