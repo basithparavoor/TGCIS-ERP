@@ -30,6 +30,22 @@ function fmtTs(iso) {
   return formatDateTime12h(iso);
 }
 
+function getInitials(name) {
+  const parts = String(name || 'ST').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'ST';
+}
+
+function renderStudentAvatar(name, photo, size = 38) {
+  const safeName = esc(name || 'Student');
+  const initials = esc(getInitials(name));
+  const cleanPhoto = String(photo || '').trim();
+  const baseStyle = `width:${size}px; height:${size}px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-size:${Math.round(size * 0.34)}px; font-weight:800; color:#1A659F; background:#e0f2fe; border:1.5px solid #bae6fd; overflow:hidden;`;
+  if (cleanPhoto) {
+    return `<span class="sick-stu-avatar" data-photo="${esc(cleanPhoto)}" data-name="${safeName}" title="Click to preview photo" style="${baseStyle} cursor:pointer;"><img src="${esc(cleanPhoto)}" alt="${safeName}" style="width:100%; height:100%; object-fit:cover; object-position:top; display:block;" onerror="this.remove(); this.parentElement.textContent='${initials}'; this.parentElement.style.cursor='default';"></span>`;
+  }
+  return `<span style="${baseStyle}">${initials}</span>`;
+}
+
 export class SickbayModule {
   static _students = [];
   static _dorms = [];
@@ -71,6 +87,9 @@ export class SickbayModule {
       .sort((a, b) => new Date(b.markedAt || b.createdAt || 0) - new Date(a.markedAt || a.createdAt || 0));
 
     const dormMap = new Map(this._dorms.map((d) => [d.id, d.roomName]));
+    const stuById = new Map(this._students.map((s) => [s.id, s]));
+    const stuByAdm = new Map(this._students.map((s) => [String(s.admissionNo || '').toLowerCase(), s]).filter(([k]) => k));
+    const findStuForLog = (l) => stuById.get(l.studentId) || stuByAdm.get(String(l.admissionNo || '').toLowerCase()) || null;
     const sickStudents = this._students.filter((s) => Boolean(s.isSick));
     const recoveredCount = this._logs.filter((l) => l.status === 'recovered').length;
 
@@ -175,11 +194,18 @@ export class SickbayModule {
                   </tr>
                 </thead>
                 <tbody>
-                  ${pagedList.length ? pagedList.map((l) => `
+                  ${pagedList.length ? pagedList.map((l) => {
+                    const ls = findStuForLog(l);
+                    return `
                     <tr>
                       <td>
-                        <div style="font-weight:700;">${esc(l.studentName || '—')}</div>
-                        <div style="font-size:0.74rem; color:var(--text-muted);">${esc(l.admissionNo || '')}</div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          ${renderStudentAvatar(l.studentName || ls?.fullName, ls?.photo, 36)}
+                          <div>
+                            <div style="font-weight:700;">${esc(l.studentName || '—')}</div>
+                            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(l.admissionNo || '')}</div>
+                          </div>
+                        </div>
                       </td>
                       <td><strong>${esc(l.reason || '—')}</strong></td>
                       <td style="max-width:220px;">${esc(l.notes || '—')}</td>
@@ -187,17 +213,23 @@ export class SickbayModule {
                       <td style="font-size:0.8rem;"><div>${esc(l.markedBy || 'Staff')}</div><div style="color:var(--text-muted);">${fmtTs(l.markedAt || l.createdAt)}</div></td>
                       <td style="font-size:0.8rem;">${l.recoveredAt ? fmtTs(l.recoveredAt) : '—'}</td>
                     </tr>
-                  `).join('') : `<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No medical cases logged yet.</td></tr>`}
+                  `;
+                  }).join('') : `<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No medical cases logged yet.</td></tr>`}
                 </tbody>
               </table>
             </div>
             <div class="ind-mobile-list ind-mode-active">
-              ${pagedList.length ? pagedList.map((l) => `
+              ${pagedList.length ? pagedList.map((l) => {
+                const ls = findStuForLog(l);
+                return `
                 <div class="ind-mobile-row">
                   <div class="ind-mobile-row-top">
-                    <div>
-                      <div class="ind-mobile-row-title">${esc(l.studentName || '—')}</div>
-                      <div class="ind-mobile-row-sub">${esc(l.reason || '')}${l.notes ? ' · ' + esc(l.notes) : ''}</div>
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      ${renderStudentAvatar(l.studentName || ls?.fullName, ls?.photo, 38)}
+                      <div style="min-width:0;">
+                        <div class="ind-mobile-row-title">${esc(l.studentName || '—')}</div>
+                        <div class="ind-mobile-row-sub">${esc(l.reason || '')}${l.notes ? ' · ' + esc(l.notes) : ''}</div>
+                      </div>
                     </div>
                     <span class="badge ${l.status === 'recovered' ? 'badge-success' : 'badge-danger'}">${l.status === 'recovered' ? 'Recovered' : 'Sick'}</span>
                   </div>
@@ -206,7 +238,8 @@ export class SickbayModule {
                     <span>${l.recoveredAt ? 'Recovered: ' + fmtTs(l.recoveredAt) : esc(l.markedBy || '')}</span>
                   </div>
                 </div>
-              `).join('') : '<div style="padding:24px; text-align:center; color:var(--text-muted);">No medical cases logged yet.</div>'}
+              `;
+              }).join('') : '<div style="padding:24px; text-align:center; color:var(--text-muted);">No medical cases logged yet.</div>'}
             </div>
           ` : `
             <div class="table-responsive ind-desktop-table-wrap ind-mode-active">
@@ -227,8 +260,13 @@ export class SickbayModule {
                     return `
                       <tr>
                         <td>
-                          <div style="font-weight:700;">${esc(s.fullName)}</div>
-                          <div style="font-size:0.74rem; color:var(--text-muted);">${esc(s.level || 'No Level')} · ${esc(s.grade || 'No class')}</div>
+                          <div style="display:flex; align-items:center; gap:10px;">
+                            ${renderStudentAvatar(s.fullName, s.photo, 38)}
+                            <div>
+                              <div style="font-weight:700;">${esc(s.fullName)}</div>
+                              <div style="font-size:0.74rem; color:var(--text-muted);">${esc(s.level || 'No Level')} · ${esc(s.grade || 'No class')}</div>
+                            </div>
+                          </div>
                         </td>
                         <td><span class="tms-id-badge">${esc(s.admissionNo || '—')}</span></td>
                         <td style="font-size:0.82rem;">${room ? `${esc(room)}${s.dormSeatNo ? ' (' + esc(s.dormSeatNo) + ')' : ''}` : '—'}</td>
@@ -258,9 +296,12 @@ export class SickbayModule {
               ${pagedList.length ? pagedList.map((s) => `
                 <div class="ind-mobile-row">
                   <div class="ind-mobile-row-top">
-                    <div>
-                      <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
-                      <div class="ind-mobile-row-sub">${esc(s.level || 'No Level')} · ${esc(s.admissionNo || '')}</div>
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      ${renderStudentAvatar(s.fullName, s.photo, 40)}
+                      <div style="min-width:0;">
+                        <div class="ind-mobile-row-title">${esc(s.fullName)}</div>
+                        <div class="ind-mobile-row-sub">${esc(s.level || 'No Level')} · ${esc(s.admissionNo || '')}</div>
+                      </div>
                     </div>
                     <span class="badge ${s.isSick ? 'badge-danger' : 'badge-success'}">${s.isSick ? esc(s.sickReason || 'Sick') : 'Fit'}</span>
                   </div>
@@ -334,6 +375,21 @@ export class SickbayModule {
       }, 220);
     });
 
+    container.querySelectorAll('.sick-stu-avatar[data-photo]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = el.dataset.photo;
+        const name = el.dataset.name || 'Student Photo';
+        if (!url) return;
+        UIComponents.openModal({
+          title: name,
+          bodyHtml: `<div style="display:flex; justify-content:center; align-items:center; padding:6px;"><img src="${esc(url)}" alt="${esc(name)}" style="max-width:100%; max-height:68vh; border-radius:14px; object-fit:contain; box-shadow:0 12px 30px rgba(15,23,42,0.2);"></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" data-modal-close>Close</button>`,
+          maxWidth: '460px'
+        });
+      });
+    });
+
     container.querySelectorAll('[data-mark-sick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const s = this._students.find((x) => x.id === btn.dataset.markSick);
@@ -356,8 +412,16 @@ export class SickbayModule {
 
   static openMarkSickModal(student) {
     const bodyHtml = `
-      <div style="font-size:0.86rem; color:var(--text-muted); margin-bottom:12px;">
-        Mark <strong style="color:var(--text-main);">${esc(student.fullName)}</strong> (${esc(student.admissionNo)}) as Sick / Resting.
+      <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-subtle, #f8fafc); margin-bottom:14px;">
+        ${renderStudentAvatar(student.fullName, student.photo, 52)}
+        <div style="min-width:0;">
+          <div style="font-weight:800; font-size:0.98rem; color:var(--text-main);">${esc(student.fullName)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+            <span class="font-mono" style="font-weight:700; color:#1A659F;">${esc(student.admissionNo || '—')}</span>
+            · ${esc(student.level || 'No Level')}${student.grade ? ` · ${esc(student.grade)}` : ''}
+          </div>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">Mark as Sick / Resting and log care notes below.</div>
+        </div>
       </div>
       <div style="margin-bottom:12px;">
         <div class="form-label" style="margin-bottom:6px;">Quick Symptom Presets</div>
@@ -378,7 +442,7 @@ export class SickbayModule {
       title: `Mark Student Sick — ${student.fullName}`,
       bodyHtml,
       footerHtml: `
-        <button type="button" class="btn btn-secondary" onclick="document.getElementById('global-modal-close').click()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-sick-save" style="background:#dc2626; border-color:#dc2626;">Confirm Sick Status</button>
       `,
       maxWidth: '520px'
