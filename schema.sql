@@ -1317,15 +1317,15 @@ CREATE POLICY "student_leaves_manage" ON student_leaves FOR ALL TO anon, authent
 -- ============================================================================
 -- Group of Schools Multi-Branch Schema Additions
 -- ============================================================================
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE students ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE staff ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE facilities ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE invoices ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE student_leaves ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE admissions_applications ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
-ALTER TABLE notices ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tps';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE facilities ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE student_leaves ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE admissions_applications ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
+ALTER TABLE notices ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
 
 
 

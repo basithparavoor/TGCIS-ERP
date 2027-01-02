@@ -67,6 +67,24 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgc
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS custom_modules JSONB;
 ALTER TABLE public.staff ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT 'tgcis';
 
+-- 5. Migrate legacy 'tps' default campus IDs to 'tgcis' (TGCIS-MAJHIKHANDA)
+--    across core tables so no user (including Super Admin) or new record shows 'tps'.
+DO $$
+DECLARE
+  v_tbl TEXT;
+BEGIN
+  FOREACH v_tbl IN ARRAY ARRAY[
+    'profiles', 'students', 'staff', 'facilities', 'invoices',
+    'attendance_records', 'student_leaves', 'admissions_applications', 'notices'
+  ] LOOP
+    IF to_regclass('public.' || v_tbl) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS school_id TEXT DEFAULT ''tgcis''', v_tbl);
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN school_id SET DEFAULT ''tgcis''', v_tbl);
+      EXECUTE format('UPDATE public.%I SET school_id = ''tgcis'' WHERE school_id IS NULL OR trim(school_id) = '''' OR lower(trim(school_id)) = ''tps''', v_tbl);
+    END IF;
+  END LOOP;
+END $$;
+
 UPDATE public.profiles
 SET
   role = 'finance',
