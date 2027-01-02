@@ -160,10 +160,10 @@ DROP POLICY IF EXISTS "exam_marks_select" ON public.exam_marks;
 CREATE POLICY "exam_marks_select" ON public.exam_marks FOR SELECT TO authenticated, anon USING (true);
 DROP POLICY IF EXISTS "exam_marks_manage" ON public.exam_marks;
 CREATE POLICY "exam_marks_manage" ON public.exam_marks FOR ALL TO authenticated USING (
-    public.has_role(ARRAY['admin','principal','coordinator','teacher','super_admin'])
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','finance','accountant','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 ) WITH CHECK (
-    public.has_role(ARRAY['admin','principal','coordinator','teacher','super_admin'])
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','finance','accountant','super_admin'])
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 );
 GRANT ALL ON TABLE public.exam_marks TO authenticated;

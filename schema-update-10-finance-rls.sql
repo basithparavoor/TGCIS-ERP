@@ -29,6 +29,30 @@ CREATE POLICY "exam_fee_payments_manage" ON public.exam_fee_payments FOR ALL TO 
     OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
 );
 
+-- 2b. Include 'finance' & 'accountant' in exam_marks_manage & exam_attendance (when assigned invigilation duty)
+DROP POLICY IF EXISTS "exam_marks_manage" ON public.exam_marks;
+CREATE POLICY "exam_marks_manage" ON public.exam_marks FOR ALL TO authenticated USING (
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','finance','accountant','super_admin'])
+    OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
+) WITH CHECK (
+    public.has_role(ARRAY['admin','principal','coordinator','teacher','finance','accountant','super_admin'])
+    OR lower(COALESCE(auth.jwt()->>'email', '')) = lower('cmbasith786@gmail.com')
+);
+
+DO $$
+BEGIN
+  IF to_regclass('public.exam_attendance') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS "exam_attendance_manage" ON public.exam_attendance';
+    EXECUTE 'CREATE POLICY "exam_attendance_manage" ON public.exam_attendance FOR ALL TO authenticated USING (
+      public.has_role(ARRAY[''admin'',''principal'',''coordinator'',''teacher'',''finance'',''accountant'',''super_admin''])
+      OR lower(COALESCE(auth.jwt()->>''email'', '''')) = lower(''cmbasith786@gmail.com'')
+    ) WITH CHECK (
+      public.has_role(ARRAY[''admin'',''principal'',''coordinator'',''teacher'',''finance'',''accountant'',''super_admin''])
+      OR lower(COALESCE(auth.jwt()->>''email'', '''')) = lower(''cmbasith786@gmail.com'')
+    )';
+  END IF;
+END $$;
+
 -- 3. Map "Finance & Accounts" to 'finance' (explicit Accountant/Cashier/Bursar still -> 'accountant')
 CREATE OR REPLACE FUNCTION public._map_staff_role(p_role TEXT, p_designation TEXT)
 RETURNS TEXT LANGUAGE plpgsql IMMUTABLE AS $$

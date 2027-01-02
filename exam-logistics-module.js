@@ -389,7 +389,7 @@ export class ExamLogisticsModule {
             <i data-lucide="clipboard-check"></i><span>Marks &amp; Results</span><span class="tab-badge">${this._timetable.filter((t) => t.marksStatus === 'published').length}</span>
           </button>` : ''}
           ${showTab('invigilators') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'invigilators' ? 'active' : ''}" data-exlog-tab="invigilators">
-            <i data-lucide="user-check"></i><span>Invigilators</span><span class="tab-badge">${this._invigilators.length}</span>
+            <i data-lucide="user-check"></i><span>${isFeeOnlyUser ? 'My Invigilation Duty' : 'Invigilators'}</span><span class="tab-badge">${isFeeOnlyUser ? this._getMyInvigilatorDuties(authService.getCurrentUser() || {}, true).length : this._invigilators.length}</span>
           </button>` : ''}
           ${showTab('quran') ? `<button type="button" class="tms-tab-pill ${this._subTab === 'quran' ? 'active' : ''}" data-exlog-tab="quran">
             <i data-lucide="book-open"></i><span>Quran &amp; Hifz Exam</span>
@@ -967,6 +967,132 @@ export class ExamLogisticsModule {
     return this._feePayments.find((p) => p.studentId === studentId && p.term === term && p.status === 'paid') || null;
   }
 
+  static _parseLocalTimeMinutes(t) {
+    const s = String(t || '').trim();
+    if (!s) return null;
+    const m12 = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (m12) {
+      let hh = parseInt(m12[1], 10) % 12;
+      if (m12[3].toUpperCase() === 'PM') hh += 12;
+      return hh * 60 + parseInt(m12[2], 10);
+    }
+    const m24 = s.match(/^(\d{1,2}):(\d{2})/);
+    if (m24) return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+    return null;
+  }
+
+  static _getDutyWindowStatus(duty) {
+    const dStr = String(duty?.examDate || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+      return { state: 'upcoming', label: 'Date Pending', note: 'Exam date not scheduled yet' };
+    }
+    const [yy, mm, dd] = dStr.split('-').map(Number);
+    const now = new Date();
+    const sMin = this._parseLocalTimeMinutes(duty?.startTime);
+    const eMin = this._parseLocalTimeMinutes(duty?.endTime);
+
+    let startMs;
+    let endMs;
+    if (sMin !== null) {
+      // Allow opening 15 minutes before exam start
+      startMs = new Date(yy, mm - 1, dd, 0, sMin - 15, 0, 0).getTime();
+      const effEndMin = eMin !== null && eMin > sMin ? eMin : sMin + 120;
+      // Allow wrapping up & entering marks up to 30 minutes after exam end
+      endMs = new Date(yy, mm - 1, dd, 0, effEndMin + 30, 0, 0).getTime();
+    } else {
+      startMs = new Date(yy, mm - 1, dd, 0, 0, 0, 0).getTime();
+      endMs = new Date(yy, mm - 1, dd, 23, 59, 59, 999).getTime();
+    }
+
+    const nowMs = now.getTime();
+    if (nowMs < startMs) {
+      const openTime = sMin !== null ? formatTime12h(new Date(startMs).toISOString()) : formatDateDDMMYYYY(dStr);
+      return { state: 'upcoming', label: 'Upcoming', note: `Opens ${formatDateDDMMYYYY(dStr)}${sMin !== null ? ` at ${openTime}` : ''}` };
+    }
+    if (nowMs > endMs) {
+      return { state: 'ended', label: 'Ended', note: 'Duty window closed' };
+    }
+    return { state: 'live', label: 'Live Now', note: 'Exam & marking unlocked now' };
+  }
+
+  static _getMyInvigilatorDuties(user = null, activeOnly = false) {
+    const u = user || authService.getCurrentUser() || {};
+    const uId = String(u.id || '').trim();
+    const uEmail = String(u.email || '').toLowerCase().trim();
+    const uName = String(u.name || '').toLowerCase().trim();
+    const isMatch = (id, email, name) =>
+      (uId && id && String(id).trim() === uId) ||
+      (uEmail && email && String(email).toLowerCase().trim() === uEmail) ||
+      (uName && name && String(name).toLowerCase().trim() === uName);
+
+    const out = [];
+    const seen = new Set();
+    const pushDuty = (d) => {
+      const key = `${d.examDate || ''}|${d.hallId || ''}|${String(d.subject || '').toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(d);
+    };
+
+    (this._invigilators || []).forEach((inv) => {
+      if (isMatch(inv.staffId || inv.invigilatorId, inv.staffEmail || inv.email || inv.invigilatorEmail, inv.staffName || inv.invigilatorName)) {
+        pushDuty({
+          id: inv.id,
+          source: 'inv',
+          hallId: inv.hallId || '',
+          hallName: inv.hallName || '—',
+          roleLabel: inv.roleLabel || 'Invigilator',
+          subject: inv.subject || 'General Duty',
+          examDate: inv.examDate || '',
+          startTime: inv.startTime || '',
+          endTime: inv.endTime || ''
+        });
+      }
+    });
+
+    // Also pick up duties assigned via Daily Hall Arrangement -> Invigilator dropdown
+    (this._arrangements || []).forEach((arr) => {
+      const invMap = arr?.invigilators || {};
+      Object.entries(invMap).forEach(([hallId, entry]) => {
+        if (!entry) return;
+        if (isMatch(entry.id || entry.staffId, entry.email || entry.staffEmail, entry.name || entry.staffName)) {
+          const hallObj = (this._halls || []).find((h) => h.id === hallId);
+          const dayPapers = (this._timetable || []).filter((p) => p.examDate === arr.examDate);
+          const sTime = dayPapers.map((p) => p.startTime).filter(Boolean).sort()[0] || '';
+          const eTime = dayPapers.map((p) => p.endTime).filter(Boolean).sort().slice(-1)[0] || '';
+          pushDuty({
+            id: `arr_${arr.examDate}_${hallId}`,
+            source: 'arr',
+            hallId,
+            hallName: hallObj ? `${hallObj.hallName} (${hallObj.hallCode})` : hallId,
+            roleLabel: 'Hall Invigilator',
+            subject: Array.from(new Set(dayPapers.map((p) => p.subject).filter(Boolean))).join(', ') || 'General Duty',
+            examDate: arr.examDate || '',
+            startTime: sTime,
+            endTime: eTime
+          });
+        }
+      });
+    });
+
+    out.sort((a, b) => `${a.examDate || ''} ${a.startTime || ''}`.localeCompare(`${b.examDate || ''} ${b.startTime || ''}`));
+    if (activeOnly) {
+      return out.filter((d) => this._getDutyWindowStatus(d).state !== 'ended');
+    }
+    return out;
+  }
+
+  static _getDutyPapers(duty) {
+    const dDate = String(duty?.examDate || '').trim();
+    const subjRaw = String(duty?.subject || '').trim().toLowerCase();
+    const isGeneral = !subjRaw || subjRaw === 'general duty';
+    const dayPapers = (this._timetable || []).filter((p) => !dDate || p.examDate === dDate);
+    if (isGeneral) return dayPapers;
+    const subjParts = subjRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    const exact = dayPapers.filter((p) => subjParts.includes(String(p.subject || '').trim().toLowerCase()));
+    return exact.length ? exact : dayPapers;
+  }
+
   static _getAllowedSubTabs() {
     const allTabs = ['halls', 'timetable', 'seating', 'fees', 'tickets', 'marks', 'invigilators', 'quran', 'qpaper'];
     const user = authService.getCurrentUser() || {};
@@ -976,14 +1102,9 @@ export class ExamLogisticsModule {
     }
     if (PermissionEngine.isExamFeeOnlyFinance(user)) {
       const allowed = ['fees'];
-      const uEmail = String(user.email || '').toLowerCase().trim();
-      const uName = String(user.name || '').toLowerCase().trim();
-      const hasDuty = (this._invigilators || []).some((inv) =>
-        (user.id && String(inv.staffId || inv.invigilatorId || '') === String(user.id)) ||
-        (uEmail && String(inv.email || inv.invigilatorEmail || '').toLowerCase().trim() === uEmail) ||
-        (uName && String(inv.staffName || inv.invigilatorName || '').toLowerCase().trim() === uName)
-      );
-      if (hasDuty) allowed.push('invigilators');
+      // Show Invigilators tab strictly when this user has an active (live or upcoming) duty assigned
+      const activeDuties = this._getMyInvigilatorDuties(user, true);
+      if (activeDuties.length > 0) allowed.push('invigilators');
       return allowed;
     }
     const examsPerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
@@ -992,7 +1113,7 @@ export class ExamLogisticsModule {
     if (examsPerm === 'full' || examsPerm === 'view') {
       return allTabs;
     }
-    // Finance / Accountant / Exam-Fee-Only staff: show Exam Fees (+ Invigilators automatically if assigned a duty)
+    // Finance / Accountant / Exam-Fee-Only staff: show Exam Fees (+ Invigilators only if assigned an active duty)
     const allowed = [];
     const examFeePerm = (typeof WindowPermissionsService !== 'undefined' && WindowPermissionsService?.getWindowPermission)
       ? WindowPermissionsService.getWindowPermission(user, 'exam_fees')
@@ -1000,14 +1121,8 @@ export class ExamLogisticsModule {
     if (['finance', 'accountant'].includes(role) || examFeePerm === 'full' || examFeePerm === 'view') {
       allowed.push('fees');
     }
-    const uEmail = String(user.email || '').toLowerCase().trim();
-    const uName = String(user.name || '').toLowerCase().trim();
-    const hasDuty = (this._invigilators || []).some((inv) =>
-      (user.id && String(inv.staffId || inv.invigilatorId || '') === String(user.id)) ||
-      (uEmail && String(inv.email || inv.invigilatorEmail || '').toLowerCase().trim() === uEmail) ||
-      (uName && String(inv.staffName || inv.invigilatorName || '').toLowerCase().trim() === uName)
-    );
-    if (hasDuty) allowed.push('invigilators');
+    const activeDuties = this._getMyInvigilatorDuties(user, true);
+    if (activeDuties.length > 0) allowed.push('invigilators');
     return allowed.length ? allowed : ['fees'];
   }
 
@@ -1235,6 +1350,75 @@ export class ExamLogisticsModule {
   /* TAB 5: Invigilators                                                */
   /* ------------------------------------------------------------------ */
   static _renderInvigilatorsView() {
+    const user = authService.getCurrentUser() || {};
+    const isAdmin = this._isAdminUser();
+
+    // Non-admin assigned invigilator (e.g., Hashim during assigned duty):
+    // Show ONLY their own duties with live time-window gated Conduct Exam (Attendance + Marks).
+    if (!isAdmin) {
+      const myDuties = this._getMyInvigilatorDuties(user, false);
+      return `
+        <div class="card">
+          <div class="card-header ind-roster-header">
+            <div class="ind-roster-header-inner">
+              <div class="ind-roster-heading">
+                <h3 class="card-title">My Invigilation Duties</h3>
+                <p class="card-desc" style="margin-top:2px;">Exam Attendance &amp; Marks Entry unlock <strong>only during your scheduled exam window</strong> (15 min before start until 30 min after end).</p>
+              </div>
+              <span class="badge badge-info">${myDuties.filter((d) => this._getDutyWindowStatus(d).state !== 'ended').length} Active / Upcoming</span>
+            </div>
+          </div>
+          ${myDuties.length ? `
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              ${myDuties.map((duty) => {
+                const ws = this._getDutyWindowStatus(duty);
+                const isLive = ws.state === 'live';
+                const papers = this._getDutyPapers(duty);
+                const badgeCls = ws.state === 'live' ? 'badge-success' : (ws.state === 'upcoming' ? 'badge-info' : 'badge-secondary');
+                return `
+                  <div style="border:1.5px solid ${isLive ? '#10b981' : 'var(--border-color)'}; border-radius:14px; padding:14px 16px; background:${isLive ? 'rgba(16,185,129,0.06)' : 'var(--bg-subtle, #f8fafc)'};">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+                      <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <span style="font-weight:800; font-size:1rem; color:var(--text-main);">${esc(duty.hallName || 'Assigned Hall')}</span>
+                          <span class="badge ${badgeCls}">${esc(ws.label)}</span>
+                          <span class="badge badge-secondary" style="font-size:0.7rem;">${esc(duty.roleLabel || 'Invigilator')}</span>
+                        </div>
+                        <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;">
+                          <strong>${esc(duty.examDate ? formatDateDDMMYYYY(duty.examDate) : '—')}</strong>${duty.startTime ? ` &bull; ${esc(fmtTimeRange(duty.startTime, duty.endTime))}` : ''} &bull; ${esc(duty.subject || 'General Duty')}
+                        </div>
+                      </div>
+                      <span style="font-size:0.74rem; font-weight:700; color:${isLive ? '#059669' : 'var(--text-muted)'};">${esc(ws.note)}</span>
+                    </div>
+                    ${papers.length ? `
+                      <div style="display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:1px dashed var(--border-color);">
+                        ${papers.map((p) => `
+                          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 10px; border-radius:10px; background:var(--bg-card, #ffffff); border:1px solid var(--border-color);">
+                            <div>
+                              <div style="font-weight:700; font-size:0.86rem;">${esc(p.subject)} <span class="badge badge-info" style="font-size:0.66rem; margin-left:4px;">${esc(p.levelOrClass || 'All')}</span></div>
+                              <div style="font-size:0.72rem; color:var(--text-muted);">Max ${esc(p.maxMarks ?? 100)} &bull; Pass ${esc(p.passMarks ?? 33)}</div>
+                            </div>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                              ${isLive ? `
+                                <button type="button" class="btn btn-secondary btn-sm btn-my-duty-att" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="user-check"></i> Attendance</button>
+                                <button type="button" class="btn btn-primary btn-sm btn-my-duty-marks" data-pid="${esc(p.id)}" data-did="${esc(duty.id)}"><i data-lucide="pen-line"></i> Enter Marks</button>
+                              ` : `
+                                <button type="button" class="btn btn-secondary btn-sm" disabled><i data-lucide="lock"></i> ${ws.state === 'upcoming' ? 'Not Started Yet' : 'Window Closed'}</button>
+                              `}
+                            </div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : '<div style="font-size:0.8rem; color:var(--text-muted);">No matching exam papers linked for this date yet.</div>'}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div style="text-align:center; padding:30px; color:var(--text-muted);">No invigilation duties currently assigned to you.</div>'}
+        </div>
+      `;
+    }
+
     const clashIds = new Set();
     for (let i = 0; i < this._invigilators.length; i++) {
       for (let j = i + 1; j < this._invigilators.length; j++) {
@@ -1703,6 +1887,32 @@ export class ExamLogisticsModule {
         ...this._invigilators.map((iv) => [iv.staffName, iv.roleLabel, iv.hallName, iv.subject, formatDateDDMMYYYY(iv.examDate), fmtTimeRange(iv.startTime, iv.endTime)])
       ]);
     });
+
+    // Assigned Invigilator Live-Window Conduct & Marking Actions
+    const checkLiveDuty = (dutyId) => {
+      const myDuties = this._getMyInvigilatorDuties(authService.getCurrentUser() || {}, false);
+      const duty = myDuties.find((d) => String(d.id) === String(dutyId));
+      if (!duty) {
+        UIComponents.showToast('You are not assigned to this duty.', 'error');
+        return false;
+      }
+      const ws = this._getDutyWindowStatus(duty);
+      if (ws.state !== 'live') {
+        UIComponents.showToast(`Action locked — ${ws.note}.`, 'warning');
+        return false;
+      }
+      return true;
+    };
+    container.querySelectorAll('.btn-my-duty-att').forEach((b) => b.addEventListener('click', () => {
+      if (!checkLiveDuty(b.dataset.did)) return;
+      const p = this._timetable.find((x) => x.id === b.dataset.pid);
+      if (p) this.openExamAttendanceModal(p);
+    }));
+    container.querySelectorAll('.btn-my-duty-marks').forEach((b) => b.addEventListener('click', () => {
+      if (!checkLiveDuty(b.dataset.did)) return;
+      const p = this._timetable.find((x) => x.id === b.dataset.pid);
+      if (p) this.openMarksEntryModal(p);
+    }));
   }
 
   static openExamFeeConfigModal() {
