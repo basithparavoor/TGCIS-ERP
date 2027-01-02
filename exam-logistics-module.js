@@ -2886,7 +2886,7 @@ export class ExamLogisticsModule {
     })();
 
     return `
-      <div style="box-sizing:border-box; width:100%; min-height:277mm; padding:10mm 12mm 7mm; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} display:flex; flex-direction:column; justify-content:space-between; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div style="box-sizing:border-box; width:100%; height:266mm; max-height:266mm; overflow:hidden; padding:2mm 2mm 0; background:#FFFFFF; color:${BLUE}; font-family:'Anek Malayalam',system-ui,sans-serif; ${isLast ? '' : 'page-break-after:always; break-after:page;'} page-break-inside:avoid; break-inside:avoid; display:flex; flex-direction:column; justify-content:space-between; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
         <div>
 
         <!-- Perfectly Centered Single-Color Royal Blue Brand Header -->
