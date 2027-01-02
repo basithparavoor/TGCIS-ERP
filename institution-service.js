@@ -33,7 +33,7 @@ const DEFAULT_PROFILE = {
   contactPhones: '+91 8653382851 / +91 8167782851',
   contactEmail: 'tgcis@thaibagarden.com',
   website: 'https://tgcis.clubad.space',
-  headOfInstitutionName: 'C. M. Basith',
+  headOfInstitutionName: 'BASITH ADANY',
   headOfInstitutionEmail: 'cmbasith786@gmail.com',
   headOfInstitutionDesignation: 'Head of Institution'
 };
@@ -46,7 +46,7 @@ const DEFAULT_GROUP_PROFILE = {
   regNo: 'Regd. No. IV 01894/2011',
   tagline: 'Central Educational Trust & Group Governance',
   headquarters: 'Kolkata, West Bengal, India',
-  executiveDirector: 'C. M. Basith',
+  executiveDirector: 'BASITH ADANY',
   directorEmail: 'cmbasith786@gmail.com',
   contactPhone: '+91 8653382851',
   contactEmail: 'central@thaibaheritage.org',
@@ -532,7 +532,7 @@ class InstitutionService {
         tagline: 'Consolidated Governance & All Sub-Managements Overview',
         trust: this.groupProfile.trust,
         regNo: this.groupProfile.regNo,
-        principal: this.groupProfile.executiveDirector || 'C. M. Basith',
+        principal: this.groupProfile.executiveDirector || 'BASITH ADANY',
         principalEmail: this.groupProfile.directorEmail,
         themeColor: '#0F172A',
         badge: 'HQ',
@@ -837,7 +837,7 @@ class InstitutionService {
               ${isCentral ? 'Executive Group Director:' : 'Campus Principal / Head:'}
             </div>
             <div style="font-size:0.86rem; color:#64748b; margin-top:3px; word-break:break-word;">
-              ${esc(d.principal || d.executiveDirector || 'C. M. Basith')}${d.principalEmail || d.directorEmail ? ` (${esc(d.principalEmail || d.directorEmail)})` : ''}
+              ${esc(d.principal || d.executiveDirector || 'BASITH ADANY')}${d.principalEmail || d.directorEmail ? ` (${esc(d.principalEmail || d.directorEmail)})` : ''}
             </div>
           </div>
         </div>

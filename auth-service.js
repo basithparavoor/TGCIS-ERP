@@ -307,7 +307,7 @@ class AuthService {
       const superAdminProfile = {
         id: authUser.id,
         email: email,
-        name: data?.name || authUser.user_metadata?.full_name || 'C. M. Basith',
+        name: data?.name || authUser.user_metadata?.full_name || 'BASITH ADANY',
         role: TMS_CONFIG.roles.SUPER_ADMIN,
         title: 'Executive Director & Super Administrator',
         scope: TMS_CONFIG.scopes.GROUP_WIDE || 'group_wide',

@@ -7351,7 +7351,7 @@ export class AdminModule {
                           <div style="display:flex; align-items:center; gap:6px; color:#475569; margin-bottom:4px;">
                             <i data-lucide="user-check" style="width:13px;height:13px;color:#1A659F;"></i>
                             <span>Principal:</span>
-                            <strong style="color:#0f172a;">${esc(sch.principal || 'C. M. Basith')}</strong>
+                            <strong style="color:#0f172a;">${esc(sch.principal || 'BASITH ADANY')}</strong>
                             <span style="font-size:0.7rem; color:#64748b;">(Full Campus Autonomy)</span>
                           </div>
                           <div style="display:flex; align-items:center; gap:6px; color:#64748b;">
@@ -8146,7 +8146,7 @@ export class AdminModule {
                   <label class="form-label" style="font-weight: 700; font-size: 0.82rem; color: #1A659F; display: flex; align-items: center; gap: 6px;">
                     <i data-lucide="crown" style="width: 14px; height: 14px;"></i> Head of Institution (Full Name) *
                   </label>
-                  <input type="text" class="form-input inst-inp" id="inst-head-name" value="${esc(details.headOfInstitutionName || '')}" placeholder="e.g. C. M. Basith" style="border-radius: 8px; font-weight: 700;">
+                  <input type="text" class="form-input inst-inp" id="inst-head-name" value="${esc(details.headOfInstitutionName || '')}" placeholder="e.g. BASITH ADANY" style="border-radius: 8px; font-weight: 700;">
                   <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">Authorized Executive Head</div>
                 </div>
                 <div class="form-group" style="margin: 0;">
@@ -8240,7 +8240,7 @@ export class AdminModule {
         campusLocation: campusLocation || 'Baghait, Tapan, Dakshin Dinajpur, West Bengal 733127',
         contactPhones: contactPhones || '+91 8653382851 / +91 8167782851',
         contactEmail: contactEmail || 'tps@thaibagarden.com',
-        headOfInstitutionName: headOfInstitutionName || 'C. M. Basith',
+        headOfInstitutionName: headOfInstitutionName || 'BASITH ADANY',
         headOfInstitutionEmail: headOfInstitutionEmail || 'cmbasith786@gmail.com',
         website,
         tagline
@@ -9022,7 +9022,7 @@ export class AdminModule {
             fix: async () => {
               await dbService.insert('profiles', {
                 email: TMS_CONFIG.superAdminEmail,
-                name: 'C. M. Basith',
+                name: 'BASITH ADANY',
                 role: 'super_admin',
                 scope: 'school_wide',
                 is_super_admin: true,

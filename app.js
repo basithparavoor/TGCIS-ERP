@@ -570,7 +570,7 @@ if (!window._tgcisPresenceTimer) {
                           ${esc(s.name)}
                         </div>
                         <div style="font-size: 0.75rem; color: #64748b;">
-                          Code: <span class="font-mono" style="font-weight: 700;">${esc(s.code)}</span> &bull; Head: ${esc(s.principal || 'C. M. Basith')}
+                          Code: <span class="font-mono" style="font-weight: 700;">${esc(s.code)}</span> &bull; Head: ${esc(s.principal || 'BASITH ADANY')}
                         </div>
                       </div>
                     </div>
@@ -2277,7 +2277,7 @@ if (!window._tgcisPresenceTimer) {
                         <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #475569; margin-bottom: 4px;">
                           <i data-lucide="user" style="width: 13px; height: 13px; color: #64748b;"></i>
                           <span>Campus Head:</span>
-                          <strong style="color: #0f172a;">${esc(sch.principal || 'C. M. Basith')}</strong>
+                          <strong style="color: #0f172a;">${esc(sch.principal || 'BASITH ADANY')}</strong>
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: #64748b;">
                           <i data-lucide="map-pin" style="width: 13px; height: 13px; color: #94a3b8;"></i>
@@ -2354,7 +2354,7 @@ if (!window._tgcisPresenceTimer) {
                             </div>
                           </td>
                           <td><span class="font-mono" style="font-weight: 700; font-size: 0.8rem; color: #1A659F;">${esc(sch.code)}</span></td>
-                          <td><span style="font-weight: 600; font-size: 0.84rem;">${esc(sch.principal || 'C. M. Basith')}</span></td>
+                          <td><span style="font-weight: 600; font-size: 0.84rem;">${esc(sch.principal || 'BASITH ADANY')}</span></td>
                           <td><strong style="font-size: 0.88rem;">${schStudents.length}</strong> <span style="font-size:0.75rem; color:#64748b;">Scholars</span></td>
                           <td><span style="font-size: 0.84rem;">${schStaff.length} Staff</span></td>
                           <td><strong style="color: #059669; font-size: 0.88rem;">₹${schCollected.toLocaleString()}</strong></td>
@@ -2391,7 +2391,7 @@ if (!window._tgcisPresenceTimer) {
                 ${esc(activeSchool.name)} <span style="font-size: 0.88rem; font-weight: 700; color: #1A659F;">(${esc(activeSchool.code)})</span>
               </h3>
               <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
-                Campus Head: <strong>${esc(activeSchool.principal || 'C. M. Basith')}</strong> &bull; Location: ${esc(activeSchool.address?.district || 'Dakshin Dinajpur')}
+                Campus Head: <strong>${esc(activeSchool.principal || 'BASITH ADANY')}</strong> &bull; Location: ${esc(activeSchool.address?.district || 'Dakshin Dinajpur')}
               </div>
             </div>
           </div>
@@ -2964,7 +2964,7 @@ if (!window._tgcisPresenceTimer) {
                 <i data-lucide="user-check" style="width:18px; height:18px; color:#8b5cf6; flex-shrink:0; margin-top:3px;"></i>
                 <div>
                   <strong>Super Administrator:</strong>
-                  <div style="color:var(--text-secondary); font-size:0.84rem;">C. M. Basith (${TMS_CONFIG.superAdminEmail})</div>
+                  <div style="color:var(--text-secondary); font-size:0.84rem;">BASITH ADANY (${TMS_CONFIG.superAdminEmail})</div>
                 </div>
               </div>
             </div>
@@ -3078,7 +3078,7 @@ if (!window._tgcisPresenceTimer) {
         const rawPrincipal = activeSchool.principal || '';
         const isChouminiCampus = String(activeSchool.id || '').toLowerCase().includes('choumini') || String(activeSchool.code || '').toLowerCase().includes('choumini');
         const principalName = isCentralPulse
-          ? 'C. M. Basith'
+          ? 'BASITH ADANY'
           : ((!rawPrincipal || /suhair/i.test(rawPrincipal))
               ? (isChouminiCampus ? 'Murshid Alimi' : 'NASEEB NURANI')
               : rawPrincipal);

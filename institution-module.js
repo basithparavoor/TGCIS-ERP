@@ -277,7 +277,7 @@ export class InstitutionModule {
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
                   <div style="font-size: 0.72rem; color: #64748b; font-weight: 700;">Executive Director &amp; Central Management Head</div>
                   <div style="font-size: 0.95rem; font-weight: 700; color: #0f172a; margin-top: 2px;">
-                    ${esc(groupProfile.executiveDirector || 'C. M. Basith')}
+                    ${esc(groupProfile.executiveDirector || 'BASITH ADANY')}
                     <span style="font-size: 0.8rem; color: #64748b; font-weight: 500;">(${esc(groupProfile.directorEmail || 'cmbasith786@gmail.com')})</span>
                   </div>
                 </div>
@@ -542,7 +542,7 @@ export class InstitutionModule {
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label class="form-label">Executive Group Director Name <span class="req-star">*</span></label>
-              <input class="form-input" id="grp-director" required value="${esc(grp.executiveDirector || 'C. M. Basith')}">
+              <input class="form-input" id="grp-director" required value="${esc(grp.executiveDirector || 'BASITH ADANY')}">
             </div>
             <div class="form-group">
               <label class="form-label">Director Central Email</label>

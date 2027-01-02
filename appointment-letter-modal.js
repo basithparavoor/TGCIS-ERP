@@ -52,7 +52,7 @@ export class AppointmentLetterModal {
         department: st?.department || 'Academics & Student Mentorship',
         campus: st?.campus || 'THAIBA COLLEGE OF INTEGRATED STUDIES (TGCIS-MAJHIKHANDA)',
         employmentType: 'Full-Time Regular (Probation 1 Year)',
-        reportingAuthority: 'Director C. M. Basith & Central Academic Council',
+        reportingAuthority: 'Director BASITH ADANY & Central Academic Council',
         joiningDate: st?.joiningDate || new Date().toISOString().split('T')[0],
         probationMonths: '12 Months',
         basicSalary: Math.round((st?.salary || 32000) * 0.6),
@@ -74,7 +74,7 @@ export class AppointmentLetterModal {
 4. Institutional Citizenship:
    • Actively participate in departmental seminars, faculty development programs, and Central Directorate initiatives.
    • Uphold the noble ethos, vision, and charitable mission of Thaiba Heritage, Kolkata.`,
-        signatoryName: 'C. M. Basith',
+        signatoryName: 'BASITH ADANY',
         signatoryTitle: 'Super Administrator & Executive Director\nThaiba Garden College of Integrated Studies'
       };
     };
@@ -305,7 +305,7 @@ ${esc(data.jobDescription)}
                   <div style="text-align:center;">
                     <div style="font-size:0.65rem; color:#1A659F; font-weight:800; margin-bottom:2px;">[OFFICIAL SEAL]</div>
                     <div style="font-size:0.75rem; font-weight:800; color:#0F172A; border-top:1px solid #0F172A; padding-top:4px; min-width:150px;">
-                      C. M. Basith
+                      BASITH ADANY
                     </div>
                     <div style="font-size:0.65rem; color:#64748B;">Super Administrator &amp; Executive Director</div>
                     <div style="font-size:0.62rem; color:#64748B;">Thaiba Heritage, Kolkata</div>
@@ -470,7 +470,7 @@ ${esc(data.jobDescription)}
       try {
         auditService.log(
           'STAFF_APPOINTMENT_LETTER_ISSUED',
-          `Official appointment letter & job description issued to ${selectedStaff.name || selectedStaff.fullName} (Ref: ${refNo}) by Director C. M. Basith`,
+          `Official appointment letter & job description issued to ${selectedStaff.name || selectedStaff.fullName} (Ref: ${refNo}) by Director BASITH ADANY`,
           { staffId: selectedStaff.id, refNo, designation, salary }
         );
       } catch (e) {}

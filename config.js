@@ -19,7 +19,7 @@ export const TMS_CONFIG = {
       country: "India",
       phone: "+91 8653382851",
       email: "central@thaibaheritage.org",
-      director: "C. M. Basith",
+      director: "BASITH ADANY",
       directorEmail: "cmbasith786@gmail.com"
     },
     // Campuses / Operating Units
