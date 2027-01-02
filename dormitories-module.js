@@ -1144,69 +1144,79 @@ export class DormitoriesModule {
       const lvLabel = lvs.length ? lvs.join(' • ') : 'ALL LEVELS';
       const roomUp = String(d.roomName || 'DORMITORY').toUpperCase();
 
-      // 1. Front Door Name Sticker (A4 Poster)
+      // 1. Front Door Name Sticker (A4 Poster — Level, Hall/Room No. & Total Beds Only)
       if (wantDoor) {
+        const hallCodeLbl = d.seatPrefix ? String(d.seatPrefix).replace(/[-_\s]+$/, '').toUpperCase() : `RM-${String(d.displayOrder || 1).padStart(2, '0')}`;
         pages.push(`
-          <div style="position:relative; overflow:hidden; box-sizing:border-box; height:264mm; max-height:264mm; display:flex; flex-direction:column; justify-content:space-between; page-break-after:always; break-after:page; padding:18px 20px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; border:6px solid #1A659F; border-radius:18px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          <div style="position:relative; overflow:hidden; box-sizing:border-box; height:264mm; max-height:264mm; display:flex; flex-direction:column; justify-content:space-between; page-break-after:always; break-after:page; padding:22px 24px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; border:6px solid #1A659F; border-radius:20px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
             ${renderPdfWatermarkImg(0.04, 340)}
             <div style="position:relative; z-index:1;">
               ${renderPdfBrandHeader({
-                logoSize: 64,
+                logoSize: 66,
                 badge: 'Hostel & Dormitory',
-                refNo: d.seatPrefix ? d.seatPrefix.replace(/-$/, '') : 'DORM',
+                refNo: hallCodeLbl,
                 docTitle: 'RESIDENTIAL DORMITORY',
                 docSubtitle: 'Thaiba Garden College of Integrated Studies • Hostel Block'
               })}
             </div>
 
-            <div style="position:relative; z-index:1; text-align:center; padding:28px 18px; border-radius:18px; background:#eef5fa; border:3px solid #1A659F; margin:16px 0;">
-              <div style="display:inline-block; padding:6px 22px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:15px; font-weight:900; letter-spacing:0.12em; text-transform:uppercase; margin-bottom:18px;">
+            <div style="position:relative; z-index:1; text-align:center; padding:34px 22px; border-radius:20px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F; margin:18px 0;">
+              <div style="font-size:12px; font-weight:800; color:#1A659F; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:10px;">Assigned Level</div>
+              <div style="display:inline-block; padding:9px 30px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:24px; font-weight:900; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:26px;">
                 ${esc(lvLabel)}
               </div>
-              <div style="font-size:46px; font-weight:900; color:#0b2239; line-height:1.12; letter-spacing:0.01em; word-break:break-word;">
+
+              <div style="height:1.5px; width:120px; background:#93c5fd; margin:0 auto 24px;"></div>
+
+              <div style="font-size:12px; font-weight:800; color:#475569; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:8px;">Hall / Room Number</div>
+              <div style="font-size:50px; font-weight:900; color:#0b2239; line-height:1.12; letter-spacing:0.01em; word-break:break-word;">
                 ${esc(roomUp)}
               </div>
-              ${d.notes ? `<div style="margin-top:16px; font-size:16px; font-weight:700; color:#334155;">${esc(d.notes)}</div>` : ''}
+              <div style="display:inline-block; margin-top:16px; padding:5px 18px; border-radius:8px; background:#0b2239; color:#ffffff; font-size:14px; font-weight:800; letter-spacing:0.12em;">
+                HALL ${esc(hallCodeLbl)}
+              </div>
+              ${d.notes ? `<div style="margin-top:16px; font-size:15px; font-weight:700; color:#334155;">${esc(d.notes)}</div>` : ''}
             </div>
 
             <div style="position:relative; z-index:1;">
-              <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:20px;">
-                <div style="border:2px solid #cbd5e1; border-radius:12px; padding:14px; text-align:center; background:#f8fafc;">
-                  <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
-                  <div style="font-size:32px; font-weight:900; color:#1A659F; line-height:1.15;">${max}</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:440px; margin:0 auto 20px;">
+                <div style="border:2.5px solid #1A659F; border-radius:14px; padding:16px; text-align:center; background:#eef5fa;">
+                  <div style="font-size:11px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.1em;">Total Beds</div>
+                  <div style="font-size:40px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
                 </div>
-                <div style="border:2px solid #cbd5e1; border-radius:12px; padding:14px; text-align:center; background:#f8fafc;">
-                  <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Occupied</div>
-                  <div style="font-size:32px; font-weight:900; color:#059669; line-height:1.15;">${used}</div>
-                </div>
-                <div style="border:2px solid #cbd5e1; border-radius:12px; padding:14px; text-align:center; background:#f8fafc;">
-                  <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Open Beds</div>
-                  <div style="font-size:32px; font-weight:900; color:#b45309; line-height:1.15;">${open}</div>
+                <div style="border:2px solid #cbd5e1; border-radius:14px; padding:16px; text-align:center; background:#f8fafc;">
+                  <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.1em;">Bed Numbers</div>
+                  <div style="font-size:20px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:10px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
                 </div>
               </div>
-              <div style="text-align:center; font-size:12px; font-weight:700; color:#475569; padding-top:8px; border-top:1.5px dashed #94a3b8;">
-                Keep this dormitory clean, quiet &amp; disciplined &bull; Seat Range: ${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}
+              <div style="text-align:center; font-size:12px; font-weight:700; color:#475569; padding-top:10px; border-top:1.5px dashed #94a3b8;">
+                Keep this dormitory clean, quiet &amp; disciplined
               </div>
-              ${renderPdfMiniFooter({ refNo: roomUp.slice(0, 18), note: 'Dormitory Front Door Name Sticker', marginTop: '8px' })}
+              ${renderPdfMiniFooter({ refNo: hallCodeLbl, note: 'Dormitory Front Door Name Sticker', marginTop: '8px' })}
             </div>
           </div>
         `);
       }
 
-      // 2. Dorm Student List & Bed Allocation Sheet (A4)
+      // 2. Dorm Student List & Bed Allocation Sheet (A4 — with small Student Photo, NO Guardian Phone)
       if (wantList) {
         const rowsHtml = [];
         for (let i = 1; i <= max; i++) {
           const st = occ.get(i);
           const lbl = getSeatLabel(d, i);
+          const stuCell = st ? `
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${renderDormStudentAvatar(st, 26, false)}
+              <span style="font-weight:700; color:#0f172a;">${esc(String(st.fullName || '').toUpperCase())}</span>
+            </div>
+          ` : '<span style="color:#94a3b8;">—</span>';
           rowsHtml.push(`
             <tr>
-              <td style="border:1px solid #475569; padding:7px 6px; text-align:center; font-weight:900; color:#1A659F;">${esc(lbl)}</td>
-              <td style="border:1px solid #475569; padding:7px 8px; font-weight:700;">${st ? esc(st.admissionNo || '—') : '<span style="color:#94a3b8;">—</span>'}</td>
-              <td style="border:1px solid #475569; padding:7px 8px; font-weight:700;">${st ? esc(String(st.fullName || '').toUpperCase()) : '<span style="color:#94a3b8; font-style:italic; font-weight:500;">Vacant Bed</span>'}</td>
-              <td style="border:1px solid #475569; padding:7px 6px; text-align:center;">${st ? esc(st.level || '—') : '—'}</td>
-              <td style="border:1px solid #475569; padding:7px 6px; text-align:center;">${st ? esc(st.grade || '—') : '—'}</td>
-              <td style="border:1px solid #475569; padding:7px 8px; font-size:9.8px;">${st ? esc(st.guardianPhone || '—') : '—'}</td>
+              <td style="border:1px solid #475569; padding:5px 6px; text-align:center; font-weight:900; color:#1A659F;">${esc(lbl)}</td>
+              <td style="border:1px solid #475569; padding:5px 8px; font-weight:700;">${st ? esc(st.admissionNo || '—') : '<span style="color:#94a3b8;">—</span>'}</td>
+              <td style="border:1px solid #475569; padding:4px 8px;">${stuCell}</td>
+              <td style="border:1px solid #475569; padding:5px 6px; text-align:center;">${st ? esc(st.level || '—') : '—'}</td>
+              <td style="border:1px solid #475569; padding:5px 6px; text-align:center;">${st ? esc(st.grade || '—') : '—'}</td>
             </tr>
           `);
         }
@@ -1219,17 +1229,16 @@ export class DormitoriesModule {
                 badge: 'Bed Roster',
                 refNo: d.seatPrefix ? d.seatPrefix.replace(/-$/, '') : 'DORM',
                 docTitle: `Dormitory Student List — ${d.roomName}`,
-                docSubtitle: `Levels: ${lvLabel} • Occupied: ${used} / ${max} Beds • Open: ${open}`
+                docSubtitle: `Levels: ${lvLabel} • Total Beds: ${max}`
               })}
               <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
                 <thead>
                   <tr style="background:#eef5fa; color:#0b2239;">
-                    <th style="border:1px solid #334155; padding:7px 6px; width:70px;">Bed No.</th>
-                    <th style="border:1px solid #334155; padding:7px 8px; width:100px; text-align:left;">Reg ID</th>
+                    <th style="border:1px solid #334155; padding:7px 6px; width:74px;">Bed No.</th>
+                    <th style="border:1px solid #334155; padding:7px 8px; width:108px; text-align:left;">Reg ID</th>
                     <th style="border:1px solid #334155; padding:7px 8px; text-align:left;">Student Name</th>
-                    <th style="border:1px solid #334155; padding:7px 6px; width:70px;">Level</th>
-                    <th style="border:1px solid #334155; padding:7px 6px; width:76px;">Class</th>
-                    <th style="border:1px solid #334155; padding:7px 8px; width:115px; text-align:left;">Guardian Phone</th>
+                    <th style="border:1px solid #334155; padding:7px 6px; width:82px;">Level</th>
+                    <th style="border:1px solid #334155; padding:7px 6px; width:86px;">Class</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml.join('')}</tbody>
@@ -1251,7 +1260,7 @@ export class DormitoriesModule {
         `);
       }
 
-      // 3. Individual Bed / Locker Number Stickers (12 cut-out stickers per A4 page)
+      // 3. Individual Bed / Locker Number Stickers (12 cut-out stickers per A4 page — NO "VACANT BED" text)
       if (wantBeds) {
         const perPage = 12;
         for (let start = 1; start <= max; start += perPage) {
@@ -1269,13 +1278,13 @@ export class DormitoriesModule {
                   <div style="font-size:9px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.08em;">Bed / Seat No.</div>
                   <div style="font-size:32px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${esc(lbl)}</div>
                 </div>
-                ${showNamesOnBeds ? `
+                ${showNamesOnBeds && st ? `
                   <div style="background:#eef5fa; border:1px solid #bfdbfe; border-radius:7px; padding:5px 6px;">
-                    <div style="font-size:10.5px; font-weight:800; color:#0b2239; line-height:1.2; word-break:break-word;">${st ? esc(String(st.fullName || '').toUpperCase()) : 'VACANT BED'}</div>
-                    <div style="font-size:8.5px; font-weight:700; color:#1A659F; margin-top:2px;">${st ? `${esc(st.admissionNo || '—')}${st.level ? ` • ${esc(st.level)}` : ''}` : esc(lvLabel)}</div>
+                    <div style="font-size:10.5px; font-weight:800; color:#0b2239; line-height:1.2; word-break:break-word;">${esc(String(st.fullName || '').toUpperCase())}</div>
+                    <div style="font-size:8.5px; font-weight:700; color:#1A659F; margin-top:2px;">${esc(st.admissionNo || '—')}${st.level ? ` • ${esc(st.level)}` : ''}</div>
                   </div>
                 ` : `
-                  <div style="border-top:1px dashed #cbd5e1; padding-top:4px; font-size:8.5px; font-weight:700; color:#475569;">${esc(lvLabel)}</div>
+                  <div style="border-top:1px dashed #cbd5e1; padding-top:5px; font-size:8.5px; font-weight:700; color:#475569; min-height:22px;">${esc(lvLabel)}</div>
                 `}
               </div>
             `);
