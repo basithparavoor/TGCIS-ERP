@@ -1085,7 +1085,7 @@ export class DormitoriesModule {
           <div style="font-size:0.78rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em;">Choose Printable Sheets / Stickers</div>
           <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.86rem;">
             <input type="checkbox" id="dp-opt-door" checked style="width:16px; height:16px; margin-top:2px;">
-            <span><strong>Dorm Front Door Name Sticker (A4)</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">Bold poster with room name, level badge(s), capacity &amp; occupancy to stick outside the door.</span></span>
+            <span><strong>Dorm Front Door Name Sticker (A5)</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">Clean borderless A5 poster with Level, Hall/Room No., Total Beds &amp; Bed Range inside one card. Use <em>Door Sticker (A5)</em> button below.</span></span>
           </label>
           <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.86rem;">
             <input type="checkbox" id="dp-opt-list" checked style="width:16px; height:16px; margin-top:2px;">
@@ -1107,96 +1107,128 @@ export class DormitoriesModule {
     UIComponents.openModal({
       title: selectedDorm ? `Print Dorm Stickers — ${selectedDorm.roomName}` : 'Print Dormitory Stickers & Lists',
       bodyHtml,
-      maxWidth: '560px',
+      maxWidth: '580px',
       footerHtml: `
         <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-dp-generate"><i data-lucide="file-down"></i> Generate PDF</button>
+        <button type="button" class="btn btn-secondary" id="btn-dp-door-a5" style="color:#1A659F; border-color:#93c5fd; font-weight:700;"><i data-lucide="file-badge"></i> Door Sticker (A5)</button>
+        <button type="button" class="btn btn-primary" id="btn-dp-generate-a4"><i data-lucide="file-down"></i> Roster &amp; Bed Stickers (A4)</button>
       `
     });
     UIComponents.refreshIcons();
 
-    document.getElementById('btn-dp-generate')?.addEventListener('click', () => {
+    const getTargets = () => {
       const scope = document.getElementById('dp-scope')?.value || 'all';
-      const wantDoor = Boolean(document.getElementById('dp-opt-door')?.checked);
+      return scope === 'all' ? this._dorms : this._dorms.filter((d) => d.id === scope);
+    };
+
+    document.getElementById('btn-dp-door-a5')?.addEventListener('click', () => {
+      const targets = getTargets();
+      UIComponents.closeModal();
+      this.printDoorStickersA5(targets, occMap);
+    });
+
+    document.getElementById('btn-dp-generate-a4')?.addEventListener('click', () => {
       const wantList = Boolean(document.getElementById('dp-opt-list')?.checked);
       const wantBeds = Boolean(document.getElementById('dp-opt-beds')?.checked);
       const showNamesOnBeds = Boolean(document.getElementById('dp-opt-vacant-names')?.checked);
-      if (!wantDoor && !wantList && !wantBeds) {
-        UIComponents.showToast('Select at least one sheet or sticker type.', 'warning');
+      if (!wantList && !wantBeds) {
+        UIComponents.showToast('Check Student List and/or Bed Stickers for A4, or click Door Sticker (A5).', 'warning');
         return;
       }
-      const targets = scope === 'all' ? this._dorms : this._dorms.filter((d) => d.id === scope);
+      const targets = getTargets();
       UIComponents.closeModal();
-      this.printDormPacket(targets, occMap, { wantDoor, wantList, wantBeds, showNamesOnBeds });
+      this.printDormPacket(targets, occMap, { wantDoor: false, wantList, wantBeds, showNamesOnBeds });
+    });
+  }
+
+  static printDoorStickersA5(dorms, occMap) {
+    const pages = dorms.map((d, idx) => {
+      const max = Math.max(1, Number(d.maxSeats || 1));
+      const lvs = this._getDormLevels(d.id);
+      const lvLabel = lvs.length ? lvs.join(' • ') : 'ALL LEVELS';
+      const roomUp = String(d.roomName || 'DORMITORY').toUpperCase();
+      const hallCodeLbl = String(d.roomName || '').trim().toUpperCase().replace(/^HALL\s+/i, '')
+        || (d.seatPrefix ? String(d.seatPrefix).replace(/[-_\s]+$/, '').toUpperCase() : `RM-${String(d.displayOrder || 1).padStart(2, '0')}`);
+
+      return `
+        <div style="position:relative; overflow:hidden; box-sizing:border-box; height:180mm; max-height:180mm; display:flex; flex-direction:column; justify-content:space-between; ${idx < dorms.length - 1 ? 'page-break-after:always; break-after:page;' : ''} padding:4px 6px 2px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+          ${renderPdfWatermarkImg(0.038, 220)}
+          <div style="position:relative; z-index:1;">
+            ${renderPdfBrandHeader({
+              compact: true,
+              logoSize: 44,
+              badge: 'Hostel & Dormitory',
+              refNo: hallCodeLbl,
+              docTitle: 'RESIDENTIAL DORMITORY',
+              docSubtitle: 'TGCIS • Hostel Block'
+            })}
+          </div>
+
+          <div style="position:relative; z-index:1; text-align:center; padding:18px 16px 14px; border-radius:16px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:2.5px solid #1A659F; margin:8px 0;">
+            <div style="font-size:9px; font-weight:800; color:#1A659F; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:6px;">Assigned Level</div>
+            <div style="display:inline-block; padding:6px 22px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:17px; font-weight:900; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:14px;">
+              ${esc(lvLabel)}
+            </div>
+
+            <div style="height:1.2px; width:90px; background:#93c5fd; margin:0 auto 12px;"></div>
+
+            <div style="font-size:9px; font-weight:800; color:#475569; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:4px;">Hall / Room Number</div>
+            <div style="font-size:36px; font-weight:900; color:#0b2239; line-height:1.1; letter-spacing:0.01em; word-break:break-word;">
+              ${esc(roomUp)}
+            </div>
+            <div style="display:inline-block; margin-top:10px; padding:4px 14px; border-radius:7px; background:#0b2239; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:0.1em;">
+              HALL ${esc(hallCodeLbl)}
+            </div>
+            ${d.notes ? `<div style="margin-top:8px; font-size:11px; font-weight:700; color:#334155;">${esc(d.notes)}</div>` : ''}
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; padding-top:12px; border-top:1.2px dashed #93c5fd;">
+              <div style="border:1.8px solid #1A659F; border-radius:10px; padding:8px 10px; text-align:center; background:#ffffff;">
+                <div style="font-size:8.5px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.08em;">Total Beds</div>
+                <div style="font-size:26px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
+              </div>
+              <div style="border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 10px; text-align:center; background:#ffffff;">
+                <div style="font-size:8.5px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em;">Bed Numbers</div>
+                <div style="font-size:13.5px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:8px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="position:relative; z-index:1;">
+            <div style="text-align:center; font-size:9.5px; font-weight:700; color:#475569; padding-top:6px; border-top:1px dashed #94a3b8;">
+              Keep this dormitory clean, quiet &amp; disciplined
+            </div>
+            ${renderPdfMiniFooter({ refNo: hallCodeLbl, note: 'Dormitory Front Door Sticker • A5', marginTop: '4px' })}
+          </div>
+        </div>
+      `;
+    });
+
+    if (!pages.length) return;
+    const title = dorms.length === 1 ? `Door Sticker (A5) — ${dorms[0].roomName}` : `Door Stickers (A5) — ${dorms.length} Rooms`;
+    const fileTag = dorms.length === 1 ? String(dorms[0].roomName || 'Dorm').replace(/[^a-z0-9]+/gi, '-') : 'All-Dorms';
+    exportPdf(title, pages.join(''), {
+      filename: `Dorm-Door-Sticker-A5-${fileTag}`,
+      category: 'DRM',
+      pageSize: 'A5',
+      orientation: 'portrait',
+      showHeader: false,
+      showFooter: false
     });
   }
 
   static printDormPacket(dorms, occMap, opts = {}) {
-    const { wantDoor = true, wantList = true, wantBeds = true, showNamesOnBeds = true } = opts;
+    const { wantDoor = false, wantList = true, wantBeds = true, showNamesOnBeds = true } = opts;
+    if (wantDoor && !wantList && !wantBeds) {
+      return this.printDoorStickersA5(dorms, occMap);
+    }
     const pages = [];
 
     dorms.forEach((d) => {
       const occ = occMap.get(d.id) || new Map();
       const max = Math.max(1, Number(d.maxSeats || 1));
-      const used = occ.size;
-      const open = Math.max(0, max - used);
       const lvs = this._getDormLevels(d.id);
       const lvLabel = lvs.length ? lvs.join(' • ') : 'ALL LEVELS';
       const roomUp = String(d.roomName || 'DORMITORY').toUpperCase();
-
-      // 1. Front Door Name Sticker (A4 Poster — Level, Hall/Room No. & Total Beds Only)
-      if (wantDoor) {
-        const hallCodeLbl = d.seatPrefix ? String(d.seatPrefix).replace(/[-_\s]+$/, '').toUpperCase() : `RM-${String(d.displayOrder || 1).padStart(2, '0')}`;
-        pages.push(`
-          <div style="position:relative; overflow:hidden; box-sizing:border-box; height:264mm; max-height:264mm; display:flex; flex-direction:column; justify-content:space-between; page-break-after:always; break-after:page; padding:22px 24px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0b2239; background:#ffffff; border:6px solid #1A659F; border-radius:20px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-            ${renderPdfWatermarkImg(0.04, 340)}
-            <div style="position:relative; z-index:1;">
-              ${renderPdfBrandHeader({
-                logoSize: 66,
-                badge: 'Hostel & Dormitory',
-                refNo: hallCodeLbl,
-                docTitle: 'RESIDENTIAL DORMITORY',
-                docSubtitle: 'Thaiba Garden College of Integrated Studies • Hostel Block'
-              })}
-            </div>
-
-            <div style="position:relative; z-index:1; text-align:center; padding:34px 22px; border-radius:20px; background:linear-gradient(180deg, #eef5fa 0%, #f8fbfe 100%); border:3px solid #1A659F; margin:18px 0;">
-              <div style="font-size:12px; font-weight:800; color:#1A659F; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:10px;">Assigned Level</div>
-              <div style="display:inline-block; padding:9px 30px; border-radius:999px; background:#1A659F; color:#ffffff; font-size:24px; font-weight:900; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:26px;">
-                ${esc(lvLabel)}
-              </div>
-
-              <div style="height:1.5px; width:120px; background:#93c5fd; margin:0 auto 24px;"></div>
-
-              <div style="font-size:12px; font-weight:800; color:#475569; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:8px;">Hall / Room Number</div>
-              <div style="font-size:50px; font-weight:900; color:#0b2239; line-height:1.12; letter-spacing:0.01em; word-break:break-word;">
-                ${esc(roomUp)}
-              </div>
-              <div style="display:inline-block; margin-top:16px; padding:5px 18px; border-radius:8px; background:#0b2239; color:#ffffff; font-size:14px; font-weight:800; letter-spacing:0.12em;">
-                HALL ${esc(hallCodeLbl)}
-              </div>
-              ${d.notes ? `<div style="margin-top:16px; font-size:15px; font-weight:700; color:#334155;">${esc(d.notes)}</div>` : ''}
-            </div>
-
-            <div style="position:relative; z-index:1;">
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:440px; margin:0 auto 20px;">
-                <div style="border:2.5px solid #1A659F; border-radius:14px; padding:16px; text-align:center; background:#eef5fa;">
-                  <div style="font-size:11px; font-weight:800; color:#1A659F; text-transform:uppercase; letter-spacing:0.1em;">Total Beds</div>
-                  <div style="font-size:40px; font-weight:900; color:#0b2239; line-height:1.1; margin-top:2px;">${max}</div>
-                </div>
-                <div style="border:2px solid #cbd5e1; border-radius:14px; padding:16px; text-align:center; background:#f8fafc;">
-                  <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.1em;">Bed Numbers</div>
-                  <div style="font-size:20px; font-weight:900; color:#1A659F; line-height:1.3; margin-top:10px;">${esc(getSeatLabel(d, 1))} – ${esc(getSeatLabel(d, max))}</div>
-                </div>
-              </div>
-              <div style="text-align:center; font-size:12px; font-weight:700; color:#475569; padding-top:10px; border-top:1.5px dashed #94a3b8;">
-                Keep this dormitory clean, quiet &amp; disciplined
-              </div>
-              ${renderPdfMiniFooter({ refNo: hallCodeLbl, note: 'Dormitory Front Door Name Sticker', marginTop: '8px' })}
-            </div>
-          </div>
-        `);
-      }
 
       // 2. Dorm Student List & Bed Allocation Sheet (A4 — with small Student Photo, NO Guardian Phone)
       if (wantList) {
