@@ -4942,6 +4942,17 @@ export class StudentModule {
       return;
     }
 
+    // Per-student override sets: forceIncludeIds lets Admin pull a previous-year student
+    // (e.g. mistakenly given a CIS27 ID) into the CIS26 sequence; forceExcludeIds skips an active student.
+    const forceIncludeIds = new Set();
+    const forceExcludeIds = new Set();
+    schoolStudents.forEach((s) => {
+      const nm = String(s.fullName || '').trim();
+      if (isCurrentStudent(s) && isNewIntake27(s) && /\bnur\s+islam\b/i.test(nm)) {
+        forceIncludeIds.add(s.id);
+      }
+    });
+
     const state = {
       prefix: 'CIS26',
       startNum: 1,
@@ -4959,7 +4970,11 @@ export class StudentModule {
       const included = [];
       const skipped = [];
       schoolStudents.forEach((s) => {
-        if (state.currentOnly && !isCurrentStudent(s)) {
+        if (forceExcludeIds.has(s.id)) {
+          skipped.push({ student: s, reason: 'Manually Excluded' });
+        } else if (forceIncludeIds.has(s.id)) {
+          included.push(s);
+        } else if (state.currentOnly && !isCurrentStudent(s)) {
           skipped.push({ student: s, reason: s.status || 'Inactive' });
         } else if (state.skipNew27 && isNewIntake27(s)) {
           skipped.push({ student: s, reason: 'New Intake (CIS27)' });
@@ -5049,28 +5064,77 @@ export class StudentModule {
 
       if (bodyEl) {
         if (!plan.rows.length) {
-          bodyEl.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">No matching students for current filters.</td></tr>`;
-          return;
+          bodyEl.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">No matching students for current filters.</td></tr>`;
+        } else {
+          bodyEl.innerHTML = plan.rows.map((r) => {
+            const isForced = forceIncludeIds.has(r.student.id);
+            const rowBg = r.conflictWithSkipped
+              ? 'background:rgba(239,68,68,0.09);'
+              : (isForced ? 'background:rgba(16,185,129,0.09);' : (r.changed ? 'background:rgba(26,101,159,0.06);' : ''));
+            return `
+              <tr style="border-bottom:1px solid var(--border-color); ${rowBg}">
+                <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${r.idx}</td>
+                <td style="padding:7px 10px; font-weight:700; font-size:0.82rem; color:var(--text-main);">
+                  ${esc(r.student.fullName || '—')}
+                  ${isForced ? '<span class="badge badge-info" style="font-size:0.62rem; margin-left:4px;">Included</span>' : ''}
+                </td>
+                <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${esc(r.student.level || '—')}</td>
+                <td style="padding:7px 10px;"><span class="badge ${isCurrentStudent(r.student) ? 'badge-success' : 'badge-warning'}" style="font-size:0.68rem;">${esc(r.student.status || 'Active')}</span></td>
+                <td class="font-mono" style="padding:7px 10px; font-size:0.8rem;">${esc(r.oldNo || '—')}</td>
+                <td class="font-mono" style="padding:7px 10px; font-size:0.8rem; font-weight:800; color:${r.conflictWithSkipped ? '#dc2626' : (r.changed ? 'var(--ind-brand, #1A659F)' : 'var(--text-muted)')};">
+                  ${r.changed ? `${esc(r.oldNo || '—')} &rarr; ${esc(r.newNo)}` : `${esc(r.newNo)} (same)`}
+                  ${r.conflictWithSkipped ? `<div style="font-size:0.68rem; color:#dc2626; font-weight:600;">Conflicts with ${esc(r.conflictWithSkipped.fullName)}</div>` : ''}
+                </td>
+                <td style="padding:7px 8px; text-align:right;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-regen-exclude-one" data-id="${esc(r.student.id)}" style="padding:2px 7px; font-size:0.68rem;">Skip</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
         }
-        bodyEl.innerHTML = plan.rows.map((r) => {
-          const rowBg = r.conflictWithSkipped
-            ? 'background:rgba(239,68,68,0.09);'
-            : (r.changed ? 'background:rgba(26,101,159,0.06);' : '');
-          return `
-            <tr style="border-bottom:1px solid var(--border-color); ${rowBg}">
-              <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${r.idx}</td>
-              <td style="padding:7px 10px; font-weight:700; font-size:0.82rem; color:var(--text-main);">${esc(r.student.fullName || '—')}</td>
-              <td style="padding:7px 10px; font-size:0.78rem; color:var(--text-muted);">${esc(r.student.level || '—')}</td>
-              <td style="padding:7px 10px;"><span class="badge ${isCurrentStudent(r.student) ? 'badge-success' : 'badge-warning'}" style="font-size:0.68rem;">${esc(r.student.status || 'Active')}</span></td>
-              <td class="font-mono" style="padding:7px 10px; font-size:0.8rem;">${esc(r.oldNo || '—')}</td>
-              <td style="padding:7px 10px; font-size:0.8rem; font-weight:800; color:${r.conflictWithSkipped ? '#dc2626' : (r.changed ? 'var(--ind-brand, #1A659F)' : 'var(--text-muted)')};" class="font-mono">
-                ${r.changed ? `${esc(r.oldNo || '—')} &rarr; ${esc(r.newNo)}` : `${esc(r.newNo)} (same)`}
-                ${r.conflictWithSkipped ? `<div style="font-size:0.68rem; color:#dc2626; font-weight:600;">Conflicts with ${esc(r.conflictWithSkipped.fullName)}</div>` : ''}
-              </td>
-            </tr>
-          `;
-        }).join('');
       }
+
+      const skippedWrap = document.getElementById('regen-reg-skipped-wrap');
+      if (skippedWrap) {
+        if (!plan.skipped.length) {
+          skippedWrap.style.display = 'none';
+          skippedWrap.innerHTML = '';
+        } else {
+          skippedWrap.style.display = 'block';
+          skippedWrap.innerHTML = `
+            <div style="font-size:0.76rem; font-weight:800; color:var(--text-muted); margin-bottom:6px;">
+              Skipped Students (${plan.skipped.length}) — click <strong>Include</strong> to add a previous-year student to ${esc(plan.prefix)} numbering:
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${plan.skipped.map(({ student, reason }) => `
+                <div style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-card, #ffffff); font-size:0.74rem;">
+                  <span class="font-mono" style="font-weight:700; color:var(--ind-brand, #1A659F);">${esc(student.admissionNo || '—')}</span>
+                  <span style="font-weight:700; color:var(--text-main);">${esc(student.fullName || '—')}</span>
+                  <span style="color:var(--text-muted); font-size:0.68rem;">(${esc(reason)})</span>
+                  <button type="button" class="btn btn-secondary btn-sm btn-regen-include-one" data-id="${esc(student.id)}" style="padding:1px 7px; font-size:0.68rem;">Include</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      }
+
+      document.querySelectorAll('.btn-regen-exclude-one').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.id;
+          forceIncludeIds.delete(id);
+          forceExcludeIds.add(id);
+          renderPreview();
+        });
+      });
+      document.querySelectorAll('.btn-regen-include-one').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.id;
+          forceExcludeIds.delete(id);
+          forceIncludeIds.add(id);
+          renderPreview();
+        });
+      });
     };
 
     UIComponents.openModal({
@@ -5125,6 +5189,8 @@ export class StudentModule {
 
           <div id="regen-reg-conflict-bar" style="display:none; padding:9px 12px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#b91c1c; font-size:0.8rem;"></div>
 
+          <div id="regen-reg-skipped-wrap" style="display:none; padding:9px 12px; border-radius:10px; border:1px dashed var(--border-color); background:var(--bg-subtle, #f8fafc); max-height:110px; overflow:auto;"></div>
+
           <div style="max-height:42vh; overflow:auto; border:1px solid var(--border-color); border-radius:10px;">
             <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
               <thead style="position:sticky; top:0; background:var(--bg-subtle, #f8fafc); border-bottom:1.5px solid var(--border-color); z-index:1;">
@@ -5135,6 +5201,7 @@ export class StudentModule {
                   <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">STATUS</th>
                   <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">OLD REG ID</th>
                   <th style="padding:8px 10px; text-align:left; font-size:0.72rem; color:var(--text-muted);">NEW REG ID</th>
+                  <th style="padding:8px 8px; text-align:right; font-size:0.72rem; color:var(--text-muted);">ACT</th>
                 </tr>
               </thead>
               <tbody id="regen-reg-preview-body"></tbody>
