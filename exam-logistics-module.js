@@ -718,6 +718,9 @@ export class ExamLogisticsModule {
     const hallSeats = allSeats.filter((s) => s.hallId === hall.id);
     const occMap = new Map();
     hallSeats.forEach((s) => occMap.set(`${s.benchNo}-${s.seatPos}`, s));
+    const stuById = new Map(this._students.map((x) => [x.id, x]));
+    const stuByAdm = new Map(this._students.map((x) => [String(x.admissionNo || '').toLowerCase(), x]).filter(([k]) => k));
+    const resolveSeatStu = (st) => stuById.get(st.studentId) || stuByAdm.get(String(st.admissionNo || '').toLowerCase()) || { fullName: st.studentName, photo: '' };
 
     const dayInvig = arrangement?.invigilators?.[hall.id] || (hall.invigilatorId ? { id: hall.invigilatorId, name: hall.invigilatorName } : null);
 
@@ -729,9 +732,13 @@ export class ExamLogisticsModule {
         const st = occMap.get(`${b}-${p}`);
         const lbl = formatSeatLabel(b, p);
         if (st) {
+          const seatStu = resolveSeatStu(st);
           seatBtns.push(`
             <div class="ind-seat-tile is-occupied" style="cursor:default;">
-              <span class="ind-seat-no">${esc(lbl)}</span>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%;">
+                <span class="ind-seat-no">${esc(lbl)}</span>
+                ${renderExamStudentAvatar(seatStu, 30, true)}
+              </div>
               <span class="ind-seat-name">${esc(st.admissionNo || st.studentName)}</span>
               <span class="ind-seat-id">${esc(st.studentName)}</span>
               <span class="ind-seat-id" style="color:var(--ind-brand, #1A659F); font-weight:700;">${esc(st.level)} · ${esc(st.subject || '')}</span>
