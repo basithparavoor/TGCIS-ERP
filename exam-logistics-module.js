@@ -465,7 +465,52 @@ export class ExamLogisticsModule {
 
   static _getDayArrangement(examDate) {
     if (!examDate) return null;
-    return this._arrangements.find((a) => a.examDate === examDate) || null;
+    const dt = String(examDate).slice(0, 10);
+    return this._arrangements.find((a) => String(a.examDate || '').slice(0, 10) === dt) || null;
+  }
+
+  static _resolveHallInvigilator(examDate, hall, arrangement = null) {
+    const dt = String(examDate || '').slice(0, 10);
+    const hId = hall?.id || '';
+    const hCode = String(hall?.hallCode || '').trim().toUpperCase();
+    const arr = arrangement || (dt ? this._getDayArrangement(dt) : null);
+
+    // 1. Day-specific arrangement invigilator (if explicitly assigned)
+    const arrEntry = hId ? arr?.invigilators?.[hId] : null;
+    if (arrEntry && (arrEntry.name || arrEntry.staffName)) {
+      return { id: arrEntry.id || arrEntry.staffId || '', name: arrEntry.name || arrEntry.staffName, source: 'arrangement' };
+    }
+
+    // 2. Invigilators tab allocation matching this date + hallId (or hallCode)
+    if (dt) {
+      const byDay = (this._invigilators || []).find((iv) => {
+        const ivDate = String(iv.examDate || iv.exam_date || '').slice(0, 10);
+        if (ivDate !== dt) return false;
+        if (hId && (iv.hallId === hId || iv.hall_id === hId)) return true;
+        if (hCode) {
+          const m = String(iv.hallName || iv.hall_name || '').match(/\b(H\d+)\b/i);
+          if (m && m[1].toUpperCase() === hCode) return true;
+        }
+        return false;
+      });
+      if (byDay && (byDay.staffName || byDay.staff_name)) {
+        return { id: byDay.staffId || byDay.staff_id || '', name: byDay.staffName || byDay.staff_name, source: 'invigilators' };
+      }
+
+      // 3. Quran exam hall invigilator on Quran exam days
+      if (this._isQuranExamDay(dt) && hCode) {
+        const qh = (this._quranHalls || []).find((q) => String(q.hallCode || '').trim().toUpperCase() === hCode);
+        if (qh && qh.invigilatorName) {
+          return { id: qh.invigilatorId || '', name: qh.invigilatorName, source: 'quran' };
+        }
+      }
+    }
+
+    // 4. Hall default invigilator
+    if (hall?.invigilatorName) {
+      return { id: hall.invigilatorId || '', name: hall.invigilatorName, source: 'default' };
+    }
+    return null;
   }
 
   /* ------------------------------------------------------------------ */
@@ -522,7 +567,13 @@ export class ExamLogisticsModule {
                     <span class="badge badge-info">No-Mix Levels</span>
                   </div>
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem; border-top:1px dashed var(--border-color); padding-top:8px;">
-                    <span><strong style="color:var(--text-main);">Default Invig:</strong> ${esc(h.invigilatorName || 'Unassigned')}</span>
+                    ${(() => {
+                      const resolvedInv = this._resolveHallInvigilator(this._selectedDate, h, activeArr);
+                      const lbl = (resolvedInv && (resolvedInv.source === 'arrangement' || resolvedInv.source === 'invigilators' || resolvedInv.source === 'quran'))
+                        ? `Invig (${formatDateDDMMYYYY(this._selectedDate)})`
+                        : 'Default Invig';
+                      return `<span><strong style="color:var(--text-main);">${esc(lbl)}:</strong> ${esc(resolvedInv?.name || 'Unassigned')}</span>`;
+                    })()}
                     <button type="button" class="btn btn-secondary btn-sm btn-hall-open-map" data-id="${esc(h.id)}"><i data-lucide="layout-grid"></i> Arrangement</button>
                   </div>
                 </div>
@@ -727,7 +778,7 @@ export class ExamLogisticsModule {
     const stuByAdm = new Map(this._students.map((x) => [String(x.admissionNo || '').toLowerCase(), x]).filter(([k]) => k));
     const resolveSeatStu = (st) => stuById.get(st.studentId) || stuByAdm.get(String(st.admissionNo || '').toLowerCase()) || { fullName: st.studentName, photo: '' };
 
-    const dayInvig = arrangement?.invigilators?.[hall.id] || (hall.invigilatorId ? { id: hall.invigilatorId, name: hall.invigilatorName } : null);
+    const dayInvig = this._resolveHallInvigilator(this._selectedDate, hall, arrangement);
 
     const benchCards = [];
     for (let b = 1; b <= benches; b++) {
@@ -821,7 +872,7 @@ export class ExamLogisticsModule {
 
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           ${this._halls.map((h) => {
-            const iv = arrangement?.invigilators?.[h.id] || (h.invigilatorId ? { name: h.invigilatorName } : null);
+            const iv = this._resolveHallInvigilator(this._selectedDate, h, arrangement);
             return `<span class="badge ${h.id === hall.id ? 'badge-info' : 'badge-secondary'}" style="font-size:0.74rem; padding:4px 10px;"><strong>${esc(h.hallCode)}:</strong> ${esc(iv?.name || 'Unassigned')}</span>`;
           }).join('')}
         </div>
@@ -3478,7 +3529,7 @@ export class ExamLogisticsModule {
     if (!hall || !arr) { UIComponents.showToast('Generate the arrangement for this day first.', 'warning'); return; }
     const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
-    const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || 'Unassigned';
+    const invName = this._resolveHallInvigilator(examDate, hall, arr)?.name || 'Unassigned';
     const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
     const examName = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean))).join(' / ') || this._getCurrentExamName();
     const html = `
@@ -3695,10 +3746,7 @@ export class ExamLogisticsModule {
         ? this._halls.filter((h) => h.id === hallId)
         : this._halls;
       for (const h of halls) {
-        const invName = arr.invigilators?.[h.id]?.name
-          || this._invigilators.find((iv) => iv.examDate === dt && iv.hallId === h.id)?.staffName
-          || h.invigilatorName
-          || '';
+        const invName = this._resolveHallInvigilator(dt, h, arr)?.name || '';
         const hSeats = (arr.seats || [])
           .filter((s) => s.hallId === h.id && !this._isQuranSubject(s.subject))
           .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
@@ -3752,7 +3800,7 @@ export class ExamLogisticsModule {
     if (!hall || !arr) { UIComponents.showToast('Generate the arrangement for this day first.', 'warning'); return; }
     const seats = (arr.seats || []).filter((s) => s.hallId === hall.id)
       .sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
-    const invName = arr.invigilators?.[hall.id]?.name || hall.invigilatorName || '_______________________';
+    const invName = this._resolveHallInvigilator(examDate, hall, arr)?.name || '_______________________';
     const dayPapers = this._timetable.filter((t) => t.examDate === examDate);
     const examName = Array.from(new Set(dayPapers.map((p) => p.term).filter(Boolean))).join(' / ') || this._getCurrentExamName();
     const html = `
@@ -3875,10 +3923,8 @@ export class ExamLogisticsModule {
       ? fmtTimeRange(dayPapers.map((p) => p.startTime).filter(Boolean).sort()[0], dayPapers.map((p) => p.endTime).filter(Boolean).sort().slice(-1)[0])
       : '—';
 
-    const invEntry = arrangement?.invigilators?.[h.id]
-      || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)
-      || (h.invigilatorName ? { name: h.invigilatorName } : null);
-    const invName = invEntry?.name || invEntry?.staffName || '';
+    const invEntry = this._resolveHallInvigilator(examDate, h, arrangement);
+    const invName = invEntry?.name || '';
 
     const chk = (label, qty = false) => `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0; border-bottom:0.5px dashed #cbd5e1;">
@@ -4036,7 +4082,7 @@ export class ExamLogisticsModule {
       const hSeats = (arr.seats || []).filter((s) => s.hallId === h.id);
       const lvs = Array.from(new Set(hSeats.map((s) => s.level).filter(Boolean))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ');
       const subjs = Array.from(new Set(hSeats.map((s) => s.subject).filter(Boolean))).join(', ');
-      const inv = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || 'Unassigned';
+      const inv = this._resolveHallInvigilator(examDate, h, arr)?.name || 'Unassigned';
       return `
         <tr>
           <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:800; color:#1A659F;">${esc(h.hallCode)} — ${esc(h.hallName)}</td>
@@ -4115,7 +4161,7 @@ export class ExamLogisticsModule {
     // 3. Door Sheets (Reg ID + Seat No.)
     activeHalls.forEach((h) => {
       const seats = (arr.seats || []).filter((s) => s.hallId === h.id).sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
-      const invName = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || 'Unassigned';
+      const invName = this._resolveHallInvigilator(examDate, h, arr)?.name || 'Unassigned';
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:16px; background:#ffffff;">
           ${renderPdfWatermarkImg(0.04, 280)}
@@ -4135,7 +4181,7 @@ export class ExamLogisticsModule {
     // 4. Sign Sheets (Sitting Order)
     activeHalls.forEach((h) => {
       const seats = (arr.seats || []).filter((s) => s.hallId === h.id).sort((a, b) => (a.benchNo - b.benchNo) || (a.seatPos - b.seatPos));
-      const invName = arr.invigilators?.[h.id]?.name || this._invigilators.find((iv) => iv.examDate === examDate && iv.hallId === h.id)?.staffName || h.invigilatorName || '_______________________';
+      const invName = this._resolveHallInvigilator(examDate, h, arr)?.name || '_______________________';
       parts.push(`
         <div style="position:relative; overflow:hidden; page-break-after:always; break-after:page; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; padding:12px; background:#ffffff;">
           ${renderPdfWatermarkImg(0.036, 280)}
@@ -4922,6 +4968,18 @@ export class ExamLogisticsModule {
       if (res?._syncError) {
         UIComponents.showToast(`Could not assign invigilator: ${res._syncError}`, 'danger');
         return;
+      }
+      // Also mirror into Daily Hall Arrangement & Quran Hall (so Halls tab + all PDFs stay in sync)
+      const arr = this._getDayArrangement(examDate);
+      if (arr) {
+        const nextInv = { ...(arr.invigilators || {}), [hallId]: { id: staffId, name: staffName } };
+        await dbService.upsert('exam_day_arrangements', { ...arr, invigilators: nextInv }).catch(() => {});
+      }
+      if (this._isQuranExamDay(examDate) && h?.hallCode) {
+        const qh = (this._quranHalls || []).find((q) => String(q.hallCode || '').trim().toUpperCase() === String(h.hallCode).trim().toUpperCase());
+        if (qh) {
+          await dbService.update('quran_exam_halls', qh.id, { invigilatorId: staffId, invigilatorName: staffName }).catch(() => {});
+        }
       }
       UIComponents.closeModal();
       UIComponents.showToast(`${isExt ? 'External' : 'Staff'} invigilator duty assigned for ${formatDateDDMMYYYY(examDate)}.`, 'success');
