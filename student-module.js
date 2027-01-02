@@ -555,39 +555,39 @@ export class StudentModule {
 
     const bodyHtml = `
       <div style="font-family: var(--font-sans, system-ui, -apple-system, sans-serif);">
-        <!-- Top Photo Upload Card (Image 2 Match) -->
-        <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:16px; padding:18px 20px; display:flex; gap:18px; align-items:center; margin-bottom:20px;">
-          <div style="position:relative; width:80px; height:106px; border-radius:10px; overflow:hidden; background:#E2E8F0; border:2px solid #CBD5E1; flex-shrink:0; cursor:pointer;" id="ed-photo-box" title="Click to browse photo">
-            <img id="ed-photo-preview" src="${esc(s.photo || '')}" alt="${esc(s.fullName || 'Student')}" style="width:100%; height:100%; object-fit:cover; display:${s.photo ? 'block' : 'none'};" onerror="this.style.display='none'; document.getElementById('ed-photo-empty').style.display='flex';">
-            <div id="ed-photo-empty" style="width:100%; height:100%; display:${s.photo ? 'none' : 'flex'}; align-items:center; justify-content:center; color:#94A3B8; font-size:2rem;">
-              <i data-lucide="user" style="width:32px;height:32px;color:#64748b;"></i>
+        <!-- Top Photo Upload Card -->
+        <div class="stu-ed-photo-card">
+          <div class="stu-ed-photo-top">
+            <div style="position:relative; width:80px; height:106px; border-radius:10px; overflow:hidden; background:#E2E8F0; border:2px solid #CBD5E1; flex-shrink:0; cursor:pointer;" id="ed-photo-box" title="Click to browse photo">
+              <img id="ed-photo-preview" src="${esc(s.photo || '')}" alt="${esc(s.fullName || 'Student')}" style="width:100%; height:100%; object-fit:cover; display:${s.photo ? 'block' : 'none'};" onerror="this.style.display='none'; document.getElementById('ed-photo-empty').style.display='flex';">
+              <div id="ed-photo-empty" style="width:100%; height:100%; display:${s.photo ? 'none' : 'flex'}; align-items:center; justify-content:center; color:#94A3B8; font-size:2rem;">
+                <i data-lucide="user" style="width:32px;height:32px;color:#64748b;"></i>
+              </div>
+              <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(15,23,42,0.75); color:#ffffff; font-size:0.62rem; font-weight:700; text-align:center; padding:3px 2px; text-transform:uppercase;">
+                Tap to Browse
+              </div>
+              <input type="file" id="ed-photo-file" accept="image/*" style="display:none;">
             </div>
-            <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(15,23,42,0.75); color:#ffffff; font-size:0.62rem; font-weight:700; text-align:center; padding:3px 2px; text-transform:uppercase;">
-              Click to Browse
+            <div class="stu-ed-photo-meta">
+              <div class="stu-ed-photo-name-row">
+                <h4 class="stu-ed-photo-name">${esc(s.fullName || 'Student')}</h4>
+                <span class="tms-id-badge" style="font-size:0.74rem; padding:2px 9px; white-space:nowrap;">${esc(s.admissionNo || 'TPS-2026-001')}</span>
+              </div>
+              <p class="stu-ed-photo-desc">
+                Upload or update student passport photograph. Automatically syncs to ID cards, attendance sheets, and profile views.
+              </p>
+              <div class="stu-ed-photo-hint">
+                JPG, PNG or WebP &bull; Max 2MB &bull; Aspect 3:4
+              </div>
             </div>
-            <input type="file" id="ed-photo-file" accept="image/*" style="display:none;">
           </div>
-          <div style="flex:1; min-width:0;">
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <h4 style="margin:0; font-size:1.15rem; font-weight:800; color:#0F172A;">${esc(s.fullName || 'Student')}</h4>
-              <span class="tms-id-badge" style="font-size:0.75rem; padding:2px 10px;">${esc(s.admissionNo || 'TPS-2026-001')}</span>
-            </div>
-            <p style="margin:0 0 6px 0; font-size:0.84rem; color:#64748B;">
-              Upload or update student passport photograph. The photo will automatically sync to ID cards, attendance sheets, and profile views.
-            </p>
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-              <div style="font-size:0.74rem; color:#94A3B8; font-family:var(--font-mono);">
-                JPG, PNG or WebP • Max size: 2MB • Aspect: 3:4
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="ed-photo-upload-btn" style="padding:5px 11px; font-size:0.76rem;">
-                  <i data-lucide="upload" style="width:13px;height:13px;"></i> ${s.photo ? 'Change Photo' : 'Upload Photo'}
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" id="ed-photo-del" style="display:${s.photo ? 'inline-flex' : 'none'}; padding:5px 11px; font-size:0.76rem; color:#dc2626; border-color:#fca5a5;">
-                  <i data-lucide="trash-2" style="width:13px;height:13px;"></i> Delete Photo
-                </button>
-              </div>
-            </div>
+          <div class="stu-ed-photo-actions">
+            <button type="button" class="btn btn-secondary btn-sm stu-ed-photo-btn" id="ed-photo-upload-btn">
+              <i data-lucide="upload" style="width:13px;height:13px;"></i> ${s.photo ? 'Change Photo' : 'Upload Photo'}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm stu-ed-photo-btn is-danger" id="ed-photo-del" style="display:${s.photo ? 'inline-flex' : 'none'};">
+              <i data-lucide="trash-2" style="width:13px;height:13px;"></i> Delete Photo
+            </button>
           </div>
         </div>
 
