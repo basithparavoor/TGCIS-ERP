@@ -245,6 +245,7 @@ export class QuranExamModule {
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-sign"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-notice"><i data-lucide="layout-list"></i> Notice Sheet PDF</button>` : ''}
                 ${activeHall ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-envelope" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>` : ''}
+                ${this._halls.length ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-qh-print-envelope-all" title="Download all Quran hall envelopes packed 2 per A4 sheet"><i data-lucide="tags"></i> All Envelopes (2/A4)</button>` : ''}
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-qh-export-csv"><i data-lucide="download"></i> Export CSV</button>
               </div>
             </div>
@@ -585,6 +586,9 @@ export class QuranExamModule {
     });
     container.querySelector('#btn-qh-print-envelope')?.addEventListener('click', () => {
       if (activeHall) this.printHallEnvelopeSticker(activeHall);
+    });
+    container.querySelector('#btn-qh-print-envelope-all')?.addEventListener('click', () => {
+      this.printAllHallEnvelopesA4();
     });
     container.querySelector('#btn-qh-export-csv')?.addEventListener('click', () => {
       const rows = [];
@@ -1305,7 +1309,7 @@ export class QuranExamModule {
     });
   }
 
-  static printHallEnvelopeSticker(hall) {
+  static _buildHallEnvelopeStickerHtml(hall) {
     const list = this._getHallStudents(hall);
     const lvs = this._getHallLevels(hall);
     const levelCounts = new Map();
@@ -1321,8 +1325,9 @@ export class QuranExamModule {
         <span style="display:inline-block; width:11px; height:11px; border:1.3px solid #0b2239; border-radius:2px; flex-shrink:0;"></span>
         <span>${esc(label)}</span>
       </div>`;
+    const invResolved = this._resolveHallInvigilator(hall)?.name || '';
 
-    const html = `
+    return `
       <div style="position:relative; overflow:hidden; box-sizing:border-box; padding:8px 6px 6px; font-family:'Anek Malayalam',system-ui,sans-serif; color:#0f172a; background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
         ${renderPdfWatermarkImg(0.032, 180)}
         <div style="position:relative; z-index:1;">
@@ -1331,7 +1336,7 @@ export class QuranExamModule {
             logoSize: 38,
             badge: 'Envelope Sticker',
             refNo: `${hall.hallCode}-${hall.examDate || 'QURAN'}`,
-            docTitle: 'Quran & Hifz Exam Envelope Label (A5)'
+            docTitle: 'Quran & Hifz Exam Envelope Label'
           })}
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eef5fa; border:1px solid #bfdbfe; border-left:4px solid #1A659F; border-radius:6px; padding:7px 10px; margin-bottom:8px;">
             <div>
@@ -1361,7 +1366,7 @@ export class QuranExamModule {
             </tr>
             <tr>
               <td style="background:#f8fafc; font-weight:700; color:#334155; border:1px solid #cbd5e1; padding:5px 7px;">Invigilator Name</td>
-              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${this._resolveHallInvigilator(hall)?.name ? esc(this._resolveHallInvigilator(hall).name) : '________________________________'}</td>
+              <td style="border:1px solid #cbd5e1; padding:5px 7px; font-weight:800;">${invResolved ? esc(invResolved) : '________________________________'}</td>
             </tr>
           </table>
           <div style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; background:#f8fafc; font-size:8.9px; margin-bottom:8px;">
@@ -1380,7 +1385,7 @@ export class QuranExamModule {
               <td style="width:40%; vertical-align:bottom;">
                 <div style="height:38px; border-bottom:1.2px solid #0f172a; margin-bottom:3px;"></div>
                 <div style="font-weight:800; color:#0b2239;">Invigilator's Signature</div>
-                <div style="font-size:7.8px; color:#475569;">${this._resolveHallInvigilator(hall)?.name ? esc(this._resolveHallInvigilator(hall).name) : 'Name: _________________'}</div>
+                <div style="font-size:7.8px; color:#475569;">${invResolved ? esc(invResolved) : 'Name: _________________'}</div>
               </td>
               <td style="width:20%; text-align:center; vertical-align:middle;">
                 <div style="display:inline-flex; width:56px; height:56px; border:1.2px dashed #94a3b8; border-radius:50%; align-items:center; justify-content:center; color:#64748b; font-size:6.2px; font-weight:800; text-align:center; line-height:1.25;">SEAL</div>
@@ -1392,14 +1397,56 @@ export class QuranExamModule {
               </td>
             </tr>
           </table>
-          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'A5 Envelope Sticker • Quran & Hifz Exam Packet', marginTop: '8px' })}
+          ${renderPdfMiniFooter({ refNo: hall.hallCode, note: 'Envelope Sticker • Quran & Hifz Exam Packet', marginTop: '8px' })}
         </div>
       </div>
     `;
-    exportPdf(`Quran Envelope Sticker — ${hall.hallCode}`, html, {
+  }
+
+  static printHallEnvelopeSticker(hall) {
+    exportPdf(`Quran Envelope Sticker — ${hall.hallCode}`, this._buildHallEnvelopeStickerHtml(hall), {
       filename: `Quran_Envelope_Sticker_${hall.hallCode}_${hall.examDate || 'Exam'}_A5`,
       category: 'EXM',
       pageSize: 'A5',
+      showHeader: false,
+      showFooter: false
+    });
+  }
+
+  static printAllHallEnvelopesA4() {
+    if (!this._halls.length) {
+      UIComponents.showToast('No Quran exam halls configured.', 'warning');
+      return;
+    }
+    const pairs = [];
+    for (let i = 0; i < this._halls.length; i += 2) {
+      pairs.push(this._halls.slice(i, i + 2));
+    }
+    const pagesHtml = pairs.map((pair, pIdx) => {
+      const isLastPage = pIdx === pairs.length - 1;
+      const topHtml = this._buildHallEnvelopeStickerHtml(pair[0]);
+      const botHtml = pair[1] ? this._buildHallEnvelopeStickerHtml(pair[1]) : '';
+      return `
+        <div style="display:flex; flex-direction:column; justify-content:space-between; height:270mm; box-sizing:border-box; ${isLastPage ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif;">
+          <div style="height:131mm; overflow:hidden; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm 2mm; background:#ffffff;">
+            ${topHtml}
+          </div>
+          <div style="position:relative; height:6mm; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <div style="width:100%; border-top:1.5px dashed #94a3b8;"></div>
+            <span style="position:absolute; background:#ffffff; padding:0 10px; font-size:7.2px; font-weight:800; letter-spacing:0.1em; color:#64748b; text-transform:uppercase;">Cut Here</span>
+          </div>
+          <div style="height:131mm; overflow:hidden; box-sizing:border-box; ${botHtml ? 'border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm 2mm; background:#ffffff;' : ''}">
+            ${botHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const firstDate = this._halls[0]?.examDate || 'Exam';
+    exportPdf(`Quran All Hall Envelopes (2/A4) — ${firstDate}`, pagesHtml, {
+      filename: `Quran_Envelope_Stickers_${firstDate}_All_Halls_2perA4`,
+      category: 'EXM',
+      pageSize: 'A4',
       showHeader: false,
       showFooter: false
     });

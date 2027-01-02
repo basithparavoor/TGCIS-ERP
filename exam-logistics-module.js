@@ -863,7 +863,7 @@ export class ExamLogisticsModule {
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-door-sheet"><i data-lucide="file-text"></i> Door Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-sign-sheet"><i data-lucide="pen-line"></i> Sign Sheet (A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-one" title="A5 Envelope Sticker for selected hall"><i data-lucide="tag"></i> Envelope Sticker (A5)</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-all" title="A5 Envelope Stickers for all halls on this day"><i data-lucide="tags"></i> All Stickers (A5)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-envelope-all" title="Print all hall envelope stickers packed 2 per A4 sheet"><i data-lucide="tags"></i> All Envelopes (2/A4)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-print-notice-board"><i data-lucide="clipboard-list"></i> Notice Board (All Halls)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-regno-sheet" title="Download Permanent Student Register Numbers for Notice Board"><i data-lucide="hash"></i> Reg No. Sheet</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-seating-export"><i data-lucide="download"></i> CSV</button>
@@ -4042,14 +4042,49 @@ export class ExamLogisticsModule {
       UIComponents.showToast('No exam halls found to print envelope sticker.', 'warning');
       return;
     }
-    const pagesHtml = targetHalls.map((h, idx) =>
-      this._buildEnvelopeStickerHtml(h, examDate, arrangement, dayPapers, idx === targetHalls.length - 1)
-    ).join('');
 
-    exportPdf(`Envelope Sticker — ${fmtDateFull(examDate)}`, pagesHtml, {
-      filename: `Envelope_Sticker_${examDate}_${onlyHallId ? (targetHalls[0].hallCode || 'Hall') : 'All_Halls'}_A5`,
+    // Single hall -> standalone A5 sticker
+    if (onlyHallId) {
+      const singleHtml = this._buildEnvelopeStickerHtml(targetHalls[0], examDate, arrangement, dayPapers, true);
+      exportPdf(`Envelope Sticker — ${fmtDateFull(examDate)}`, singleHtml, {
+        filename: `Envelope_Sticker_${examDate}_${targetHalls[0].hallCode || 'Hall'}_A5`,
+        category: 'EXM',
+        pageSize: 'A5',
+        showHeader: false,
+        showFooter: false
+      });
+      return;
+    }
+
+    // All halls of the day -> pack 2 stickers per A4 Portrait sheet
+    const pairs = [];
+    for (let i = 0; i < targetHalls.length; i += 2) {
+      pairs.push(targetHalls.slice(i, i + 2));
+    }
+    const pagesHtml = pairs.map((pair, pIdx) => {
+      const isLastPage = pIdx === pairs.length - 1;
+      const topHtml = this._buildEnvelopeStickerHtml(pair[0], examDate, arrangement, dayPapers, true);
+      const botHtml = pair[1] ? this._buildEnvelopeStickerHtml(pair[1], examDate, arrangement, dayPapers, true) : '';
+      return `
+        <div style="display:flex; flex-direction:column; justify-content:space-between; height:270mm; box-sizing:border-box; ${isLastPage ? '' : 'page-break-after:always; break-after:page;'} font-family:'Anek Malayalam',system-ui,sans-serif;">
+          <div style="height:131mm; overflow:hidden; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm 2mm; background:#ffffff;">
+            ${topHtml}
+          </div>
+          <div style="position:relative; height:6mm; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <div style="width:100%; border-top:1.5px dashed #94a3b8;"></div>
+            <span style="position:absolute; background:#ffffff; padding:0 10px; font-size:7.2px; font-weight:800; letter-spacing:0.1em; color:#64748b; text-transform:uppercase;">Cut Here</span>
+          </div>
+          <div style="height:131mm; overflow:hidden; box-sizing:border-box; ${botHtml ? 'border:1px solid #cbd5e1; border-radius:8px; padding:3mm 4mm 2mm; background:#ffffff;' : ''}">
+            ${botHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    exportPdf(`All Hall Envelopes (2/A4) — ${fmtDateFull(examDate)}`, pagesHtml, {
+      filename: `Envelope_Stickers_${examDate}_All_Halls_2perA4`,
       category: 'EXM',
-      pageSize: 'A5',
+      pageSize: 'A4',
       showHeader: false,
       showFooter: false
     });
